@@ -1,12 +1,12 @@
 import * as THREE from "three";
-import { vesselTruthText, EPISODES, ROOMS, roomAt, walkable, newState, tick, startEpisode, startEncounter, firePhaser, pickUpItem, useHypo, applyOrder, aiContext, crewById, canHear, log, clock, rand, people, FABRICATOR, nearFabricator, fabricate, useInventoryItem, dropInventoryItem } from "./ship.js";
-import { starAt, planetsFor, currentStar, etaSeconds } from "./galaxy.js";
-import { drawMap, initMap, openMap, closeMap, mapOpen, tickMap, refreshMapInfo, planetPrompt } from "./map.js";
+import { vesselTruthText, EPISODES, ROOMS, roomAt, walkable, newState, tick, startEpisode, startEncounter, firePhaser, pickUpItem, useHypo, applyOrder, aiContext, crewById, canHear, log, clock, rand, people, FABRICATOR, nearFabricator, fabricate, useInventoryItem, dropInventoryItem, flyPlan, flyHeading, goalStep, guessGoal } from "./ship.js";
+import { starAt, planetsFor, currentStar, etaSeconds, courseSeconds, systemNames, textSeed, knownStars, GRID, keyOf, isRevealed } from "./galaxy.js";
+import { drawMap, initMap, openMap, closeMap, mapOpen, tickMap, refreshMapInfo, planetPrompt, hitTest, tipHTML } from "./map.js";
 import { sceneImage, imageStatus, cachedScene } from "/js/imagegen.js";
 import { createMic } from "/js/mic.js";
 import { audio, ambience, music, sfx } from "/js/sound.js";
 import { speak as sayLine, setVoiceEngine, voiceEngine, onVoiceStatus, configureVoice } from "/js/voice.js";
-import { initModel, generateCrew, FALLBACK_CREW, flavourEpisode, interpret, vesselTalk, describeSystem, describeContact, fabricateSpec, lastCall, modelName } from "./brain.js";
+import { initModel, generateCrew, FALLBACK_CREW, flavourEpisode, interpret, vesselTalk, describeSystem, describeContact, fabricateSpec, lastCall, modelName, parseGoal, awayReport } from "./brain.js";
 
 const $ = id => document.getElementById(id);
 let S = null, busy = false, aiOk = false, imagegen = false;
@@ -68,7 +68,7 @@ for (const z of [3.5, 7]) box(4, 0.8, 1.2, new THREE.MeshStandardMaterial({ colo
 box(0.2, 2.4, 2, new THREE.MeshStandardMaterial({ color: 0x223, emissive: 0x112 }), 21.85, 1.2, -6);    // outer airlock door
 // the star map table on the bridge (click it, or press M)
 box(2.4, 0.9, 1.6, trimMat, 4.6, 0.45, -4.4);
-const tableCanvas = document.createElement("canvas"); tableCanvas.width = 512; tableCanvas.height = 340;
+const tableCanvas = document.createElement("canvas"); tableCanvas.width = 1024; tableCanvas.height = 668;
 const tableTex = new THREE.CanvasTexture(tableCanvas); tableTex.colorSpace = THREE.SRGBColorSpace;
 const mapTable = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.5), new THREE.MeshBasicMaterial({ map: tableTex }));
 mapTable.rotation.x = -Math.PI / 2; mapTable.position.set(4.6, 0.91, -4.4); scene.add(mapTable);
@@ -78,7 +78,27 @@ const fabGlow = box(0.9, 0.8, 0.05, new THREE.MeshStandardMaterial({ color: 0x11
 const fabPad = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 24), new THREE.MeshStandardMaterial({ color: 0x334455, emissive: 0x2266aa, emissiveIntensity: 0.4 }));
 fabPad.position.set(FABRICATOR.pad[0], 0.9, FABRICATOR.pad[1]); scene.add(fabPad);
 box(1.1, 0.88, 1.1, trimMat, FABRICATOR.pad[0], 0.44, FABRICATOR.pad[1]);
-const clickables = [{ mesh: mapTable, act: () => openMap(), range: 4 }, { mesh: fabMesh, act: () => openFabricator(), range: 3.5 }, { mesh: fabGlow, act: () => openFabricator(), range: 3.5 }];
+// the desk in front of the captain's chair: its glowing button puts the star map up on the viewscreen
+box(1.5, 0.85, 0.6, trimMat, 0, 0.425, -7.55);
+const deskBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 20), new THREE.MeshStandardMaterial({ color: 0x224466, emissive: 0x33aaff, emissiveIntensity: 0.9 }));
+deskBtn.position.set(0.4, 0.87, -7.55); scene.add(deskBtn);
+let vsMap = false;
+function toggleViewscreenMap() { vsMap = !vsMap; deskBtn.material.emissive.setHex(vsMap ? 0x55ff99 : 0x33aaff); beep(vsMap ? 880 : 520, 0.08, "sine", 0.05); toast(vsMap ? "Star map on the main viewscreen." : "Viewscreen back to the view outside."); }
+// table map: centred on the ship; point at it to get pop-ups
+let tableGeo = null, tableHover = null;
+const tableView = () => ({ cx: S.nav.pos[0], cy: S.nav.pos[1], cs: tableCanvas.width / 7 });
+function tableTipTick() {
+  const el = $("tableTip"); let h = null;
+  if (locked && tableGeo && !mapOpen()) {
+    ray.setFromCamera(new THREE.Vector2(0, 0), camera);
+    const hit = ray.intersectObject(mapTable, false)[0];
+    if (hit && hit.distance < 4 && hit.uv) h = hitTest(S, hit.uv.x * tableCanvas.width, (1 - hit.uv.y) * tableCanvas.height, tableGeo);
+  }
+  const html = h && tipHTML(S, h);
+  tableHover = html ? (h.id || null) : null;
+  el.classList.toggle("hidden", !html); if (html && el.innerHTML !== html + "<br><span class=dim>click to open the map</span>") el.innerHTML = html + "<br><span class=dim>click to open the map</span>";
+}
+const clickables = [{ mesh: deskBtn, act: () => toggleViewscreenMap(), range: 3 }, { mesh: mapTable, act: () => openMap(), range: 4 }, { mesh: fabMesh, act: () => openFabricator(), range: 3.5 }, { mesh: fabGlow, act: () => openFabricator(), range: 3.5 }];
 
 // ---------------------------------------------------------------- the viewscreen: procedural painter, or a local image model if available
 const vsCanvas = document.createElement("canvas"); vsCanvas.width = 1024; vsCanvas.height = 512;
@@ -92,7 +112,8 @@ let planetImg = null, planetImgKey = "";
 function paintViewscreen(t) {
   const g = vsCanvas.getContext("2d"), V = S?.vessel, live = V && !["gone"].includes(V.state);
   const nav = S?.nav, star = nav && currentStar(S.seed, nav), sys = star && nav.systems[star.key], planet = sys && nav.orbit != null ? sys.planets[nav.orbit] : null;
-  if (vsImage && live) { g.drawImage(vsImage, 0, 0, 1024, 512); }
+  if (vsMap) { drawMap(vsCanvas, S, { small: true, t, view: { cx: nav.pos[0], cy: nav.pos[1], cs: 1024 / 9 } }); g.fillStyle = "rgba(120,200,255,.9)"; g.font = "bold 18px monospace"; g.fillText("STELLAR CARTOGRAPHY", 20, 30); }
+  else if (vsImage && live) { g.drawImage(vsImage, 0, 0, 1024, 512); }
   else if (nav?.course) { // warp
     g.fillStyle = "#01020a"; g.fillRect(0, 0, 1024, 512);
     for (const [x, y, r, p] of stars) { const a = (p * 6.283), d = ((t * 0.6 + p) % 1), R = d * 640; const cx = 512 + Math.cos(a) * R, cy = 256 + Math.sin(a) * R * 0.6, L = 6 + d * 70 * r;
@@ -113,7 +134,7 @@ function paintViewscreen(t) {
     }
     if (live) drawVessel(g, V, t);
   }
-  if (nav && !live) { g.fillStyle = "rgba(120,200,255,.8)"; g.font = "18px monospace"; g.fillText(nav.course ? `WARP → ${nav.course.name.toUpperCase()}  ETA ${etaSeconds(nav, nav.course.to)}s` : planet ? `ORBIT: ${planet.name.toUpperCase()}` : sys ? sys.name.toUpperCase() : star ? `UNCHARTED ${star.name.toUpperCase()}` : "DEEP SPACE", 20, 30); }
+  if (nav && !live && !vsMap) { g.fillStyle = "rgba(120,200,255,.8)"; g.font = "18px monospace"; g.fillText(nav.course ? `WARP → ${nav.course.name.toUpperCase()}  ETA ${etaSeconds(nav, nav.course.to)}s` : planet ? `ORBIT: ${planet.name.toUpperCase()}` : sys ? sys.name.toUpperCase() : star ? `UNCHARTED ${star.name.toUpperCase()}` : "DEEP SPACE", 20, 30); }
   g.fillStyle = "rgba(120,200,255,.8)"; g.font = "18px monospace";
   if (vsPending) { g.fillStyle = `rgba(120,200,255,${0.5 + 0.5 * Math.sin(t * 5)})`; g.fillText("RECEIVING IMAGE…", 830, 495); g.fillStyle = "rgba(120,200,255,.8)"; }
   if (S?.ship.channel && V) g.fillText(`◉ CHANNEL OPEN — ${V.captain.toUpperCase()}, ${V.name.toUpperCase()}`, 20, 30);
@@ -166,6 +187,7 @@ function spriteFor(key, emoji, label, size, color) {
 function syncSprites(t) {
   for (const s of sprites.values()) s.userData.seen = false;
   for (const c of S.crew) {
+    if (c.away) continue;
     const state = c.dead ? "💀" : c.stunned > 0 || c.infection >= 1 ? "😵" : c.infection > 0.35 ? "🤢" : c.emoji;
     const s = spriteFor("crew:" + c.id, state, c.name.split(" ").slice(-1)[0], 1.5, c.infection > 0.35 ? "#9f9" : "#fff");
     const down = c.dead || c.stunned > 0 || c.infection >= 1;
@@ -386,7 +408,10 @@ function frame(now) {
   const ev = {};
   tick(S, dt, ev);
   handleNav(ev);
-  tableT += dt; if (tableT > 0.5) { tableT = 0; drawMap(tableCanvas, S, { small: true, t: now / 1000 }); tableTex.needsUpdate = true; }
+  if (ev.awayBack) awayBack(ev.awayBack);
+  tableT += dt; if (tableT > 0.25) { tableT = 0; tableGeo = drawMap(tableCanvas, S, { small: true, t: now / 1000, view: tableView(), hover: tableHover }); tableTex.needsUpdate = true; renderStatusBoxes(); }
+  tableTipTick();
+  goalLoop(dt);
   tickMap(now / 1000);
   if (ev.bitten) { $("flash").style.opacity = 0.5; beep(180, 0.08, "square", 0.04); }
   if (ev.hit) { $("flash").style.opacity = 0.8; beep(70, 0.6, "sawtooth", 0.15); shake = 0.4; }
@@ -437,9 +462,9 @@ async function ensureSystem(key, announce) {
   if (announce) thinking(`🔭 ${S.crew.find(c => c.id === "science")?.name || "Science"} is surveying the system…`);
   const facts = planetsFor(S.seed, star);
   let sys = null;
-  const used = Object.values(nav.systems).flatMap(s => [s.name, ...(s.planets || []).map(p => p.name)]).filter(Boolean);
-  if (aiOk && facts.length) { try { sys = await describeSystem(star, facts, used); if (used.includes(sys.name)) sys.name += ` ${["Prime", "Minor", "Beta", "Reach"][Object.keys(nav.systems).length % 4]}`; } catch (e) { console.warn("survey failed", e); } }
-  if (!sys) sys = { name: `${star.cls}-${x}${y}`, star_desc: star.name, summary: facts.length ? `${facts.length} planets, uncatalogued.` : "No planets - just the star.", planets: facts.map((p, i) => ({ ...p, name: `${star.cls}-${x}${y} ${["I", "II", "III", "IV", "V", "VI"][i]}`, desc: "", look: p.kind, resources: [], history: "" })) };
+  const names = systemNames(S.seed, key);
+  if (aiOk && facts.length) { try { sys = await describeSystem(star, facts, names, textSeed(S.seed, key)); } catch (e) { console.warn("survey failed", e); } }
+  if (!sys) sys = { name: names.name, star_desc: star.name, summary: facts.length ? `${facts.length} planets, not yet catalogued in detail.` : "No planets - just the star.", planets: facts.map((p, i) => ({ ...p, name: names.planets[i].name, species: names.planets[i].species || undefined, desc: "", look: p.kind, resources: [], history: "" })) };
   nav.systems[key] = sys; surveying.delete(key);
   if (announce) thinking("");
   if (here()) {
@@ -464,7 +489,7 @@ function handleNav(ev) {
     refreshMapInfo(); renderLog();
   }
   if (ev.arrivedEmpty) { log(S, "helm", "We're out of warp. Nothing here but empty space."); refreshMapInfo(); }
-  if (ev.newContact) { log(S, "sys", "Long-range sensors: an unidentified ship, a couple of sectors off. (It's on the star map - M.)"); sfx("beep"); }
+  if (ev.newContact) { log(S, "sys", "Long-range sensors: an unidentified ship nearby. (It's on the star map - M.)"); sfx("beep"); }
   if (ev.encounter && !epBusy) meetContact(ev.encounter);
   if (ev.incident && !epBusy) newEpisode(ev.incident);
 }
@@ -524,8 +549,8 @@ async function boot(fresh) {
     $("overlayText").innerHTML = "<div class=spinner></div><h2>Assembling your crew…</h2><p>The local AI is writing their backgrounds. This takes 10–30 seconds.</p>";
     let bios = FALLBACK_CREW;
     if (aiOk) { try { bios = await generateCrew(); } catch (e) { console.warn("crew generation failed, using defaults", e); log(S || { log: [] }, "sys", "(The AI could not write the crew - using the standard crew.)"); } }
-    S = newState(bios);
-    log(S, "sys", "You are the captain of the survey ship Halcyon, sent to chart unexplored space. Walk the ship, talk to your crew (T), give orders (\"comm\" reaches anyone). The star map is on the bridge table (or press M). The fabricator is in the mess hall.");
+    S = newState(bios, galaxySeed());
+    log(S, "sys", "You are the captain of the survey ship Halcyon, sent to chart unexplored space. Walk the ship, talk to your crew (T), give orders (\"comm\" reaches anyone). The star map is on the bridge table (or press M); the button on the desk in front of your chair puts it on the viewscreen. Orbit a planet and send an away team down, or give a standing order (\"keep exploring until you find a habitable planet\"). The fabricator is in the mess hall.");
   }
   yaw = 0; $("overlay").classList.add("hidden");
   $("crewList").innerHTML = S.crew.map(c => `<div class="crewcard"><b>${c.emoji} ${esc(c.name)}</b> <span class="dim">${esc(c.role)}, ${c.age}</span><br>${esc(c.background)}<br><i>${esc(c.personality)}${c.quirk ? " · " + esc(c.quirk) : ""}</i></div>`).join("");
@@ -538,16 +563,56 @@ $("crewBtn").onclick = () => $("crewPanel").classList.toggle("hidden");
 requestAnimationFrame(frame);
 boot(false);
 // step(sec): advance the simulation by hand (debugging, or when the tab isn't drawing)
-function step(sec = 1) { for (let i = 0; i < sec * 10; i++) { const ev = {}; tick(S, 0.1, ev); handleNav(ev); } renderLog(); }
-window.halcyon = { get S() { return S; }, speakCommand, traces, newEpisode, setCourseTo, doFabricate, openMap, ensureSystem, step, paintViewscreen, drawMap };
-initMap({ getS: () => S, onCourse: k => setCourseTo(k), onOrbit: n => orbitFromMap(n) });
+function step(sec = 1) { for (let i = 0; i < sec * 10; i++) { const ev = {}; tick(S, 0.1, ev); handleNav(ev); if (ev.awayBack) awayBack(ev.awayBack); goalLoop(0.1); } renderLog(); }
+window.halcyon = { look: (y, p) => { yaw = y; pitch = p; }, toggleViewscreenMap, get S() { return S; }, speakCommand, traces, newEpisode, setCourseTo, doFabricate, openMap, ensureSystem, step, paintViewscreen, drawMap };
+initMap({ getS: () => S, onCourse: k => setCourseTo(k), onOrbit: n => orbitFromMap(n), onAway: n => mapOrder("send_away_team", n), onHeading: p => sayLines(flyHeading(S, p)), onFlyPlan: () => sayLines(flyPlan(S)) });
+function sayLines(res) { for (const r of res) { log(S, r.who, r.who === "sys" ? r.line : `${S.crew.find(c => c.id === r.who)?.name || "Helm"}: ${r.line}`); const c = S.crew.find(c => c.id === r.who); if (c) speak(c, r.line); } renderLog(); refreshMapInfo(); }
+function mapOrder(order, dest) { sayLines(applyOrder(S, { addressee: "science", order, destination: dest }, true, `${order} ${dest}`, { pos: S.player.pos }).map(r => ({ who: r.who, line: r.line.replace(/^[^:]+:\s*/, "") }))); }
+// ---------------------------------------------------------------- standing orders and away teams (run from the frame loop)
+let goalBusy = false, goalT = 0;
+async function goalLoop(dt) {
+  goalT += dt; if (goalT < 2 || !S.goal || goalBusy) return; goalT = 0;
+  if (!S.goal.crit) {
+    goalBusy = true; thinking("🧭 Working out what to look for…");
+    try { S.goal.crit = aiOk ? await parseGoal(S.goal.text) : guessGoal(S.goal.text); } catch { S.goal && (S.goal.crit = guessGoal(S.goal.text)); }
+    goalBusy = false; thinking(""); return;
+  }
+  const V = S.vessel, live = V && !["gone", "destroyed"].includes(V.state);
+  if (busy || epBusy || live || (S.episode && !S.episode.done)) return;
+  sayLines(goalStep(S));
+}
+async function awayBack(r) {
+  const lead = S.crew.find(c => c.id === r.leader) || S.crew.find(c => !c.dead);
+  let rep = null;
+  if (aiOk && r.planet) { thinking(`📡 ${lead?.name || "The away team"} is reporting in…`); try { rep = await awayReport(lead, r.planet, r.sysName, r.purpose, r.outcome); } catch (e) { console.warn(e); } thinking(""); }
+  const line = rep?.report || `Shuttle's back aboard, Captain. ${r.outcome.join(" ")}`;
+  log(S, lead?.id || "sys", `${lead?.name || "Away team"} (comm): ${line}`); if (lead && !lead.dead) speak(lead, line);
+  if (r.planet) (r.planet.missions ||= []).push(`${clock(S.t)} - ${rep?.log_entry || r.outcome.join(" ")}`);
+  if (lead) lead.memory.push(`Captain sent me to ${r.planet?.name}. ${line}`);
+  renderLog(); refreshMapInfo();
+}
+function renderStatusBoxes() {
+  const A = S.away && !S.away.done ? S.away : null;
+  $("awayBox").classList.toggle("hidden", !A);
+  if (A) $("awayBox").innerHTML = `👥 <b>Away team on ${esc(A.planet)}</b><br><span class=dim>${A.crew.map(id => esc(S.crew.find(c => c.id === id)?.name.split(" ")[0] || id)).join(", ")} · back in ${Math.max(0, Math.round(A.end - S.t))} s · "comm" to talk, "recall the team"</span>`;
+  $("goalBox").classList.toggle("hidden", !S.goal);
+  if (S.goal) $("goalBox").innerHTML = `🔁 <b>Standing order</b><br>${esc(S.goal.text)}<br><span class=dim>${S.goal.crit ? `${Object.keys(S.goal.checked).length} systems checked` : "working out criteria…"} · "cancel the search" to stop</span>`;
+}
 function locLine() {
   const nav = S.nav; if (!nav) return "";
   const star = currentStar(S.seed, nav), sys = star && nav.systems[star.key];
-  if (nav.course) return `Warp → ${nav.course.name} (${etaSeconds(nav, nav.course.to)} s)`;
+  if (nav.course) { const e = courseSeconds(nav, nav.course); return `Warp → ${nav.course.name}${nav.course.heading != null ? "" : ` (${e < 90 ? e + " s" : Math.round(e / 60) + " min"})`}`; }
   if (sys && nav.orbit != null) return `Orbiting ${sys.planets[nav.orbit]?.name} · ${sys.name}`;
   if (sys) return `${sys.name} system`;
   if (star) return `Uncharted ${star.name}`;
   return "Deep space";
 }
 $("mapBtn").onclick = () => openMap();
+// The galaxy seed: same seed = same stars, planets and names for everyone (and the same survey text on the same AI model).
+// Start a new game with ?galaxy=12345 (or any word) in the address to fly someone else's galaxy.
+function galaxySeed() {
+  const q = new URLSearchParams(location.search).get("galaxy");
+  if (!q) return Date.now() % 1e9;
+  if (/^\d+$/.test(q)) return Number(q) % 1e9;
+  let h = 2166136261; for (const ch of q) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h >>> 0) % 1e9;
+}

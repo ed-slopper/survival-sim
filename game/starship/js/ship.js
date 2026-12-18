@@ -1,4 +1,4 @@
-import { newNav, navTick, findDestination, etaSeconds, currentStar, planetsFor, planetByWords, starAt, knownStars, GRID } from "./galaxy.js";
+import { newNav, navTick, findDestination, etaSeconds, currentStar, planetsFor, planetByWords, starAt, knownStars, GRID, NAV_VERSION, routeDest, headingDest, courseSeconds, keyOf, isRevealed } from "./galaxy.js";
 // The ship simulation: the referee. Everything that "happens" happens here, in code, in real time.
 // The AI (brain.js) only picks orders and writes dialogue; applyOrder() decides whether an order is possible.
 
@@ -136,12 +136,13 @@ export function tick(s, dt, ev) {
   s.t += dt;
   const P = s.player;
   // free roam: nothing is scheduled. Things happen because of where you go and what you do (galaxy.js)
-  if (!s.nav) s.nav = newNav(s.seed);
+  if (!s.nav || s.nav.v !== NAV_VERSION) { s.nav = newNav(s.seed); log(s, "sys", "(The star charts were redrawn - a new region of space to explore.)"); }
   navTick(s, s.seed, dt, ev);
+  awayTick(s, ev);
 
   // crew movement
   for (const c of s.crew) {
-    if (c.dead) continue;
+    if (c.dead || c.away) continue;
     if (c.stunned > 0) { c.stunned -= dt; if (c.stunned <= 0) log(s, "sys", `${c.name} comes round, groggy.`); continue; }
     if (c.infection >= 1) continue; // collapsed
     let goal = null, goalRoom = null;
@@ -344,7 +345,7 @@ export function useHypo(s, crewId) {
 
 // ---------------------------------------------------------------- orders: the AI proposes, this decides
 const SHIP_ORDERS = ["red_alert", "yellow_alert", "stand_down", "raise_shields", "lower_shields", "hail_vessel", "close_channel", "scan_vessel", "scan_ship", "evasive_course", "fire_weapons", "quarantine_room", "lift_quarantine", "vent_room", "seal_room", "open_room", "intercom", "beam_aboard"];
-export const NAV_ORDERS = new Set(["set_course", "full_stop", "enter_orbit", "leave_orbit", "scan_system", "scan_planet"]);
+export const NAV_ORDERS = new Set(["set_course", "full_stop", "enter_orbit", "leave_orbit", "scan_system", "scan_planet", "send_away_team", "recall_away_team", "standing_order", "cancel_standing_order"]);
 for (const n of NAV_ORDERS) SHIP_ORDERS.push(n);
 export const ORDER_SET = new Set(["none", ...SHIP_ORDERS, "synthesize_cure", "crew_go_to", "crew_follow", "crew_stay", "status_report"]);
 
@@ -356,16 +357,18 @@ function navOrder(s, order, o, text) {
   switch (order) {
     case "set_course": {
       if (s.ship.power < 15) { say("engineer", "We haven't got the power for warp, Captain. Give me time to recharge."); break; }
+      if (s.away && !s.away.done) { say("helm", `The away team is still down on ${s.away.planet}, Captain. We'd have to recall them first.`); break; }
+      if (/\b(plotted|plot|waypoints?|marked|drawn)\b/.test(String(text).toLowerCase()) && nav.plan?.length) { out.push(...flyPlan(s)); break; }
       const d = findDestination(s, s.seed, o.destination || text, o.destKey);
       if (!d) { say("helm", "Where to, Captain? I don't have anything on long-range sensors to aim for."); break; }
       if (Math.hypot(d.to[0] - nav.pos[0], d.to[1] - nav.pos[1]) < 0.05) { say("helm", "We're already there, Captain."); break; }
-      nav.course = { to: d.to, key: d.key, name: d.name, contact: d.contact || null, t0: s.t };
-      nav.orbit = null;
-      const eta = etaSeconds(nav, d.to);
-      say("helm", `Course laid in for ${d.name}. Engaging - about ${eta < 90 ? eta + " seconds" : Math.round(eta / 60) + " minutes"} at warp.`);
+      setCourse(s, d);
+      const eta = courseSeconds(nav, nav.course);
+      say("helm", d.heading != null ? `Coming about to ${d.name}. We'll hold this heading until you say otherwise - full stop when you want to drop out.` : `Course laid in for ${d.name}. Engaging - about ${fmtEta(eta)} at warp.`);
       fact(s, `Heading for ${d.name}.`);
       break; }
     case "full_stop":
+      if (s.goal) { s.goal = null; say("helm", "Search suspended."); }
       if (!nav.course) { say("helm", "We're already holding position."); break; }
       nav.course = null; nav.trail.push([...nav.pos]); say("helm", "Dropping out of warp. All stop."); break;
     case "enter_orbit": {
@@ -377,6 +380,20 @@ function navOrder(s, order, o, text) {
       // an away sample or a visit to a living world now and then brings something back - rarely
       if (p.life !== "none" && !s.pendingIncident && Math.random() < 0.05) s.pendingIncident = { kind: Math.random() < 0.5 ? "contagion" : "infestation", at: s.t + 60 + Math.random() * 120 };
       break; }
+    case "send_away_team": {
+      if (nav.course) { say("helm", "We're at warp, Captain - we need to arrive first."); break; }
+      if (!sys?.planets?.length) { say("science", star ? "There's nothing here to land on yet, Captain." : "There's nothing out here to land on, Captain."); break; }
+      const explicit = /\b(first|second|third|fourth|fifth|sixth)\b/.test(words.toLowerCase()) || sys.planets.some(q => words.toLowerCase().includes(q.name.toLowerCase()));
+      const p = nav.orbit != null && !explicit ? sys.planets[nav.orbit] : planetByWords(sys, words);
+      out.push(...startAway(s, sys, p, text || o.destination)); break; }
+    case "recall_away_team": out.push(...recallAway(s)); break;
+    case "standing_order": {
+      const goalText = String(o.destination || text).trim();
+      s.goal = { text: goalText, crit: null, checked: {}, jumps: 0, started: s.t };
+      say("helm", `Standing order logged: ${goalText}. I'll keep us going system to system until it's done - say "cancel the search" to stop.`);
+      fact(s, `Standing order: ${goalText}.`); break; }
+    case "cancel_standing_order":
+      if (!s.goal) say("helm", "There's no standing order to cancel, Captain."); else { s.goal = null; say("helm", "Search called off. Holding here."); } break;
     case "leave_orbit": if (nav.orbit == null) say("helm", "We're not in orbit."); else { nav.orbit = null; say("helm", "Breaking orbit."); } break;
     case "scan_system": case "scan_planet": {
       if (!star) { const st = knownStars(s.seed, nav).length; say("science", `Deep space. Long-range sensors show ${st} star system${st === 1 ? "" : "s"} within range${nav.contacts.length ? ` and ${nav.contacts.length} other ship${nav.contacts.length > 1 ? "s" : ""}` : ""}.`); break; }
@@ -393,6 +410,7 @@ function navOrder(s, order, o, text) {
 // "at" = where the captain was standing when they spoke (they may have walked off while the AI was thinking)
 export function canHear(s, c, viaComm, at) {
   if (!c || c.dead || c.stunned > 0 || c.infection >= 1) return false;
+  if (c.away) return !!viaComm;
   const p = at?.pos || s.player.pos;
   return viaComm || (roomAt(...c.pos) === roomAt(...p) && dist(c.pos, p) < 9);
 }
@@ -405,11 +423,16 @@ export function ordersInText(text) {
   else if (/\byellow alert\b/.test(t)) out.push("yellow_alert");
   if (/\b(lower|drop|disable|deactivate|turn off|take down|power down|switch off|kill)\b[^.]*\bshields?\b|\bshields?\b[^.]*\b(down|off)\b/.test(t)) out.push("lower_shields");
   else if (/\b(raise|activate|turn on|put up|bring up|energi[sz]e|switch on)\b[^.]*\bshields?\b|\bshields?\b[^.]*\bup\b/.test(t)) out.push("raise_shields");
-  if (/\b(standard )?orbit\b/.test(t) && !/\b(leave|break)\b/.test(t)) out.push("enter_orbit");
-  else if (/\b(intercept|set (a )?course|lay in a course|take us (to|toward)|head (for|to|toward)|fly (us )?to|warp to|go to warp)\b/.test(t) && !/\b(bridge|medbay|sickbay|engineering|cargo|mess|airlock|corridor)\b/.test(t)) out.push("set_course");
+  if (/\b(recall|beam (them|the team) up|bring (them|the team|the away team|everyone) (back|up|home))\b/.test(t)) out.push("recall_away_team");
+  else if (/\b(away team|landing party|convoy|shuttle (down|to)|send (a |the )?(team|party|people|crew|shuttle|convoy) (down|to|over)|go down to|land on)\b/.test(t)) out.push("send_away_team");
+  if (/\b(cancel|stop|abort|call off|end)\b[^.]*\b(search|standing order|exploring|looking)\b/.test(t)) out.push("cancel_standing_order");
+  else if (/\b(keep (exploring|searching|looking)|until (you|we) find|don'?t stop until|search (for|until)|look for (a|an|another)\b|find (me |us )?(a|an)\b[^.]*\b(planet|world|system|ship))\b/.test(t)) out.push("standing_order");
+  if (/\b(all stop|full stop|drop out of warp|stop the ship|halt the ship|stop here)\b/.test(t)) out.push("full_stop");
+  else if (/\b(standard )?orbit\b/.test(t) && !/\b(leave|break)\b/.test(t) && !out.includes("send_away_team")) out.push("enter_orbit");
+  else if (!out.includes("standing_order") && /\b(intercept|set (a )?course|lay in a course|take us (to|toward)|head (for|to|toward)|fly (us )?to|warp to|go to warp)\b/.test(t) && !/\b(bridge|medbay|sickbay|engineering|cargo|mess|airlock|corridor)\b/.test(t)) out.push("set_course");
   return out;
 }
-const CONFLICT = { set_course: ["evasive_course", "full_stop"], enter_orbit: ["set_course"], stand_down: ["red_alert", "yellow_alert"], red_alert: ["stand_down", "yellow_alert"], yellow_alert: ["stand_down", "red_alert"], lower_shields: ["raise_shields"], raise_shields: ["lower_shields"] };
+const CONFLICT = { set_course: ["evasive_course", "full_stop"], enter_orbit: ["set_course"], standing_order: ["set_course", "full_stop", "cancel_standing_order"], send_away_team: ["enter_orbit", "recall_away_team"], recall_away_team: ["send_away_team"], cancel_standing_order: ["standing_order", "full_stop"], stand_down: ["red_alert", "yellow_alert"], red_alert: ["stand_down", "yellow_alert"], yellow_alert: ["stand_down", "red_alert"], lower_shields: ["raise_shields"], raise_shields: ["lower_shields"] };
 export function applyOrder(s, o, viaComm, text, at) {
   const out = [];
   const say = (who, line) => out.push({ who, line });
@@ -421,6 +444,7 @@ export function applyOrder(s, o, viaComm, text, at) {
   const fromText = ordersInText(text);
   let list = [o.order || "none", ...(o.also || []), ...fromText].filter(x => x && x !== "none" && ORDER_SET.has(x));
   for (const x of fromText) list = list.filter(y => !(CONFLICT[x] || []).includes(y));
+  if (fromText.includes("full_stop") && !/alert|stand(ing)? down/i.test(text)) list = list.filter(x => x !== "stand_down");
   list = [...new Set(list)];
   if (!list.length) list = ["none"];
   const room = o.room && ROOMS[o.room] ? o.room : null;
@@ -540,12 +564,15 @@ export function aiContext(s, viaComm, at) {
     inventory: (s.inventory || []).map(i => i.name),
     captain: { room: pr, health: Math.round(s.player.health), visibly_sick: s.player.infection > 0.35, using_communicator: !!viaComm },
     ship: { alert: s.ship.alert, shields: s.ship.shields, power: Math.round(s.ship.power), hull: Math.round(s.ship.hull), sealed_rooms: Object.keys(s.ship.sealed), channel_open: s.ship.channel },
-    crew: s.crew.map(c => ({ id: c.id, name: c.name, role: c.role, room: roomAt(...c.pos), can_hear_captain: canHear(s, c, viaComm, at),
+    crew: s.crew.map(c => ({ id: c.id, name: c.name, role: c.role, room: c.away ? `away team on ${c.away}` : roomAt(...c.pos), can_hear_captain: canHear(s, c, viaComm, at),
       status: c.dead ? "dead" : c.stunned > 0 ? "unconscious" : c.infection >= 1 ? "collapsed" : c.infection > 0.35 ? "sick (coughing)" : "fine",
       background: c.background, personality: c.personality, quirk: c.quirk, recent_conversation: c.memory.slice(-4) })),
     known_facts: s.facts.slice(-10),
     rooms: Object.keys(ROOMS),
   };
+  if (s.goal) ctx.standing_order = { goal: s.goal.text, systems_checked: Object.keys(s.goal.checked).length, criteria: s.goal.crit ? s.goal.crit.summary : "being worked out" };
+  else if (s.lastGoal) ctx.last_standing_order = s.lastGoal;
+  if (s.away && !s.away.done) ctx.away_team = { planet: s.away.planet, purpose: s.away.purpose, members: s.away.crew.map(id => s.crew.find(c => c.id === id)?.name), back_in_seconds: Math.max(0, Math.round(s.away.end - s.t)), note: "they can only be reached by comm" };
   const V = s.vessel;
   if (V && V.state !== "gone" && V.state !== "destroyed") {
     ctx.vessel = { name: V.name, captain: V.captain, species: V.species, distance_km: Math.round(V.dist), state: V.state, scanned: V.scanned };
@@ -563,4 +590,146 @@ export function vesselTruthText(V) {
     patrol: "You patrol this region for the local government. Polite but firm: you ask who they are, where they're headed and their business. You're lawful, not hostile, unless fired upon.", desperate: "Your reactor is dying and life support will fail within hours. You are honest and desperate for rescue; you will gladly send your people across.",
     pirates: "You are raiders pretending to be a damaged freighter. You want the Halcyon to come close or lower its shields so you can board and loot it. You lie smoothly; if they see through you or threaten you, you may attack.",
     plague: "Half your crew is sick with a contagious fever. You badly want to send your people aboard the Halcyon and you downplay the sickness ('just exhaustion', 'a mild flu') if asked." }[V.truth];
+}
+
+// ---------------------------------------------------------------- courses: a place, a heading, or the captain's plotted waypoints
+const fmtEta = sec => sec < 90 ? `${sec} seconds` : `${Math.round(sec / 60)} minutes`;
+function setCourse(s, d) { s.nav.course = { ...d, contact: d.contact || null, t0: s.t }; s.nav.orbit = null; }
+export function flyPlan(s) {
+  const nav = s.nav, out = [];
+  if (!nav.plan?.length) return [{ who: "helm", line: "There's no course plotted on the map, Captain." }];
+  if (s.ship.power < 15) return [{ who: "engineer", line: "We haven't got the power for warp, Captain." }];
+  if (s.away && !s.away.done) return [{ who: "helm", line: `The away team is still down on ${s.away.planet}. We'd have to recall them first.` }];
+  setCourse(s, routeDest(nav, nav.plan)); nav.plan = [];
+  out.push({ who: "helm", line: `Following the plotted course - ${nav.course.total} waypoint${nav.course.total > 1 ? "s" : ""}, about ${fmtEta(courseSeconds(nav, nav.course))} in all.` });
+  fact(s, "Following a plotted course."); return out;
+}
+export function flyHeading(s, point) {
+  const nav = s.nav;
+  if (s.ship.power < 15) return [{ who: "engineer", line: "We haven't got the power for warp, Captain." }];
+  if (s.away && !s.away.done) return [{ who: "helm", line: `The away team is still down on ${s.away.planet}.` }];
+  const b = (Math.atan2(point[0] - nav.pos[0], -(point[1] - nav.pos[1])) * 180 / Math.PI + 360) % 360;
+  setCourse(s, headingDest(nav, b, `bearing ${String(Math.round(b)).padStart(3, "0")}`));
+  return [{ who: "helm", line: `Coming about to bearing ${String(Math.round(b)).padStart(3, "0")}. Holding this heading until you call a stop.` }];
+}
+
+// ---------------------------------------------------------------- away missions: a shuttle team goes down; the code decides what happens
+const AWAY_HAZARDS = { barren: ["slipped on loose scree and wrenched a knee", "tore a suit glove on sharp rock"], ice: ["went through thin ice into a crevasse - pulled out with a broken wrist", "got frostbite when a suit heater failed"],
+  desert: ["was caught in a dust storm and cracked a rib in a fall", "collapsed from heat exhaustion"], ocean: ["was knocked off the shoreline rocks by a wave", "was stung by something in the shallows"],
+  garden: ["was bitten by an animal in the undergrowth", "fell down a ravine bank and broke an ankle"] };
+export function startAway(s, sys, p, purpose) {
+  const say = (who, line) => [{ who, line }];
+  if (s.away && !s.away.done) return say("science", `The team is still down on ${s.away.planet}, Captain.`);
+  if (p.type === "gas") return say("science", `${p.name} is a gas giant - there's no surface to land on. The shuttle would be crushed long before it found anything solid.`);
+  if (p.type === "lava" || p.type === "toxic" || p.surface_temp_c > 150 || p.surface_temp_c < -200) return say("science", `Nobody's going down to ${p.name}, Captain. At ${p.surface_temp_c} °C with ${p.atmosphere}, the surface would kill a team in minutes.`);
+  if (p.gravity_g > 1.8) return say("science", `${p.gravity_g} g is too much, Captain. The shuttle couldn't climb back out and the team couldn't stand.`);
+  const ok = c => !c.dead && c.stunned <= 0 && c.infection < 0.35 && !c.away && !c.id.startsWith("guest") && c.health > 50;
+  const pick = ["science", "security", "doctor", "engineer"].map(id => s.crew.find(c => c.id === id)).filter(c => c && ok(c)).slice(0, 2);
+  if (!pick.length) return say("sys", "There's nobody fit to send.");
+  const suits = !/breathable|^nitrogen-oxygen$/.test(p.atmosphere) || p.surface_temp_c < -30 || p.surface_temp_c > 45;
+  const dur = Math.round(110 + rand() * 80);
+  s.nav.orbit = p.i;
+  const cargo = roomCenter("cargo");
+  pick.forEach((c, i) => { c.away = p.name; c.pos = [500 + i * 3, 500]; c.path = []; c._cargo = [cargo[0] + i, cargo[1]]; });
+  s.away = { sysKey: s.nav.at, i: p.i, planet: p.name, crew: pick.map(c => c.id), purpose: String(purpose || "survey"), start: s.t, end: s.t + dur, suits, done: false };
+  p.away = pick.map(c => c.id);
+  fact(s, `Away team (${pick.map(c => c.name).join(", ")}) on ${p.name}.`);
+  return [{ who: pick[0].id, line: `Shuttle away from the cargo bay. ${pick.map(c => c.name.split(" ")[0]).join(" and ")} heading down to ${p.name}${suits ? " in environment suits" : ""}. We'll report in about ${fmtEta(dur)}.` }];
+}
+export function recallAway(s) {
+  if (!s.away || s.away.done) return [{ who: "sys", line: "There's no team on the surface." }];
+  s.away.end = Math.min(s.away.end, s.t + 15); s.away.recalled = true;
+  return [{ who: s.away.crew[0], line: "Packing up now, Captain. Shuttle back up in a few moments." }];
+}
+// called by tick: brings the team back and decides how it went (the AI then writes the report)
+function awayTick(s, ev) {
+  const A = s.away; if (!A || A.done || s.t < A.end) return;
+  A.done = true;
+  const [x, y] = A.sysKey.split(",").map(Number), sys = s.nav.systems[A.sysKey], p = sys?.planets[A.i];
+  const team = A.crew.map(id => s.crew.find(c => c.id === id)).filter(Boolean);
+  const out = [], frac = Math.min(1, (s.t - A.start) / Math.max(1, A.end - A.start + (A.recalled ? 60 : 0)));
+  if (p) {
+    const hostile = /hostile|wary|suspicious|fear|aggress|territorial|violent|distrust/i.test(p.attitude || "");
+    let risk = 0.04 + (["plants and animals", "sea life"].includes(p.life) ? 0.06 : 0) + (p.civilization ? (hostile ? 0.15 : 0.04) : 0) + (A.suits ? 0.03 : 0) + (p.gravity_g > 1.3 ? 0.03 : 0);
+    risk *= frac;
+    const res = (p.resources || []).slice(0, 1 + Math.floor(rand() * 2));
+    out.push(res.length ? `They brought back samples of ${res.join(" and ")}.` : "They brought back rock and soil samples.");
+    out.push(p.life === "none" ? "No sign of life anywhere they looked." : p.life === "microbial" ? "Microbial life confirmed in the samples." : p.life === "intelligent" ? "" : `Confirmed: ${p.life}.`);
+    if (p.civilization) {
+      const meet = /\b(contact|meet|talk|greet|natives|people|speak|introduc|first contact|diplomac)\b/i.test(A.purpose);
+      if (meet && hostile && rand() < 0.5) { out.push(`They tried to make contact with the ${p.species}, who drove them off.`); risk += 0.1; }
+      else if (meet) out.push(`They made first contact with the ${p.species}. It went peacefully, if warily.`);
+      else out.push(rand() < 0.2 ? `A group of ${p.species} spotted them; the team withdrew before it became a problem.` : `They watched the ${p.species} from cover without being seen.`);
+    }
+    if (rand() < risk && team.length) {
+      const hurt = team[Math.floor(rand() * team.length)], why = (AWAY_HAZARDS[p.type] || AWAY_HAZARDS.barren)[Math.floor(rand() * 2)];
+      if (rand() < 0.08) { hurt.dead = true; hurt.health = 0; out.push(`${hurt.name} ${why} and didn't survive.`); }
+      else { hurt.health = Math.max(15, hurt.health - 35 - rand() * 20); out.push(`${hurt.name} ${why}. Hurt, but alive.`); }
+    } else out.push("Nobody was hurt.");
+    if (A.recalled) out.push("The mission was cut short by the captain's recall.");
+    if (p.life !== "none" && !s.pendingIncident && rand() < 0.04) s.pendingIncident = { kind: "contagion", at: s.t + 40 + rand() * 90 }; // nobody knows yet
+    p.away = []; p.visited_by_team = true;
+  }
+  team.forEach((c, i) => { c.away = null; c.pos = [...(c._cargo || roomCenter("cargo"))]; c.path = []; if (c.mode !== "stay") c.mode = "station"; });
+  const lead = team.find(c => !c.dead) || team[0];
+  ev.awayBack = { planet: p, sysName: sys?.name, purpose: A.purpose, outcome: out.filter(Boolean), leader: lead?.id };
+  fact(s, `Away team back from ${A.planet}. ${out.filter(Boolean).join(" ")}`);
+}
+
+// ---------------------------------------------------------------- standing orders: keep going system to system until the goal is met
+export function guessGoal(text) { // used if the AI isn't available
+  const t = String(text).toLowerCase(), hab = /\b(habitable|earth-?like|liveable|livable|could live|breathable|temperate)\b/.test(t);
+  return { kind: /\b(ship|vessel|contact)\b/.test(t) ? "find_ship" : hab || /\bplanet|world\b/.test(t) ? "find_planet" : "explore",
+    planet_types: hab ? ["garden"] : /\bocean|water\b/.test(t) ? ["ocean", "garden"] : /\bice\b/.test(t) ? ["ice"] : /\bgas giant\b/.test(t) ? ["gas"] : /\bdesert\b/.test(t) ? ["desert"] : [],
+    life: /\b(natives|civili[sz]ation|intelligent|people|aliens)\b/.test(t) ? "intelligent" : /\blife\b/.test(t) ? "some_life" : "any",
+    breathable: hab, liquid_water: hab || /\bwater\b/.test(t), temp_min_c: hab ? -10 : -300, temp_max_c: hab ? 35 : 2000, max_gravity_g: hab ? 1.5 : 10, resource: "", summary: text.slice(0, 60) };
+}
+export function matchPlanet(p, c) {
+  if (!c) return false;
+  if (c.planet_types?.length && !c.planet_types.includes(p.type)) return false;
+  if (c.life === "none" && p.life !== "none") return false;
+  if (c.life === "some_life" && p.life === "none") return false;
+  if (c.life === "complex_life" && !["plants and animals", "sea life", "intelligent"].includes(p.life)) return false;
+  if (c.life === "intelligent" && !p.civilization) return false;
+  if (c.breathable && !/breathable|^nitrogen-oxygen$/.test(p.atmosphere)) return false;
+  if (c.liquid_water && !["global ocean", "oceans and rivers"].includes(p.water)) return false;
+  if (p.surface_temp_c < (c.temp_min_c ?? -300) || p.surface_temp_c > (c.temp_max_c ?? 2000)) return false;
+  if (p.gravity_g > (c.max_gravity_g || 10)) return false;
+  if (c.resource && !(p.resources || []).some(r => r.toLowerCase().includes(c.resource.toLowerCase().split(/\s+/).pop()))) return false;
+  return true;
+}
+// One step of a standing order, run when the ship is idle. Returns spoken lines.
+export function goalStep(s) {
+  const g = s.goal, nav = s.nav; if (!g?.crit || nav.course || (s.away && !s.away.done)) return [];
+  const out = [], say = (who, line) => out.push({ who, line });
+  if (nav.at && !g.checked[nav.at]) {
+    const sys = nav.systems[nav.at]; if (!sys) return []; // still surveying
+    g.checked[nav.at] = true;
+    if (g.crit.kind === "find_planet") {
+      const hit = sys.planets.find(p => matchPlanet(p, g.crit));
+      if (hit) {
+        s.goal = null; s.lastGoal = { text: g.text, found: `${hit.name} (${sys.name})` };
+        say("science", `Captain - ${hit.name} in the ${sys.name} system fits the standing order: ${hit.kind}, ${hit.surface_temp_c} °C, ${hit.gravity_g} g, ${hit.atmosphere}, water: ${hit.water}${hit.life !== "none" ? `, life: ${hit.life}` : ""}. Search complete.`);
+        fact(s, `Standing order complete: ${hit.name} in ${sys.name} matches "${g.text}".`); return out;
+      }
+      if (Object.keys(g.checked).length > 1) say("science", `Nothing in ${sys.name} fits. Moving on.`);
+    }
+  }
+  if (g.crit.kind === "find_ship") {
+    const c = nav.contacts.find(c => !c.met && isRevealed(nav, Math.floor(c.pos[0]), Math.floor(c.pos[1])));
+    if (c) { s.goal = null; setCourse(s, { to: [...c.pos], key: c.id, name: c.name || "the unknown contact", contact: c.id }); say("helm", "Contact on long-range sensors, Captain. Moving to intercept - that completes the search."); return out; }
+  }
+  if (s.ship.power < 20) { if (!g.waitPower) { g.waitPower = true; say("engineer", "We'll have to sit while the warp core recharges, then carry on."); } return out; }
+  g.waitPower = false;
+  if (++g.jumps > 40) { s.goal = null; say("helm", `We've searched ${Object.keys(g.checked).length} systems without finding it, Captain. Calling off the search.`); return out; }
+  const near = list => list.sort((a, b) => Math.hypot(a.pos[0] - nav.pos[0], a.pos[1] - nav.pos[1]) - Math.hypot(b.pos[0] - nav.pos[0], b.pos[1] - nav.pos[1]));
+  const st = near(knownStars(s.seed, nav).filter(st => !g.checked[st.key] && !(g.crit.kind === "explore" && nav.visited[st.key]) && st.key !== nav.at))[0];
+  if (st) { setCourse(s, { to: [...st.pos], key: st.key, name: nav.systems[st.key]?.name || `the ${st.name} in sector ${st.key}` }); say("helm", `Continuing the search - heading for ${s.nav.course.name}, about ${fmtEta(courseSeconds(nav, nav.course))}.`); return out; }
+  // nothing on sensors: push into the nearest fog
+  let best = null, bd = 1e9;
+  for (let x = 0; x < GRID.w; x++) for (let y = 0; y < GRID.h; y++) if (!isRevealed(nav, x, y)) { const d = Math.hypot(x + 0.5 - nav.pos[0], y + 0.5 - nav.pos[1]); if (d < bd) { bd = d; best = [x + 0.5, y + 0.5]; } }
+  if (!best) { s.goal = null; say("helm", "We've charted every sector there is, Captain. Search over."); return out; }
+  setCourse(s, { to: best, key: keyOf(Math.floor(best[0]), Math.floor(best[1])), name: `uncharted sector ${Math.floor(best[0])},${Math.floor(best[1])}` });
+  say("helm", `No stars on sensors. Pushing out into ${s.nav.course.name} to look.`);
+  return out;
 }

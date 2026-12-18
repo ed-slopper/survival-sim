@@ -3,9 +3,10 @@
 // the first time the ship gets close (brain.js describeSystem) - nothing is written before you go there.
 // Unvisited space stays fogged; sensors reveal ~1.6 sectors around the ship.
 
-export const GRID = { w: 28, h: 18 };
-export const WARP_SPEED = 1 / 9;   // sectors per second at warp
-export const SENSOR_RANGE = 2.2;   // sectors
+export const GRID = { w: 40, h: 28 };
+export const NAV_VERSION = 2;       // bump when the galaxy layout changes (old saves get a fresh galaxy)
+export const WARP_SPEED = 1 / 30;  // sectors per second at warp (a neighbouring star is a minute or two away)
+export const SENSOR_RANGE = 1.4;   // sectors: stars only show up when you're fairly close
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 function h01(seed, ...k) { let h = 2166136261 ^ seed; for (const n of k) { h = Math.imul(h ^ (n | 0), 16777619); h ^= h >>> 13; } h = Math.imul(h, 0x5bd1e995); h ^= h >>> 15; return (h >>> 0) / 4294967296; }
@@ -20,10 +21,10 @@ const STAR_TYPES = [
   [{ cls: "D", name: "white dwarf", color: "#dfe8ff", warm: 0.3 }, 6], [{ cls: "L", name: "brown dwarf", color: "#b0603a", warm: 0.15 }, 4],
   [{ cls: "binary", name: "binary pair (orange and red dwarfs)", color: "#ffc080", warm: 0.9 }, 3],
 ];
-// A star exists in ~1 of 3 sectors
+// Whether a sector has a star, and what kind, depends only on the galaxy seed and the sector
 export function starAt(seed, x, y) {
   if (x < 0 || y < 0 || x >= GRID.w || y >= GRID.h) return null;
-  if (h01(seed, x, y, 1) > 0.34) return null;
+  if (h01(seed, x, y, 1) > 0.15) return null; // stars are far apart: ~1 sector in 7
   const t = weighted(h01(seed, x, y, 2), STAR_TYPES);
   return { key: keyOf(x, y), x, y, pos: [x + 0.2 + h01(seed, x, y, 3) * 0.6, y + 0.2 + h01(seed, x, y, 4) * 0.6], ...t, planetCount: t.cls === "L" ? 1 + Math.floor(h01(seed, x, y, 5) * 2) : Math.floor(h01(seed, x, y, 5) * 5) + (t.cls === "D" ? 0 : 1) };
 }
@@ -71,7 +72,7 @@ export function newNav(seed) {
   for (let rr = 0; rr < 12 && !start; rr++) for (let dx = -rr; dx <= rr && !start; dx++) for (let dy = -rr; dy <= rr && !start; dy++) {
     const s = starAt(seed, (GRID.w >> 1) + dx, (GRID.h >> 1) + dy); if (s && s.planetCount >= 2) start = s;
   }
-  const nav = { pos: [...start.pos], course: null, trail: [[...start.pos]], revealed: {}, visited: { [start.key]: true }, systems: {}, contacts: [], orbit: null, at: start.key, jumps: 0 };
+  const nav = { v: NAV_VERSION, pos: [...start.pos], course: null, plan: [], trail: [[...start.pos]], revealed: {}, visited: { [start.key]: true }, systems: {}, contacts: [], orbit: null, at: start.key, jumps: 0 };
   reveal(nav, nav.pos);
   return nav;
 }
@@ -93,7 +94,7 @@ export function knownStars(seed, nav) {
 const CONTACT_KINDS = [["trader", 30], ["survey", 18], ["patrol", 16], ["desperate", 12], ["pirates", 12], ["plague", 8]];
 function spawnContact(s, seed) {
   const nav = s.nav, r = k => h01(seed, nav.jumps, 700 + k, Math.floor(s.t));
-  const ang = r(1) * Math.PI * 2, d = 1.3 + r(2) * 1.6;
+  const ang = r(1) * Math.PI * 2, d = 0.9 + r(2) * 0.9; // inside sensor range, so it shows on the map
   const pos = [clamp(nav.pos[0] + Math.cos(ang) * d, 0.3, GRID.w - 0.3), clamp(nav.pos[1] + Math.sin(ang) * d, 0.3, GRID.h - 0.3)];
   const c = { id: "ct" + Math.floor(r(3) * 1e9), pos, kind: weighted(r(4), CONTACT_KINDS), name: null, captain: null, species: null, look: null, scanned: false, met: false, born: s.t, drift: [Math.cos(r(5) * 6.28) * 0.01, Math.sin(r(5) * 6.28) * 0.01] };
   nav.contacts.push(c);
@@ -105,7 +106,12 @@ export function navTick(s, seed, dt, ev) {
   if (nav.course) {
     const c = nav.course, d = Math.hypot(c.to[0] - nav.pos[0], c.to[1] - nav.pos[1]), step = WARP_SPEED * dt;
     ev.warp = true;
-    if (d <= step) {
+    if (d <= step && c.route?.length) { // a plotted course: on to the next waypoint
+      nav.pos = [...c.to]; nav.trail.push([...nav.pos]);
+      const next = c.route.shift(); c.to = next; c.key = keyOf(Math.floor(next[0]), Math.floor(next[1]));
+      if (!c.route.length) c.name = c.finalName || "the end of the plotted course";
+      ev.waypoint = true;
+    } else if (d <= step) {
       nav.pos = [...c.to]; nav.course = null; nav.jumps++;
       const [x, y] = cellOf(nav.pos), star = starAt(seed, x, y);
       nav.at = star && Math.hypot(star.pos[0] - nav.pos[0], star.pos[1] - nav.pos[1]) < 0.3 ? star.key : null;
@@ -142,11 +148,13 @@ export function findDestination(s, seed, words, destKey) {
     return st ? { to: [...st.pos], key: st.key, name: nav.systems[st.key]?.name || `the ${st.name} at sector ${st.key}` } : { to: [x + 0.5, y + 0.5], key: destKey, name: `sector ${destKey}` };
   }
   // a named system or planet we know
-  for (const [k, sys] of Object.entries(nav.systems)) {
-    if (!sys?.name) continue;
-    const names = [sys.name, ...(sys.planets || []).map(p => p.name)].filter(Boolean).map(n => n.toLowerCase());
-    if (names.some(n => t.includes(n) || n.split(/\s+/).some(w => w.length > 3 && t.includes(w)))) { const [x, y] = k.split(",").map(Number); const st = starAt(seed, x, y); return { to: [...st.pos], key: k, name: sys.name }; }
-  }
+  // (whole names first, the system we're in first; a partial word only counts if it points to exactly one place)
+  const entries = Object.entries(nav.systems).filter(([, v]) => v?.name).sort(([a], [b]) => (b === nav.at) - (a === nav.at));
+  const go = k => { const [x, y] = k.split(",").map(Number); const st = starAt(seed, x, y); return st && { to: [...st.pos], key: k, name: nav.systems[k].name }; };
+  const whole = entries.find(([, sys]) => [sys.name, ...(sys.planets || []).map(p => p.name)].some(n => n && new RegExp(`\\b${n.toLowerCase().replace(/[^a-z0-9 ]/g, ".")}\\b`).test(t)));
+  if (whole) return go(whole[0]);
+  const partial = entries.filter(([, sys]) => [sys.name, ...(sys.planets || []).map(p => p.name)].some(n => n && n.toLowerCase().split(/\s+/).some(w => w.length > 3 && new RegExp(`\\b${w.replace(/[^a-z0-9]/g, ".")}\\b`).test(t))));
+  if (partial.length === 1) return go(partial[0][0]);
   // a ship
   const named = nav.contacts.find(c => c.name && t.includes(c.name.toLowerCase()));
   if (named || /\b(contact|ship|vessel|signal|them|that blip|intercept)\b/.test(t)) {
@@ -156,11 +164,16 @@ export function findDestination(s, seed, words, destKey) {
   // sector coordinates "12, 5" / "sector 12 5"
   const m = t.match(/(\d{1,2})\s*[, ]\s*(\d{1,2})/);
   if (m) { const x = clamp(+m[1], 0, GRID.w - 1), y = clamp(+m[2], 0, GRID.h - 1), st = starAt(seed, x, y); return st ? { to: [...st.pos], key: st.key, name: nav.systems[st.key]?.name || `the ${st.name} in sector ${x},${y}` } : { to: [x + 0.5, y + 0.5], key: keyOf(x, y), name: `sector ${x},${y}` }; }
-  // a direction: "head north", "go spinward"
-  const dir = { north: [0, -1], up: [0, -1], south: [0, 1], down: [0, 1], east: [1, 0], right: [1, 0], west: [-1, 0], left: [-1, 0], coreward: [1, 0], spinward: [0, -1], rimward: [-1, 0] };
-  for (const [w, [dx, dy]] of Object.entries(dir)) if (new RegExp(`\\b${w}\\b`).test(t)) {
-    const x = clamp(Math.floor(nav.pos[0]) + dx * 3, 0, GRID.w - 1), y = clamp(Math.floor(nav.pos[1]) + dy * 3, 0, GRID.h - 1), st = starAt(seed, x, y);
-    return st ? { to: [...st.pos], key: st.key, name: `the ${st.name} ${w}` } : { to: [x + 0.5, y + 0.5], key: keyOf(x, y), name: `deep space to the ${w}` };
+  // a heading: "head north", "bearing 045", "go north-east" -> keep flying that way until told to stop (or the map's edge)
+  const dirs = { "north-east": 45, northeast: 45, "south-east": 135, southeast: 135, "south-west": 225, southwest: 225, "north-west": 315, northwest: 315, north: 0, up: 0, east: 90, right: 90, south: 180, down: 180, west: 270, left: 270, spinward: 0, coreward: 90, rimward: 270 };
+  let bearing = null, label = "";
+  const num = t.match(/\b(?:heading|bearing|course)\s*(\d{1,3})\b/);
+  if (num) { bearing = +num[1] % 360; label = `bearing ${String(bearing).padStart(3, "0")}`; }
+  else for (const [w, b] of Object.entries(dirs)) if (new RegExp(`\\b${w}\\b`).test(t)) { bearing = b; label = `heading ${w}`; break; }
+  if (bearing != null) return headingDest(nav, bearing, label);
+  // "straight ahead" / "keep going": the way we were last going
+  if (/\b(straight ahead|keep going|continue on|same heading)\b/.test(t) && nav.trail.length > 1) {
+    const a = nav.trail[nav.trail.length - 2], b = nav.pos; return headingDest(nav, (Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180 / Math.PI + 360) % 360, "on our current heading");
   }
   // default: the nearest star we can see but haven't been to (or, failing that, the nearest star at all)
   const stars = knownStars(seed, nav).filter(st => st.key !== nav.at);
@@ -178,3 +191,66 @@ export function planetByWords(sys, words) {
     || sys.planets.find(p => t.includes(p.type) || t.includes(p.kind) || (p.type === "garden" && /\b(habitable|green|earth|temperate|inhabited|life)\b/.test(t)) || (p.civilization && /\b(inhabited|civili[sz]ation|natives|people|city|cities)\b/.test(t)))
     || [...sys.planets].sort((a, b) => (b.life !== "none") - (a.life !== "none"))[0];
 }
+
+// A heading is a course to the edge of the map along a bearing (0 = up/north, clockwise)
+export function headingDest(nav, bearing, label) {
+  const r = bearing * Math.PI / 180, dx = Math.sin(r), dy = -Math.cos(r);
+  let k = 1e9;
+  if (dx > 1e-6) k = Math.min(k, (GRID.w - 0.3 - nav.pos[0]) / dx); if (dx < -1e-6) k = Math.min(k, (0.3 - nav.pos[0]) / dx);
+  if (dy > 1e-6) k = Math.min(k, (GRID.h - 0.3 - nav.pos[1]) / dy); if (dy < -1e-6) k = Math.min(k, (0.3 - nav.pos[1]) / dy);
+  k = Math.max(0, k);
+  const to = [nav.pos[0] + dx * k, nav.pos[1] + dy * k];
+  return { to, key: keyOf(Math.floor(to[0]), Math.floor(to[1])), name: label || `bearing ${Math.round(bearing)}`, heading: bearing };
+}
+// A plotted course through the waypoints the captain marked on the map
+export function routeDest(nav, plan) {
+  if (!plan?.length) return null;
+  const pts = plan.map(p => [...p]);
+  return { to: pts[0], route: pts.slice(1), key: keyOf(Math.floor(pts[0][0]), Math.floor(pts[0][1])), name: pts.length > 1 ? `waypoint 1 of ${pts.length}` : "the plotted point", finalName: "the end of the plotted course", total: pts.length };
+}
+// Course length along all its legs
+export function courseSeconds(nav, course) {
+  let d = Math.hypot(course.to[0] - nav.pos[0], course.to[1] - nav.pos[1]), prev = course.to;
+  for (const p of course.route || []) { d += Math.hypot(p[0] - prev[0], p[1] - prev[1]); prev = p; }
+  return Math.round(d / WARP_SPEED);
+}
+
+// ---------------------------------------------------------------- names: from the seed, unique across the whole galaxy
+// Every system, planet and native people gets its name here, not from the AI - so the same seed always gives the same
+// names (anyone flying this seed sees "Veloran III" in the same place) and no two places ever share one.
+const SYL_A = ["ka", "ve", "lo", "ser", "tha", "mi", "ra", "dun", "el", "or", "qui", "zan", "bel", "cor", "ish", "ny", "ta", "vor", "al", "en", "ys", "pra", "go", "hal", "ke", "mor", "sa", "tri", "ul", "wen", "xi", "do"];
+const SYL_B = ["ra", "lan", "dis", "mor", "the", "nos", "ri", "vex", "lia", "ton", "ca", "ren", "sha", "dor", "phe", "ka", "ne", "lus", "gar", "mi", "sol", "tar", "ven", "the", "ro", "nix", "da", "lor", "sei", "bra", "qua", "zul"];
+const END = ["", "", "", "a", "is", "on", "ar", "ex", "ia", "us", "en", "or", "ae", "ix"];
+const cap = s => s[0].toUpperCase() + s.slice(1);
+function makeName(seed, salt, ...k) {
+  const r = i => h01(seed, ...k, salt, i);
+  const n = 2 + (r(0) < 0.3 ? 1 : 0);
+  let w = SYL_A[Math.floor(r(1) * SYL_A.length)];
+  for (let i = 1; i < n; i++) w += SYL_B[Math.floor(r(1 + i) * SYL_B.length)];
+  w = (w + END[Math.floor(r(9) * END.length)]).replace(/([aeiouy])\1+/g, "$1").replace(/([aeiouy]{2})[aeiouy]+/g, "$1").replace(/([^aeiouy])\1+/g, "$1").replace(/(..)\1/g, "$1");
+  return cap(w);
+}
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII"];
+const nameCache = new Map();
+export function galaxyNames(seed) {
+  if (nameCache.has(seed)) return nameCache.get(seed);
+  const used = new Set(), out = {};
+  const unique = (salt, ...k) => { for (let tries = 0; tries < 40; tries++) { const n = makeName(seed, salt + tries * 7, ...k); if (n.length >= 4 && !used.has(n.toLowerCase())) { used.add(n.toLowerCase()); return n; } } return `${makeName(seed, salt, ...k)}-${k.join("")}`; };
+  for (let y = 0; y < GRID.h; y++) for (let x = 0; x < GRID.w; x++) {
+    const st = starAt(seed, x, y); if (!st) continue;
+    const sysName = unique(11, x, y);
+    // planets: about half carry the system's name with a numeral (still unique), the rest their own name
+    const planets = planetsFor(seed, st).map((p, i) => {
+      const own = p.civilization || h01(seed, x, y, 900 + i) < 0.5;
+      let name = own ? unique(23 + i, x, y) : `${sysName} ${ROMAN[i]}`;
+      if (!own) used.add(name.toLowerCase());
+      return { name, species: p.civilization ? unique(41 + i, x, y, 5) : null };
+    });
+    out[st.key] = { name: sysName, planets };
+  }
+  nameCache.set(seed, out);
+  return out;
+}
+export const systemNames = (seed, key) => galaxyNames(seed)[key] || null;
+// a small number for "same seed = same words": the AI is asked with this seed so it writes the same text each time
+export const textSeed = (seed, key) => Math.floor(h01(seed, ...String(key).split(",").map(Number), 4242) * 2147483647);
