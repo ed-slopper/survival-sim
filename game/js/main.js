@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { newWorld, timeLabel, isDaylight, reachableIds, addLog, wornIds } from "./world.js";
-import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld } from "./sim.js";
+import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld, quickAction } from "./sim.js";
 import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall } from "./ai.js";
 import { loadEmojiIndex } from "./emoji.js";
 import { iconFor, imageStatus } from "./imagegen.js";
@@ -147,7 +147,9 @@ function syncScene() {
 let yaw = 0, pitch = 0;
 const keys = {};
 const canvas = $("view");
-canvas.addEventListener("click", () => { if (!typing()) canvas.requestPointerLock(); startSound(); });
+canvas.addEventListener("click", () => { if (!typing() && document.pointerLockElement !== canvas) canvas.requestPointerLock(); startSound(); });
+// left mouse button while looking around = the quick action (sip, bite, scoop, pick up)
+canvas.addEventListener("mousedown", ev => { if (ev.button === 0 && document.pointerLockElement === canvas) interact(); });
 document.addEventListener("mousemove", ev => {
   if (document.pointerLockElement !== canvas) return;
   yaw -= ev.movementX * 0.0022; pitch -= ev.movementY * 0.0022;
@@ -176,10 +178,39 @@ function updateTarget() {
   const hit = ray.intersectObjects(pickables, false)[0];
   target = hit ? hit.object.userData.id : null;
   const e = target && world.entities[target];
-  if (!e) { $("target").textContent = ""; $("targetDesc").textContent = ""; return; }
+  if (!e) { const u = heldAction(); $("target").textContent = u ? `🖱 click: ${u.a.label}` : ""; $("targetDesc").textContent = ""; return; }
   const can = reachableIds(world).has(e.id);
-  $("target").textContent = `${e.emoji} ${e.name}${e.fixed ? "" : can ? "  ·  E to pick up" : "  ·  out of reach"}`;
+  const qa = can && quickAction(world, e), u = heldAction();
+  $("target").textContent = `${e.emoji} ${e.name}${!can ? "  ·  out of reach" : u ? `  ·  🖱 ${u.a.label}` : qa ? `  ·  🖱 ${qa.label}` : ""}${e.fixed || !can ? "" : "  ·  E to pick up"}`;
   $("targetDesc").textContent = describe(e);
+}
+
+// The quick action of what's in your hands (right hand first)
+function heldAction() {
+  for (const hand of ["right", "left"]) {
+    const e = world.entities[world.player.hands[hand]], a = quickAction(world, e);
+    if (a) return { hand, e, a };
+  }
+  return null;
+}
+// Left click: use what you hold (sip, bite, scoop), else the thing you look at (sip from it, or pick it up)
+function interact() {
+  if (busy || !world.player.alive || world.player.rescued) return;
+  let use = heldAction();
+  const t = target && world.entities[target];
+  if (!use && t && reachableIds(world).has(t.id)) {
+    const a = quickAction(world, t);
+    if (a && a.kind !== "fill") use = { hand: null, e: t, a };
+    else if (!t.fixed) { say("sys", pickUp(world, t.id), true); return; }
+  }
+  if (!use) return;
+  const res = applyProposal(world, structuredClone(use.a.proposal), use.a.label);
+  for (const line of res.lines) addLog(world, "ai", line);
+  for (const line of res.events || []) addLog(world, "world", line);
+  if (res.changes?.length) addLog(world, "chg", res.changes.join("   ·   "));
+  if (res.ok && use.a.kind !== "fill") playUseAnim(use.hand || "right", use.a.kind === "drink" ? "drink" : "eat");
+  if (res.ok && use.a.kind === "fill") sfx("splash");
+  world.version++; renderLog(); persist(); checkEnd();
 }
 
 // ------------------------------------------------------------------ log / hud

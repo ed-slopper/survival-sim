@@ -1,10 +1,12 @@
 import * as THREE from "three";
-import { vesselTruthText, EPISODES, ROOMS, roomAt, walkable, newState, tick, startEpisode, firePhaser, pickUpItem, useHypo, applyOrder, aiContext, crewById, canHear, log, clock, rand, people } from "./ship.js";
-import { sceneImage, imageStatus } from "/js/imagegen.js";
+import { vesselTruthText, EPISODES, ROOMS, roomAt, walkable, newState, tick, startEpisode, startEncounter, firePhaser, pickUpItem, useHypo, applyOrder, aiContext, crewById, canHear, log, clock, rand, people, FABRICATOR, nearFabricator, fabricate, useInventoryItem, dropInventoryItem } from "./ship.js";
+import { starAt, planetsFor, currentStar, etaSeconds } from "./galaxy.js";
+import { drawMap, initMap, openMap, closeMap, mapOpen, tickMap, refreshMapInfo, planetPrompt } from "./map.js";
+import { sceneImage, imageStatus, cachedScene } from "/js/imagegen.js";
 import { createMic } from "/js/mic.js";
 import { audio, ambience, music, sfx } from "/js/sound.js";
 import { speak as sayLine, setVoiceEngine, voiceEngine, onVoiceStatus, configureVoice } from "/js/voice.js";
-import { initModel, generateCrew, FALLBACK_CREW, flavourEpisode, interpret, vesselTalk, lastCall, modelName } from "./brain.js";
+import { initModel, generateCrew, FALLBACK_CREW, flavourEpisode, interpret, vesselTalk, describeSystem, describeContact, fabricateSpec, lastCall, modelName } from "./brain.js";
 
 const $ = id => document.getElementById(id);
 let S = null, busy = false, aiOk = false, imagegen = false;
@@ -64,6 +66,19 @@ const core = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, H, 24), new THR
 for (let i = 0; i < 7; i++) box(1.2, 1.2, 1.2, new THREE.MeshStandardMaterial({ color: 0x8a6a3a }), -20.5 + (i % 3) * 1.4, 0.6 + Math.floor(i / 3) * 1.2 * (i > 5 ? 1 : 0), -10.5 + (i % 2));
 for (const z of [3.5, 7]) box(4, 0.8, 1.2, new THREE.MeshStandardMaterial({ color: 0x6a5a48 }), 0, 0.4, z);   // mess tables
 box(0.2, 2.4, 2, new THREE.MeshStandardMaterial({ color: 0x223, emissive: 0x112 }), 21.85, 1.2, -6);    // outer airlock door
+// the star map table on the bridge (click it, or press M)
+box(2.4, 0.9, 1.6, trimMat, 4.6, 0.45, -4.4);
+const tableCanvas = document.createElement("canvas"); tableCanvas.width = 512; tableCanvas.height = 340;
+const tableTex = new THREE.CanvasTexture(tableCanvas); tableTex.colorSpace = THREE.SRGBColorSpace;
+const mapTable = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.5), new THREE.MeshBasicMaterial({ map: tableTex }));
+mapTable.rotation.x = -Math.PI / 2; mapTable.position.set(4.6, 0.91, -4.4); scene.add(mapTable);
+// the fabricator in the mess hall (click it, or stand next to it and say what you want)
+const fabMesh = box(1.3, 2.2, 0.5, new THREE.MeshStandardMaterial({ color: 0x2a3344, metalness: 0.6, roughness: 0.3 }), FABRICATOR.pos[0], 1.1, 9.72);
+const fabGlow = box(0.9, 0.8, 0.05, new THREE.MeshStandardMaterial({ color: 0x113355, emissive: 0x3388ff, emissiveIntensity: 0.6 }), FABRICATOR.pos[0], 1.35, 9.45);
+const fabPad = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 24), new THREE.MeshStandardMaterial({ color: 0x334455, emissive: 0x2266aa, emissiveIntensity: 0.4 }));
+fabPad.position.set(FABRICATOR.pad[0], 0.9, FABRICATOR.pad[1]); scene.add(fabPad);
+box(1.1, 0.88, 1.1, trimMat, FABRICATOR.pad[0], 0.44, FABRICATOR.pad[1]);
+const clickables = [{ mesh: mapTable, act: () => openMap(), range: 4 }, { mesh: fabMesh, act: () => openFabricator(), range: 3.5 }, { mesh: fabGlow, act: () => openFabricator(), range: 3.5 }];
 
 // ---------------------------------------------------------------- the viewscreen: procedural painter, or a local image model if available
 const vsCanvas = document.createElement("canvas"); vsCanvas.width = 1024; vsCanvas.height = 512;
@@ -72,22 +87,48 @@ const screen = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), new THREE.MeshBasi
 screen.position.set(0, 1.6, -12.85); scene.add(screen);
 let vsImage = null, vsImageKey = "", vsPending = false;
 const stars = Array.from({ length: 400 }, () => [Math.random() * 1024, Math.random() * 512, Math.random() * 1.6 + 0.3, Math.random()]);
+// what's outside: warp streaks, the star we're at, the planet we orbit (generated picture when available), or a ship
+let planetImg = null, planetImgKey = "";
 function paintViewscreen(t) {
   const g = vsCanvas.getContext("2d"), V = S?.vessel, live = V && !["gone"].includes(V.state);
+  const nav = S?.nav, star = nav && currentStar(S.seed, nav), sys = star && nav.systems[star.key], planet = sys && nav.orbit != null ? sys.planets[nav.orbit] : null;
   if (vsImage && live) { g.drawImage(vsImage, 0, 0, 1024, 512); }
-  else {
+  else if (nav?.course) { // warp
+    g.fillStyle = "#01020a"; g.fillRect(0, 0, 1024, 512);
+    for (const [x, y, r, p] of stars) { const a = (p * 6.283), d = ((t * 0.6 + p) % 1), R = d * 640; const cx = 512 + Math.cos(a) * R, cy = 256 + Math.sin(a) * R * 0.6, L = 6 + d * 70 * r;
+      g.strokeStyle = `rgba(${170 + p * 80},${200 + p * 50},255,${d})`; g.lineWidth = r; g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L * 0.6); g.stroke(); }
+  } else {
     g.fillStyle = "#020309"; g.fillRect(0, 0, 1024, 512);
     const neb = g.createRadialGradient(760, 140, 10, 760, 140, 420); neb.addColorStop(0, "rgba(90,40,120,.55)"); neb.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = neb; g.fillRect(0, 0, 1024, 512);
-    for (const [x, y, r, p] of stars) { g.globalAlpha = 0.5 + 0.5 * Math.sin(t * 2 + p * 20); g.fillStyle = "#fff"; g.fillRect((x - t * 6 * r) % 1024 + (x - t * 6 * r < 0 ? 1024 : 0), y, r, r); }
+    for (const [x, y, r, p] of stars) { g.globalAlpha = 0.5 + 0.5 * Math.sin(t * 2 + p * 20); g.fillStyle = "#fff"; g.fillRect((x - t * 2 * r) % 1024 + (x - t * 2 * r < 0 ? 1024 : 0), y, r, r); }
     g.globalAlpha = 1;
+    if (planet) {
+      const key = `${sys.name}:${planet.i}`;
+      if (planetImgKey !== key) { planetImgKey = key; planetImg = null; vsPending = true; cachedScene(`planet:${sys.name}:${planet.i}`, planetPrompt(planet), 768, 384).then(u => { vsPending = false; if (u && planetImgKey === key) { const im = new Image(); im.onload = () => { planetImg = im; }; im.src = u; } }); }
+      if (planetImg && !live) g.drawImage(planetImg, 0, 0, 1024, 512);
+      else drawPlanet(g, planet, t);
+    } else if (star) {
+      const glow = g.createRadialGradient(780, 200, 0, 780, 200, 260); glow.addColorStop(0, star.color); glow.addColorStop(0.15, star.color + "cc"); glow.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = glow; g.fillRect(0, 0, 1024, 512);
+    }
     if (live) drawVessel(g, V, t);
   }
+  if (nav && !live) { g.fillStyle = "rgba(120,200,255,.8)"; g.font = "18px monospace"; g.fillText(nav.course ? `WARP → ${nav.course.name.toUpperCase()}  ETA ${etaSeconds(nav, nav.course.to)}s` : planet ? `ORBIT: ${planet.name.toUpperCase()}` : sys ? sys.name.toUpperCase() : star ? `UNCHARTED ${star.name.toUpperCase()}` : "DEEP SPACE", 20, 30); }
   g.fillStyle = "rgba(120,200,255,.8)"; g.font = "18px monospace";
   if (vsPending) { g.fillStyle = `rgba(120,200,255,${0.5 + 0.5 * Math.sin(t * 5)})`; g.fillText("RECEIVING IMAGE…", 830, 495); g.fillStyle = "rgba(120,200,255,.8)"; }
   if (S?.ship.channel && V) g.fillText(`◉ CHANNEL OPEN — ${V.captain.toUpperCase()}, ${V.name.toUpperCase()}`, 20, 30);
   if (V && live) g.fillText(`${V.name}  ${Math.round(V.dist)} km  ${V.state}`, 20, 495);
   if (S?.ship.alert === "red") { g.strokeStyle = `rgba(255,40,40,${0.5 + 0.5 * Math.sin(t * 6)})`; g.lineWidth = 8; g.strokeRect(4, 4, 1016, 504); }
   vsTex.needsUpdate = true;
+}
+const PLANET_COLORS = { barren: ["#8a857c", "#5a554e"], gas: ["#d9b38c", "#9c6b44"], ice: ["#dfeefa", "#9fb9d0"], desert: ["#d8a05a", "#9a6634"], lava: ["#40201a", "#ff5a1a"], toxic: ["#e8d79a", "#b8a060"], ocean: ["#2b66b8", "#16386e"], garden: ["#3f7fbf", "#4f8f3a"] };
+function drawPlanet(g, p, t) { // simple stand-in until the picture arrives
+  const [a, b] = PLANET_COLORS[p.type] || ["#888", "#444"], cx = 560, cy = 640, R = 520;
+  const grad = g.createRadialGradient(cx - 200, cy - 260, 40, cx, cy, R); grad.addColorStop(0, a); grad.addColorStop(1, b);
+  g.fillStyle = grad; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+  if (p.type === "gas") { g.globalAlpha = 0.25; for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? a : b; g.fillRect(cx - R, cy - R + i * 60 + Math.sin(t * 0.2 + i) * 4, R * 2, 24); } g.globalAlpha = 1; }
+  if (p.type === "garden" || p.type === "ocean") { g.fillStyle = "rgba(255,255,255,.25)"; for (let i = 0; i < 7; i++) { g.beginPath(); g.ellipse(cx - 300 + i * 110 + Math.sin(t * 0.05 + i) * 20, cy - 420 + (i % 3) * 50, 70, 14, 0.2, 0, 7); g.fill(); } }
+  g.strokeStyle = "rgba(150,200,255,.35)"; g.lineWidth = 10; g.beginPath(); g.arc(cx, cy, R + 4, 0, 7); g.stroke();
 }
 function drawVessel(g, V, t) { // an original, blocky freighter silhouette; size grows as it closes
   const sc = Math.max(0.3, Math.min(3, 30 / V.dist)), cx = 512 + Math.sin(t * 0.3) * 20, cy = 256 + Math.cos(t * 0.4) * 8;
@@ -131,7 +172,7 @@ function syncSprites(t) {
     s.position.set(c.pos[0], down ? 0.35 : 0.95 + Math.abs(Math.sin(t * 6 + c.voice)) * 0.03, c.pos[1]); s.userData.hit = { kind: "crew", id: c.id };
   }
   for (const k of S.creatures) { const s = spriteFor("k:" + k.id, "🐾", "", 0.45); s.position.set(k.pos[0], 0.2 + Math.abs(Math.sin(t * 14 + k.pos[0])) * 0.08, k.pos[1]); s.userData.hit = { kind: "creature", id: k.id }; }
-  for (const it of S.items) { const s = spriteFor("i:" + it.id, "💉", "", 0.35); s.position.set(it.pos[0], 1.0, it.pos[1]); s.userData.hit = null; }
+  for (const it of S.items) { const s = spriteFor("i:" + it.id, it.kind === "fab" ? it.item.emoji : "💉", "", it.kind === "fab" ? 0.5 : 0.35); s.position.set(it.pos[0], 1.15, it.pos[1]); s.userData.hit = null; }
   for (const [k, s] of sprites) if (!s.userData.seen) { scene.remove(s); s.material.map?.dispose(); sprites.delete(k); }
 }
 
@@ -141,11 +182,21 @@ const keys = {};
 $("view").addEventListener("click", () => { if (!typing()) $("view").requestPointerLock(); startAudio(); });
 document.addEventListener("pointerlockchange", () => { locked = document.pointerLockElement === $("view"); });
 document.addEventListener("mousemove", e => { if (!locked) return; yaw -= e.movementX * 0.0022; pitch = Math.max(-1.3, Math.min(1.3, pitch - e.movementY * 0.0022)); });
-document.addEventListener("mousedown", e => { if (locked && e.button === 0) shoot(); });
+document.addEventListener("mousedown", e => { if (!locked || e.button !== 0) return; const c = clickedThing(); if (c) c.act(); else shoot(); });
+// the map table / fabricator under the crosshair, if close enough to touch
+function clickedThing() {
+  ray.setFromCamera(new THREE.Vector2(0, 0), camera);
+  for (const c of clickables) { const h = ray.intersectObject(c.mesh, false)[0]; if (h && h.distance < c.range) return c; }
+  return null;
+}
 const typing = () => ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
 addEventListener("keydown", ev => {
   if (ev.code === "F3") { ev.preventDefault(); $("debug").classList.toggle("hidden"); renderDebug(); return; }
-  if (typing()) { if (ev.code === "Escape") document.activeElement.blur(); return; }
+  if (ev.code === "Escape" && mapOpen()) { closeMap(); return; }
+  if (typing()) { if (ev.code === "Escape") { document.activeElement.blur(); $("fabPanel").classList.add("hidden"); } return; }
+  if (ev.code === "KeyM") { mapOpen() ? closeMap() : openMap(); return; }
+  if (ev.code === "KeyI") { toggleInventory(); return; }
+  if (mapOpen()) return;
   keys[ev.code] = true;
   if (ev.code === "KeyT" || ev.code === "Enter") { ev.preventDefault(); document.exitPointerLock(); $("cmdInput").focus(); }
   if (ev.code === "KeyF") shoot();
@@ -211,6 +262,9 @@ const SHIP_ORDER = /^(fire|raise|lower|red alert|yellow alert|stand down|scan|ha
 async function speakCommand(text) {
   text = text.trim(); if (!text || busy || S.player.dead) return;
   const viaComm = lastViaComm = /^(comm|communicator|intercom|all hands|bridge to|captain to)\b/i.test(text);
+  // remember where you stood and what you faced when you spoke: walking off while the AI thinks doesn't change who heard you
+  const at = { pos: [...S.player.pos], gaze: gazeKey() };
+  if (!viaComm && nearFabricator(S, at) && FAB_WORDS.test(text)) return doFabricate(text.replace(FAB_PREFIX, ""));
   if (viaComm) sfx("comm");
   log(S, "you", text); renderLog();
   if (!aiOk) { log(S, "sys", "The local AI isn't running (see the launcher window). You can still move, shoot and use items."); renderLog(); return; }
@@ -220,7 +274,7 @@ async function speakCommand(text) {
   busy = true; $("aistatus").textContent = "🧠 …";
   const crewTarget = target?.kind === "crew" && S.crew.find(c => c.id === target.id);
   thinking(target?.kind === "vessel" ? `📡 Waiting for ${V.captain} to answer…` : viaComm ? `📡 ${crewTarget ? crewTarget.name + " is" : "The crew are"} answering over the comm…` : `💭 ${crewTarget ? crewTarget.name + " is" : "The crew are"} thinking…`);
-  const ctx = aiContext(S, viaComm), tr = { text, time: clock(S.t), ctx, target };
+  const ctx = aiContext(S, viaComm, at), tr = { text, time: clock(S.t), ctx, target };
   traces.unshift(tr); if (traces.length > 12) traces.pop();
   try {
     if (target?.kind === "vessel") {
@@ -231,11 +285,11 @@ async function speakCommand(text) {
       tr.raw = out; tr.ms = lastCall?.ms;
       const reply = String(out.reply || "").replace(/^[^:]{1,40}:\s*/, "").trim();
       V.memory.push(`Halcyon captain: ${text}`, `${V.captain}: ${reply}`);
-      const results = applyOrder(S, { addressee: "vessel", order: "none", room: "", override: false, reply: "", vessel_reply: reply, vessel_action: out.action || "none" }, true, text);
+      const results = applyOrder(S, { addressee: "vessel", order: "none", room: "", override: false, reply: "", vessel_reply: reply, vessel_action: out.action || "none" }, true, text, at);
       tr.result = results;
       for (const r of results) { log(S, r.who, r.line); if (r.who === "vessel") speak({ voice: 9, gender: "male", id: null }, r.line); }
       if (out.action && out.action !== "none") log(S, "sys", { flee: `The ${V.name} is turning away.`, attack: `The ${V.name} is powering weapons!`, send_survivors: `The ${V.name} is ready to send people across.`, surrender: `The ${V.name} surrenders.` }[out.action] || "");
-      S.lastTalk = { kind: "vessel", t: S.t, gaze: gazeKey() };
+      S.lastTalk = { kind: "vessel", t: S.t, gaze: at.gaze };
     } else {
       ctx.conversation = { probably_talking_to: target ? target.id : "unclear - decide from the words", because: target?.why || "", last_spoke_with: S.lastTalk?.id || S.lastTalk?.kind || "nobody" };
       const o = await interpret(text, ctx);
@@ -244,15 +298,15 @@ async function speakCommand(text) {
       o.vessel_reply = ""; o.vessel_action = "none";
       tr.raw = o; tr.ms = lastCall?.ms;
       const addressee = crewById(S, o.addressee);
-      const heard = addressee && canHear(S, addressee, viaComm);
-      const results = applyOrder(S, o, viaComm, text);
+      const heard = addressee && canHear(S, addressee, viaComm, at);
+      const results = applyOrder(S, o, viaComm, text, at);
       tr.result = results;
       if (addressee && o.reply) {
         if (heard) { log(S, addressee.id, `${addressee.name}: ${o.reply}`); speak(addressee, o.reply); addressee.memory.push(`Captain: ${text}`, `${addressee.name}: ${o.reply}`); addressee.memory = addressee.memory.slice(-8); }
         else log(S, "sys", `(${addressee.name} can't hear you${addressee.dead ? " - they're dead" : ""}. Start with "comm" to use your communicator.)`);
       }
       for (const r of results) { log(S, r.who, r.line); if (S.crew.find(c => c.id === r.who)) speak(S.crew.find(c => c.id === r.who), r.line); }
-      if (addressee) S.lastTalk = { kind: "crew", id: addressee.id, t: S.t, gaze: gazeKey() };
+      if (addressee) S.lastTalk = { kind: "crew", id: addressee.id, t: S.t, gaze: at.gaze };
     }
   } catch (err) { log(S, "sys", `AI error: ${err.message}`); tr.error = err.message; }
   busy = false; thinking(""); $("aistatus").textContent = `🧠 ${modelName}`; renderLog(); renderDebug();
@@ -299,6 +353,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 function renderHud() {
   const P = S.player, sh = S.ship, here = roomAt(...P.pos);
   $("hud").innerHTML = `<b>${esc(S.episode && !S.episode.done ? S.episode.title : "Quiet watch")}</b> · ${ROOMS[here]?.name || ""}<br>
+    📍 ${esc(locLine())}<br>
     <span class="${sh.alert}">${sh.alert.toUpperCase()} ALERT</span> · shields ${sh.shields ? "UP" : "down"} · power ${Math.round(sh.power)}% · hull ${Math.round(sh.hull)}%<br>
     ❤️ ${Math.round(P.health)} ${P.infection > 0.35 ? "· 🤒 sick" : ""} · 🔫 ${P.phaser.mode.toUpperCase()} ${Math.round(P.phaser.charge)}% · 💉 ${P.hypos}${P.hypoReady ? " (ready)" : ""}${S.creatures.length ? ` · 🐾 ${S.creatures.length}` : ""}`;
   const a = aimed(); const c = a?.kind === "crew" && S.crew.find(c => c.id === a.id);
@@ -313,7 +368,7 @@ function renderDebug() {
 }
 
 // ---------------------------------------------------------------- loop
-let last = performance.now(), saveT = 0, epBusy = false;
+let last = performance.now(), saveT = 0, epBusy = false, tableT = 9;
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000); last = now;
@@ -330,7 +385,9 @@ function frame(now) {
   }
   const ev = {};
   tick(S, dt, ev);
-  if (ev.wantEpisode && !epBusy) newEpisode();
+  handleNav(ev);
+  tableT += dt; if (tableT > 0.5) { tableT = 0; drawMap(tableCanvas, S, { small: true, t: now / 1000 }); tableTex.needsUpdate = true; }
+  tickMap(now / 1000);
   if (ev.bitten) { $("flash").style.opacity = 0.5; beep(180, 0.08, "square", 0.04); }
   if (ev.hit) { $("flash").style.opacity = 0.8; beep(70, 0.6, "sawtooth", 0.15); shake = 0.4; }
   for (const [a, b] of ev.shots || []) { addBeam(new THREE.Vector3(a[0], 1.2, a[1]), new THREE.Vector3(b[0], 0.2, b[1]), 0x55aaff); zap(880); }
@@ -357,10 +414,10 @@ let shake = 0;
 
 // "the AI is working" banner: shown whenever the game waits on the local model or image generator
 function thinking(text) { const el = $("thinking"); el.textContent = text; el.classList.toggle("hidden", !text); }
-async function newEpisode() {
-  thinking("📡 Sensors are picking something up…");
+async function newEpisode(forced) {
+  thinking("💭 Something's happening aboard…");
   epBusy = true;
-  const kinds = ["contagion", "infestation", "vessel"], kind = kinds[(S.ep_count + Math.floor(rand() * 3)) % 3];
+  const kinds = ["contagion", "infestation"], kind = forced || kinds[Math.floor(rand() * 2)];
   let fl = null;
   if (aiOk) { try { fl = await flavourEpisode(kind, kind === "vessel" ? "an unknown ship appears; its intent is unknown" : EPISODES[kind].truth()); } catch {} }
   if (fl) fl.opening = String(fl.opening || "").slice(0, 240);
@@ -369,6 +426,93 @@ async function newEpisode() {
   vsImage = null; maybeGenerateVesselImage();
   epBusy = false; thinking("");
 }
+
+// ---------------------------------------------------------------- exploring: things the sensors find get written by the AI when you get there
+const surveying = new Set();
+async function ensureSystem(key, announce) {
+  const nav = S.nav; if (nav.systems[key] || surveying.has(key)) return;
+  const [x, y] = key.split(",").map(Number), star = starAt(S.seed, x, y); if (!star) return;
+  surveying.add(key);
+  const here = () => nav.at === key && !nav.course;
+  if (announce) thinking(`🔭 ${S.crew.find(c => c.id === "science")?.name || "Science"} is surveying the system…`);
+  const facts = planetsFor(S.seed, star);
+  let sys = null;
+  const used = Object.values(nav.systems).flatMap(s => [s.name, ...(s.planets || []).map(p => p.name)]).filter(Boolean);
+  if (aiOk && facts.length) { try { sys = await describeSystem(star, facts, used); if (used.includes(sys.name)) sys.name += ` ${["Prime", "Minor", "Beta", "Reach"][Object.keys(nav.systems).length % 4]}`; } catch (e) { console.warn("survey failed", e); } }
+  if (!sys) sys = { name: `${star.cls}-${x}${y}`, star_desc: star.name, summary: facts.length ? `${facts.length} planets, uncatalogued.` : "No planets - just the star.", planets: facts.map((p, i) => ({ ...p, name: `${star.cls}-${x}${y} ${["I", "II", "III", "IV", "V", "VI"][i]}`, desc: "", look: p.kind, resources: [], history: "" })) };
+  nav.systems[key] = sys; surveying.delete(key);
+  if (announce) thinking("");
+  if (here()) {
+    const sci = S.crew.find(c => c.id === "science" && !c.dead) || S.crew.find(c => !c.dead);
+    const inhabited = sys.planets.find(p => p.civilization);
+    const line = `Survey complete: the ${sys.name} system. ${sys.summary}${inhabited ? ` Captain - ${inhabited.name} is inhabited. ${inhabited.civilization}.` : ""}`;
+    log(S, sci?.id || "sys", `${sci?.name || "Science"}: ${line}`); if (sci) speak(sci, line);
+    renderLog();
+  }
+  refreshMapInfo();
+}
+function handleNav(ev) {
+  const nav = S.nav; if (!nav) return;
+  // start surveying the destination while we're still at warp, so it's ready when we arrive
+  if (nav.course?.key && /^\d+,\d+$/.test(nav.course.key)) ensureSystem(nav.course.key, false);
+  if (ev.arrived) {
+    const sys = nav.systems[ev.arrived], helm = S.crew.find(c => c.id === "helm" && !c.dead);
+    const line = sys ? `Dropping out of warp. We're in the ${sys.name} system.` : "Dropping out of warp. Uncharted system - sensors are taking a look.";
+    log(S, "helm", `${helm?.name || "Helm"}: ${line}`); if (helm) speak(helm, line);
+    if (!sys) ensureSystem(ev.arrived, true);
+    else { const sci = S.crew.find(c => c.id === "science" && !c.dead); const inh = sys.planets.find(p => p.civilization); const l2 = `${sys.summary}${inh ? ` ${inh.name} is inhabited - ${inh.civilization}.` : ""}`; if (sci) { log(S, sci.id, `${sci.name}: ${l2}`); speak(sci, l2); } }
+    refreshMapInfo(); renderLog();
+  }
+  if (ev.arrivedEmpty) { log(S, "helm", "We're out of warp. Nothing here but empty space."); refreshMapInfo(); }
+  if (ev.newContact) { log(S, "sys", "Long-range sensors: an unidentified ship, a couple of sectors off. (It's on the star map - M.)"); sfx("beep"); }
+  if (ev.encounter && !epBusy) meetContact(ev.encounter);
+  if (ev.incident && !epBusy) newEpisode(ev.incident);
+}
+async function meetContact(ct) {
+  epBusy = true; thinking("📡 Identifying the ship ahead…");
+  let fl = null;
+  if (aiOk && !ct.name) { try { fl = await describeContact(ct.kind, S.nav.systems[S.nav.at]?.name); } catch {} }
+  startEncounter(S, ct, fl);
+  const helm = S.crew.find(c => c.id === "helm"); if (helm && !helm.dead) speak(helm, S.log.slice(-1)[0].text);
+  vsImage = null; vsImageKey = ""; maybeGenerateVesselImage();
+  epBusy = false; thinking(""); renderLog();
+}
+function setCourseTo(key) {
+  const res = applyOrder(S, { addressee: "helm", order: "set_course", destKey: key, destination: "" }, true, "set course", { pos: S.player.pos });
+  for (const r of res) { log(S, r.who, r.line); const c = S.crew.find(c => c.id === r.who); if (c) speak(c, r.line); }
+  renderLog();
+}
+function orbitFromMap(planetName) {
+  const res = applyOrder(S, { addressee: "helm", order: "enter_orbit", destination: planetName }, true, `orbit ${planetName}`, { pos: S.player.pos });
+  for (const r of res) { log(S, r.who, r.line); const c = S.crew.find(c => c.id === r.who); if (c) speak(c, r.line); }
+  renderLog();
+}
+
+// ---------------------------------------------------------------- fabricator + inventory
+const FAB_WORDS = /^(computer|fabricator|replicator|fabricate|replicate|make me|make a|make an|i('d| would) like|give me|can i (get|have)|one\b|a cup|a glass|a plate)/i;
+const FAB_PREFIX = /^(computer|fabricator|replicator)[,:]?\s*/i;
+function openFabricator() { document.exitPointerLock(); $("fabPanel").classList.remove("hidden"); $("fabInput").value = ""; $("fabInput").focus(); }
+$("fabForm").addEventListener("submit", e => { e.preventDefault(); const t = $("fabInput").value.trim(); $("fabPanel").classList.add("hidden"); $("fabInput").blur(); if (t) doFabricate(t); });
+async function doFabricate(request) {
+  if (busy) return;
+  log(S, "you", `Fabricator: ${request}`); renderLog();
+  if (!aiOk) { log(S, "sys", "The fabricator's pattern computer (the local AI) isn't running."); renderLog(); return; }
+  busy = true; thinking("⚙️ The fabricator is working out the pattern…");
+  const tr = { text: `fabricate: ${request}`, time: clock(S.t), ctx: { request } }; traces.unshift(tr);
+  try {
+    const spec = await fabricateSpec(request); tr.raw = spec; tr.ms = lastCall?.ms;
+    const r = fabricate(S, spec, request); tr.result = r;
+    log(S, r.ok ? "good" : "sys", r.msg);
+    if (r.ok) { sfx("beep"); fabGlow.material.emissiveIntensity = 3; setTimeout(() => fabGlow.material.emissiveIntensity = 0.6, 900); }
+  } catch (err) { log(S, "sys", `Fabricator error: ${err.message}`); tr.error = err.message; }
+  busy = false; thinking(""); renderLog(); renderDebug(); renderInventory();
+}
+function toggleInventory() { $("invPanel").classList.toggle("hidden"); renderInventory(); if (!$("invPanel").classList.contains("hidden")) document.exitPointerLock(); }
+function renderInventory() {
+  const inv = S?.inventory || [];
+  $("invList").innerHTML = inv.length ? inv.map((it, i) => `<div class=invrow><span class=ie>${esc(it.emoji)}</span><div><b>${esc(it.name)}</b><br><span class=dim>${esc(it.desc)}</span></div><button data-i=${i} data-a=use>${it.kind === "drink" ? "Drink" : it.kind === "food" ? "Eat" : it.kind === "medical" ? "Use" : "Look"}</button><button data-i=${i} data-a=drop>Drop</button></div>`).join("") : "<p class=dim>Nothing. Make things at the fabricator in the mess hall, then pick them up with E.</p>";
+}
+$("invList").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; const i = +b.dataset.i; toast(b.dataset.a === "use" ? useInventoryItem(S, i) : dropInventoryItem(S, i)); if (b.dataset.a === "use") sfx("gulp"); renderInventory(); });
 
 // ---------------------------------------------------------------- start
 async function boot(fresh) {
@@ -381,15 +525,29 @@ async function boot(fresh) {
     let bios = FALLBACK_CREW;
     if (aiOk) { try { bios = await generateCrew(); } catch (e) { console.warn("crew generation failed, using defaults", e); log(S || { log: [] }, "sys", "(The AI could not write the crew - using the standard crew.)"); } }
     S = newState(bios);
-    log(S, "sys", "You are the captain of the survey ship Halcyon. Walk the ship, talk to your crew (T), give orders. Start with \"comm\" to use your communicator from anywhere.");
+    log(S, "sys", "You are the captain of the survey ship Halcyon, sent to chart unexplored space. Walk the ship, talk to your crew (T), give orders (\"comm\" reaches anyone). The star map is on the bridge table (or press M). The fabricator is in the mess hall.");
   }
   yaw = 0; $("overlay").classList.add("hidden");
   $("crewList").innerHTML = S.crew.map(c => `<div class="crewcard"><b>${c.emoji} ${esc(c.name)}</b> <span class="dim">${esc(c.role)}, ${c.age}</span><br>${esc(c.background)}<br><i>${esc(c.personality)}${c.quirk ? " · " + esc(c.quirk) : ""}</i></div>`).join("");
   lastLogLen = -1; renderLog();
   maybeGenerateVesselImage();
+  if (S.nav?.at) ensureSystem(S.nav.at, true); // first look around the system we start in
 }
 $("newGame").onclick = () => { if (confirm("Start a new game with a new crew?")) boot(true); };
 $("crewBtn").onclick = () => $("crewPanel").classList.toggle("hidden");
 requestAnimationFrame(frame);
 boot(false);
-window.halcyon = { get S() { return S; }, speakCommand, traces, newEpisode };
+// step(sec): advance the simulation by hand (debugging, or when the tab isn't drawing)
+function step(sec = 1) { for (let i = 0; i < sec * 10; i++) { const ev = {}; tick(S, 0.1, ev); handleNav(ev); } renderLog(); }
+window.halcyon = { get S() { return S; }, speakCommand, traces, newEpisode, setCourseTo, doFabricate, openMap, ensureSystem, step, paintViewscreen, drawMap };
+initMap({ getS: () => S, onCourse: k => setCourseTo(k), onOrbit: n => orbitFromMap(n) });
+function locLine() {
+  const nav = S.nav; if (!nav) return "";
+  const star = currentStar(S.seed, nav), sys = star && nav.systems[star.key];
+  if (nav.course) return `Warp → ${nav.course.name} (${etaSeconds(nav, nav.course.to)} s)`;
+  if (sys && nav.orbit != null) return `Orbiting ${sys.planets[nav.orbit]?.name} · ${sys.name}`;
+  if (sys) return `${sys.name} system`;
+  if (star) return `Uncharted ${star.name}`;
+  return "Deep space";
+}
+$("mapBtn").onclick = () => openMap();

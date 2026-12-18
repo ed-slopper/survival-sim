@@ -123,7 +123,7 @@ function placeEntity(w, e, put, slot, problems) {
   const [px, , pz] = w.player.pos;
   // Too heavy to hold: it lands in the boat, or beside it in the water if it would sink the boat
   if ((put === "left_hand" || put === "right_hand" || put === "worn") && e.mass_g > 25000) {
-    problems.push(`The ${e.name} is far too heavy to hold.`);
+    problems.push(`The ${e.name} (${(e.mass_g / 1000).toFixed(1)} kg) is far too heavy to hold.`);
     put = e.mass_g > 400000 ? "ocean" : "boat";
   }
   if (put === "boat" && e.mass_g > 400000) { problems.push(`The ${e.name} is far too big for the boat - it ends up in the water beside you.`); put = "ocean"; }
@@ -137,7 +137,7 @@ function placeEntity(w, e, put, slot, problems) {
   }
   if (put === "worn") {
     const wornMass = wornIds(w).filter(i => i !== e.id).reduce((s, i) => s + w.entities[i].mass_g, 0);
-    if (e.mass_g > 12000) { problems.push(`The ${e.name} is far too heavy to carry on your body.`); put = "boat"; }
+    if (e.mass_g > 12000) { problems.push(`The ${e.name} (${(e.mass_g / 1000).toFixed(1)} kg) is far too heavy to carry on your body.`); put = "boat"; }
     else if (wornMass + e.mass_g > 20000) { problems.push(`You can't carry any more on your body.`); put = "boat"; }
     else { e.place = { kind: "worn", slot: String(slot || "carried on body").slice(0, 60) }; return; }
   }
@@ -184,7 +184,19 @@ function resolveProposal(w, p) {
   for (const c of p.create || []) c.from = [...new Set((c.from || []).map(id => isPart(id) ? "player_body" : r(id)))];
   for (const m of p.modify || []) m.id = r(m.id);
   for (const m of p.move || []) m.id = r(m.id);
-  for (const i of p.ingest || []) i.id = r(i.id);
+  for (const i of p.ingest || []) i.id = SEA_IDS.test(String(i.id)) ? "ocean" : r(i.id);
+  for (const f of p.fill || []) { f.id = r(f.id); f.from = SEA_IDS.test(String(f.from || "ocean")) ? "ocean" : r(f.from); }
+}
+// "ocean", "sea", "seawater", "the water": the sea around the boat is always within reach
+const SEA_IDS = /^(the[_ ])?(ocean|sea|seawater|sea[_ ]water|water|ocean[_ ]water|salt[_ ]water)$/i;
+// How much a container holds: "330 ml" in its name/desc, else a guess from what it is
+export function capacityMl(e) {
+  const m = `${e.name} ${e.desc || ""}`.match(/(\d+(?:\.\d+)?)\s*(ml|l|litre|liter|oz)\b/i);
+  if (m) return Math.round(Number(m[1]) * ({ ml: 1, l: 1000, litre: 1000, liter: 1000, oz: 29.6 }[m[2].toLowerCase()]));
+  return /bottle/i.test(e.name) ? 500 : /\bcan\b/i.test(e.name) ? 330 : /cup|mug|glass/i.test(e.name) ? 250 : /bucket/i.test(e.name) ? 10000 : /bag/i.test(e.name) ? 1000 : 300;
+}
+export function canHoldLiquid(e) {
+  return !!e && (e.tags?.includes("container") || !!e.contents || /\b(can|bottle|cup|mug|glass|jar|bucket|bowl|bag|jug|flask|canteen|tin|hat|shoe|sneaker|boot|bailer)s?\b/i.test(e.name));
 }
 function resolveIdHit(w, id) { return !!w.entities[resolveId(w, id)]; }
 
@@ -212,6 +224,7 @@ export function applyProposal(w, p, playerText, opts = {}) {
   const usable = id => id === "player_body" || reach.has(id);
 
   const ingests = (p.ingest || []).slice(0, 3);
+  const fills = (p.fill || []).filter(f => f && f.id).slice(0, 3);
   // Drinking from a can must not destroy the can (small models often list it in consume too)
   // Fixed parts of the boat are never deleted (you can cut a board off the bench, not make the bench vanish)
   const consume = (p.consume || []).filter(id => id && !ingests.some(i => i.id === id && w.entities[id]?.contents?.length) && (cheat || !w.entities[id]?.fixed || id === "bilge_water"));
@@ -223,7 +236,8 @@ export function applyProposal(w, p, playerText, opts = {}) {
   const gearIds = new Set([fishingGear(w)?.hook?.id, fishingGear(w)?.line?.id].filter(Boolean));
   const moves = [...(p.move || []), ...modifies.filter(m => m.put).map(m => ({ id: m.id, to: m.put, worn_slot: m.worn_slot }))]
     .filter(m => m && m.id && m.to && !((activity === "fishing" || activity === "reel_in") && gearIds.has(m.id))).slice(0, 6);
-  const refs = new Set([...consume, ...creates.flatMap(c => c.from || []), ...modifies.map(m => m.id), ...ingests.map(i => i.id), ...moves.map(m => m.id)]);
+  const refs = new Set([...consume, ...creates.flatMap(c => c.from || []), ...modifies.map(m => m.id), ...ingests.map(i => i.id).filter(id => id !== "ocean"), ...moves.map(m => m.id),
+    ...fills.map(f => f.id), ...fills.map(f => f.from).filter(id => id && id !== "ocean")]);
 
   if (!cheat) {
     for (const id of refs) {
@@ -232,6 +246,18 @@ export function applyProposal(w, p, playerText, opts = {}) {
       // (fixed parts of the boat can have material taken off them, but are never deleted - see below)
     }
     for (const m of moves) if (w.entities[m.id]?.fixed) problems.push(`The ${w.entities[m.id].name} can't be moved.`);
+    for (const f of fills) {
+      const e = w.entities[f.id];
+      if (!e) continue; // reported above
+      if (!canHoldLiquid(e)) problems.push(`The ${e.name} can't hold water.`);
+      if (f.from !== "ocean" && !(w.entities[f.from]?.contents?.length)) problems.push(`There's nothing to pour from the ${w.entities[f.from]?.name || f.from}.`);
+    }
+    for (const i of ingests) {
+      if (i.id === "ocean") continue;
+      const e = w.entities[i.id]; if (!e) continue;
+      const filledNow = fills.some(f => f.id === i.id);
+      if (!filledNow && !e.contents?.length && !e.tags.includes("food") && !e.materials.includes("flesh")) problems.push(`The ${e.name.replace(/^empty /i, "")} is empty - there's nothing in it to drink or eat.`);
+    }
 
     // Conservation of matter: every new thing comes out of something that exists.
     const massBudget = {};
@@ -348,7 +374,30 @@ export function applyProposal(w, p, playerText, opts = {}) {
     out.changes.push(`${e.emoji} new: ${e.name} → ${where(e)}`);
     discover(w, e, `${cheat ? "spawned (dev)" : "made"}: ${playerText}`);
   }
+  for (const f of fills) {
+    const e = w.entities[f.id]; if (!e) continue;
+    const room = capacityMl(e) - (e.contents || []).reduce((n, c) => n + (c.unit === "ml" ? c.amount : 0), 0);
+    let sub = "seawater", amt = clamp(Number(f.ml) || room, 0, room);
+    if (f.from !== "ocean") {
+      const se = w.entities[f.from], src = se.contents[0];
+      sub = src.substance; amt = Math.min(amt, src.amount); src.amount -= amt;
+      if (src.amount <= 0.5) { se.contents = se.contents.slice(1); if (!se.contents.length) markEmpty(se, sub, out); }
+    }
+    if (amt <= 0) { out.lines.push(`The ${e.name} is already full.`); continue; }
+    const have = (e.contents ||= []).find(c => c.substance === sub);
+    if (have) have.amount += amt; else e.contents.push({ substance: sub, amount: Math.round(amt), unit: "ml" });
+    if (!e.tags.includes("container")) e.tags.push("container");
+    markFilled(e);
+    out.changes.push(`${e.emoji} ${e.name}: filled with ${Math.round(amt)} ml of ${sub.replace(/_/g, " ")}`);
+  }
   for (const ing of ingests) {
+    if (ing.id === "ocean") { // cupped hands over the side
+      const amt = clamp(Number(ing.amount) || 100, 0, 400), s = SUBSTANCES.seawater, v = w.player.vitals;
+      v.hydration = clamp(v.hydration + s.hyd * amt, 0, 100); v.nausea = clamp(v.nausea + s.nau * amt, 0, 100);
+      out.changes.push(`🌊 drank ${Math.round(amt)} ml of seawater`);
+      if (amt > 50) out.lines.push("The salt water burns your throat. You feel thirstier.");
+      continue;
+    }
     const e = w.entities[ing.id], before = e?.contents?.[0];
     const amt0 = before?.amount ?? e?.mass_g ?? 0, sub = before?.substance || "food";
     ingest(w, ing, out);
@@ -370,8 +419,16 @@ export function applyProposal(w, p, playerText, opts = {}) {
   if (activity === "fishing") startFishing(w, out);
   if (activity === "reel_in") reelIn(w, out);
   if (activity === "roll_die" || activity === "flip_coin") rollRandom(w, out, activity);
-  if (activity === "urinate") { w.player.vitals.hydration = clamp(w.player.vitals.hydration - 2, 0, 100); }
-  advanceTime(w, minutes, out, activity);
+  let mins = minutes;
+  if (activity === "urinate") {
+    // a bladder empties in under a minute; nobody keeps going for an hour, and not again right away
+    const v = w.player.vitals, since = Math.round(w.time_min - (w.player.last_pee ?? -999));
+    if (since < 45) { out.lines.length = 0; out.lines.push(`You try, but only a few drops come - you went ${since} minutes ago.`); }
+    else { v.hydration = clamp(v.hydration - (v.hydration < 30 ? 1 : 3), 0, 100); w.player.last_pee = w.time_min; }
+    if (minutes > 3 && since >= 45) { out.lines.length = 0; out.lines.push("You pee over the side. It's over in under a minute - nobody can keep going for that long."); }
+    mins = Math.min(minutes, 2);
+  }
+  advanceTime(w, mins, out, activity);
   w.version++;
   return out;
 }
@@ -635,6 +692,7 @@ export function aiContext(w, lookingAt) {
     const o = { id: e.id, name: e.name, materials: e.materials, mass_g: e.mass_g, condition: e.condition };
     if (e.desc) o.desc = e.desc;
     if (e.contents?.length) o.contents = e.contents.map(c => `${Math.round(c.amount)} ${c.unit} ${c.substance}`);
+    else if (canHoldLiquid(e) && !e.fixed) o.contents = "EMPTY";
     if (e.parts?.length) o.parts = e.parts;
     if (e.tags?.length) o.tags = e.tags;
     if (e.quality != null) o.quality = e.quality;
@@ -656,7 +714,7 @@ export function aiContext(w, lookingAt) {
   return {
     time: timeLabel(w.time_min), daylight: isDaylight(w.time_min),
     weather: w.env.weather, sea: w.env.sea,
-    surroundings: "Open Pacific Ocean. Water in every direction. Deep water, no bottom visible.",
+    surroundings: "Open Pacific Ocean. Water in every direction. Deep water, no bottom visible. The seawater is right over the side (id \"ocean\" - containers can be filled from it).",
     on_horizon: w.env.sightings.map(s => `${s.name}, ~${s.dist_km} km`),
     player: {
       left_hand: w.player.hands.left ? ent(w.player.hands.left) : "empty",
@@ -719,4 +777,32 @@ function markFilled(e) {
 export function migrateWorld(w) {
   for (const e of Object.values(w.entities || {})) if (Array.isArray(e.contents) && !e.contents.length && DRINK_EMOJI.test(e.emoji || "")) markEmpty(e, (e.name.match(/beer|water|juice|soda|milk|wine/i) || ["drink"])[0].toLowerCase());
   return w;
+}
+
+// ---------------------------------------------------------------------------
+// Quick actions (left mouse button): fixed, instant actions an item supports - no AI needed.
+// An item can list its own in e.actions ([{ label, kind: "drink"|"eat"|"fill", amount }]); otherwise
+// they follow from what it is: liquid inside -> sip, food -> bite, empty container -> scoop seawater.
+export function quickAction(w, e) {
+  if (!e) return null;
+  const listed = (e.actions || [])[0];
+  const liquid = e.contents?.find(c => c.unit === "ml");
+  const kind = listed?.kind || (liquid ? "drink" : (e.tags?.includes("food") || e.materials?.includes("flesh")) && !e.fixed ? "eat" : canHoldLiquid(e) && !e.fixed && !e.contents?.length ? "fill" : null);
+  if (!kind) return null;
+  const what = (liquid?.substance || "").replace(/_/g, " ");
+  if (kind === "drink" && liquid) {
+    const amt = Math.min(listed?.amount || 30, liquid.amount);
+    return { kind, label: listed?.label || `sip the ${what}`, proposal: { verdict: "success", reason: "", move: [], create: [], consume: [], modify: [], fill: [], body: [], activity: "none", minutes: 1,
+      ingest: [{ id: e.id, amount: amt }], narration: `You take a sip of ${what} from the ${e.name}.` } };
+  }
+  if (kind === "eat") {
+    const amt = Math.min(listed?.amount || 30, e.mass_g);
+    return { kind, label: listed?.label || `take a bite of the ${e.name}`, proposal: { verdict: "success", reason: "", move: [], create: [], consume: [], modify: [], fill: [], body: [], activity: "none", minutes: 1,
+      ingest: [{ id: e.id, amount: amt }], narration: `You bite off a mouthful of the ${e.name} and chew.` } };
+  }
+  if (kind === "fill") {
+    return { kind, label: listed?.label || `fill the ${e.name} with seawater`, proposal: { verdict: "success", reason: "", move: [], create: [], consume: [], modify: [], ingest: [], body: [], activity: "none", minutes: 1,
+      fill: [{ id: e.id, from: "ocean", ml: listed?.amount || 0 }], narration: `You lean over the side and dip the ${e.name} into the sea.` } };
+  }
+  return null;
 }

@@ -16,6 +16,7 @@ Nothing happens unless you list it in the change fields. The game ONLY applies:
 - "consume": an item is completely used up or destroyed.
 - "modify": an existing item changes name, description, condition or gets a tag.
 - "ingest": the player eats or drinks from an item (the container stays, only its contents go down).
+- "fill": a container is filled with liquid: from "ocean" (dipping it over the side - seawater) or from another container id (pouring). ml = how much.
 - "body": the player gets hurt.
 If your narration says something moved or was made, the matching entry MUST be in move/create. Otherwise it did not happen.
 
@@ -33,7 +34,8 @@ HARD RULES
 - Be strict but fair: clever real-world survival tricks DO work. Partial progress is common: if one step works but the goal needs another tool or step, do the step that works (verdict "partial") and say in "reason" what is still needed.
 - Effort can hurt the body: biting metal can chip teeth, sharp aluminum cuts fingers, etc. Report it in "body" (damage 1-100, parts: head, eyes, mouth, teeth, throat, torso, back, left_arm, right_arm, left_hand, right_hand, left_leg, right_leg, feet, skin).
 - Carrying on the body: move/create with to "worn" and a worn_slot (e.g. "tucked in waistband", "tied to belt loop", "over shoulder", "on feet"). Reject things too heavy or with nothing to attach them by.
-- Drinking/eating: "ingest" with the id and amount (ml or g). Never consume the can/bottle when drinking from it. Drinking seawater is allowed (it's harmful).
+- Drinking/eating: "ingest" with the id and amount (ml or g). Never consume the can/bottle when drinking from it. A sip is ~30 ml, a gulp ~80 ml; "drink it" = all of it.
+- An EMPTY container has nothing to drink. To drink seawater: "fill" the container from "ocean" first (same proposal) and then ingest it, or ingest id "ocean" to drink from cupped hands. Drinking seawater is allowed (it is harmful).
 - Waiting for luck is not up to you. Casting / putting the line in the water / fishing = activity "fishing" (the hook and line STAY in the player's hands - do not move them). Pulling the line back in / reeling in / checking the line = activity "reel_in". Catching rain = "collect_rain", waving/flashing at a ship = "signal", sleeping = "rest". NEVER say a fish was caught or not, or that a ship saw them. The simulation rolls dice for that and tells the player.
 - SPLITTING: breaking/cutting/bending something into pieces = create the pieces (use "count") and the original is gone (put it in "consume"). A pull tab bent in half = 2 halves, no tab left.
 - COMBINING: tying/attaching A to B makes ONE new combined item from BOTH (from = [A, B], mass = A + B, consume A and B). Its tags combine (a hook tied to a lace = tags fishing_hook + fishing_line).
@@ -41,6 +43,7 @@ HARD RULES
 - DESCRIPTIONS ("desc"): 1-3 detailed, physical sentences like an inspection: size, shape, material, how it is made or attached, condition, flaws. E.g. "A 2 cm hook bent from half an aluminum pull tab. The point is jagged, not sharp. Soft metal - it will straighten under a heavy pull." When an item loses a part, modify its desc to say so (e.g. the can no longer has its tab).
 - Respect the player's physical_limits: injured hands make fine work fail or come out worse; a hand that can't grip can't hold. Those listed limits are the ONLY limits - do not invent others (a normal adult can hold a 1-5 kg tool).
 - LET THEM DO IT: if something is physically possible, it happens - even if it is pointless, wasteful, gross or harmful to the character. You judge physics, not taste. Self-harm is allowed: cutting off a limb with a saw is possible (body damage 100 for that part, heavy damage nearby, the severed part can be created from "player_body" with materials flesh, bone, skin).
+- BODILY LIMITS are physics too: peeing takes under a minute and empties the bladder (you cannot pee "for an hour" - do it for 1 minute and say so in reason); a person cannot hold their breath for 10 minutes, run on water, etc. Do the realistic version.
 - NEVER INVENT REQUIREMENTS the player did not ask for. "Pee over the side" needs nothing (activity "urinate"). Only if they want to KEEP the urine do they need a container.
 - Fixed parts of the boat (bench, hull) can have pieces cut or broken off if they have a suitable tool: create the piece with "from" = that part. Never put them in "consume".
 - Chance: rolling dice = activity "roll_die", flipping a coin = "flip_coin" (only if they have one). Never say the result - the game rolls it.
@@ -52,43 +55,47 @@ HARD RULES
 
 const EXAMPLES = `EXAMPLE 1 (state: beer_can_01 in right hand, left hand empty)
 player: "take the tab off the beer can and make a hook out of it"
-{"verdict":"partial","reason":"The tab comes off, but you need to break or bend it into a hook shape.","move":[],"create":[{"name":"aluminum pull tab","emoji_keywords":["tab","metal"],"from":["beer_can_01"],"materials":["aluminum"],"mass_g":0.5,"tags":[],"quality":0.3,"count":1,"to":"left_hand","worn_slot":"","desc":"A 2 cm aluminum ring pull, intact. Thin, soft metal with a rounded loop and a flat tongue where it was riveted to the can."}],"consume":[],"modify":[{"id":"beer_can_01","name":"","desc":"A 330 ml aluminum beer can. The pull tab has been torn off, leaving a small rivet stub by the opening.","condition":-1,"add_tags":[]}],"ingest":[],"body":[],"activity":"none","minutes":2,"narration":"You work the pull tab back and forth until it tears free of the can. You hold it in your left hand."}
+{"verdict":"partial","reason":"The tab comes off, but you need to break or bend it into a hook shape.","move":[],"create":[{"name":"aluminum pull tab","emoji_keywords":["tab","metal"],"from":["beer_can_01"],"materials":["aluminum"],"mass_g":0.5,"tags":[],"quality":0.3,"count":1,"to":"left_hand","worn_slot":"","desc":"A 2 cm aluminum ring pull, intact. Thin, soft metal with a rounded loop and a flat tongue where it was riveted to the can."}],"consume":[],"modify":[{"id":"beer_can_01","name":"","desc":"A 330 ml aluminum beer can. The pull tab has been torn off, leaving a small rivet stub by the opening.","condition":-1,"add_tags":[]}],"ingest":[],"fill":[],"body":[],"activity":"none","minutes":2,"narration":"You work the pull tab back and forth until it tears free of the can. You hold it in your left hand."}
 
 EXAMPLE 2 (state: both hands empty, sneakers_01 worn on feet)
 player: "take the laces out of my shoes and hold them"
-{"verdict":"success","reason":"Laces can be pulled out by hand.","move":[],"create":[{"name":"shoelace","emoji_keywords":["lace","string"],"from":["sneakers_01"],"materials":["polyester"],"mass_g":5,"tags":["cordage"],"quality":0.6,"count":2,"to":"right_hand","worn_slot":"","desc":"A 120 cm polyester shoelace."}],"consume":[],"modify":[{"id":"sneakers_01","name":"canvas sneakers (no laces)","desc":"Sneakers with the laces removed. Loose on the feet.","condition":-1,"add_tags":[]}],"ingest":[],"body":[],"activity":"none","minutes":3,"narration":"You unthread both laces from your sneakers and hold one in each hand."}
+{"verdict":"success","reason":"Laces can be pulled out by hand.","move":[],"create":[{"name":"shoelace","emoji_keywords":["lace","string"],"from":["sneakers_01"],"materials":["polyester"],"mass_g":5,"tags":["cordage"],"quality":0.6,"count":2,"to":"right_hand","worn_slot":"","desc":"A 120 cm polyester shoelace."}],"consume":[],"modify":[{"id":"sneakers_01","name":"canvas sneakers (no laces)","desc":"Sneakers with the laces removed. Loose on the feet.","condition":-1,"add_tags":[]}],"ingest":[],"fill":[],"body":[],"activity":"none","minutes":3,"narration":"You unthread both laces from your sneakers and hold one in each hand."}
 
 EXAMPLE 3 (state: right hand empty, jeans_01 worn on legs)
 player: "take off my pants and hold them in my right hand"
-{"verdict":"success","reason":"You can take your jeans off in the boat.","move":[{"id":"jeans_01","to":"right_hand","worn_slot":""}],"create":[],"consume":[],"modify":[],"ingest":[],"body":[],"activity":"none","minutes":2,"narration":"You wriggle out of your jeans and hold them in your right hand."}
+{"verdict":"success","reason":"You can take your jeans off in the boat.","move":[{"id":"jeans_01","to":"right_hand","worn_slot":""}],"create":[],"consume":[],"modify":[],"ingest":[],"fill":[],"body":[],"activity":"none","minutes":2,"narration":"You wriggle out of your jeans and hold them in your right hand."}
 
 EXAMPLE 4 (state: beer_can_01 in right hand with 170 ml beer)
 player: "drink the beer"
-{"verdict":"success","reason":"You can drink it.","move":[],"create":[],"consume":[],"modify":[],"ingest":[{"id":"beer_can_01","amount":170}],"body":[],"activity":"none","minutes":1,"narration":"You drink the warm, flat beer. The can is empty."}
+{"verdict":"success","reason":"You can drink it.","move":[],"create":[],"consume":[],"modify":[],"ingest":[{"id":"beer_can_01","amount":170}],"fill":[],"body":[],"activity":"none","minutes":1,"narration":"You drink the warm, flat beer. The can is empty."}
 
 EXAMPLE 5 (state: shirt_01 worn on torso, both hands full)
 player: "take off my shirt and tie it around my head for shade"
-{"verdict":"success","reason":"A t-shirt can be tied around the head.","move":[{"id":"shirt_01","to":"worn","worn_slot":"tied around head"}],"create":[],"consume":[],"modify":[{"id":"shirt_01","name":"","desc":"","condition":-1,"add_tags":["shade"]}],"ingest":[],"body":[],"activity":"none","minutes":2,"narration":"You pull your shirt off and knot it around your head. Your shoulders are bare to the sun now."}
+{"verdict":"success","reason":"A t-shirt can be tied around the head.","move":[{"id":"shirt_01","to":"worn","worn_slot":"tied around head"}],"create":[],"consume":[],"modify":[{"id":"shirt_01","name":"","desc":"","condition":-1,"add_tags":["shade"]}],"ingest":[],"fill":[],"body":[],"activity":"none","minutes":2,"narration":"You pull your shirt off and knot it around your head. Your shoulders are bare to the sun now."}
 
 EXAMPLE 6 (state: item_3 "aluminum pull tab" 0.5 g in left hand, right hand empty)
 player: "bend the tab in half until it snaps and shape both halves into hooks"
-{"verdict":"success","reason":"Soft aluminum fatigues and snaps after repeated bending.","move":[],"create":[{"name":"aluminum tab hook","emoji_keywords":["hook"],"from":["item_3"],"materials":["aluminum"],"mass_g":0.25,"tags":["fishing_hook"],"quality":0.3,"count":2,"to":"left_hand","worn_slot":"","desc":"A crude 1.5 cm hook bent from half of a pull tab. Jagged snapped end, no barb. The thin aluminum will straighten under a strong pull."}],"consume":["item_3"],"modify":[],"ingest":[],"body":[{"part":"right_hand","damage":2,"note":"small cut on fingertip from the snapped edge"}],"activity":"none","minutes":6,"narration":"You bend the tab back and forth until it snaps, then curl each half into a rough hook. The sharp edge nicks your fingertip."}
+{"verdict":"success","reason":"Soft aluminum fatigues and snaps after repeated bending.","move":[],"create":[{"name":"aluminum tab hook","emoji_keywords":["hook"],"from":["item_3"],"materials":["aluminum"],"mass_g":0.25,"tags":["fishing_hook"],"quality":0.3,"count":2,"to":"left_hand","worn_slot":"","desc":"A crude 1.5 cm hook bent from half of a pull tab. Jagged snapped end, no barb. The thin aluminum will straighten under a strong pull."}],"consume":["item_3"],"modify":[],"ingest":[],"fill":[],"body":[{"part":"right_hand","damage":2,"note":"small cut on fingertip from the snapped edge"}],"activity":"none","minutes":6,"narration":"You bend the tab back and forth until it snaps, then curl each half into a rough hook. The sharp edge nicks your fingertip."}
 
 EXAMPLE 7 (state: item_4 "aluminum tab hook" in left hand, item_5 "shoelace" in right hand)
 player: "tie the hook to the lace"
-{"verdict":"success","reason":"A lace can be knotted through the hook's loop.","move":[],"create":[{"name":"hook and lace line","emoji_keywords":["fishing","hook"],"from":["item_4","item_5"],"materials":["aluminum","polyester"],"mass_g":5.25,"tags":["fishing_hook","fishing_line"],"quality":0.3,"count":1,"to":"right_hand","worn_slot":"","desc":"A 120 cm polyester shoelace with a crude aluminum hook knotted to one end. The lace is thick and visible in water; the knot is snug but bulky."}],"consume":["item_4","item_5"],"modify":[],"ingest":[],"body":[],"activity":"none","minutes":3,"narration":"You thread the lace through the hook's loop and cinch a double knot."}
+{"verdict":"success","reason":"A lace can be knotted through the hook's loop.","move":[],"create":[{"name":"hook and lace line","emoji_keywords":["fishing","hook"],"from":["item_4","item_5"],"materials":["aluminum","polyester"],"mass_g":5.25,"tags":["fishing_hook","fishing_line"],"quality":0.3,"count":1,"to":"right_hand","worn_slot":"","desc":"A 120 cm polyester shoelace with a crude aluminum hook knotted to one end. The lace is thick and visible in water; the knot is snug but bulky."}],"consume":["item_4","item_5"],"modify":[],"ingest":[],"fill":[],"body":[],"activity":"none","minutes":3,"narration":"You thread the lace through the hook's loop and cinch a double knot."}
 
 EXAMPLE 8 (state: shirt_01 worn on torso, 160 g)
 player: "unravel my entire shirt into thread"
-{"verdict":"success","reason":"Knit cotton can be unravelled by hand, slowly.","move":[],"create":[{"name":"bundle of cotton thread","emoji_keywords":["thread","yarn"],"from":["shirt_01"],"materials":["cotton"],"mass_g":140,"tags":["cordage"],"quality":0.4,"count":1,"to":"right_hand","worn_slot":"","desc":"A tangled ball of kinky cotton yarn pulled from a t-shirt, many short lengths of 20-80 cm. Weak individually; strong when braided."}],"consume":["shirt_01"],"modify":[],"ingest":[],"body":[{"part":"left_hand","damage":2,"note":"fingers raw from pulling thread"}],"activity":"none","minutes":180,"narration":"Over three hours you pick open the hems and unravel the shirt row by row until nothing is left but a ball of thread. Your torso is bare."}
+{"verdict":"success","reason":"Knit cotton can be unravelled by hand, slowly.","move":[],"create":[{"name":"bundle of cotton thread","emoji_keywords":["thread","yarn"],"from":["shirt_01"],"materials":["cotton"],"mass_g":140,"tags":["cordage"],"quality":0.4,"count":1,"to":"right_hand","worn_slot":"","desc":"A tangled ball of kinky cotton yarn pulled from a t-shirt, many short lengths of 20-80 cm. Weak individually; strong when braided."}],"consume":["shirt_01"],"modify":[],"ingest":[],"fill":[],"body":[{"part":"left_hand","damage":2,"note":"fingers raw from pulling thread"}],"activity":"none","minutes":180,"narration":"Over three hours you pick open the hems and unravel the shirt row by row until nothing is left but a ball of thread. Your torso is bare."}
 
 EXAMPLE 9 (state: nothing special)
 player: "pee over the side of the boat"
-{"verdict":"success","reason":"You can urinate over the side.","move":[],"create":[],"consume":[],"modify":[],"ingest":[],"body":[],"activity":"urinate","minutes":1,"narration":"You kneel at the gunwale and pee into the sea. It is dark yellow - you are getting dehydrated."}
+{"verdict":"success","reason":"You can urinate over the side.","move":[],"create":[],"consume":[],"modify":[],"ingest":[],"fill":[],"body":[],"activity":"urinate","minutes":1,"narration":"You kneel at the gunwale and pee into the sea. It is dark yellow - you are getting dehydrated."}
+
+EXAMPLE 11 (state: item_9 "empty beer can" in right hand, no contents)
+player: "scoop up some seawater with the can and drink it"
+{"verdict":"success","reason":"You can dip the can over the side and drink.","move":[],"create":[],"consume":[],"modify":[],"ingest":[{"id":"item_9","amount":100}],"fill":[{"id":"item_9","from":"ocean","ml":300}],"body":[],"activity":"none","minutes":1,"narration":"You dip the can over the side, fill it with seawater and take a long swallow. It burns."}
 
 EXAMPLE 10 (state: item_8 "hand saw" in right hand)
 player: "cut my left leg off with the saw"
-{"verdict":"success","reason":"A saw can sever a limb, at a terrible cost.","move":[],"create":[{"name":"severed left leg","emoji_keywords":["leg"],"from":["player_body"],"materials":["flesh","bone","skin"],"mass_g":11000,"tags":["food","bait"],"quality":0.5,"count":1,"to":"boat","worn_slot":"","desc":"Your own left leg, sawn off above the knee. Ragged cut, bleeding heavily."}],"consume":[],"modify":[],"ingest":[],"body":[{"part":"left_leg","damage":100,"note":"sawn off above the knee"},{"part":"torso","damage":35,"note":"shock and massive blood loss"}],"activity":"none","minutes":25,"narration":"Screaming, you saw through skin, muscle and bone. The leg drops to the floor of the boat. Blood is everywhere and the world is going grey."}`;
+{"verdict":"success","reason":"A saw can sever a limb, at a terrible cost.","move":[],"create":[{"name":"severed left leg","emoji_keywords":["leg"],"from":["player_body"],"materials":["flesh","bone","skin"],"mass_g":11000,"tags":["food","bait"],"quality":0.5,"count":1,"to":"boat","worn_slot":"","desc":"Your own left leg, sawn off above the knee. Ragged cut, bleeding heavily."}],"consume":[],"modify":[],"ingest":[],"fill":[],"body":[{"part":"left_leg","damage":100,"note":"sawn off above the knee"},{"part":"torso","damage":35,"note":"shock and massive blood loss"}],"activity":"none","minutes":25,"narration":"Screaming, you saw through skin, muscle and bone. The leg drops to the floor of the boat. Blood is everywhere and the world is going grey."}`;
 
 const PLACES = ["left_hand", "right_hand", "worn", "boat", "ocean"];
 export const PROPOSAL_SCHEMA = {
@@ -111,12 +118,13 @@ export const PROPOSAL_SCHEMA = {
       add_tags: { type: "array", items: { type: "string" } },
     }, required: ["id", "name", "desc", "condition", "add_tags"] } },
     ingest: { type: "array", items: { type: "object", properties: { id: { type: "string" }, amount: { type: "number" } }, required: ["id", "amount"] } },
+    fill: { type: "array", items: { type: "object", properties: { id: { type: "string" }, from: { type: "string" }, ml: { type: "number" } }, required: ["id", "from", "ml"] } },
     body: { type: "array", items: { type: "object", properties: { part: { type: "string" }, damage: { type: "integer" }, note: { type: "string" } }, required: ["part", "damage", "note"] } },
     activity: { type: "string", enum: ["none", "fishing", "reel_in", "collect_rain", "signal", "rest", "roll_die", "flip_coin", "urinate"] },
     minutes: { type: "integer" },
     narration: { type: "string" },
   },
-  required: ["verdict", "reason", "move", "create", "consume", "modify", "ingest", "body", "activity", "minutes", "narration"],
+  required: ["verdict", "reason", "move", "create", "consume", "modify", "ingest", "fill", "body", "activity", "minutes", "narration"],
 };
 
 const TAG_HELP = `Allowed tags for created items / add_tags: fishing_hook, fishing_line, bait, container, cutting_tool, cordage, shade, signal, reflective, water_source, food, bandage, lever, fire_tool, weapon, float, clothing. quality 0-1 = how well it would really work.`;
@@ -137,7 +145,7 @@ export function setModel(m) { modelName = m; localStorage.setItem("adrift_model"
 export function looksEmpty(p) {
   if (!p || !(p.verdict === "success" || p.verdict === "partial")) return false;
   const n = a => (Array.isArray(a) ? a.length : 0);
-  return !n(p.move) && !n(p.create) && !n(p.consume) && !n(p.modify) && !n(p.ingest) && !n(p.body)
+  return !n(p.move) && !n(p.create) && !n(p.consume) && !n(p.modify) && !n(p.ingest) && !n(p.fill) && !n(p.body)
     && (!p.activity || p.activity === "none");
 }
 
@@ -181,7 +189,7 @@ export async function propose(context, playerText, fix = null) {
 const DEV_SYSTEM = `You are the DEV CONSOLE of a survival game. The developer types what should happen and you do EXACTLY that, no realism checks.
 Return the same JSON proposal format. verdict is always "success".
 - Containers can be filled: fill_substance (freshwater, seawater, beer, rainwater) and fill_ml. For anything that is not a filled container use fill_substance "" and fill_ml 0.
-- Use realistic masses (a hand saw is ~800 g, a knife ~200 g, a car ~1,400,000 g). Huge things go "to" "ocean" or "boat"; only hand-sized things go to a hand.
+- Use realistic masses (a hand saw is ~800 g, a knife ~200 g, a chainsaw ~5,500 g, an axe ~1,500 g, a car ~1,400,000 g). Huge things go "to" "ocean" or "boat"; only hand-sized things go to a hand.
 - To spawn something: "create" with "from": [] and realistic name, materials, mass_g, tags, quality, a detailed desc, and "to" (default "right_hand"; use "boat" if the dev says ground/floor/boat, "ocean" for water).
 - To heal or hurt: "body" with part and damage (NEGATIVE damage heals, e.g. -100 = fully healed).
 - To set vitals: "vitals" object with any of hydration, energy, fatigue, sunburn, nausea, intoxication (0-100). Hydration/energy 100 = fully fed/watered.

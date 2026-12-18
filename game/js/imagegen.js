@@ -123,3 +123,20 @@ export async function sceneImage(prompt, w, h, seed) {
   try { return await enqueue(() => txt2img(prompt, "text, watermark, logo, frame, blurry", w || info.sceneW, h || info.sceneH, seed ?? hash(prompt)), false); }
   catch (e) { console.warn("scene image failed", e.message); return null; }
 }
+// A big picture that should look the same every time (a planet, a species): generated once, kept in IndexedDB as a JPEG.
+// Returns a data URL, or null when no image server is running.
+export async function cachedScene(key, prompt, w, h) {
+  await imageStatus();
+  const k = `scene:${info?.tier || "none"}:${key}`;
+  if (pending.has(k)) return pending.get(k);
+  const p = (async () => {
+    const hit = await cacheGet(k); if (hit) return hit;
+    const img = await sceneImage(prompt, w, h, hash(key)); if (!img) return null;
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; c.getContext("2d").drawImage(img, 0, 0);
+    const url = c.toDataURL("image/jpeg", 0.85);
+    cachePut(k, url); return url;
+  })();
+  pending.set(k, p);
+  p.then(v => { if (!v) pending.delete(k); });
+  return p;
+}

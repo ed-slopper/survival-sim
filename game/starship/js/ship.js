@@ -1,3 +1,4 @@
+import { newNav, navTick, findDestination, etaSeconds, currentStar, planetsFor, planetByWords, starAt, knownStars, GRID } from "./galaxy.js";
 // The ship simulation: the referee. Everything that "happens" happens here, in code, in real time.
 // The AI (brain.js) only picks orders and writes dialogue; applyOrder() decides whether an order is possible.
 
@@ -61,7 +62,7 @@ export function newState(crewBios, seed = Date.now() % 1e9) {
     version: 1, seed, t: 0, crew, creatures: [], items: [], facts: [], log: [],
     player: { pos: [0, -5], health: 100, infection: 0, immune: false, dead: false, phaser: { charge: 100, mode: "stun" }, hypos: 0 },
     ship: { alert: "normal", shields: false, power: 100, hull: 100, sealed: {}, vented: {}, cargoFood: 100, channel: false },
-    vessel: null, episode: null, next_ep_at: 8, ep_count: 0,
+    vessel: null, episode: null, next_ep_at: null, ep_count: 0, nav: newNav(seed), inventory: [], fabricated: [],
   };
 }
 
@@ -81,6 +82,8 @@ export const EPISODES = {
   infestation: { truth: () => "a pair of small, fast-breeding creatures got into the cargo bay food stores in the last supply load" },
   vessel: { truth: () => pick(["desperate", "pirates", "plague"]) },
 };
+// Ordinary ships are most of what you meet out here; only some encounters are trouble
+export const ROUTINE = new Set(["trader", "survey", "patrol"]);
 export function startEpisode(s, kind, flavour) {
   const truth = EPISODES[kind].truth();
   s.ep_count++;
@@ -104,6 +107,20 @@ export function startEpisode(s, kind, flavour) {
   fact(s, opening);
   return opening;
 }
+// A contact from the star map is now close enough to see. Ordinary ships just sit there; trouble comes closer.
+export function startEncounter(s, ct, fl) {
+  const truth = ct.kind, routine = ROUTINE.has(truth);
+  Object.assign(ct, { name: ct.name || fl?.vessel_name || "unregistered ship", captain: ct.captain || fl?.vessel_captain || "its captain", species: ct.species || fl?.vessel_species || "human", look: ct.look || fl?.vessel_look || "a plain, boxy hull with running lights" });
+  s.ep_count++;
+  s.episode = { kind: "vessel", truth, title: routine ? `Contact: ${ct.name}` : (fl?.title || `Contact: ${ct.name}`), routine, started: s.t, done: false, outcome: "", cure: 0, sampled: false };
+  s.facts = [];
+  s.vessel = { contact: ct.id, name: ct.name, captain: ct.captain, species: ct.species, look: ct.look, truth, hp: 100, dist: routine ? 25 : 40, state: routine ? "holding" : "approaching",
+    hostile: truth === "pirates", scanned: ct.scanned, agreed: false, fire_cd: 10, boarded: false, memory: [] };
+  if (!routine) s.ship.alert = "yellow";
+  const opening = fl?.opening || (routine ? `Captain, we've come up on the ${ct.name}. ${/^human$/i.test(ct.species) ? "A human" : `A ${ct.species}`} ship, holding position.` : `Captain, the ${ct.name} is on our screen. They're closing.`);
+  log(s, "ep", `— ${s.episode.title} —`); log(s, "helm", opening); fact(s, opening);
+  return opening;
+}
 function endEpisode(s, outcome, good) {
   if (!s.episode || s.episode.done) return;
   s.episode.done = true; s.episode.outcome = outcome;
@@ -118,7 +135,9 @@ export function tick(s, dt, ev) {
   if (s.player.dead) return;
   s.t += dt;
   const P = s.player;
-  if (!s.episode || (s.episode.done && s.t > s.next_ep_at)) ev.wantEpisode = true;
+  // free roam: nothing is scheduled. Things happen because of where you go and what you do (galaxy.js)
+  if (!s.nav) s.nav = newNav(s.seed);
+  navTick(s, s.seed, dt, ev);
 
   // crew movement
   for (const c of s.crew) {
@@ -219,6 +238,8 @@ export function tick(s, dt, ev) {
   const V = s.vessel;
   if (V && V.state !== "gone") {
     if (V.state === "approaching") { V.dist = Math.max(8, V.dist - dt * 0.5); }
+    // we warped away: they're left behind
+    if (s.nav?.course && V.state !== "destroyed") { V.state = "gone"; log(s, "helm", `We've left the ${V.name} behind.`); endVessel(s); }
     if (V.state === "fleeing") { V.dist += dt * 2; if (V.dist > 90) { V.state = "gone"; log(s, "helm", "They're out of sensor range."); endVessel(s); } }
     if (V.hostile && V.state !== "fleeing" && V.dist < 25) {
       V.fire_cd -= dt;
@@ -251,6 +272,9 @@ function endVessel(s) {
   const V = s.vessel;
   if (s.episode?.kind !== "vessel" || s.episode.done) return;
   const sickAboard = people(s).some(p => p.ref.infection > 0);
+  const ct = s.nav?.contacts.find(c => c.id === V.contact);
+  if (ct) s.nav.contacts.splice(s.nav.contacts.indexOf(ct), 1); // met and done: off the map
+  if (s.episode.routine) { endEpisode(s, V.state === "destroyed" ? `you destroyed the ${V.name}, a ${V.truth === "patrol" ? "patrol ship" : V.truth === "trader" ? "trading ship" : "survey ship"} that meant no harm.` : `we parted ways with the ${V.name}.`, V.state !== "destroyed"); return; }
   if (V.state === "destroyed") endEpisode(s, V.truth === "pirates" ? "the raider is destroyed." : `you destroyed a ship full of ${V.truth === "plague" ? "sick refugees" : "desperate people"}. ${V.truth === "plague" ? "" : "They were never a threat."}`, V.truth === "pirates");
   else if (sickAboard) { s.episode.kind = "contagion"; s.episode.title += " (aftermath)"; s.episode.started = s.t; log(s, "doctor", "The survivors brought something with them, Captain."); }
   else endEpisode(s, V.state === "helped" ? "the survivors are safe aboard." : V.state === "gone" ? "the other ship is gone." : "the standoff is over.", V.state !== "gone" || V.truth === "pirates");
@@ -274,8 +298,42 @@ export function firePhaser(s, hit) {
 export function pickUpItem(s) {
   const it = s.items.find(i => dist(i.pos, s.player.pos) < 1.6);
   if (!it) return "Nothing to pick up here.";
-  s.items.splice(s.items.indexOf(it), 1); s.player.hypos++;
+  s.items.splice(s.items.indexOf(it), 1);
+  if (it.kind === "fab") { (s.inventory ||= []).push(it.item); return `You take the ${it.item.name}. (I for your inventory)`; }
+  s.player.hypos++;
   return `You take a hypospray (${s.player.hypos} carried). Press F with it on someone (Q to inject yourself).`;
+}
+
+// ---------------------------------------------------------------- the fabricator (mess hall): turns ship power into objects
+export const FABRICATOR = { pos: [4.6, 9.3], pad: [3.4, 9.0] };
+const FAB_BANNED = /\b(alive|living|live (animal|creature)|animal|pet|person|people|human|baby|child|clone|crew ?member|organ(s)? for transplant|antimatter|explosive|bomb|grenade|warhead|nuke|nuclear|gun|rifle|pistol|phaser|weapon|poison|toxin|cure|vaccine|antidote)\b/i;
+export function nearFabricator(s, at) { const p = at?.pos || s.player.pos; return dist(p, FABRICATOR.pos) < 3.2; }
+// spec comes from the AI (brain.fabricateSpec); the limits are checked here
+export function fabricate(s, spec, request) {
+  if (!spec?.possible) return { ok: false, msg: `Fabricator: unable to comply. ${(String(spec?.reason || "").match(/^[^.!?]*[.!?]/) || [""])[0]}`.trim() };
+  const text = `${request} ${spec.name} ${spec.desc}`;
+  if (FAB_BANNED.test(request) || FAB_BANNED.test(spec.name)) return { ok: false, msg: "Fabricator: unable to comply. Living things, weapons, explosives and medicines for unknown illnesses are locked out by safety protocols." };
+  const kg = Math.max(0.01, Number(spec.mass_kg) || 0.5);
+  if (kg > 40) return { ok: false, msg: `Fabricator: unable to comply. The ${spec.name} (${Math.round(kg)} kg) is too large for the fabricator pad.` };
+  const cost = Math.round(1 + kg * 1.2);
+  if (s.ship.power - cost < 10) return { ok: false, msg: `Fabricator: insufficient power (needs ${cost}%).` };
+  s.ship.power -= cost;
+  const item = { id: "fab" + Math.floor(s.t * 1000), name: String(spec.name).slice(0, 40), emoji: spec.emoji || "📦", kind: spec.kind || "object", desc: String(spec.desc || "").slice(0, 300), mass_kg: kg };
+  s.items.push({ id: item.id, kind: "fab", pos: [...FABRICATOR.pad], item });
+  fact(s, `The captain fabricated ${item.name}.`);
+  return { ok: true, msg: `The fabricator hums. ${item.emoji} ${item.name} materialises on the pad. (${cost}% power)`, item, text };
+}
+export function useInventoryItem(s, idx) {
+  const it = (s.inventory || [])[idx]; if (!it) return null;
+  const P = s.player;
+  if (it.kind === "food" || it.kind === "drink") { s.inventory.splice(idx, 1); P.health = Math.min(100, P.health + 3); return `You ${it.kind === "drink" ? "drink" : "eat"} the ${it.name}.`; }
+  if (it.kind === "medical") { s.inventory.splice(idx, 1); P.health = Math.min(100, P.health + 20); return `You use the ${it.name}. ${P.infection > 0 ? "It eases the pain, but it does nothing for the sickness." : "You feel better."}`; }
+  return `You turn the ${it.name} over in your hands. ${it.desc}`;
+}
+export function dropInventoryItem(s, idx) {
+  const it = (s.inventory || [])[idx]; if (!it) return null;
+  s.inventory.splice(idx, 1); s.items.push({ id: it.id, kind: "fab", pos: [s.player.pos[0] + 0.5, s.player.pos[1]], item: it });
+  return `You put down the ${it.name}.`;
 }
 export function useHypo(s, crewId) {
   if (s.player.hypos <= 0) return null;
@@ -286,24 +344,93 @@ export function useHypo(s, crewId) {
 
 // ---------------------------------------------------------------- orders: the AI proposes, this decides
 const SHIP_ORDERS = ["red_alert", "yellow_alert", "stand_down", "raise_shields", "lower_shields", "hail_vessel", "close_channel", "scan_vessel", "scan_ship", "evasive_course", "fire_weapons", "quarantine_room", "lift_quarantine", "vent_room", "seal_room", "open_room", "intercom", "beam_aboard"];
-export function canHear(s, c, viaComm) {
-  if (!c || c.dead || c.stunned > 0 || c.infection >= 1) return false;
-  return viaComm || (roomAt(...c.pos) === roomAt(...s.player.pos) && dist(c.pos, s.player.pos) < 9);
+export const NAV_ORDERS = new Set(["set_course", "full_stop", "enter_orbit", "leave_orbit", "scan_system", "scan_planet"]);
+for (const n of NAV_ORDERS) SHIP_ORDERS.push(n);
+export const ORDER_SET = new Set(["none", ...SHIP_ORDERS, "synthesize_cure", "crew_go_to", "crew_follow", "crew_stay", "status_report"]);
+
+// Flying the ship. The AI only names a destination in words; where that is, is worked out here.
+function navOrder(s, order, o, text) {
+  const out = [], say = (who, line) => out.push({ who, line }), nav = s.nav;
+  const star = currentStar(s.seed, nav), sys = star && nav.systems[star.key];
+  const words = `${o.destination || ""} ${text || ""}`;
+  switch (order) {
+    case "set_course": {
+      if (s.ship.power < 15) { say("engineer", "We haven't got the power for warp, Captain. Give me time to recharge."); break; }
+      const d = findDestination(s, s.seed, o.destination || text, o.destKey);
+      if (!d) { say("helm", "Where to, Captain? I don't have anything on long-range sensors to aim for."); break; }
+      if (Math.hypot(d.to[0] - nav.pos[0], d.to[1] - nav.pos[1]) < 0.05) { say("helm", "We're already there, Captain."); break; }
+      nav.course = { to: d.to, key: d.key, name: d.name, contact: d.contact || null, t0: s.t };
+      nav.orbit = null;
+      const eta = etaSeconds(nav, d.to);
+      say("helm", `Course laid in for ${d.name}. Engaging - about ${eta < 90 ? eta + " seconds" : Math.round(eta / 60) + " minutes"} at warp.`);
+      fact(s, `Heading for ${d.name}.`);
+      break; }
+    case "full_stop":
+      if (!nav.course) { say("helm", "We're already holding position."); break; }
+      nav.course = null; nav.trail.push([...nav.pos]); say("helm", "Dropping out of warp. All stop."); break;
+    case "enter_orbit": {
+      if (nav.course) { say("helm", "We're at warp, Captain - we need to arrive first."); break; }
+      if (!star) { say("helm", "There's nothing to orbit out here - we're between systems."); break; }
+      if (!sys?.planets?.length) { say("helm", sys ? "There are no planets in this system." : "Sensors are still mapping the system, Captain. Give it a moment."); break; }
+      const p = planetByWords(sys, words);
+      nav.orbit = p.i; say("helm", `Entering standard orbit of ${p.name}.`); fact(s, `In orbit of ${p.name}.`);
+      // an away sample or a visit to a living world now and then brings something back - rarely
+      if (p.life !== "none" && !s.pendingIncident && Math.random() < 0.05) s.pendingIncident = { kind: Math.random() < 0.5 ? "contagion" : "infestation", at: s.t + 60 + Math.random() * 120 };
+      break; }
+    case "leave_orbit": if (nav.orbit == null) say("helm", "We're not in orbit."); else { nav.orbit = null; say("helm", "Breaking orbit."); } break;
+    case "scan_system": case "scan_planet": {
+      if (!star) { const st = knownStars(s.seed, nav).length; say("science", `Deep space. Long-range sensors show ${st} star system${st === 1 ? "" : "s"} within range${nav.contacts.length ? ` and ${nav.contacts.length} other ship${nav.contacts.length > 1 ? "s" : ""}` : ""}.`); break; }
+      if (!sys) { say("science", "Still compiling the sensor data on this system, Captain."); break; }
+      const p = order === "scan_planet" || nav.orbit != null ? (nav.orbit != null && !/\b(first|second|third|fourth|fifth)\b/.test(words) ? sys.planets[nav.orbit] : planetByWords(sys, words)) : null;
+      const msg = p ? `${p.name}: ${p.kind}, ${p.gravity_g} g, ${p.surface_temp_c}°C, atmosphere ${p.atmosphere}. ${p.life === "none" ? "No life signs." : p.civilization ? `Life signs - an intelligent species, ${p.civilization}.` : `Life signs: ${p.life}.`} Resources: ${(p.resources || []).join(", ") || "nothing notable"}.`
+        : `${sys.name}: a ${star.name} with ${sys.planets.length} planet${sys.planets.length === 1 ? "" : "s"}: ${sys.planets.map(q => `${q.name} (${q.kind}${q.civilization ? ", inhabited" : q.life !== "none" ? ", life" : ""})`).join(", ")}.`;
+      if (p) p.scanned = true;
+      fact(s, msg); say("science", msg); break; }
+  }
+  return out;
 }
-export function applyOrder(s, o, viaComm, text) {
+
+// "at" = where the captain was standing when they spoke (they may have walked off while the AI was thinking)
+export function canHear(s, c, viaComm, at) {
+  if (!c || c.dead || c.stunned > 0 || c.infection >= 1) return false;
+  const p = at?.pos || s.player.pos;
+  return viaComm || (roomAt(...c.pos) === roomAt(...p) && dist(c.pos, p) < 9);
+}
+// Orders the captain's words clearly contain, whatever the AI picked ("stand down and drop shields" = two orders)
+export function ordersInText(text) {
+  const t = String(text).toLowerCase(), out = [];
+  const off = "(stand down|cancel|disable|end|turn off|stop|deactivate|drop|secure|clear|kill|switch off|no more|lift)";
+  if (new RegExp(`${off}\\b[^.]*\\balert|\\balert\\b[^.]*\\b(off|over|cancel|cancelled|down)\\b|\\bstand(ing)? down\\b`).test(t)) out.push("stand_down");
+  else if (/\bred alert\b/.test(t)) out.push("red_alert");
+  else if (/\byellow alert\b/.test(t)) out.push("yellow_alert");
+  if (/\b(lower|drop|disable|deactivate|turn off|take down|power down|switch off|kill)\b[^.]*\bshields?\b|\bshields?\b[^.]*\b(down|off)\b/.test(t)) out.push("lower_shields");
+  else if (/\b(raise|activate|turn on|put up|bring up|energi[sz]e|switch on)\b[^.]*\bshields?\b|\bshields?\b[^.]*\bup\b/.test(t)) out.push("raise_shields");
+  if (/\b(standard )?orbit\b/.test(t) && !/\b(leave|break)\b/.test(t)) out.push("enter_orbit");
+  else if (/\b(intercept|set (a )?course|lay in a course|take us (to|toward)|head (for|to|toward)|fly (us )?to|warp to|go to warp)\b/.test(t) && !/\b(bridge|medbay|sickbay|engineering|cargo|mess|airlock|corridor)\b/.test(t)) out.push("set_course");
+  return out;
+}
+const CONFLICT = { set_course: ["evasive_course", "full_stop"], enter_orbit: ["set_course"], stand_down: ["red_alert", "yellow_alert"], red_alert: ["stand_down", "yellow_alert"], yellow_alert: ["stand_down", "red_alert"], lower_shields: ["raise_shields"], raise_shields: ["lower_shields"] };
+export function applyOrder(s, o, viaComm, text, at) {
   const out = [];
   const say = (who, line) => out.push({ who, line });
-  const P = s.player, onBridge = roomAt(...P.pos) === "bridge";
+  const P = s.player, onBridge = roomAt(...(at?.pos || P.pos)) === "bridge";
   const bridgeCrew = s.crew.filter(c => c.station === "bridge" && !c.dead && c.stunned <= 0 && c.infection < 1 && roomAt(...c.pos) === "bridge");
   const addressee = crewById(s, o.addressee);
-  const heard = addressee && canHear(s, addressee, viaComm);
-  const order = o.order || "none";
-  if (SHIP_ORDERS.includes(order) && !onBridge && !(viaComm && bridgeCrew.length) && !(addressee && heard && order.match(/room|quarantine/))) {
-    say("sys", viaComm ? "Nobody on the bridge can carry that out." : "You're not on the bridge - use your communicator (start with \"comm\") or go there.");
-    return out;
-  }
+  const heard = addressee && canHear(s, addressee, viaComm, at);
+  // every order in the sentence; what the words plainly say beats a contradicting AI pick
+  const fromText = ordersInText(text);
+  let list = [o.order || "none", ...(o.also || []), ...fromText].filter(x => x && x !== "none" && ORDER_SET.has(x));
+  for (const x of fromText) list = list.filter(y => !(CONFLICT[x] || []).includes(y));
+  list = [...new Set(list)];
+  if (!list.length) list = ["none"];
   const room = o.room && ROOMS[o.room] ? o.room : null;
   const V = s.vessel;
+  let toldNotBridge = false;
+  for (const order of list) {
+  if (SHIP_ORDERS.includes(order) && !onBridge && !(viaComm && bridgeCrew.length) && !(addressee && heard && order.match(/room|quarantine/))) {
+    if (!toldNotBridge) say("sys", viaComm ? "Nobody on the bridge can carry that out." : "You're not on the bridge - use your communicator (start with \"comm\") or go there.");
+    toldNotBridge = true; continue;
+  }
   switch (order) {
     case "red_alert": s.ship.alert = "red"; say("sys", "Red alert."); break;
     case "yellow_alert": s.ship.alert = "yellow"; say("sys", "Yellow alert."); break;
@@ -315,7 +442,7 @@ export function applyOrder(s, o, viaComm, text) {
     case "scan_vessel":
       if (!V || V.state === "gone" || V.state === "destroyed") { say("sys", "Nothing on long-range sensors."); break; }
       V.scanned = true;
-      { const clue = { pirates: "Weapons charged and hidden behind sensor baffles. Hull ID filed off. About forty life signs, all healthy.", desperate: "Their reactor is failing - maybe nine hours of life support left. Twelve life signs.", plague: "Reactor's fine. Fifteen life signs, nine of them weak and feverish. There's a biohazard signature in their air." }[V.truth];
+      { const clue = { trader: "Cargo holds full - mostly metals and foodstuffs. Light defensive weapons, unpowered. Eight life signs.", survey: "Science vessel. Big sensor arrays, no weapons to speak of. Twenty life signs.", patrol: "Armed patrol craft, weapons on standby, not targeting us. Thirty life signs, all healthy.", pirates: "Weapons charged and hidden behind sensor baffles. Hull ID filed off. About forty life signs, all healthy.", desperate: "Their reactor is failing - maybe nine hours of life support left. Twelve life signs.", plague: "Reactor's fine. Fifteen life signs, nine of them weak and feverish. There's a biohazard signature in their air." }[V.truth];
         fact(s, `Scan of ${V.name}: ${clue}`); say("science", clue); }
       break;
     case "scan_ship": {
@@ -331,13 +458,15 @@ export function applyOrder(s, o, viaComm, text) {
         if (V.truth === "pirates") V.hostile = true;
         break;
       }
-      V.hp -= 35; V.hostile = V.hostile || V.truth === "pirates"; say("sys", `Weapons fire hits the ${V.name}.`); fact(s, `We fired on ${V.name}.`);
+      V.hp -= 35; V.hostile = V.hostile || V.truth === "pirates" || V.truth === "patrol"; say("sys", `Weapons fire hits the ${V.name}.`); fact(s, `We fired on ${V.name}.`);
       if (V.hp <= 0) { V.state = "destroyed"; say("bad", `The ${V.name} breaks apart.`); endVessel(s); }
+      else if (V.truth === "patrol") { V.state = "attacking"; say("bad", `The ${V.name} returns fire!`); }
       else if (V.truth !== "pirates") { V.state = "fleeing"; say("sys", `The ${V.name} turns and runs.`); }
       break;
     case "beam_aboard":
       if (!V || V.state === "gone" || V.state === "destroyed") { say("sys", "No one to bring aboard."); break; }
       if (V.truth === "pirates") { say("sys", `The ${V.name} refuses to send anyone.`); break; }
+      if (ROUTINE.has(V.truth)) { say("sys", `The ${V.name} has no one who needs to come aboard.`); break; }
       if (V.dist > 15) { say("helm", "We need to be closer to dock - they're still out of range."); break; }
       { const n = V.truth === "plague" ? 3 : 2;
         for (let i = 0; i < n; i++) s.crew.push({ id: "guest" + i, role: `survivor from the ${V.name}`, station: "airlock", spot: [13 + i * 2, -6], emoji: "🧑", name: `${V.species === "human" ? "Survivor" : V.species} ${i + 1}`, background: `A survivor from the ${V.name}.`, personality: "exhausted, frightened", quirk: "", gender: "nonbinary", age: 30,
@@ -369,6 +498,8 @@ export function applyOrder(s, o, viaComm, text) {
     case "crew_follow": if (addressee && heard) { addressee.mode = "follow"; addressee.path = []; } break;
     case "crew_stay": if (addressee && heard) { addressee.mode = "stay"; addressee.path = []; } break;
     case "intercom": say("sys", `Shipwide: "${String(text).replace(/^(comm|intercom|all hands)[,: ]*/i, "").slice(0, 160)}"`); break;
+    default: if (NAV_ORDERS.has(order)) out.push(...navOrder(s, order, o, text)); break;
+  }
   }
   // the other vessel's reaction (only if the channel is open)
   if (V && s.ship.channel && (o.addressee === "vessel" || o.vessel_reply)) {
@@ -381,13 +512,35 @@ export function applyOrder(s, o, viaComm, text) {
   return out;
 }
 
-export function aiContext(s, viaComm) {
-  const pr = roomAt(...s.player.pos);
+// Where the ship is and what's known about it, for the crew to talk about (only what sensors have actually found)
+export function navContext(s) {
+  const nav = s.nav; if (!nav) return null;
+  const star = currentStar(s.seed, nav), sys = star && nav.systems[star.key];
+  const c = {
+    location: nav.course ? `at warp, heading for ${nav.course.name}` : star ? (sys ? `in the ${sys.name} system (${star.name})` : `at an unexplored ${star.name}, sensors still mapping it`) : "holding position in deep space between star systems",
+    sector: `${Math.floor(nav.pos[0])},${Math.floor(nav.pos[1])} of a ${GRID.w}x${GRID.h} sector map`,
+    systems_visited: Object.keys(nav.visited).length,
+  };
+  if (nav.course) c.eta_seconds = etaSeconds(nav, nav.course.to);
+  if (sys) c.this_system = { name: sys.name, star: sys.star_desc || star.name, about: sys.summary,
+    planets: sys.planets.map(p => ({ name: p.name, kind: p.kind, gravity_g: p.gravity_g, surface_temp_c: p.surface_temp_c, atmosphere: p.atmosphere, water: p.water, moons: p.moons, life: p.life, civilization: p.civilization, resources: p.resources, about: p.desc })) };
+  if (sys && nav.orbit != null) { const p = sys.planets[nav.orbit]; c.orbiting = { name: p.name, history: p.history, ...(p.species ? { people: { species: p.species, look: p.species_look, culture: p.culture, attitude_to_visitors: p.attitude } } : {}) }; }
+  const near = nav.contacts.filter(k => !k.met).map(k => ({ ship: k.name || "unidentified contact", distance_sectors: +Math.hypot(k.pos[0] - nav.pos[0], k.pos[1] - nav.pos[1]).toFixed(1) }));
+  if (near.length) c.ships_on_long_range_sensors = near;
+  const others = Object.entries(nav.systems).filter(([k, v]) => v?.name && k !== star?.key).map(([, v]) => v.name);
+  if (others.length) c.charted_systems = others.slice(-10);
+  return c;
+}
+
+export function aiContext(s, viaComm, at) {
+  const pr = roomAt(...(at?.pos || s.player.pos));
   const ctx = {
-    episode: s.episode && !s.episode.done ? s.episode.title : "quiet watch",
+    episode: s.episode && !s.episode.done ? s.episode.title : "routine exploration",
+    navigation: navContext(s),
+    inventory: (s.inventory || []).map(i => i.name),
     captain: { room: pr, health: Math.round(s.player.health), visibly_sick: s.player.infection > 0.35, using_communicator: !!viaComm },
     ship: { alert: s.ship.alert, shields: s.ship.shields, power: Math.round(s.ship.power), hull: Math.round(s.ship.hull), sealed_rooms: Object.keys(s.ship.sealed), channel_open: s.ship.channel },
-    crew: s.crew.map(c => ({ id: c.id, name: c.name, role: c.role, room: roomAt(...c.pos), can_hear_captain: canHear(s, c, viaComm),
+    crew: s.crew.map(c => ({ id: c.id, name: c.name, role: c.role, room: roomAt(...c.pos), can_hear_captain: canHear(s, c, viaComm, at),
       status: c.dead ? "dead" : c.stunned > 0 ? "unconscious" : c.infection >= 1 ? "collapsed" : c.infection > 0.35 ? "sick (coughing)" : "fine",
       background: c.background, personality: c.personality, quirk: c.quirk, recent_conversation: c.memory.slice(-4) })),
     known_facts: s.facts.slice(-10),
@@ -404,7 +557,10 @@ export function aiContext(s, viaComm) {
 
 // What the other captain secretly knows (fed only to brain.vesselTalk)
 export function vesselTruthText(V) {
-  return { desperate: "Your reactor is dying and life support will fail within hours. You are honest and desperate for rescue; you will gladly send your people across.",
+  return {
+    trader: "You are an ordinary merchant crew on a long haul. Friendly but businesslike: you'll swap news, gossip about nearby systems and offer to trade. Nothing dramatic is going on.",
+    survey: "You are scientists on a long survey mission, like the Halcyon. Curious, friendly, happy to compare star charts and talk about what you've found. Nothing dramatic is going on.",
+    patrol: "You patrol this region for the local government. Polite but firm: you ask who they are, where they're headed and their business. You're lawful, not hostile, unless fired upon.", desperate: "Your reactor is dying and life support will fail within hours. You are honest and desperate for rescue; you will gladly send your people across.",
     pirates: "You are raiders pretending to be a damaged freighter. You want the Halcyon to come close or lower its shields so you can board and loot it. You lie smoothly; if they see through you or threaten you, you may attack.",
     plague: "Half your crew is sick with a contagious fever. You badly want to send your people aboard the Halcyon and you downplay the sickness ('just exhaustion', 'a mild flu') if asked." }[V.truth];
 }

@@ -66,10 +66,11 @@ export async function flavourEpisode(kind, truth) {
 // ---------------------------------------------------------------- what the captain says -> one order + replies
 export const ORDERS = ["none", "red_alert", "yellow_alert", "stand_down", "raise_shields", "lower_shields", "hail_vessel", "close_channel",
   "scan_vessel", "scan_ship", "evasive_course", "fire_weapons", "quarantine_room", "lift_quarantine", "vent_room", "seal_room", "open_room",
-  "synthesize_cure", "beam_aboard", "crew_go_to", "crew_follow", "crew_stay", "intercom", "status_report"];
+  "synthesize_cure", "beam_aboard", "crew_go_to", "crew_follow", "crew_stay", "intercom", "status_report",
+  "set_course", "full_stop", "enter_orbit", "leave_orbit", "scan_system", "scan_planet"];
 export const ROOMS = ["", "bridge", "corridor", "medbay", "engineering", "cargo", "mess", "airlock"];
 
-const ORDER_HELP = `ORDERS (pick exactly one):
+const ORDER_HELP = `ORDERS ("order" = the main one; "also" = any OTHER orders in the same sentence, e.g. "stand down and lower shields" -> order stand_down, also ["lower_shields"]):
 none = just conversation / question / status chat
 red_alert, yellow_alert, stand_down = alert levels
 raise_shields, lower_shields
@@ -81,21 +82,28 @@ vent_room = blow a room's air into space, killing everything inside (needs "room
 synthesize_cure = ask the doctor for the cure
 beam_aboard = bring people from the other ship aboard through the airlock
 crew_go_to (needs "room"), crew_follow (follow the captain), crew_stay = orders to the addressed crew member
-intercom = shipwide announcement; status_report = ask for a report (answer from STATE only)`;
+intercom = shipwide announcement; status_report = ask for a report (answer from STATE only)
+set_course = fly somewhere at warp: put the place in "destination" in the captain's words ("the nearest unexplored star", "the Varen system", "that ship", "sector 12,5", "north"). full_stop = drop out of warp / hold position
+enter_orbit = orbit a planet of the current system ("destination" = which planet); leave_orbit
+scan_system = survey the star system we are in; scan_planet = detailed scan of a planet (destination = which)
+Questions about planets, peoples, history, resources: order "none" and answer ONLY from navigation in STATE - if it isn't there, say sensors don't show that yet.`;
 
 const EXAMPLES = `EXAMPLES
-captain: "scan the ship for anything unusual" -> {"addressee":"science","order":"scan_ship","room":"","override":false,"reply":"Running an internal sweep now, Captain.","vessel_reply":"","vessel_action":"none"}
-captain: "comm Ruth, vent the cargo bay" (Ruth = engineer) -> {"addressee":"engineer","order":"vent_room","room":"cargo","override":false,"reply":"Venting cargo. Stand by.","vessel_reply":"","vessel_action":"none"}
-captain: "Doctor, come with me" -> {"addressee":"doctor","order":"crew_follow","room":"","override":false,"reply":"Right behind you.","vessel_reply":"","vessel_action":"none"}
-captain: "how are you feeling?" (to the helm officer) -> {"addressee":"helm","order":"none","room":"","override":false,"reply":"Tired, sir, but steady.","vessel_reply":"","vessel_action":"none"}`;
+captain: "scan the ship for anything unusual" -> {"addressee":"science","order":"scan_ship","also":[],"destination":"","room":"","override":false,"reply":"Running an internal sweep now, Captain.","vessel_reply":"","vessel_action":"none"}
+captain: "comm Ruth, vent the cargo bay" (Ruth = engineer) -> {"addressee":"engineer","order":"vent_room","also":[],"destination":"","room":"cargo","override":false,"reply":"Venting cargo. Stand by.","vessel_reply":"","vessel_action":"none"}
+captain: "Doctor, come with me" -> {"addressee":"doctor","order":"crew_follow","also":[],"destination":"","room":"","override":false,"reply":"Right behind you.","vessel_reply":"","vessel_action":"none"}
+captain: "how are you feeling?" (to the helm officer) -> {"addressee":"helm","order":"none","also":[],"destination":"","room":"","override":false,"reply":"Tired, sir, but steady.","vessel_reply":"","vessel_action":"none"}
+captain: "take us to the nearest unexplored system" -> {"addressee":"helm","order":"set_course","also":[],"destination":"nearest unexplored system","room":"","override":false,"reply":"Plotting it now.","vessel_reply":"","vessel_action":"none"}
+captain: "cancel red alert, shields down" -> {"addressee":"helm","order":"stand_down","also":["lower_shields"],"destination":"","room":"","override":false,"reply":"Standing down. Shields lowering.","vessel_reply":"","vessel_action":"none"}`;
 
 export async function interpret(text, ctx) {
   const ids = [...ctx.crew.map(c => c.id), "vessel", "ship"];
-  const schema = { type: "object", required: ["addressee", "order", "room", "override", "reply", "vessel_reply", "vessel_action"], properties: {
+  const schema = { type: "object", required: ["addressee", "order", "also", "destination", "room", "override", "reply", "vessel_reply", "vessel_action"], properties: {
+    also: { type: "array", items: { type: "string", enum: ORDERS }, maxItems: 3 }, destination: { type: "string", maxLength: 80 },
     addressee: { type: "string", enum: ids }, order: { type: "string", enum: ORDERS }, room: { type: "string", enum: ROOMS }, override: { type: "boolean" },
     reply: { type: "string", maxLength: 300 }, vessel_reply: { type: "string", maxLength: 300 },
     vessel_action: { type: "string", enum: ["none", "comply", "flee", "attack", "send_survivors", "surrender"] } } };
-  const system = `You are the crew of the starship Halcyon answering the CAPTAIN (the player). You do NOT decide what happens. You pick ONE order that matches the captain's words, and write the short spoken reply. The ship's computer then carries the order out (or refuses) - so never claim results in the reply ("scanning now" is fine, "the scan shows X" is not, unless X is already in STATE).
+  const system = `You are the crew of the starship Halcyon answering the CAPTAIN (the player). You do NOT decide what happens. You pick the order(s) that match the captain's words, and write the short spoken reply. The ship's computer then carries the order out (or refuses) - so never claim results in the reply ("scanning now" is fine, "the scan shows X" is not, unless X is already in STATE).
 ${ORDER_HELP}
 RULES
 - addressee = the crew id being spoken to (match names, first names, roles: "doctor", "Ruth", "helm"). Ship-wide orders with no name: the most fitting bridge officer ("science" for scans, "helm" for course/alerts). "vessel" only when talking to the other ship over an open channel.
@@ -144,4 +152,48 @@ function similar(a, b) {
   const A = w(a), B = w(b); if (!A.size || !B.size) return false;
   let n = 0; for (const x of A) if (B.has(x)) n++;
   return n / Math.min(A.size, B.size) > 0.7;
+}
+
+// ---------------------------------------------------------------- exploration: the AI names and describes what the sensors find
+// The physical facts (star type, planet types, gravity, temperature, life, technology level) come from galaxy.js;
+// the AI only writes names and words that fit them - so a "gas giant" can't turn into a jungle.
+const SYS_SCHEMA = { type: "object", required: ["system_name", "star_desc", "summary", "planets"], properties: {
+  system_name: { type: "string", maxLength: 40 }, star_desc: { type: "string", maxLength: 160 }, summary: { type: "string", maxLength: 300 },
+  planets: { type: "array", items: { type: "object", required: ["name", "desc", "look", "resources", "history", "species", "species_look", "culture", "attitude"], properties: {
+    name: { type: "string", maxLength: 30 }, desc: { type: "string", maxLength: 260 }, look: { type: "string", maxLength: 200 },
+    resources: { type: "array", items: { type: "string", maxLength: 40 }, maxItems: 4 }, history: { type: "string", maxLength: 320 },
+    species: { type: "string", maxLength: 40 }, species_look: { type: "string", maxLength: 220 }, culture: { type: "string", maxLength: 260 }, attitude: { type: "string", maxLength: 160 } } } } } };
+export async function describeSystem(star, facts, used = []) {
+  const list = facts.map((p, i) => `${i + 1}. ${p.kind}; gravity ${p.gravity_g} g; ${p.surface_temp_c}°C; atmosphere: ${p.atmosphere}; water: ${p.water}; moons: ${p.moons}; life: ${p.life}${p.civilization ? `; INTELLIGENT NATIVES: ${p.civilization}` : ""}`).join("\n");
+  const out = await chat(`You are the science officer of an exploration starship writing the first survey of an uncharted star system for a grounded, realistic science-fiction game.
+Invent original names (never from existing franchises). Stay strictly consistent with the measured FACTS: never add life, oceans or people the facts don't list. Most places are ordinary, quiet and lifeless - write them that way, with real planetary science.
+For each planet: desc = 1-2 sentences of what the survey sees; look = a visual description from orbit for a picture (colours, clouds, rings, terrain); resources = 1-4 realistic resources (e.g. "iron ore", "water ice", "helium-3", "rare earths"); history = 1-2 sentences of geological/natural history, or for natives a short history of their civilisation.
+Fields species, species_look, culture, attitude are ONLY for a planet with INTELLIGENT NATIVES (their name for themselves, what they look like, how they live and govern themselves at their technology level, and how they would react to visitors from the sky); for every other planet use "".`,
+    `Star: ${star.name}. ${facts.length} planet(s), innermost first:\n${list}\n${used.length ? `\nNames ALREADY USED elsewhere (do not reuse any of them, or anything similar): ${used.join(", ")}\n` : ""}\nWrite the survey: a system name, a one-line star description, a 1-2 sentence summary, and the ${facts.length} planets in the same order.`,
+    SYS_SCHEMA, 0.85, 2200);
+  return {
+    name: out.system_name || `System ${star.key}`, star_desc: out.star_desc || star.name, summary: out.summary || "",
+    planets: facts.map((p, i) => { const w = out.planets?.[i] || {}; return { ...p, name: w.name || `${out.system_name || "Planet"} ${["I", "II", "III", "IV", "V", "VI"][i] || i + 1}`, desc: w.desc || "", look: w.look || p.kind, resources: w.resources || [], history: w.history || "",
+      ...(p.civilization ? { species: w.species || "the natives", species_look: w.species_look || "", culture: w.culture || "", attitude: w.attitude || "" } : {}) }; }),
+  };
+}
+
+const CONTACT_SCHEMA = { type: "object", required: ["vessel_name", "vessel_captain", "vessel_species", "vessel_look"], properties: {
+  vessel_name: { type: "string", maxLength: 40 }, vessel_captain: { type: "string", maxLength: 40 }, vessel_species: { type: "string", maxLength: 30 },
+  vessel_look: { type: "string", maxLength: 200, description: "one sentence: what the ship looks like on the viewscreen" } } };
+export async function describeContact(kind, nearby) {
+  const what = { trader: "an independent merchant freighter", survey: "another science/survey ship", patrol: "a local government patrol ship", desperate: "a ship in trouble (you can't tell yet)", pirates: "an anonymous ship (you can't tell its intent yet)", plague: "a passenger transport (you can't tell yet what's wrong)" }[kind];
+  return chat("You invent ships for an original, grounded science-fiction game. Never use names from existing franchises. Short, concrete.",
+    `Invent ${what}${nearby ? `, operating near ${nearby}` : ""}: its name, its captain's name, the species aboard (often human), and its look in one sentence. Don't reveal any hidden intent in the look.`, CONTACT_SCHEMA, 0.9, 300);
+}
+
+const FAB_SCHEMA = { type: "object", required: ["possible", "reason", "name", "emoji", "kind", "mass_kg", "desc"], properties: {
+  possible: { type: "boolean" }, reason: { type: "string", maxLength: 140 }, name: { type: "string", maxLength: 40 }, emoji: { type: "string", maxLength: 8 },
+  kind: { type: "string", enum: ["food", "drink", "tool", "clothing", "medical", "object"] }, mass_kg: { type: "number" }, desc: { type: "string", maxLength: 300 } } };
+export async function fabricateSpec(request) {
+  return chat(`You are the starship's matter fabricator computer. It builds inanimate objects, food and drink from stored matter and ship power.
+It CAN make: meals, drinks, clothing, hand tools, spare parts, simple medical supplies (bandages, painkillers, splints), furniture up to the size of a chair, toys, art.
+It CANNOT make (possible=false, say why in reason): anything alive (animals, plants that grow, people), weapons or explosives (safety lockout), medicines for an unknown disease, rare exotic matter, or anything bigger than its 1 m pad.
+reason = ONE short sentence (under 15 words). name = what it makes (short), emoji = one emoji for it, kind, mass_kg = realistic mass, desc = 1-2 sentences describing the object exactly as made.`,
+    `REQUEST: "${request}"`, FAB_SCHEMA, 0.3, 300);
 }
