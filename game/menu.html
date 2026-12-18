@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Choose a situation</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; min-height: 100%; background: radial-gradient(ellipse at top, #13223a, #04070d 70%); color: #dde6f0; font: 15px/1.5 system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 48px 20px; }
+  h1 { font-weight: 600; letter-spacing: .5px; margin: 0 0 4px; } p.sub { color: #8fa3b8; margin: 0 0 32px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+  a.card { display: block; text-decoration: none; color: inherit; background: #0b1424cc; border: 1px solid #24364f; border-radius: 14px; padding: 22px; transition: transform .12s, border-color .12s; }
+  a.card:hover { transform: translateY(-3px); border-color: #5b8bd0; }
+  .art { font-size: 64px; line-height: 1; margin-bottom: 12px; }
+  h2 { margin: 0 0 6px; font-size: 20px; } .tag { color: #8fa3b8; font-size: 13px; }
+  .soon { opacity: .45; pointer-events: none; }
+  #status { margin-top: 28px; color: #8fa3b8; font-size: 13px; }
+  .cont { color: #7fd; font-size: 13px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Choose your situation</h1>
+  <p class="sub">Same rules everywhere: you say what you do, a local AI judges if it's realistic, the simulation decides what actually happens.</p>
+  <div class="grid">
+    <a class="card" href="/index.html">
+      <div class="art">🌊🚣</div><h2>Stranded at sea</h2>
+      <div class="tag">Adrift in a small boat with a beer can and the clothes you're wearing. Thirst, sun, improvised gear. Survive until rescue - or don't.</div>
+      <div class="cont" id="contSea"></div>
+    </a>
+    <a class="card" href="/starship/">
+      <div class="art">🚀🧑‍✈️</div><h2>Starship captain</h2>
+      <div class="tag">Command the survey ship Halcyon. An AI-written crew, real-time crises - contagion, infestation, strangers on the viewscreen. Phaser, communicator, hard calls.</div>
+      <div class="cont" id="contShip"></div>
+    </a>
+    <a class="card soon"><div class="art">🏔️🥾</div><h2>Lost in the mountains</h2><div class="tag">Coming later.</div></a>
+  </div>
+  <div id="status"></div>
+</main>
+<script>
+  if (localStorage.getItem("adrift_save")) document.getElementById("contSea").textContent = "▶ continue your game";
+  if (localStorage.getItem("halcyon_save")) document.getElementById("contShip").textContent = "▶ continue your game";
+  fetch("/api/status").then(r => r.json()).then(s => {
+    document.getElementById("status").textContent = `AI: ${s.ollamaRunning ? "ready (" + s.model + ")" : "not running - see the launcher window"} · voice: ${s.whisper ? "offline" : "browser"} · images: ${s.imagegen ? "local model" : "drawn placeholders"}`;
+  }).catch(() => {});
+</script>
+</body>
+</html>

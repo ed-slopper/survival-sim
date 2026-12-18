@@ -152,3 +152,29 @@ Every AI call gets a compact snapshot (`aiContext()` in `sim.js`) with time, wea
 - Three.js and emojilib come from a CDN, so the first load needs internet. To be fully offline, vendor them into `game/vendor/`.
 - Item placement inside the boat is approximate (no physics). Items just sit on the floor near you.
 - Voice needs Chrome or Edge.
+
+## Round 4 (Dec 2026): scenario menu, F3, freer realism, second game
+
+- **Scenario menu.** `http://localhost:8765/` now opens `game/menu.html`, where you pick a situation: *Stranded at sea* (`/index.html`) or *Starship captain* (`/starship/`). Each game links back to it. See `STARSHIP_DESIGN.md` for the starship game.
+- **F3** opens the AI-thinking panel. It shows each step:
+  - What the AI was told (the full state).
+  - Its raw proposal and any audit complaints.
+  - Its corrections and the referee's final result.
+  - A checkbox there turns on the model's own reasoning (`think`), which is slower and often smarter.
+- **"Let them do it."** The prompt now says to allow anything physically possible, even pointless or self-harming, and not to invent requirements. Specifically:
+  - Peeing over the side needs no container (activity `urinate`).
+  - Amputation works: body damage can reach 100. A body part named like an item ("left leg") is mapped to the body, and the severed part can become an item from `player_body`.
+  - Tools used as tools are not consumed unless the player said destroy/break/eat… (`repair()` in `main.js`).
+- **Fixed boat parts** (the bench) can have material cut from them but are never deleted. Items that lose a lot of material are renamed: "tattered X" at 25% or more, "remains of the X" at 55% or more.
+- **Dice and coins** are rolled by the seeded RNG (activities `roll_die` / `flip_coin`), not by the AI.
+- **Dev console:**
+  - Spawns come from nothing. They no longer eat the item named in `from`, which is why the nuke turned into a watch.
+  - Things over 25 kg land in the boat, and things over 400 kg land in the water. They no longer go into your hand.
+- **Sitting** (C): you sit on the bench if you're next to it, otherwise on the floor. **Eat/drink animation:** the held item moves to your mouth and bobs, with crumbs when eating.
+- **Launcher:**
+  - Offline voice now looks for `whisper-bin-x64.zip` in the newest *build* release. Tagged v1.x releases no longer include Windows zips.
+  - An optional `sd-server` (stable-diffusion.cpp) starts if it is present in `launcher/imagegen/`. It is reached through `/sd/`.
+- **Not done yet:**
+  - Spawned living beings (people, animals) are still objects in Adrift. Real NPCs exist only in the starship game so far.
+  - Dev "magic" items (a teleport watch) have no location system to act on.
+  - Item icons from a local image model are designed (see `STARSHIP_DESIGN.md`) but not wired in.

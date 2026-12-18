@@ -12,3 +12,143 @@
 press f3 to see the ai thinking
 
 when i spawned in a nuke it put it in my hand even tho i cant pick it up cuz it says too heavy after i set it down
+
+
+
+didn't let me cut the boat up
+
+15:53You pick up the saw in your right hand.
+15:57▶ cut the wooden seat of the boat on both sides to get a board
+15:58You can't use up the wooden bench seat.
+
+
+didn't work
+
+16:19▶ cut my own leg off with the saw
+16:20The saw is not in your left hand, and you cannot cut your own leg off without a leg to cut (you have no leg in your hands).
+
+didn't work
+
+16:30You look at the saw in your right hand.
+16:30📦 saw → in your right hand
+16:34▶ use saw to cut my own leg off
+16:35The saw is too heavy for the player to hold without dropping it, and the player's physical limits prevent cutting their own leg off without a tool that can be used for such a task.
+
+
+broken
+
+when i spawned in a nuke and then a teleportation watch it gave the same item description it seems to have used the nuke to craft the watch which is interesting and cool
+
+
+broken
+
+7:23▶ use the teleportation watch to teleport to island
+17:24The teleportation watch is not a functional teleportation device; it's a nuclear device that could detonate at any moment.
+
+
+broken
+
+17:49🏠 new: house → in your right hand
+17:50You set the house down in the boat.
+17:51Your right hand is empty.
+17:52The working teleportation pen is too heavy to lift.
+17:52The house is too heavy to lift.
+17:52The house is too heavy to lift.
+17:56▶ go inside the house
+17:57The house is too heavy to lift and cannot be moved into the boat without a tool or method to carry it.
+
+
+didn't work when i tried to roll dice
+
+dice roll result
+A random number between 1 and 6. — made: roll dice see what number i get (Day 1, 18:14)
+
+
+
+
+didn't work
+
+18:34👧 new: woman → in your right hand
+18:37▶ have sex with woman
+18:38The woman is not a living person; she is a static object in the state.
+18:40You set the woman down in the boat.
+
+
+
+
+
+
+
+
+
+
+AI Star Trek bridge game stable diffusion or diffusion and in consideration local appears on the windshield of the bridge in the where they look out the window so that it looks like outside of the window is where that image is generated so it looks realistic I would be like a ship in front or something anomaly and then also local AI voice and audio music generates when it needs to and then also the 3-D world is the is limited to the enterprise so the whole enterprise is built so you can go down to like the engine Bay medical Bay teleportation room whatever that's called got all the different places you can walk around interact with people NPC's will be there you can talk to them and uses the AI and they all have their own backgrounds of the AI as pre-prompted with and then maybe just see if there's already a 3-D model of enterprise built out online somewhere that probably is with all the interiors
+
+
+
+
+
+also for the items when you generate the items have emojis as placeholder but have it a local image model generate a icon for it though the same sort of sizes of emoji image that can be realistic just to look like whatever you describe so it could be some random could be anything but it needs to look good as when it generates to make sense as an item it's a 2-D item just like the emojis
+
+
+
+as far as the Star Trek situation goes need to come up with a good way to randomly or maybe not randomly maybe there's something select I don't know what's better gameplay but whenever just like in the TV show there's some situation that has some problem that arises that needs to be fixed or some mystery similar to the TV show have that happen but it's all self contained inside the enterprise so it could be a ship outside enterprise that's represented in the window with that model that generates that image or it could be maybe some viruses inside the ship and people are getting sick you have to solve something that way could be anything just like the TV shows and more
+
+
+
+
+
+
+
+I'm gonna prompt it to do things even if they don't make sense but if you could do them let it do it basically if it's realistic to let them happen
+
+
+
+basically my friend was testing the game and he won any type to pee in the water but the response from the AI was that it didn't have a container to collect the P even though he never said that it needed to 
+
+
+
+
+
+
+
+find the best model/models for the image generation different types image generation I need to do like I need to create small fast if they don't have to be perfectly nice looking small fast icons for the different items that are gonna have the cut out in nice looking and also I'm gonna need like big images for the like the Star Trek windshield and also it would be cool if the local AI was able to have it so say on Star Trek there's a virus that occurs and it infects people to figure out how to actually make it so that if you walk up to an MPC that they have a sort of infection status that infects you and then alsosay like there's like an episode where there's a bunch of little like Furbies multiplying on the ship it would be cool to be able to have something like that that can damage you and it be more real time than only after you talk to the AI
+
+
+
+
+
+also improve the crafting system so within your surrounding area basically you can craft multiple items together and I'll give you a new item in it needs to be realistic in that if you tell her to rip out strands of a shirt it will create a tattered shirt or just using entire shirt and delete whole shirt item and give you the string and you need to give you a realistic amount of string in comparison to a shirt that idea or maybe just you take half the shirt with the string and then it gives you a tattered half shirt stuff like that
+
+
+
+
+
+also make it in the Star Trek world where you can actually use your phaser you can shoot it and shoot some of the items are actual items that the game is programmed in and can be used not just a representation item 
+
+
+
+can use communicator etc. also items were it's food or a drink the item will you'll pick it up and you'll do an animation of drinking or an animation of eating sort of like a Minecraft animation like a potion drink or a like eating steak that's sort of an animation simplistic animation
+
+
+
+and also make it so you can sit down and chairs 
+
+
+
+can also just as a general thing I intend for this game to have the complexity of Minecraft Redstone in the and the sort of unintentional engineering you can do to create like mob farms etc. that unintentional ingenuity and engineering I kind of want that to be a central tenant of this game and that means allowing players to create more and do more make more decisions well having it limited at the same time to be able to create that Necess to engineer and adapt
+
+
+
+I also wanted to be at amazing role-play experience where you really are Captain Kirk and you feel like you're in that situation and you get to make the decisions and they have real consequences it's not a pre-program puzzle or pre-programmed role-playing game 
+
+
+
+It's closer to real life and sometimes you might be unsuccessful and that's OK 
+
+
+
+
+
+
+

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Halcyon Watch</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #dde6f0; font: 14px/1.4 system-ui, sans-serif; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #crosshair { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px; border-radius: 50%; background: #fffa; pointer-events: none; }
+  #target { position: fixed; left: 50%; top: calc(50% + 18px); transform: translateX(-50%); text-shadow: 0 1px 3px #000; pointer-events: none; }
+  #flash { position: fixed; inset: 0; background: #f00; opacity: 0; pointer-events: none; }
+  #hud { position: fixed; left: 10px; top: 10px; background: #050a14cc; border: 1px solid #2a3a55; border-radius: 8px; padding: 8px 12px; max-width: 520px; }
+  #hud .red { color: #ff5a4a; font-weight: bold; } #hud .yellow { color: #ffd34a; font-weight: bold; } #hud .normal { color: #8fd; }
+  #top { position: fixed; right: 10px; top: 10px; display: flex; gap: 8px; align-items: center; }
+  #top button, #top a { background: #0b1424; color: #cde; border: 1px solid #2a3a55; border-radius: 6px; padding: 5px 10px; cursor: pointer; text-decoration: none; font: inherit; }
+  #log { position: fixed; left: 10px; bottom: 70px; width: min(620px, 60vw); max-height: 34vh; overflow-y: auto; background: #050a14b0; border-radius: 8px; padding: 6px 10px; }
+  #log .dim, .dim { color: #789; font-size: 12px; }
+  .l-you { color: #ffd88a; } .l-sys { color: #9ab; } .l-bad { color: #ff7a6a; } .l-good { color: #7f7; } .l-ep { color: #fff; font-weight: bold; text-align: center; } .l-vessel { color: #f9c; } .l-crew { color: #bfe0ff; }
+  #cmd { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 6px; width: min(720px, 92vw); }
+  #cmdInput { flex: 1; background: #0b1424ee; color: #fff; border: 1px solid #2a3a55; border-radius: 6px; padding: 9px; font: inherit; }
+  #mic { background: #234; border: 0; border-radius: 6px; color: #fff; width: 40px; } #mic.on { background: #c33; }
+  #help { position: fixed; bottom: 52px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #9ab; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+  #crewPanel { position: fixed; right: 10px; top: 50px; width: 360px; max-height: 75vh; overflow-y: auto; background: #050a14ee; border: 1px solid #2a3a55; border-radius: 8px; padding: 8px; }
+  .crewcard { border-bottom: 1px solid #223; padding: 6px 0; font-size: 13px; }
+  #debug { position: fixed; right: 10px; top: 50px; bottom: 120px; width: min(560px, 60vw); overflow-y: auto; background: #050d18f2; border: 1px solid #357; border-radius: 10px; padding: 10px; font-size: 12px; z-index: 5; }
+  #debug pre { background: #0008; padding: 6px; border-radius: 4px; max-height: 260px; overflow: auto; white-space: pre-wrap; }
+  .dstep { border-left: 3px solid #456; padding-left: 8px; margin: 6px 0; } .d-final { border-color: #5c5; }
+  #overlay { position: fixed; inset: 0; display: grid; place-items: center; background: #000c; text-align: center; z-index: 10; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="crosshair"></div><div id="target"></div><div id="flash"></div>
+<div id="hud"></div>
+<div id="top"><span id="aistatus">🧠 …</span><label><input type="checkbox" id="voiceOn" checked> voices</label>
+  <button id="crewBtn">👥 Crew</button><button id="newGame">New game</button><a href="/">☰ Scenarios</a></div>
+<div id="crewPanel" class="hidden"><b>Senior crew</b><div id="crewList"></div></div>
+<div id="log"></div>
+<div id="help">Click to look · WASD move · T talk/order (start with "comm" to reach anyone) · V hold to talk · F fire phaser · X stun/kill · E pick up · H ready hypospray · Q inject self · F3 AI thinking</div>
+<form id="cmd"><button type="button" id="mic">🎙</button><input id="cmdInput" autocomplete="off" placeholder="Speak to whoever is in front of you, or 'comm engineering, ...'"></form>
+<div id="debug" class="hidden"><div style="color:#9cf">🧠 AI THINKING (F3): what the AI was told, what it answered, what the referee allowed</div><div id="debugBody"></div></div>
+<div id="overlay"><div id="overlayText"><h2>Halcyon Watch</h2><p>Starting…</p></div></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

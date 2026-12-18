@@ -1,3 +1,5 @@
+> **Dec 2026:** start at `http://localhost:8765/` to choose a situation (sea survival or starship captain). See `HANDOFF_THREEJS.md` and `STARSHIP_DESIGN.md`.
+
 > **Update:** The current plan is the browser version: **[HANDOFF_THREEJS.md](HANDOFF_THREEJS.md)**. To play the prototype, double-click `start.bat`. The rest of this file is the older Godot/Python spec, kept for reference.
 
 # Realistic AI-Driven 3D Survival Game — Handoff

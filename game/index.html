@@ -20,6 +20,7 @@
   <span id="clock"></span>
   <span id="weather"></span>
   <span id="aistatus"></span>
+  <a id="scenBtn" href="/" title="Choose another situation">🗺</a>
   <button id="menuBtn" title="Discovered items, carrying, log">☰</button>
 </div>
 
@@ -36,7 +37,7 @@
   <button type="submit">Try</button>
 </form>
 
-<div id="help">Click to look around · WASD move · E pick up · G / H drop right / left · T type · V hold to talk · Esc release mouse · ~ dev console</div>
+<div id="help">Click to look around · WASD move · E pick up · G / H drop right / left · T type · V hold to talk · Esc release mouse · ~ dev console · C sit · F3 AI thinking</div>
 
 <div id="menu" class="hidden">
   <div class="tabs">
@@ -58,6 +59,11 @@
     <p><button id="newGame">New game</button> <button id="exportSave">Download save JSON</button></p>
     <details><summary>Body condition (hidden from the player in normal play)</summary><pre id="bodyDump"></pre></details>
   </div>
+</div>
+
+<div id="debug" class="hidden">
+  <div class="devhead">🧠 AI THINKING (F3) — what the AI was told, what it answered, what the referee did. <label><input type="checkbox" id="thinkToggle"> let the model reason first (slower, often smarter)</label></div>
+  <div id="debugBody"></div>
 </div>
 
 <div id="dev" class="hidden">

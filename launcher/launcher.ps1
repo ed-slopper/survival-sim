@@ -162,10 +162,15 @@ if ((-not $whisperExe -or -not (Test-Path $WhisperModel)) -and -not $SkipSetup -
       $oldPP = $ProgressPreference; $ProgressPreference = "SilentlyContinue"   # PS 5.1 progress bar makes downloads 10x slower
       New-Item -ItemType Directory -Force -Path $WhisperDir | Out-Null
       if (-not $whisperExe) {
-        $rel = Invoke-RestMethod "https://api.github.com/repos/ggml-org/whisper.cpp/releases/latest" -Headers @{ "User-Agent" = "adrift-launcher" }
-        $asset = $rel.assets | Where-Object { $_.name -eq "whisper-bin-x64.zip" } | Select-Object -First 1
-        if (-not $asset) { $asset = $rel.assets | Where-Object { $_.name -match "^whisper-bin-x64.*\.zip$" } | Select-Object -First 1 }
-        if (-not $asset) { throw "no Windows x64 build found in the latest whisper.cpp release" }
+        # Tagged versions (v1.x) may ship without binaries; the Windows builds live in the build releases (bNNNN).
+        # Take the newest release that actually has the plain CPU x64 zip.
+        $rels = Invoke-RestMethod "https://api.github.com/repos/ggml-org/whisper.cpp/releases?per_page=20" -Headers @{ "User-Agent" = "adrift-launcher" }
+        $rel = $null; $asset = $null
+        foreach ($r in $rels) {
+          $a = $r.assets | Where-Object { $_.name -eq "whisper-bin-x64.zip" } | Select-Object -First 1
+          if ($a) { $rel = $r; $asset = $a; break }
+        }
+        if (-not $asset) { throw "no Windows x64 build found in the recent whisper.cpp releases" }
         Write-Host "  Downloading $($asset.name) ($([math]::Round($asset.size/1MB,1)) MB) from $($rel.tag_name)..."
         $zip = Join-Path $WhisperDir $asset.name
         Invoke-WebRequest $asset.browser_download_url -OutFile $zip -UseBasicParsing
@@ -199,7 +204,29 @@ if ($whisperOk) { Write-Host "  Offline voice ready (whisper.cpp on port $Whispe
 elseif ($whisperExe) { Write-Host "  whisper.cpp is installed but did not start - browser voice will be used." -ForegroundColor Yellow }
 else { Write-Host "  Using browser voice (needs Chrome or Edge, online)." }
 
-$status = [ordered]@{ hardware = $hw; model = $choice.model; modelWhy = $choice.why; installedModels = $installed; whisper = $whisperOk }
+# ---------------------------------------------------------------- optional local image generation (stable-diffusion.cpp)
+# Not downloaded automatically. To enable: put sd-server.exe (+ its dlls) from a stable-diffusion.cpp Windows release
+# into launcher\imagegen\ and one model file (.gguf / .safetensors) into launcher\imagegen\models\ - see STARSHIP_DESIGN.md.
+# Extra flags (split models, --offload-to-cpu, ...) can go in launcher\imagegen\args.txt.
+Write-Step "Image generation (optional)"
+$SdDir  = Join-Path $PSScriptRoot "imagegen"
+$SdPort = 8767
+function Test-Sd { try { Invoke-WebRequest "http://127.0.0.1:$SdPort/sdapi/v1/options" -UseBasicParsing -TimeoutSec 2 | Out-Null; return $true } catch { return $false } }
+$sdOk = Test-Sd
+$sdExe = if (Test-Path $SdDir) { Get-ChildItem $SdDir -Recurse -Filter "sd-server.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 } else { $null }
+$sdModel = if (Test-Path (Join-Path $SdDir "models")) { Get-ChildItem (Join-Path $SdDir "models") -File -Include *.gguf, *.safetensors, *.ckpt -Recurse | Select-Object -First 1 } else { $null }
+if (-not $sdOk -and $sdExe -and $sdModel) {
+  $argsFile = Join-Path $SdDir "args.txt"
+  $extra = if (Test-Path $argsFile) { (Get-Content $argsFile -Raw).Trim() } else { "--model `"$($sdModel.FullName)`"" }
+  Start-Process -FilePath $sdExe.FullName -ArgumentList "--listen-ip 127.0.0.1 --listen-port $SdPort $extra" -WindowStyle Minimized -WorkingDirectory $sdExe.DirectoryName
+  for ($i = 0; $i -lt 120 -and -not (Test-Sd); $i++) { Start-Sleep -Milliseconds 500 }
+  $sdOk = Test-Sd
+}
+if ($sdOk) { Write-Host "  Image generation ready (stable-diffusion.cpp on port $SdPort)." -ForegroundColor Green }
+elseif ($sdExe) { Write-Host "  sd-server.exe found but it did not start (model in launcher\imagegen\models?). Drawn placeholders will be used." -ForegroundColor Yellow }
+else { Write-Host "  Not installed - games use emoji and drawn placeholder images. (See STARSHIP_DESIGN.md to enable.)" }
+
+$status = [ordered]@{ hardware = $hw; model = $choice.model; modelWhy = $choice.why; installedModels = $installed; whisper = $whisperOk; imagegen = $sdOk }
 
 # ---------------------------------------------------------------- web server
 $mime = @{ ".html"="text/html; charset=utf-8"; ".js"="text/javascript; charset=utf-8"; ".css"="text/css; charset=utf-8";
@@ -236,6 +263,7 @@ while ($listener.IsListening) {
     if ($path -eq "/api/status") {
       $status.ollamaRunning = (Test-Ollama)
       $status.whisper = (Test-Whisper)
+      $status.imagegen = (Test-Sd)
       if ($status.ollamaRunning) { $status.installedModels = @((Invoke-RestMethod "$OllamaUrl/api/tags").models | ForEach-Object { $_.name }) }
       Send-Text $ctx ($status | ConvertTo-Json -Depth 6)
     }
@@ -248,8 +276,8 @@ while ($listener.IsListening) {
       if (Test-Path $f) { Send-Bytes $ctx ([System.IO.File]::ReadAllBytes($f)) "application/json; charset=utf-8" }
       else { Send-Text $ctx '{"error":"no save"}' "application/json" 404 }
     }
-    elseif ($path.StartsWith("/ollama/") -or $path.StartsWith("/whisper/")) {
-      $target = if ($path.StartsWith("/ollama/")) { $OllamaUrl + $path.Substring(7) } else { "http://127.0.0.1:$WhisperPort" + $path.Substring(8) }
+    elseif ($path.StartsWith("/ollama/") -or $path.StartsWith("/whisper/") -or $path.StartsWith("/sd/")) {
+      $target = if ($path.StartsWith("/ollama/")) { $OllamaUrl + $path.Substring(7) } elseif ($path.StartsWith("/sd/")) { "http://127.0.0.1:$SdPort" + $path.Substring(3) } else { "http://127.0.0.1:$WhisperPort" + $path.Substring(8) }
       $req = [System.Net.HttpWebRequest]::Create($target)
       $req.Method = $ctx.Request.HttpMethod
       $req.Timeout = 600000; $req.ReadWriteTimeout = 600000
@@ -267,7 +295,8 @@ while ($listener.IsListening) {
       $resp.Close()
     }
     else {
-      if ($path -eq "/") { $path = "/index.html" }
+      if ($path -eq "/") { $path = "/menu.html" }
+      if ($path.EndsWith("/")) { $path += "index.html" }
       $file = [System.IO.Path]::GetFullPath((Join-Path $GameDir ($path.TrimStart("/") -replace "/", "\")))
       if (-not $file.StartsWith([System.IO.Path]::GetFullPath($GameDir)) -or -not (Test-Path $file -PathType Leaf)) {
         Send-Text $ctx "not found" "text/plain" 404

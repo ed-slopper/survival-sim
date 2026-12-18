@@ -66,3 +66,11 @@ pre { font-size: 11px; white-space: pre-wrap; }
 #dev .devhead { color: #fc6; font-size: 13px; margin-bottom: 6px; }
 #devOut { height: 220px; overflow-y: auto; margin: 0 0 6px; color: #ffd; font-size: 12px; }
 #devInput { width: 100%; font: 14px Consolas, monospace; padding: 8px; border-radius: 6px; border: 1px solid #a80; background: #000; color: #fe9; }
+#debug { position: fixed; right: 10px; top: 56px; bottom: 120px; width: min(560px, 60vw); overflow-y: auto; background: #050d18f2; border: 1px solid #357;
+  border-radius: 10px; padding: 10px; z-index: 15; font-size: 12px; }
+#debug .devhead { color: #9cf; margin-bottom: 8px; font-size: 12px; }
+#debug summary { cursor: pointer; padding: 3px 0; }
+#debug pre { background: #0008; padding: 6px; border-radius: 4px; max-height: 260px; overflow: auto; margin: 4px 0; }
+.dstep { border-left: 3px solid #456; padding-left: 8px; margin: 6px 0; }
+.d-audit { border-color: #d93; } .d-correction { border-color: #6af; } .d-final { border-color: #5c5; } .d-error { border-color: #d44; }
+#scenBtn { text-decoration: none; font-size: 18px; margin-right: 6px; }

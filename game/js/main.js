@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { newWorld, timeLabel, isDaylight, reachableIds, addLog, wornIds } from "./world.js";
 import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris } from "./sim.js";
-import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY } from "./ai.js";
+import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall } from "./ai.js";
 import { loadEmojiIndex } from "./emoji.js";
 
 const $ = id => document.getElementById(id);
@@ -137,6 +137,7 @@ document.addEventListener("mousemove", ev => {
 const typing = () => ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
 addEventListener("keydown", ev => {
   if (ev.code === "Backquote") { ev.preventDefault(); toggleDev(); return; }
+  if (ev.code === "F3") { ev.preventDefault(); toggleDebug(); return; }
   if (typing() || devOpen()) { if (ev.key === "Escape") { $("cmdInput").blur(); if (devOpen()) toggleDev(); } return; }
   keys[ev.code] = true;
   if (ev.code === "KeyT" || ev.code === "Enter") { ev.preventDefault(); document.exitPointerLock(); $("cmdInput").focus(); }
@@ -144,6 +145,7 @@ addEventListener("keydown", ev => {
   if (ev.code === "KeyG") say("sys", drop(world, "right"), true);
   if (ev.code === "KeyH") say("sys", drop(world, "left"), true);
   if (ev.code === "KeyV" && !ev.repeat) startVoice();
+  if (ev.code === "KeyC") toggleSit();
 });
 addEventListener("keyup", ev => { keys[ev.code] = false; if (ev.code === "KeyV") stopVoice(); });
 
@@ -199,39 +201,68 @@ async function submit(text) {
   $("cmdInput").blur();
   say("you", text);
   busy = true; renderLog();
+  const tr = { text, time: timeLabel(world.time_min), steps: [], t0: performance.now() };
+  traces.unshift(tr); if (traces.length > 15) traces.pop();
+  const step = (kind, data) => { tr.steps.push({ kind, ...(lastCall && kind !== "audit" && kind !== "final" ? { ms: lastCall.ms, thinking: lastCall.thinking } : {}), data }); renderDebug(); };
   try {
     const ctx = aiContext(world, target);
+    tr.context = ctx;
     let proposal = repair(await propose(ctx, text), text);
-    console.debug("AI proposal", proposal);
+    step("proposal", proposal);
     // Dry-run on a copy: does the result match what the AI says happened? Up to two correction rounds.
     // If it still doesn't add up, nothing happens - better than applying a wrong change.
     let complaint = audit(proposal, text);
     for (let round = 0; complaint && round < 2; round++) {
-      console.debug("AI correction:", complaint);
+      step("audit", complaint);
       try {
         const fixed = repair(await propose(ctx, text, { previous: proposal, complaint }), text);
-        console.debug("AI corrected proposal", fixed);
+        step("correction", fixed);
         proposal = fixed; complaint = audit(fixed, text);
       } catch { break; }
     }
     if (complaint && !looksEmpty(proposal)) {
-      console.warn("AI proposal still inconsistent, rejected:", complaint);
+      step("audit", "still inconsistent - rejected: " + complaint);
       proposal = { verdict: "need_more", reason: "I couldn't work out exactly what that changes. Try one step at a time, e.g. \"pull the lace out of my left sneaker\".", minutes: 1 };
     }
     const noChange = looksEmpty(proposal);
+    const heldBefore = { ...world.player.hands };
     const res = applyProposal(world, proposal, text);
-    if (res.flagged) console.warn("narration mentioned something that doesn't exist:", res.flagged);
+    step("final", { applied: res.ok, lines: res.lines, changes: res.changes, events: res.events || [] });
+    if (res.ok && (proposal.ingest || []).length) {
+      const id = proposal.ingest[0].id, hand = Object.keys(heldBefore).find(h => heldBefore[h] === id || world.player.hands[h] === id);
+      playUseAnim(hand || "right", /drink|sip|gulp/i.test(text) || world.entities[id]?.contents?.length ? "drink" : "eat");
+    }
     for (const line of res.lines) addLog(world, "ai", line);
     for (const line of res.events || []) addLog(world, "world", line);
     if (res.changes?.length) addLog(world, "chg", res.changes.join("   ·   "));
     if (noChange && res.ok) addLog(world, "sys", "(Nothing in the world changed. Try saying it more directly, e.g. \"hold the X in my right hand\".)");
   } catch (err) {
+    step("error", err.message);
     addLog(world, "sys", `AI error: ${err.message}. Is Ollama running and the model downloaded? (see the launcher window)`);
   }
+  tr.total_ms = Math.round(performance.now() - tr.t0);
+  renderDebug();
   busy = false;
   world.version++;
   renderLog(); persist(); checkEnd();
 }
+
+// ------------------------------------------------------------------ F3: see what the AI was given and what it said
+const traces = [];
+function renderDebug() {
+  if ($("debug").classList.contains("hidden")) return;
+  const j = o => escapeHtml(typeof o === "string" ? o : JSON.stringify(o, null, 1));
+  $("debugBody").innerHTML = traces.map((tr, i) => `
+    <details ${i === 0 ? "open" : ""}><summary><b>${escapeHtml(tr.text)}</b> <span class="dim">${tr.time} · ${tr.total_ms ? tr.total_ms + " ms total" : "thinking…"}</span></summary>
+      ${tr.steps.map(s => `<div class="dstep d-${s.kind}"><b>${s.kind}</b>${s.ms ? ` <span class="dim">${s.ms} ms</span>` : ""}
+        ${s.thinking ? `<details><summary>model's reasoning</summary><pre>${j(s.thinking)}</pre></details>` : ""}
+        <pre>${j(s.data)}</pre></div>`).join("")}
+      <details><summary>what the AI was told (state)</summary><pre>${j(tr.context || {})}</pre></details>
+    </details>`).join("") || `<p class="dim">Do something and the AI's work shows up here.</p>`;
+}
+function toggleDebug() { $("debug").classList.toggle("hidden"); renderDebug(); }
+$("thinkToggle").checked = aiSettings.think;
+$("thinkToggle").onchange = ev => { aiSettings.think = ev.target.checked; localStorage.setItem("adrift_think", ev.target.checked ? "1" : "0"); };
 
 // Item words the AI might claim exist. Aliases cover the player's / AI's everyday words.
 const ITEM_NOUNS = { lace: ["lace"], shoelace: ["lace"], hook: ["hook"], tab: ["tab"], thread: ["thread", "line"], string: ["string", "line", "lace", "thread"],
@@ -245,6 +276,12 @@ const ITEM_NOUNS = { lace: ["lace"], shoelace: ["lace"], hook: ["hook"], tab: ["
 // Deterministic clean-up before auditing: things small models reliably get wrong that the game can fix itself.
 function repair(p, text) {
   if (!p || !Array.isArray(p.move)) return p;
+  // Tools used AS tools survive: only consume things that became something (a "from" source), were eaten, or the player destroyed
+  if (Array.isArray(p.consume) && !/\b(destroy|break|smash|burn|throw|toss|eat|use up|dump|sink|crush|wreck|ruin|discard)\b/i.test(text)) {
+    const fromIds = new Set((p.create || []).flatMap(c => c.from || []));
+    const ingested = new Set((p.ingest || []).map(i => i.id));
+    p.consume = p.consume.filter(id => fromIds.has(id) || ingested.has(id) || !world.entities[id] || world.entities[id].tags?.includes("food"));
+  }
   // "take the laces out of my sneakers": drop any move of the sneakers (the part is created from them instead)
   const src = String(text).toLowerCase().match(/\b(\w+)\s+(?:out of|off of|from|off)\s+(?:(?:my|the|your|a|an|both|his|her|each|one)\s+)*([a-z]+)/);
   const VERBS = /^(take|took|pull|pulled|get|got|rip|tear|kick|slip|peel|strip|yank|step|climb|jump|fall|throw|come|it|them|that|this)$/;
@@ -513,6 +550,7 @@ function frame() {
 
   // walk inside the boat
   const speed = 1.4 * dt * abilities(world).move_speed, fwd = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), side = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  if (!typing() && (fwd || side) && world.player.posture && world.player.posture !== "standing") { world.player.posture = "standing"; say("sys", "You stand up."); }
   if (!typing() && (fwd || side)) {
     const p = world.player.pos;
     p[0] += (Math.cos(yaw) * side - Math.sin(yaw) * fwd) * speed;
@@ -520,6 +558,9 @@ function frame() {
     p[0] = Math.max(-0.55, Math.min(0.55, p[0])); p[2] = Math.max(-1.7, Math.min(1.9, p[2]));
   }
   rig.position.set(world.player.pos[0], 0.1, world.player.pos[2]);
+  const eyeY = { sitting: 1.0, floor: 0.75 }[world.player.posture] ?? 1.55;
+  camera.position.y += (eyeY - camera.position.y) * Math.min(1, dt * 8);
+  animateUse(dt);
   camera.rotation.set(pitch, yaw, 0, "YXZ");
 
   // waves and bobbing
@@ -641,8 +682,42 @@ $("devForm").addEventListener("submit", async ev => {
   world.version++; renderLog(); persist();
 });
 
+// ------------------------------------------------------------------ sitting (C)
+function toggleSit() {
+  const p = world.player;
+  if (p.posture && p.posture !== "standing") { p.posture = "standing"; say("sys", "You stand up."); return; }
+  const seat = Object.values(world.entities).find(e => /bench|seat|chair|stool/i.test(e.name) && e.place.kind === "boat" && Math.abs(e.place.pos[2] - p.pos[2]) < 1.2);
+  if (seat) { p.pos[2] = seat.place.pos[2]; p.posture = "sitting"; say("sys", `You sit down on the ${seat.name}. (C or walk to stand)`); }
+  else { p.posture = "floor"; say("sys", "You sit down on the floor of the boat. (C or walk to stand)"); }
+}
+
+// ------------------------------------------------------------------ eat / drink animation (Minecraft-style: item to mouth, bob)
+let useAnim = null;
+function playUseAnim(hand, kind) { useAnim = { hand, kind, t: 0, dur: kind === "drink" ? 1.6 : 1.3 }; }
+function animateUse(dt) {
+  for (const hand of ["left", "right"]) {
+    const s = handSprites[hand]; if (!s) continue;
+    const home = [hand === "left" ? -0.32 : 0.32, -0.28, -0.6];
+    if (useAnim && useAnim.hand === hand) {
+      useAnim.t += dt;
+      const k = Math.min(1, useAnim.t / 0.25) * Math.min(1, Math.max(0, (useAnim.dur - useAnim.t) / 0.25));
+      const bob = useAnim.kind === "eat" ? Math.abs(Math.sin(useAnim.t * 18)) * 0.03 : Math.sin(useAnim.t * 6) * 0.01;
+      s.position.set(home[0] * (1 - k) + 0.0 * k, home[1] * (1 - k) + (-0.16 + bob) * k, home[2] * (1 - k) + (-0.32) * k);
+      s.material.rotation = useAnim.kind === "drink" ? -0.9 * k : Math.sin(useAnim.t * 18) * 0.15 * k;
+      if (useAnim.kind === "eat" && Math.floor(useAnim.t * 9) !== Math.floor((useAnim.t - dt) * 9)) crumb(s);
+      if (useAnim.t >= useAnim.dur) { useAnim = null; s.position.set(...home); s.material.rotation = 0; }
+    }
+  }
+}
+function crumb(s) { // tiny particle so eating reads as eating
+  const c = makeSprite("🟫", 0.025); c.position.copy(s.position); camera.add(c);
+  const v = [(Math.random() - 0.5) * 0.3, 0.2, 0]; let life = 0.5;
+  const step = () => { life -= 0.016; c.position.x += v[0] * 0.016; c.position.y += (v[1] -= 0.02) * 0.016; if (life > 0) requestAnimationFrame(step); else c.removeFromParent(); };
+  step();
+}
+
 // Dev console hook: adrift.world, adrift.look(yaw, pitch)
-window.adrift = { get world() { return world; }, set world(w) { world = w; lastVersion = -1; }, look(y, p) { yaw = y; pitch = p; }, submit, audit };
+window.adrift = { get world() { return world; }, set world(w) { world = w; lastVersion = -1; }, look(y, p) { yaw = y; pitch = p; }, submit, audit, traces };
 
 // ------------------------------------------------------------------ boot
 (async function boot() {

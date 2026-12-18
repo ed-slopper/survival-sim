@@ -31,7 +31,7 @@ HARD RULES
 - The player has 2 hands, each holds ONE item. If both hands are full, new things go to "boat" unless the player says otherwise.
 - The player has bare hands, teeth and what is listed. No tool = no cutting/drilling unless something sharp is listed.
 - Be strict but fair: clever real-world survival tricks DO work. Partial progress is common: if one step works but the goal needs another tool or step, do the step that works (verdict "partial") and say in "reason" what is still needed.
-- Effort can hurt the body: biting metal can chip teeth, sharp aluminum cuts fingers, etc. Report it in "body" (damage 1-40, parts: head, eyes, mouth, teeth, throat, torso, back, left_arm, right_arm, left_hand, right_hand, left_leg, right_leg, feet, skin).
+- Effort can hurt the body: biting metal can chip teeth, sharp aluminum cuts fingers, etc. Report it in "body" (damage 1-100, parts: head, eyes, mouth, teeth, throat, torso, back, left_arm, right_arm, left_hand, right_hand, left_leg, right_leg, feet, skin).
 - Carrying on the body: move/create with to "worn" and a worn_slot (e.g. "tucked in waistband", "tied to belt loop", "over shoulder", "on feet"). Reject things too heavy or with nothing to attach them by.
 - Drinking/eating: "ingest" with the id and amount (ml or g). Never consume the can/bottle when drinking from it. Drinking seawater is allowed (it's harmful).
 - Waiting for luck is not up to you. Casting / putting the line in the water / fishing = activity "fishing" (the hook and line STAY in the player's hands - do not move them). Pulling the line back in / reeling in / checking the line = activity "reel_in". Catching rain = "collect_rain", waving/flashing at a ship = "signal", sleeping = "rest". NEVER say a fish was caught or not, or that a ship saw them. The simulation rolls dice for that and tells the player.
@@ -39,7 +39,11 @@ HARD RULES
 - COMBINING: tying/attaching A to B makes ONE new combined item from BOTH (from = [A, B], mass = A + B, consume A and B). Its tags combine (a hook tied to a lace = tags fishing_hook + fishing_line).
 - ALL / ENTIRE / WHOLE: if the player uses up all of something ("unravel my entire shirt into thread"), the created mass_g is almost the whole source mass and the source goes in "consume". Partial use ("rip a strip off") takes a realistic fraction and the source stays, damaged.
 - DESCRIPTIONS ("desc"): 1-3 detailed, physical sentences like an inspection: size, shape, material, how it is made or attached, condition, flaws. E.g. "A 2 cm hook bent from half an aluminum pull tab. The point is jagged, not sharp. Soft metal - it will straighten under a heavy pull." When an item loses a part, modify its desc to say so (e.g. the can no longer has its tab).
-- Respect the player's physical_limits: injured hands make fine work fail or come out worse; a hand that can't grip can't hold.
+- Respect the player's physical_limits: injured hands make fine work fail or come out worse; a hand that can't grip can't hold. Those listed limits are the ONLY limits - do not invent others (a normal adult can hold a 1-5 kg tool).
+- LET THEM DO IT: if something is physically possible, it happens - even if it is pointless, wasteful, gross or harmful to the character. You judge physics, not taste. Self-harm is allowed: cutting off a limb with a saw is possible (body damage 100 for that part, heavy damage nearby, the severed part can be created from "player_body" with materials flesh, bone, skin).
+- NEVER INVENT REQUIREMENTS the player did not ask for. "Pee over the side" needs nothing (activity "urinate"). Only if they want to KEEP the urine do they need a container.
+- Fixed parts of the boat (bench, hull) can have pieces cut or broken off if they have a suitable tool: create the piece with "from" = that part. Never put them in "consume".
+- Chance: rolling dice = activity "roll_die", flipping a coin = "flip_coin" (only if they have one). Never say the result - the game rolls it.
 - "minutes": realistic duration of the attempt (1-240).
 - reason: ONE short sentence. narration: 1-2 short sentences, second person, plain, describing only the changes you listed. No drama, no new objects.
 - If the request is vague, verdict "need_more" and ask in reason.
@@ -76,7 +80,15 @@ player: "tie the hook to the lace"
 
 EXAMPLE 8 (state: shirt_01 worn on torso, 160 g)
 player: "unravel my entire shirt into thread"
-{"verdict":"success","reason":"Knit cotton can be unravelled by hand, slowly.","move":[],"create":[{"name":"bundle of cotton thread","emoji_keywords":["thread","yarn"],"from":["shirt_01"],"materials":["cotton"],"mass_g":140,"tags":["cordage"],"quality":0.4,"count":1,"to":"right_hand","worn_slot":"","desc":"A tangled ball of kinky cotton yarn pulled from a t-shirt, many short lengths of 20-80 cm. Weak individually; strong when braided."}],"consume":["shirt_01"],"modify":[],"ingest":[],"body":[{"part":"left_hand","damage":2,"note":"fingers raw from pulling thread"}],"activity":"none","minutes":180,"narration":"Over three hours you pick open the hems and unravel the shirt row by row until nothing is left but a ball of thread. Your torso is bare."}`;
+{"verdict":"success","reason":"Knit cotton can be unravelled by hand, slowly.","move":[],"create":[{"name":"bundle of cotton thread","emoji_keywords":["thread","yarn"],"from":["shirt_01"],"materials":["cotton"],"mass_g":140,"tags":["cordage"],"quality":0.4,"count":1,"to":"right_hand","worn_slot":"","desc":"A tangled ball of kinky cotton yarn pulled from a t-shirt, many short lengths of 20-80 cm. Weak individually; strong when braided."}],"consume":["shirt_01"],"modify":[],"ingest":[],"body":[{"part":"left_hand","damage":2,"note":"fingers raw from pulling thread"}],"activity":"none","minutes":180,"narration":"Over three hours you pick open the hems and unravel the shirt row by row until nothing is left but a ball of thread. Your torso is bare."}
+
+EXAMPLE 9 (state: nothing special)
+player: "pee over the side of the boat"
+{"verdict":"success","reason":"You can urinate over the side.","move":[],"create":[],"consume":[],"modify":[],"ingest":[],"body":[],"activity":"urinate","minutes":1,"narration":"You kneel at the gunwale and pee into the sea. It is dark yellow - you are getting dehydrated."}
+
+EXAMPLE 10 (state: item_8 "hand saw" in right hand)
+player: "cut my left leg off with the saw"
+{"verdict":"success","reason":"A saw can sever a limb, at a terrible cost.","move":[],"create":[{"name":"severed left leg","emoji_keywords":["leg"],"from":["player_body"],"materials":["flesh","bone","skin"],"mass_g":11000,"tags":["food","bait"],"quality":0.5,"count":1,"to":"boat","worn_slot":"","desc":"Your own left leg, sawn off above the knee. Ragged cut, bleeding heavily."}],"consume":[],"modify":[],"ingest":[],"body":[{"part":"left_leg","damage":100,"note":"sawn off above the knee"},{"part":"torso","damage":35,"note":"shock and massive blood loss"}],"activity":"none","minutes":25,"narration":"Screaming, you saw through skin, muscle and bone. The leg drops to the floor of the boat. Blood is everywhere and the world is going grey."}`;
 
 const PLACES = ["left_hand", "right_hand", "worn", "boat", "ocean"];
 export const PROPOSAL_SCHEMA = {
@@ -100,7 +112,7 @@ export const PROPOSAL_SCHEMA = {
     }, required: ["id", "name", "desc", "condition", "add_tags"] } },
     ingest: { type: "array", items: { type: "object", properties: { id: { type: "string" }, amount: { type: "number" } }, required: ["id", "amount"] } },
     body: { type: "array", items: { type: "object", properties: { part: { type: "string" }, damage: { type: "integer" }, note: { type: "string" } }, required: ["part", "damage", "note"] } },
-    activity: { type: "string", enum: ["none", "fishing", "reel_in", "collect_rain", "signal", "rest"] },
+    activity: { type: "string", enum: ["none", "fishing", "reel_in", "collect_rain", "signal", "rest", "roll_die", "flip_coin", "urinate"] },
     minutes: { type: "integer" },
     narration: { type: "string" },
   },
@@ -129,15 +141,21 @@ export function looksEmpty(p) {
     && (!p.activity || p.activity === "none");
 }
 
+export const aiSettings = { think: localStorage.getItem("adrift_think") === "1" };
+export let lastCall = null; // for the F3 panel: { ms, thinking, raw }
 async function chat(messages) {
-  const body = { model: modelName, stream: false, think: false, format: PROPOSAL_SCHEMA,
+  const t0 = performance.now();
+  const body = { model: modelName, stream: false, think: aiSettings.think, format: PROPOSAL_SCHEMA,
     options: { temperature: 0.2, num_ctx: 8192 }, messages };
   const post = () => fetch("/ollama/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   let r = await post();
   if (r.status === 400) { delete body.think; r = await post(); } // older Ollama / non-thinking model
   const data = await r.json();
   if (data.error) throw new Error(data.error);
-  let text = (data.message?.content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+  const raw = data.message?.content || "";
+  const thinking = data.message?.thinking || (raw.match(/<think>([\s\S]*?)<\/think>/) || [])[1] || "";
+  lastCall = { ms: Math.round(performance.now() - t0), thinking: thinking.trim(), raw };
+  let text = raw.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
   try { return { text, json: JSON.parse(text) }; }
   catch { const m = text.match(/\{[\s\S]*\}/); if (m) return { text, json: JSON.parse(m[0]) }; throw new Error("model returned invalid JSON"); }
 }
@@ -163,6 +181,7 @@ export async function propose(context, playerText, fix = null) {
 const DEV_SYSTEM = `You are the DEV CONSOLE of a survival game. The developer types what should happen and you do EXACTLY that, no realism checks.
 Return the same JSON proposal format. verdict is always "success".
 - Containers can be filled: fill_substance (freshwater, seawater, beer, rainwater) and fill_ml. For anything that is not a filled container use fill_substance "" and fill_ml 0.
+- Use realistic masses (a hand saw is ~800 g, a knife ~200 g, a car ~1,400,000 g). Huge things go "to" "ocean" or "boat"; only hand-sized things go to a hand.
 - To spawn something: "create" with "from": [] and realistic name, materials, mass_g, tags, quality, a detailed desc, and "to" (default "right_hand"; use "boat" if the dev says ground/floor/boat, "ocean" for water).
 - To heal or hurt: "body" with part and damage (NEGATIVE damage heals, e.g. -100 = fully healed).
 - To set vitals: "vitals" object with any of hydration, energy, fatigue, sunburn, nausea, intoxication (0-100). Hydration/energy 100 = fully fed/watered.

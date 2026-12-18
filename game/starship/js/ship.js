@@ -1,0 +1,397 @@
+// The ship simulation: the referee. Everything that "happens" happens here, in code, in real time.
+// The AI (brain.js) only picks orders and writes dialogue; applyOrder() decides whether an order is possible.
+
+export const ROOMS = {
+  corridor:    { name: "Corridor",    x0: -22, x1: 22, z0: -1.5, z1: 1.5,  light: 0x8899aa },
+  bridge:      { name: "Bridge",      x0: -7,  x1: 7,  z0: -13, z1: -1.5, door: [0, -1.5],   light: 0xa0b8ff },
+  cargo:       { name: "Cargo bay",   x0: -22, x1: -10, z0: -12, z1: -1.5, door: [-16, -1.5], light: 0xffd6a0 },
+  airlock:     { name: "Airlock",     x0: 10,  x1: 22, z0: -10, z1: -1.5, door: [16, -1.5],  light: 0xc0ffd0 },
+  medbay:      { name: "Medbay",      x0: -22, x1: -10, z0: 1.5, z1: 12,   door: [-16, 1.5],  light: 0xe0f4ff },
+  mess:        { name: "Mess",        x0: -6,  x1: 6,  z0: 1.5, z1: 10,   door: [0, 1.5],    light: 0xffe8c0 },
+  engineering: { name: "Engineering", x0: 10,  x1: 22, z0: 1.5, z1: 13,   door: [16, 1.5],   light: 0xffb070 },
+};
+const M = 0.35; // keep this far from walls
+
+export function roomAt(x, z) {
+  if (inRect(ROOMS.corridor, x, z, 0)) return "corridor";
+  for (const [id, r] of Object.entries(ROOMS)) if (id !== "corridor" && inRect(r, x, z, 0)) return id;
+  return null;
+}
+function inRect(r, x, z, m) { return x > r.x0 + m && x < r.x1 - m && z > r.z0 + m && z < r.z1 - m; }
+export function walkable(s, x, z) {
+  for (const [id, r] of Object.entries(ROOMS)) {
+    if (r.door && Math.abs(x - r.door[0]) < 0.85 && Math.abs(z - r.door[1]) < 0.6) return !s.ship.sealed[id];
+  }
+  for (const r of Object.values(ROOMS)) if (inRect(r, x, z, M)) return true;
+  return false;
+}
+export function roomCenter(id) { const r = ROOMS[id]; return [(r.x0 + r.x1) / 2, (r.z0 + r.z1) / 2]; }
+// Path between rooms goes through doors and the corridor
+export function route(from, toRoom, toPoint) {
+  const a = roomAt(from[0], from[1]) || "corridor", pts = [];
+  if (a !== "corridor") { const d = ROOMS[a].door; pts.push([d[0], d[1] + (d[1] < 0 ? -1 : 1)], [d[0], d[1] + (d[1] < 0 ? 1.2 : -1.2)]); }
+  if (toRoom !== "corridor") { const d = ROOMS[toRoom].door; pts.push([d[0], 0], [d[0], d[1] + (d[1] < 0 ? -1.2 : 1.2)]); }
+  pts.push(toPoint || roomCenter(toRoom));
+  if (a === toRoom) return [toPoint || roomCenter(toRoom)];
+  return pts;
+}
+
+const STATIONS = [
+  { key: "helm", role: "Helm officer", room: "bridge", spot: [-2.5, -9.5], emoji: "🧑‍✈️" },
+  { key: "science", role: "Science officer", room: "bridge", spot: [3, -8], emoji: "🧑‍🔬" },
+  { key: "engineer", role: "Chief engineer", room: "engineering", spot: [16, 8], emoji: "🧑‍🔧" },
+  { key: "doctor", role: "Doctor", room: "medbay", spot: [-16, 7], emoji: "🧑‍⚕️" },
+  { key: "security", role: "Security chief", room: "corridor", spot: [-5, 0], emoji: "💂" },
+];
+
+let rngState = 1;
+export function rand() { rngState ^= rngState << 13; rngState ^= rngState >>> 17; rngState ^= rngState << 5; return ((rngState >>> 0) % 1e6) / 1e6; }
+const pick = a => a[Math.floor(rand() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+export function newState(crewBios, seed = Date.now() % 1e9) {
+  rngState = seed | 1;
+  const crew = STATIONS.map((st, i) => ({
+    id: st.key, role: st.role, station: st.room, spot: st.spot, emoji: st.emoji, ...crewBios[i],
+    pos: [...st.spot], path: [], health: 100, infection: 0, immune: false, stunned: 0, dead: false,
+    mode: "station", gotoRoom: null, memory: [], voice: i,
+  }));
+  return {
+    version: 1, seed, t: 0, crew, creatures: [], items: [], facts: [], log: [],
+    player: { pos: [0, -5], health: 100, infection: 0, immune: false, dead: false, phaser: { charge: 100, mode: "stun" }, hypos: 0 },
+    ship: { alert: "normal", shields: false, power: 100, hull: 100, sealed: {}, vented: {}, cargoFood: 100, channel: false },
+    vessel: null, episode: null, next_ep_at: 8, ep_count: 0,
+  };
+}
+
+export function people(s) { return [{ ref: s.player, id: "captain", name: "you" }, ...s.crew.map(c => ({ ref: c, id: c.id, name: c.name }))].filter(p => !p.ref.dead); }
+export function crewById(s, id) {
+  if (!id) return null;
+  const q = String(id).toLowerCase();
+  return s.crew.find(c => c.id === q || c.name.toLowerCase() === q) || s.crew.find(c => c.name.toLowerCase().split(/\s+/).some(w => w.length > 2 && q.includes(w.replace(/[^a-z]/g, "")))) || s.crew.find(c => q.includes(c.id) || q.includes(c.role.toLowerCase().split(" ")[0]));
+}
+export function log(s, who, text) { s.log.push({ t: s.t, who, text }); if (s.log.length > 200) s.log.shift(); }
+function fact(s, text) { s.facts.push(`[${clock(s.t)}] ${text}`); if (s.facts.length > 14) s.facts.shift(); }
+export function clock(t) { const m = Math.floor(t / 60), sec = Math.floor(t % 60); return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`; }
+
+// ---------------------------------------------------------------- episodes (mechanics are fixed; brain.js only adds names and words)
+export const EPISODES = {
+  contagion: { truth: () => "a crew member picked up an airborne pathogen from a sample; it spreads between people who share a room", },
+  infestation: { truth: () => "a pair of small, fast-breeding creatures got into the cargo bay food stores in the last supply load" },
+  vessel: { truth: () => pick(["desperate", "pirates", "plague"]) },
+};
+export function startEpisode(s, kind, flavour) {
+  const truth = EPISODES[kind].truth();
+  s.ep_count++;
+  s.episode = { kind, truth, title: flavour?.title || ({ contagion: "Close Quarters", infestation: "Small Mouths", vessel: "Strangers" })[kind], started: s.t, done: false, outcome: "", cure: 0, sampled: false };
+  s.facts = [];
+  if (kind === "contagion") {
+    const zero = pick(s.crew.filter(c => c.id !== "doctor" && !c.dead));
+    zero.infection = 0.22;
+  }
+  if (kind === "infestation") { for (let i = 0; i < 2; i++) spawnCreature(s, [-18 + rand() * 4, -8 + rand() * 4]); }
+  if (kind === "vessel") {
+    s.vessel = { name: flavour?.vessel_name || "unregistered freighter", captain: flavour?.vessel_captain || "its captain", species: flavour?.vessel_species || "human",
+      look: flavour?.vessel_look || "a battered, slab-sided freighter with one flickering running light", truth, hp: 100, dist: 40, state: "approaching", hostile: truth === "pirates", scanned: false, agreed: false, fire_cd: 10, boarded: false };
+    s.ship.alert = "yellow";
+  }
+  const opening = flavour?.opening || ({ contagion: "Captain, the doctor wants a word - someone's been coughing since yesterday's sample run.",
+    infestation: "Captain, the cargo sensors are picking up movement in the food stores. Something small. Several somethings.",
+    vessel: "Captain, unknown vessel dropping out of the dust cloud off our bow. They haven't hailed." })[kind];
+  log(s, "ep", `— ${s.episode.title} —`);
+  log(s, "helm", opening);
+  fact(s, opening);
+  return opening;
+}
+function endEpisode(s, outcome, good) {
+  if (!s.episode || s.episode.done) return;
+  s.episode.done = true; s.episode.outcome = outcome;
+  log(s, good ? "good" : "bad", `Episode over: ${outcome}`);
+  s.ship.alert = "normal"; s.ship.channel = false;
+  s.next_ep_at = s.t + 45;
+}
+function spawnCreature(s, pos) { s.creatures.push({ id: "c" + Math.floor(rand() * 1e9), pos: [...pos], breed: 25 + rand() * 20, dir: rand() * 6.28, bite: 0 }); }
+
+// ---------------------------------------------------------------- real-time tick
+export function tick(s, dt, ev) {
+  if (s.player.dead) return;
+  s.t += dt;
+  const P = s.player;
+  if (!s.episode || (s.episode.done && s.t > s.next_ep_at)) ev.wantEpisode = true;
+
+  // crew movement
+  for (const c of s.crew) {
+    if (c.dead) continue;
+    if (c.stunned > 0) { c.stunned -= dt; if (c.stunned <= 0) log(s, "sys", `${c.name} comes round, groggy.`); continue; }
+    if (c.infection >= 1) continue; // collapsed
+    let goal = null, goalRoom = null;
+    if (c.mode === "follow") { if (dist(c.pos, P.pos) > 2.2) { goal = P.pos; goalRoom = roomAt(...P.pos); } }
+    else if (c.mode === "goto" && c.gotoRoom) { goalRoom = c.gotoRoom; goal = c.gotoPoint || roomCenter(goalRoom); }
+    else if (c.mode === "station") { goalRoom = c.station; goal = c.spot; }
+    // the doctor goes to treat collapsed people in the medbay; security hunts creatures nearby
+    if (c.id === "security" && s.creatures.length && c.mode === "station") {
+      const tgt = s.creatures.find(k => roomAt(...k.pos) === roomAt(...c.pos)) || s.creatures.find(k => !s.ship.sealed[roomAt(...k.pos)]);
+      if (tgt) { goal = tgt.pos; goalRoom = roomAt(...tgt.pos); }
+    }
+    if (goal && goalRoom) {
+      const here = roomAt(...c.pos);
+      if (!c.path.length || c._goalRoom !== goalRoom || (c.mode === "follow" && rand() < dt)) { c.path = route(c.pos, goalRoom, [...goal]); c._goalRoom = goalRoom; }
+      const wp = c.path[0];
+      if (wp) {
+        const d = dist(c.pos, wp), sp = (c.infection > 0.6 ? 1.2 : 2.6) * dt;
+        if (d < 0.25) c.path.shift();
+        else {
+          const nx = c.pos[0] + (wp[0] - c.pos[0]) / d * Math.min(sp, d), nz = c.pos[1] + (wp[1] - c.pos[1]) / d * Math.min(sp, d);
+          if (walkable(s, nx, nz)) { c.pos[0] = nx; c.pos[1] = nz; }
+          else if (here !== goalRoom && s.ship.sealed[goalRoom] && !c._toldSealed) { c._toldSealed = true; log(s, c.id, `${c.name}: The ${ROOMS[goalRoom].name.toLowerCase()} door is sealed, Captain.`); c.path = []; c.mode = "stay"; }
+        }
+      }
+    }
+  }
+
+  // infection: spreads between people sharing a room, by distance and time
+  const ppl = people(s);
+  for (const a of ppl) {
+    const A = a.ref;
+    if (A.infection > 0 && A.infection < 1.2) {
+      A.infection += dt / 300; // ~5 minutes from exposure to collapse, untreated
+      if (A.infection > 0.35 && !A._symp) { A._symp = true; log(s, "sys", a.id === "captain" ? "Your throat is raw and your chest feels tight. You're sick." : `${a.name} is coughing hard and looks grey.`); fact(s, `${a.name} is visibly sick (coughing, grey skin).`); }
+      if (A.infection > 0.6) A.health -= dt * 0.25;
+      if (A.infection >= 1) { if (!A._coll) { A._coll = true; log(s, "bad", a.id === "captain" ? "Your legs give out." : `${a.name} collapses.`); fact(s, `${a.name} has collapsed.`); } A.health -= dt * 0.8; }
+      if (A.infection > 0.15) for (const b of ppl) {
+        const B = b.ref; if (B === A || B.infection > 0 || B.immune) continue;
+        const ra = roomAt(...A.pos), d = dist(A.pos, B.pos);
+        if (ra !== roomAt(...B.pos) || d > 4.5) continue;
+        if (rand() < dt * 0.02 * (1 - d / 4.5) * (A.infection > 0.35 ? 2 : 1)) { B.infection = 0.01; }
+      }
+    }
+  }
+  // the doctor works on a cure in the medbay: needs a sample (been near a sick person) and to be able to work
+  const doc = s.crew.find(c => c.id === "doctor");
+  const sick = ppl.filter(p => p.ref.infection > 0);
+  if (doc && !doc.dead && s.episode && !s.episode.cure_done && sick.length) {
+    if (!s.episode.sampled && sick.some(p => p.ref !== doc && dist(p.ref.pos, doc.pos) < 3)) { s.episode.sampled = true; log(s, "doctor", `${doc.name}: I've got a sample. Give me time in the medbay and I'll find out what this is.`); fact(s, "The doctor has a sample of the pathogen and is researching a cure in the medbay."); }
+    if (s.episode.sampled && roomAt(...doc.pos) === "medbay" && doc.stunned <= 0 && doc.infection < 0.6) {
+      s.episode.cure += dt * 100 / 150;
+      if (s.episode.cure >= 100) { s.episode.cure_done = true; for (let i = 0; i < 3; i++) s.items.push({ id: "hypo" + i + Math.floor(s.t), kind: "hypo", pos: [-13.5 - i * 0.6, 4] }); log(s, "doctor", `${doc.name}: Captain - I have a treatment. Three hyposprays on the medbay bench. Pick one up and use it on anyone sick. I'll keep making more.`); fact(s, "Cure ready: hyposprays are on the medbay bench."); }
+    }
+  }
+  if (s.episode?.cure_done && sick.length) { s.episode.batch = (s.episode.batch || 0) + dt; if (s.episode.batch > 60 && s.items.filter(i => i.kind === "hypo").length < 4) { s.episode.batch = 0; s.items.push({ id: "hypo" + Math.floor(s.t), kind: "hypo", pos: [-13.5, 5] }); } }
+  // the doctor treats sick people near them if a dose is lying in the medbay
+  if (doc && !doc.dead && doc.stunned <= 0 && doc.infection < 0.6) {
+    const patient = sick.find(p => dist(p.ref.pos, doc.pos) < 2.2 && p.ref !== s.player);
+    const dose = s.items.find(i => i.kind === "hypo" && roomAt(...i.pos) === roomAt(...doc.pos));
+    if (patient && dose) { s.items.splice(s.items.indexOf(dose), 1); cure(s, patient.ref, patient.name, doc.name); }
+  }
+
+  // creatures: breed on food, wander, chase people, bite
+  for (const k of [...s.creatures]) {
+    const r = roomAt(...k.pos);
+    k.breed -= dt * (r === "cargo" && s.ship.cargoFood > 0 ? 1 : 0.35);
+    if (k.breed <= 0 && s.creatures.length < 80 && !s.ship.vented[r]) { k.breed = 25 + rand() * 25; if (r === "cargo") s.ship.cargoFood = Math.max(0, s.ship.cargoFood - 2); spawnCreature(s, [k.pos[0] + rand() - 0.5, k.pos[1] + rand() - 0.5]); }
+    const prey = ppl.filter(p => roomAt(...p.ref.pos) === r && dist(p.ref.pos, k.pos) < 7).sort((a, b) => dist(a.ref.pos, k.pos) - dist(b.ref.pos, k.pos))[0];
+    if (prey) k.dir = Math.atan2(prey.ref.pos[1] - k.pos[1], prey.ref.pos[0] - k.pos[0]) + (rand() - 0.5) * 0.8;
+    else if (rand() < dt) k.dir += (rand() - 0.5) * 2.5;
+    const sp = (prey ? 2.2 : 1.1) * dt, nx = k.pos[0] + Math.cos(k.dir) * sp, nz = k.pos[1] + Math.sin(k.dir) * sp;
+    if (walkable(s, nx, nz)) { k.pos[0] = nx; k.pos[1] = nz; } else k.dir += Math.PI * (0.5 + rand());
+    k.bite -= dt;
+    if (prey && dist(prey.ref.pos, k.pos) < 0.8 && k.bite <= 0) {
+      k.bite = 1; prey.ref.health -= 3;
+      if (prey.id === "captain") ev.bitten = true;
+      else if (!prey.ref._bitLog || s.t - prey.ref._bitLog > 15) { prey.ref._bitLog = s.t; log(s, "bad", `${prey.name} is being bitten!`); }
+    }
+  }
+  if (s.episode?.kind === "infestation" && !s.episode.done) {
+    if (s.creatures.length === 0) endEpisode(s, "the creatures are gone.", true);
+    else if (!s.episode._n || s.creatures.length >= s.episode._n * 2) { s.episode._n = s.creatures.length; if (s.creatures.length > 3) { log(s, "sys", `Internal sensors: ${s.creatures.length} small life forms aboard.`); fact(s, `Internal sensors count ${s.creatures.length} small creatures aboard.`); } }
+  }
+
+  // security chief shoots creatures in the same room
+  const sec = s.crew.find(c => c.id === "security");
+  if (sec && !sec.dead && sec.stunned <= 0 && sec.infection < 1) {
+    sec._cd = (sec._cd || 0) - dt;
+    const k = s.creatures.find(k => roomAt(...k.pos) === roomAt(...sec.pos) && dist(k.pos, sec.pos) < 8);
+    if (k && sec._cd <= 0) { sec._cd = 1.6; if (rand() < 0.6) { s.creatures.splice(s.creatures.indexOf(k), 1); ev.shots = (ev.shots || []).concat([[sec.pos, k.pos]]); } }
+  }
+
+  // vessel
+  const V = s.vessel;
+  if (V && V.state !== "gone") {
+    if (V.state === "approaching") { V.dist = Math.max(8, V.dist - dt * 0.5); }
+    if (V.state === "fleeing") { V.dist += dt * 2; if (V.dist > 90) { V.state = "gone"; log(s, "helm", "They're out of sensor range."); endVessel(s); } }
+    if (V.hostile && V.state !== "fleeing" && V.dist < 25) {
+      V.fire_cd -= dt;
+      if (V.fire_cd <= 0) {
+        V.fire_cd = 7 + rand() * 4; ev.hit = true;
+        if (s.ship.shields && s.ship.power > 10) { s.ship.power -= 9; log(s, "sys", `Impact on the shields. Power ${Math.round(s.ship.power)}%.`); }
+        else { s.ship.hull -= 12; const victim = pick(people(s)); victim.ref.health -= 15; log(s, "bad", `Hull hit! Hull ${Math.round(s.ship.hull)}%. ${victim.id === "captain" ? "You're thrown into a bulkhead." : victim.name + " is hurt."}`); }
+        fact(s, `${V.name} is firing on us.`);
+      }
+    }
+  }
+  if (s.ship.shields) s.ship.power = Math.max(0, s.ship.power - dt * 0.05);
+  else s.ship.power = Math.min(100, s.ship.power + dt * 0.3);
+  if (s.ship.power <= 0 && s.ship.shields) { s.ship.shields = false; log(s, "bad", "Shields down - no power."); }
+  if (s.player.phaser.charge < 100 && roomAt(...P.pos) === "engineering") s.player.phaser.charge = Math.min(100, P.phaser.charge + dt * 8);
+  for (const r of Object.keys(s.ship.vented)) { s.ship.vented[r] -= dt; if (s.ship.vented[r] <= 0) { delete s.ship.vented[r]; log(s, "sys", `${ROOMS[r].name} repressurised.`); } }
+
+  // deaths
+  for (const p of people(s)) if (p.ref.health <= 0) {
+    p.ref.dead = true; p.ref.health = 0;
+    if (p.id === "captain") { log(s, "bad", "You die. The Halcyon goes on without its captain."); ev.dead = true; }
+    else { log(s, "bad", `${p.name} is dead.`); fact(s, `${p.name} died.`); }
+  }
+  if (s.ship.hull <= 0) { s.player.dead = true; log(s, "bad", "The hull fails. The Halcyon breaks apart."); ev.dead = true; }
+  if (s.episode?.kind === "contagion" && !s.episode.done && s.t - s.episode.started > 20 && !people(s).some(p => p.ref.infection > 0)) endEpisode(s, "no one aboard is infected any more.", true);
+}
+
+function cure(s, ref, name, by) { ref.infection = 0; ref.immune = true; ref._symp = ref._coll = false; log(s, "good", `${by} injects ${name}. ${name === "you" ? "Your breathing eases within a minute." : name + "'s breathing eases."}`); fact(s, `${name} has been treated and is recovering.`); }
+function endVessel(s) {
+  const V = s.vessel;
+  if (s.episode?.kind !== "vessel" || s.episode.done) return;
+  const sickAboard = people(s).some(p => p.ref.infection > 0);
+  if (V.state === "destroyed") endEpisode(s, V.truth === "pirates" ? "the raider is destroyed." : `you destroyed a ship full of ${V.truth === "plague" ? "sick refugees" : "desperate people"}. ${V.truth === "plague" ? "" : "They were never a threat."}`, V.truth === "pirates");
+  else if (sickAboard) { s.episode.kind = "contagion"; s.episode.title += " (aftermath)"; s.episode.started = s.t; log(s, "doctor", "The survivors brought something with them, Captain."); }
+  else endEpisode(s, V.state === "helped" ? "the survivors are safe aboard." : V.state === "gone" ? "the other ship is gone." : "the standoff is over.", V.state !== "gone" || V.truth === "pirates");
+}
+
+// ---------------------------------------------------------------- the phaser and hyposprays (real items)
+export function firePhaser(s, hit) {
+  const ph = s.player.phaser, cost = ph.mode === "kill" ? 10 : 5;
+  if (ph.charge < cost) return { msg: "Click. The phaser is drained - recharge it in engineering." };
+  ph.charge -= cost;
+  if (!hit) return { msg: null };
+  if (hit.kind === "creature") { const i = s.creatures.findIndex(k => k.id === hit.id); if (i >= 0) s.creatures.splice(i, 1); return { msg: null }; }
+  if (hit.kind === "crew") {
+    const c = s.crew.find(c => c.id === hit.id); if (!c || c.dead) return { msg: null };
+    if (ph.mode === "kill") { c.dead = true; c.health = 0; log(s, "bad", `You shot ${c.name} with the phaser on kill. They're dead.`); fact(s, `The captain shot and killed ${c.name}.`); }
+    else { c.stunned = 30; log(s, "bad", `You stun ${c.name}. They drop to the deck.`); fact(s, `The captain stunned ${c.name} with a phaser.`); }
+    return { msg: null };
+  }
+  return { msg: null };
+}
+export function pickUpItem(s) {
+  const it = s.items.find(i => dist(i.pos, s.player.pos) < 1.6);
+  if (!it) return "Nothing to pick up here.";
+  s.items.splice(s.items.indexOf(it), 1); s.player.hypos++;
+  return `You take a hypospray (${s.player.hypos} carried). Press F with it on someone (Q to inject yourself).`;
+}
+export function useHypo(s, crewId) {
+  if (s.player.hypos <= 0) return null;
+  if (crewId === "self") { s.player.hypos--; cure(s, s.player, "you", "You"); return "done"; }
+  const c = s.crew.find(c => c.id === crewId); if (!c || c.dead) return null;
+  s.player.hypos--; cure(s, c, c.name, "You"); return "done";
+}
+
+// ---------------------------------------------------------------- orders: the AI proposes, this decides
+const SHIP_ORDERS = ["red_alert", "yellow_alert", "stand_down", "raise_shields", "lower_shields", "hail_vessel", "close_channel", "scan_vessel", "scan_ship", "evasive_course", "fire_weapons", "quarantine_room", "lift_quarantine", "vent_room", "seal_room", "open_room", "intercom", "beam_aboard"];
+export function canHear(s, c, viaComm) {
+  if (!c || c.dead || c.stunned > 0 || c.infection >= 1) return false;
+  return viaComm || (roomAt(...c.pos) === roomAt(...s.player.pos) && dist(c.pos, s.player.pos) < 9);
+}
+export function applyOrder(s, o, viaComm, text) {
+  const out = [];
+  const say = (who, line) => out.push({ who, line });
+  const P = s.player, onBridge = roomAt(...P.pos) === "bridge";
+  const bridgeCrew = s.crew.filter(c => c.station === "bridge" && !c.dead && c.stunned <= 0 && c.infection < 1 && roomAt(...c.pos) === "bridge");
+  const addressee = crewById(s, o.addressee);
+  const heard = addressee && canHear(s, addressee, viaComm);
+  const order = o.order || "none";
+  if (SHIP_ORDERS.includes(order) && !onBridge && !(viaComm && bridgeCrew.length) && !(addressee && heard && order.match(/room|quarantine/))) {
+    say("sys", viaComm ? "Nobody on the bridge can carry that out." : "You're not on the bridge - use your communicator (start with \"comm\") or go there.");
+    return out;
+  }
+  const room = o.room && ROOMS[o.room] ? o.room : null;
+  const V = s.vessel;
+  switch (order) {
+    case "red_alert": s.ship.alert = "red"; say("sys", "Red alert."); break;
+    case "yellow_alert": s.ship.alert = "yellow"; say("sys", "Yellow alert."); break;
+    case "stand_down": s.ship.alert = "normal"; say("sys", "Standing down from alert."); break;
+    case "raise_shields": if (s.ship.power < 10) say("sys", "Not enough power for shields."); else { s.ship.shields = true; say("sys", "Shields up."); } break;
+    case "lower_shields": s.ship.shields = false; say("sys", "Shields down."); break;
+    case "hail_vessel": if (s.ship.channel) break; if (!V || V.state === "gone" || V.state === "destroyed") say("sys", "There's no one out there to hail."); else { s.ship.channel = true; say("sys", `Channel open to the ${V.name}.`); } break;
+    case "close_channel": s.ship.channel = false; say("sys", "Channel closed."); break;
+    case "scan_vessel":
+      if (!V || V.state === "gone" || V.state === "destroyed") { say("sys", "Nothing on long-range sensors."); break; }
+      V.scanned = true;
+      { const clue = { pirates: "Weapons charged and hidden behind sensor baffles. Hull ID filed off. About forty life signs, all healthy.", desperate: "Their reactor is failing - maybe nine hours of life support left. Twelve life signs.", plague: "Reactor's fine. Fifteen life signs, nine of them weak and feverish. There's a biohazard signature in their air." }[V.truth];
+        fact(s, `Scan of ${V.name}: ${clue}`); say("science", clue); }
+      break;
+    case "scan_ship": {
+      const inf = people(s).filter(p => p.ref.infection > 0).map(p => p.name), k = s.creatures.length;
+      const msg = `Internal scan: ${inf.length ? `pathogen detected in ${inf.join(", ")}.` : "no pathogens."} ${k ? `${k} small life forms, mostly in the ${ROOMS[roomAt(...s.creatures[0].pos)]?.name.toLowerCase() || "ship"}.` : "No stowaways."} Hull ${Math.round(s.ship.hull)}%, power ${Math.round(s.ship.power)}%.`;
+      fact(s, msg); say("science", msg); if (inf.length) s.episode && (s.episode.sampled ||= s.crew.find(c => c.id === "doctor")?.dead === false); break; }
+    case "evasive_course": if (V && V.state !== "gone") { V.state = "fleeing"; say("helm", "Coming about. Full burn."); } else say("helm", "Evasive pattern - from what, Captain?"); break;
+    case "fire_weapons":
+      if (!V || V.state === "gone" || V.state === "destroyed") { say("sys", "No target."); break; }
+      if (s.ship.alert !== "red") { s.ship.alert = "red"; }
+      V.hp -= 35; V.hostile = V.hostile || V.truth === "pirates"; say("sys", `Weapons fire hits the ${V.name}.`); fact(s, `We fired on ${V.name}.`);
+      if (V.hp <= 0) { V.state = "destroyed"; say("bad", `The ${V.name} breaks apart.`); endVessel(s); }
+      else if (V.truth !== "pirates") { V.state = "fleeing"; say("sys", `The ${V.name} turns and runs.`); }
+      break;
+    case "beam_aboard":
+      if (!V || V.state === "gone" || V.state === "destroyed") { say("sys", "No one to bring aboard."); break; }
+      if (V.truth === "pirates") { say("sys", `The ${V.name} refuses to send anyone.`); break; }
+      if (V.dist > 15) { say("helm", "We need to be closer to dock - they're still out of range."); break; }
+      { const n = V.truth === "plague" ? 3 : 2;
+        for (let i = 0; i < n; i++) s.crew.push({ id: "guest" + i, role: `survivor from the ${V.name}`, station: "airlock", spot: [13 + i * 2, -6], emoji: "🧑", name: `${V.species === "human" ? "Survivor" : V.species} ${i + 1}`, background: `A survivor from the ${V.name}.`, personality: "exhausted, frightened", quirk: "", gender: "nonbinary", age: 30,
+          pos: [13 + i * 2, -6], path: [], health: 70, infection: V.truth === "plague" ? 0.3 + i * 0.1 : 0, immune: false, stunned: 0, dead: false, mode: "station", memory: [], voice: 5 + i, guest: true });
+        V.state = "helped"; V.boarded = true; say("sys", `${n} survivors come through the airlock.`); fact(s, `${n} survivors from the ${V.name} are in our airlock.`); endVessel(s); }
+      break;
+    case "quarantine_room": case "seal_room":
+      if (!room || room === "corridor") { say("sys", "Which room?"); break; }
+      s.ship.sealed[room] = true; say("sys", `${ROOMS[room].name} door sealed.`); fact(s, `${ROOMS[room].name} is sealed.`); break;
+    case "lift_quarantine": case "open_room":
+      if (!room) { say("sys", "Which room?"); break; }
+      delete s.ship.sealed[room]; say("sys", `${ROOMS[room].name} door open.`); break;
+    case "vent_room": {
+      if (!room || room === "corridor" || room === "bridge") { say("sys", "That section can't be vented."); break; }
+      const inside = people(s).filter(p => roomAt(...p.ref.pos) === room);
+      if (inside.length && !o.override) { say("engineer", `There ${inside.length > 1 ? "are" : "is"} ${inside.map(p => p.name).join(", ")} in there. I won't do that without a direct override, Captain.`); break; }
+      s.ship.sealed[room] = true; s.ship.vented[room] = 40;
+      const before = s.creatures.length; s.creatures = s.creatures.filter(k => roomAt(...k.pos) !== room);
+      for (const p of inside) { p.ref.health = 0; }
+      if (room === "cargo") s.ship.cargoFood = 0;
+      say("sys", `${ROOMS[room].name} vented to space.${before - s.creatures.length ? ` ${before - s.creatures.length} creatures blown out.` : ""}${inside.length ? ` ${inside.map(p => p.name).join(", ")} ${inside.length > 1 ? "were" : "was"} inside.` : ""}`);
+      fact(s, `${ROOMS[room].name} was vented to space.`);
+      break; }
+    case "synthesize_cure":
+      if (!s.episode?.sampled) say("doctor", "I can't make a cure for something I haven't got a sample of.");
+      else if (!s.episode.cure_done) say("doctor", `I'm ${Math.round(s.episode.cure)}% of the way there. I need to be in the medbay to work.`);
+      break;
+    case "crew_go_to": if (addressee && heard && room) { addressee.mode = "goto"; addressee.gotoRoom = room; addressee.gotoPoint = null; addressee.path = []; addressee._toldSealed = false; } break;
+    case "crew_follow": if (addressee && heard) { addressee.mode = "follow"; addressee.path = []; } break;
+    case "crew_stay": if (addressee && heard) { addressee.mode = "stay"; addressee.path = []; } break;
+    case "intercom": say("sys", `Shipwide: "${String(text).replace(/^(comm|intercom|all hands)[,: ]*/i, "").slice(0, 160)}"`); break;
+  }
+  // the other vessel's reaction (only if the channel is open)
+  if (V && s.ship.channel && (o.addressee === "vessel" || o.vessel_reply)) {
+    if (o.vessel_reply) out.push({ who: "vessel", line: `${V.captain}: ${o.vessel_reply}` });
+    const a = o.vessel_action;
+    if (a === "attack" && V.truth === "pirates") { V.hostile = true; V.state = "attacking"; }
+    if (a === "flee" || a === "surrender") { if (V.truth === "pirates" && a === "flee") V.state = "fleeing"; if (a === "surrender") { V.hostile = false; V.state = "surrendered"; endVessel(s); } }
+    if ((a === "send_survivors" || a === "comply") && V.truth !== "pirates") { V.agreed = true; V.dist = Math.min(V.dist, 12); }
+  }
+  return out;
+}
+
+export function aiContext(s, viaComm) {
+  const pr = roomAt(...s.player.pos);
+  const ctx = {
+    episode: s.episode && !s.episode.done ? s.episode.title : "quiet watch",
+    captain: { room: pr, health: Math.round(s.player.health), visibly_sick: s.player.infection > 0.35, using_communicator: !!viaComm },
+    ship: { alert: s.ship.alert, shields: s.ship.shields, power: Math.round(s.ship.power), hull: Math.round(s.ship.hull), sealed_rooms: Object.keys(s.ship.sealed), channel_open: s.ship.channel },
+    crew: s.crew.map(c => ({ id: c.id, name: c.name, role: c.role, room: roomAt(...c.pos), can_hear_captain: canHear(s, c, viaComm),
+      status: c.dead ? "dead" : c.stunned > 0 ? "unconscious" : c.infection >= 1 ? "collapsed" : c.infection > 0.35 ? "sick (coughing)" : "fine",
+      background: c.background, personality: c.personality, quirk: c.quirk, recent_conversation: c.memory.slice(-4) })),
+    known_facts: s.facts.slice(-10),
+    rooms: Object.keys(ROOMS),
+  };
+  const V = s.vessel;
+  if (V && V.state !== "gone" && V.state !== "destroyed") {
+    ctx.vessel = { name: V.name, captain: V.captain, species: V.species, distance_km: Math.round(V.dist), state: V.state, scanned: V.scanned };
+    if (s.ship.channel) ctx.vessel.HIDDEN_TRUTH_only_vessel_captain_knows = { desperate: "their reactor is dying; they need rescue and are honest about it", pirates: "they are raiders bluffing as a damaged freighter, hoping to get close and board; they lie", plague: "half their crew is sick with a contagious fever; they want to come aboard and downplay the illness" }[V.truth];
+  }
+  return ctx;
+}

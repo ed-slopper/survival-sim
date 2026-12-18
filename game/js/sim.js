@@ -6,7 +6,9 @@ import {
 } from "./world.js";
 import { emojiFor } from "./emoji.js";
 
-const BODY_MATERIALS = ["hair", "blood", "saliva", "skin", "nail", "sweat", "urine"];
+const BODY_MATERIALS = ["hair", "blood", "saliva", "skin", "nail", "sweat", "urine", "flesh", "bone", "tooth"];
+// Rough masses (g), used when a body part is badly damaged and comes off as an item (amputation, a pulled tooth)
+const PART_MASS = { teeth: 30, left_hand: 450, right_hand: 450, left_arm: 3500, right_arm: 3500, left_leg: 11000, right_leg: 11000, feet: 1000, eyes: 15, mouth: 50, skin: 500, head: 5000 };
 const ALLOWED_TAGS = new Set([
   "fishing_hook", "fishing_line", "bait", "container", "cutting_tool", "cordage", "shade", "signal",
   "water_source", "food", "bandage", "lever", "fire_tool", "weapon", "float", "clothing", "surface", "reflective",
@@ -119,6 +121,12 @@ function boatSpot(w) {
 function placeEntity(w, e, put, slot, problems) {
   detach(w, e);
   const [px, , pz] = w.player.pos;
+  // Too heavy to hold: it lands in the boat, or beside it in the water if it would sink the boat
+  if ((put === "left_hand" || put === "right_hand" || put === "worn") && e.mass_g > 25000) {
+    problems.push(`The ${e.name} is far too heavy to hold.`);
+    put = e.mass_g > 400000 ? "ocean" : "boat";
+  }
+  if (put === "boat" && e.mass_g > 400000) { problems.push(`The ${e.name} is far too big for the boat - it ends up in the water beside you.`); put = "ocean"; }
   if (put === "left_hand" || put === "right_hand") {
     const hand = freeHand(w, put.split("_")[0]);
     if (hand) { e.place = { kind: "hand", hand }; w.player.hands[hand] = e.id; return; }
@@ -152,14 +160,33 @@ function resolveId(w, id) {
     { id }
   ).id;
 }
+// Body parts are not items: "left leg", "my teeth" etc. mean the player's own body.
+function bodyPartOf(id) {
+  const q = String(id || "").toLowerCase().replace(/^(my|the|your)[_ ]/, "").replace(/[_ ]+/g, "_").replace(/s$/, "");
+  const alias = { leg: "left_leg", arm: "left_arm", hand: "left_hand", foot: "feet", feet: "feet", tooth: "teeth", teeth: "teeth", eye: "eyes", finger: "left_hand", toe: "feet" };
+  if (BODY_PARTS.includes(q) || BODY_PARTS.includes(q + "s")) return BODY_PARTS.includes(q) ? q : q + "s";
+  const m = q.match(/(?:^|_)(left|right)_(leg|arm|hand|finger)/); if (m) return `${m[1]}_${m[2] === "finger" ? "hand" : m[2]}`;
+  return alias[q] || null;
+}
 function resolveProposal(w, p) {
   const r = id => resolveId(w, id);
-  p.consume = (p.consume || []).map(r);
-  for (const c of p.create || []) c.from = (c.from || []).map(r);
+  // References to something this same proposal creates ("move the severed leg to the floor") are not existing items
+  const newNames = (p.create || []).map(c => String(c.name || "").toLowerCase());
+  const isNew = id => !w.entities[id] && newNames.some(n => n && (n === String(id).toLowerCase().replace(/_/g, " ") || n.includes(String(id).toLowerCase().replace(/_/g, " "))));
+  p.consume = (p.consume || []).filter(id => !isNew(id)); p.move = (p.move || []).filter(m => !isNew(m.id)); p.modify = (p.modify || []).filter(m => !isNew(m.id));
+  const isPart = id => !w.entities[id] && id !== "player_body" && bodyPartOf(id) && !resolveIdHit(w, id);
+  // A body part the model treated as an item: material comes from player_body; consuming/moving it means wrecking it
+  const hurt = new Set((p.body || []).map(b => b.part));
+  const wreck = id => { const part = bodyPartOf(id); if (!hurt.has(part)) { (p.body ||= []).push({ part, damage: 100, note: "severed" }); hurt.add(part); } };
+  p.consume = (p.consume || []).filter(id => isPart(id) ? (wreck(id), false) : true).map(r);
+  p.move = (p.move || []).filter(m => isPart(m.id) ? (wreck(m.id), false) : true);
+  p.modify = (p.modify || []).filter(m => !isPart(m.id));
+  for (const c of p.create || []) c.from = [...new Set((c.from || []).map(id => isPart(id) ? "player_body" : r(id)))];
   for (const m of p.modify || []) m.id = r(m.id);
   for (const m of p.move || []) m.id = r(m.id);
   for (const i of p.ingest || []) i.id = r(i.id);
 }
+function resolveIdHit(w, id) { return !!w.entities[resolveId(w, id)]; }
 
 // ---------------------------------------------------------------------------
 // Validate + apply an AI proposal. All-or-nothing: if any hard rule fails, nothing changes.
@@ -186,7 +213,8 @@ export function applyProposal(w, p, playerText, opts = {}) {
 
   const ingests = (p.ingest || []).slice(0, 3);
   // Drinking from a can must not destroy the can (small models often list it in consume too)
-  const consume = (p.consume || []).filter(id => id && !ingests.some(i => i.id === id && w.entities[id]?.contents?.length));
+  // Fixed parts of the boat are never deleted (you can cut a board off the bench, not make the bench vanish)
+  const consume = (p.consume || []).filter(id => id && !ingests.some(i => i.id === id && w.entities[id]?.contents?.length) && (cheat || !w.entities[id]?.fixed || id === "bilge_water"));
   // "count" lets the AI make several identical things at once (two laces from two shoes)
   const creates = (p.create || []).flatMap(c => Array(Math.max(1, Math.min(10, Math.round(Number(c?.count) || 1)))).fill(c)).filter(Boolean).slice(0, cheat ? 10 : 6);
   const modifies = (p.modify || []).slice(0, 6);
@@ -201,14 +229,15 @@ export function applyProposal(w, p, playerText, opts = {}) {
     for (const id of refs) {
       if (!exists(id)) problems.push(`There is no "${String(id).replace(/_/g, " ")}" here.`);
       else if (!usable(id)) problems.push(`You can't reach the ${w.entities[id].name}.`);
-      else if (consume.includes(id) && w.entities[id]?.fixed && id !== "bilge_water") problems.push(`You can't use up the ${w.entities[id].name}.`);
+      // (fixed parts of the boat can have material taken off them, but are never deleted - see below)
     }
     for (const m of moves) if (w.entities[m.id]?.fixed) problems.push(`The ${w.entities[m.id].name} can't be moved.`);
 
     // Conservation of matter: every new thing comes out of something that exists.
     const massBudget = {};
     for (const id of refs) if (w.entities[id]) massBudget[id] = w.entities[id].mass_g;
-    massBudget.player_body = 5;
+    // Body material: a few grams normally; a whole part if this same action wrecks it (e.g. amputation)
+    massBudget.player_body = 5 + (p.body || []).filter(b => Number(b.damage) >= 60).reduce((s, b) => s + (PART_MASS[b.part] || 100), 0);
     for (const c of creates) {
       const from = (c.from || []).filter(exists);
       if (!from.length) { problems.push(`The ${c.name || "item"} can't come from nothing.`); continue; }
@@ -251,6 +280,7 @@ export function applyProposal(w, p, playerText, opts = {}) {
   const startMass = {};
   for (const c of creates) for (const id of c.from || []) if (w.entities[id] && startMass[id] == null) startMass[id] = w.entities[id].mass_g;
   const takenFrom = {};
+  if (cheat) creates.forEach(c => { c.from = []; }); // dev spawns come from nothing; never eat existing items
   for (const c of creates) {
     let need = Math.max(0.1, Number(c.mass_g) || 1);
     for (const id of c.from || []) {
@@ -261,9 +291,14 @@ export function applyProposal(w, p, playerText, opts = {}) {
   }
   const modifiedIds = new Set(modifies.map(m => m.id));
   for (const [id, names] of Object.entries(takenFrom)) {
-    const e = w.entities[id]; if (!e || e.fixed) continue;
+    const e = w.entities[id]; if (!e) continue;
     const frac = 1 - e.mass_g / startMass[id];
-    if (frac >= 0.9 || e.mass_g <= 0.05) { if (!consume.includes(id)) consume.push(id); continue; } // nothing useful left
+    if (!e.fixed && (frac >= 0.9 || e.mass_g <= 0.05)) { if (!consume.includes(id)) consume.push(id); continue; } // nothing useful left
+    // Big chunks taken: the item is visibly changed - "tattered t-shirt", "remains of the bench"
+    if (!modifies.some(m => m.id === id && m.name) && frac >= 0.25) {
+      const base = e.name.replace(/^(tattered|remains of( the)?|torn)\s+/i, "");
+      e.name = (frac >= 0.55 ? `remains of the ${base}` : `tattered ${base}`).slice(0, 50);
+    }
     // Small models copy "consume" from examples: a shoe that only gave up a lace is NOT destroyed
     if (frac < 0.5 && consume.includes(id) && !cheat) consume.splice(consume.indexOf(id), 1);
     e.condition = clamp(Math.round(e.condition - frac * 100), 1, 100);
@@ -322,15 +357,20 @@ export function applyProposal(w, p, playerText, opts = {}) {
   }
   for (const b of (p.body || [])) {
     if (!BODY_PARTS.includes(b.part)) continue;
-    const dmg = clamp(Math.round(Number(b.damage) || 0), cheat ? -100 : 0, cheat ? 100 : 40);
+    // Up to 100: deliberate or catastrophic injuries (a saw through a leg) can destroy a part outright
+    const dmg = clamp(Math.round(Number(b.damage) || 0), cheat ? -100 : 0, 100);
     if (!dmg) continue;
     w.player.body[b.part] = clamp(w.player.body[b.part] - dmg, 0, 100);
     if (dmg > 0) w.player.injuries.push({ part: b.part, note: String(b.note || "").slice(0, 120), time_min: w.time_min });
+    if (dmg > 0 && w.player.body[b.part] === 0) (out.events ||= []).push(`Your ${b.part.replace("_", " ")} is gone or useless now. This is permanent.`);
+    if (dmg >= 50) { w.player.vitals.energy = clamp(w.player.vitals.energy - dmg / 4, 0, 100); w.player.vitals.hydration = clamp(w.player.vitals.hydration - dmg / 5, 0, 100); } // shock and blood loss
   }
   if (cheat && p.vitals) for (const [k, v] of Object.entries(p.vitals)) if (k in w.player.vitals && Number.isFinite(v)) w.player.vitals[k] = v;
 
   if (activity === "fishing") startFishing(w, out);
   if (activity === "reel_in") reelIn(w, out);
+  if (activity === "roll_die" || activity === "flip_coin") rollRandom(w, out, activity);
+  if (activity === "urinate") { w.player.vitals.hydration = clamp(w.player.vitals.hydration - 2, 0, 100); }
   advanceTime(w, minutes, out, activity);
   w.version++;
   return out;
@@ -625,10 +665,31 @@ export function aiContext(w, lookingAt) {
       physical_limits: limits,
       injuries: w.player.injuries.slice(-6).map(i => `${i.part}: ${i.note}`),
       vitals: { hydration: Math.round(v.hydration), energy: Math.round(v.energy), fatigue: Math.round(v.fatigue), sunburn: Math.round(v.sunburn), nausea: Math.round(v.nausea), intoxication: Math.round(v.intoxication) },
+      posture: { sitting: "sitting on the bench", floor: "sitting on the floor of the boat" }[w.player.posture] || "standing",
       fishing: f ? (f.hooked_at != null ? "line in the water - SOMETHING IS ON THE LINE" : `line in the water for ${w.time_min - f.since} min`) : "not fishing",
     },
     within_reach: [...reach].filter(id => !heldIds(w).includes(id) && !wornIds(w).includes(id) && w.entities[id]).map(ent),
     looking_at: lookingAt && w.entities[lookingAt] ? lookingAt : null,
     recent: w.log.slice(-8).map(l => `${l.who}: ${l.text}`),
   };
+}
+
+// Chance is the referee's job: the AI never picks a number.
+function rollRandom(w, out, activity) {
+  const pool = [...new Set([...heldIds(w), ...reachableIds(w)])].map(i => w.entities[i]).filter(Boolean);
+  if (activity === "flip_coin") {
+    const coin = pool.find(e => /coin/i.test(e.name));
+    if (!coin) { out.lines.push("You don't have a coin."); return; }
+    out.changes.push(`🪙 ${rand(w) < 0.5 ? "Heads" : "Tails"}`);
+    return;
+  }
+  const dice = pool.filter(e => /\b(dice|die|d\d+)\b/i.test(e.name));
+  if (!dice.length) { out.lines.push("You don't have any dice."); return; }
+  const rolls = [];
+  for (const d of dice) {
+    const sides = Number((d.name.match(/d(\d+)/i) || [])[1]) || 6;
+    const n = /\bdice\b|\bpair\b/i.test(d.name) && !/\bdie\b/i.test(d.name) ? 2 : 1;
+    for (let i = 0; i < n; i++) rolls.push(1 + Math.floor(rand(w) * sides));
+  }
+  out.changes.push(`🎲 You rolled ${rolls.join(" + ")}${rolls.length > 1 ? ` = ${rolls.reduce((a, b) => a + b, 0)}` : ""}`);
 }
