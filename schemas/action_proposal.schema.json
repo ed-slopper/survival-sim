@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ActionProposal",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["intent", "status", "operations", "required_entity_ids", "uncertainties", "explanation"],
+  "properties": {
+    "intent": {
+      "type": "string",
+      "description": "Short interpretation of what the player wants to accomplish."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["candidate", "needs_inspection", "unsupported", "impossible"]
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["operation", "entity_ids", "parameters"],
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "inspect", "pick_up", "put_down", "move", "tear", "cut",
+              "bend", "break", "open", "pour", "tie", "attach",
+              "detach", "combine", "heat", "wet", "dry", "consume", "wait"
+            ]
+          },
+          "entity_ids": {
+            "type": "array",
+            "items": {"type": "string"}
+          },
+          "parameters": {
+            "type": "object",
+            "description": "Operation-specific hints only. Backend must validate every parameter."
+          }
+        }
+      }
+    },
+    "required_entity_ids": {
+      "type": "array",
+      "items": {"type": "string"},
+      "uniqueItems": true
+    },
+    "uncertainties": {
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "explanation": {
+      "type": "string"
+    },
+    "clarifying_question": {
+      "type": ["string", "null"]
+    }
+  }
+}

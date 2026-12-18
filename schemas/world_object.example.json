@@ -1,0 +1,32 @@
+{
+  "id": "beer_can_01",
+  "name": "Partially empty beer can",
+  "entity_type": "container",
+  "location": {
+    "kind": "world",
+    "parent_id": "boat_01",
+    "position": [0.4, 0.1, -0.7]
+  },
+  "materials": [
+    {
+      "material_id": "aluminum",
+      "fraction": 1.0
+    }
+  ],
+  "mass_grams": 350,
+  "condition": "intact",
+  "properties": {
+    "bendable": true,
+    "conductive": true,
+    "waterproof_when_intact": true
+  },
+  "contents": [
+    {
+      "substance_id": "beer",
+      "quantity": 180,
+      "unit": "ml"
+    }
+  ],
+  "state_version": 1,
+  "visual_key": "beer_can_placeholder"
+}

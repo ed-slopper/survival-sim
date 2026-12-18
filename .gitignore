@@ -1,0 +1,8 @@
+# Runtime data
+saves/
+# Downloaded offline-voice binaries and model (launcher fetches these with consent)
+launcher/whisper/
+# OS / editor
+Thumbs.db
+.DS_Store
+.vscode/

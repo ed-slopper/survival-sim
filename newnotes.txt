@@ -1,0 +1,14 @@
+
+== Offline voice input
+  Voice input can run fully offline with whisper.cpp (open source speech-to-text).
+  Downloads: whisper.cpp from github.com/ggml-org (~10 MB) + English model from huggingface.co (~148 MB).
+  Set up offline voice now? [Y/n]: y
+  Offline voice setup failed: no Windows x64 build found in the latest whisper.cpp release
+  Using browser voice (needs Chrome or Edge, online).
+
+== Game running at http://localhost:8765/  (close this window to stop)
+
+
+press f3 to see the ai thinking
+
+when i spawned in a nuke it put it in my hand even tho i cant pick it up cuz it says too heavy after i set it down

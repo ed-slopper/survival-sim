@@ -1,0 +1,42 @@
+realistic survival game ive tried it before text based but now i want to do it in 3d,
+
+basically it would use local llm or jev kev model to decide on things in the game,
+
+basically orignalkly the gameplay years ago was me talking to a local llm or chatgpt in jus ttext i would give a a prompt saying ur stranded in the pacific ocean in a boat u wake up with no memory of how u got there, ur wearing normal clothes, in ur boat is a can of beer. 
+
+then the gameplay is me telling the ai what i want to do like a point and click game sorta, so i would say, break beer can tab to create a hook, next rip thread out of ur clothing and tie it togther to create a line for the hook, then prick the inside of ur mouth with the beer tab to soak the hook and string in blood...
+
+after each command i gave a few listed above, ai would tell me either thats not possible because it doesn't make sense within the confines of the simulation, or that it does work and does it and describes what happens
+
+can u figure out the best way this would be played in 3d game maybe start with just text u type in and it just displays what u did but u can look around and see ur environment walk around ect, but u can type in what u want it to do also and the llm or kev will either say its possible and do it or not do it, u can use emojis in place of models ect that arnt added to the game,
+
+
+write out a handoff writeup on how u would go about making this game. also have it auto download the local model ect and check hardware to determine what model
+
+also its super important that the ai decides with what is realistic, dont hallucinate, if the player tpyes in they see piles of gold appear, dont generate that! that idea u need to conform to the reality of the simulation.
+
+
+
+have it run in browser using Three.js
+
+
+read through the handoff i had another ai write up D:\idea\survival realistic
+
+
+some other notes, one of the goals for this game will be to have the ai not hallucinate things taht shouldn't happen, like if hes in the middle of the pacific ocean on a small boat hes not gonna suddenly see an island, it has to be realistic with the chance of what would happen same thing for a if another boat comes in view, it would have to make sense dont just hallucinate it instantly,
+
+
+
+
+
+GAMEPLAY
+you talk into the game, you walk around the boat say and you pickup the beer can item, holding it in your hand you say to the ai with your voice, you say "take the tab off the beer can and fashion a hook with it" then the ai will decide if it can craft that and if thats realistic and possible, if its not possible it will send a SHORT reason back in text like, "the tab comes off the can but, need something to break the tab in half to craft a hook". so partial progress can be made he is now holding a tab, but its not a hook yet. then the player could say "use his teeth to bend the tab back and forth till it snaps in half". then the ai thinks and would respond like "the tab snaps in half from bending it on your teeth, but it damages your teeth", so it can work and also damage your player in ways, the player doesn't have a health bar but the game will record that its teeth are damaged and are at 90%hp teeth, just have the ai also list that behind the scences and save it, it will be automatically fed back into the ai each time the player talks to it to update the players stats, save it in a json or some file format so its easy to read and write for the ai.
+
+in order to make this game without wasting a bunch of usage, can you make it in three js web browser game that interacts with ollama and whatever local model or models make sense for the players hardware. also to make the game cheaper find some thing that associates words with emojis, and when u want to generate an item in the game that might not exist yet like the hook, use that association emoji thing to find the hook like emoji and use that actual emoji as the item in the game as a placeholder just to cheaply test the gameplay. also make the environment pretty cheap, also maybe hardcode in an island or a boat ect that could appear on the map and the ai could have it spawn it in if it determines strictly that it makes sense. make it so the players inventory is what theyre wearing, and what they could reasonably carry determined by the ai at the point they try to put something on their body like a canteen with a rope over the shoulder the ai would determine thats possible, but if you try to put an elephant on ur head and carry it obviously the ai would reject that. that idea. also have a list of discovered learned items so that u could remember what u did and click that list hamburger icon to see the items u have discovered, that way the player can look back and refrence the same item to feed the ai.
+
+there are other files that the ai left in this folder D:\idea\survival realistic, u can read them but if u dont think theyre useful then just ignore it
+
+
+
+
+

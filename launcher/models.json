@@ -1,0 +1,12 @@
+{
+  "_comment": "Model tiers, checked top to bottom. First tier whose requirements are met wins. Edit freely - any Ollama model tag works. Sizes are approximate download sizes.",
+  "tiers": [
+    { "minVramGB": 20, "minRamGB": 16, "model": "qwen3:30b",  "sizeGB": 19.0, "why": "Big GPU: large MoE model, best reasoning" },
+    { "minVramGB": 11, "minRamGB": 16, "model": "qwen3:14b",  "sizeGB": 9.3,  "why": "12+ GB GPU: 14B fits fully in VRAM" },
+    { "minVramGB": 7.5,"minRamGB": 12, "model": "qwen3:8b",   "sizeGB": 5.2,  "why": "8 GB GPU: 8B fits in VRAM" },
+    { "minVramGB": 5,  "minRamGB": 8,  "model": "qwen3:4b",   "sizeGB": 2.5,  "why": "6 GB GPU: 4B fits in VRAM with room for context" },
+    { "minVramGB": 0,  "minRamGB": 16, "model": "qwen3:4b",   "sizeGB": 2.5,  "why": "CPU only, 16+ GB RAM: 4B is the speed/quality sweet spot" },
+    { "minVramGB": 0,  "minRamGB": 8,  "model": "qwen3:1.7b", "sizeGB": 1.4,  "why": "CPU only, 8 GB RAM: small model" },
+    { "minVramGB": 0,  "minRamGB": 0,  "model": "qwen3:0.6b", "sizeGB": 0.5,  "why": "Very low memory fallback (weak reasoning)" }
+  ]
+}
