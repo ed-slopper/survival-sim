@@ -389,7 +389,7 @@ function ingest(w, ing, out) {
   v.nausea = clamp(v.nausea + s.nau * amt, 0, 100);
   v.intoxication = clamp(v.intoxication + s.intox * amt, 0, 100);
   if (src.whole) { e.mass_g -= amt; if (e.mass_g <= 1) { detach(w, e); delete w.entities[e.id]; } }
-  else { src.amount -= amt; if (src.amount <= 0.5) e.contents = e.contents.slice(1); }
+  else { src.amount -= amt; if (src.amount <= 0.5) { e.contents = e.contents.slice(1); if (!e.contents.length) markEmpty(e, src.substance, out); } }
   if (src.substance === "seawater" && amt > 50) out.lines.push("The salt water burns your throat. You feel thirstier.");
 }
 
@@ -538,6 +538,7 @@ function collectRain(w, out) {
   const fresh = c.contents.find(x => x.substance === "rainwater");
   const add = Math.min(rate, cap - total);
   if (fresh) fresh.amount += add; else c.contents.push({ substance: "rainwater", amount: add, unit: "ml" });
+  if (c.empty_since != null) markFilled(c);
 }
 
 function trySignal(w, out) {
@@ -692,4 +693,30 @@ function rollRandom(w, out, activity) {
     for (let i = 0; i < n; i++) rolls.push(1 + Math.floor(rand(w) * sides));
   }
   out.changes.push(`🎲 You rolled ${rolls.join(" + ")}${rolls.length > 1 ? ` = ${rolls.reduce((a, b) => a + b, 0)}` : ""}`);
+}
+
+// A container that runs dry looks and reads as empty; refilling it undoes that.
+const DRINK_EMOJI = /[🍺🍻🥤🧃🍷🥛🍶🧋☕🍾🍹🍸🥂🫗]/u;
+function markEmpty(e, substance, out) {
+  if (/^empty\b/i.test(e.name)) return;
+  e.empty_since = Date.now();
+  e.full_emoji ||= e.emoji;
+  e.name = `empty ${e.name}`.slice(0, 50);
+  if (DRINK_EMOJI.test(e.emoji)) e.emoji = /can/i.test(e.name) ? "🥫" : /bottle/i.test(e.name) ? "🍾" : /cup|mug|glass/i.test(e.name) ? "🥛" : "🫙";
+  // drop what described the old contents ("about half full of warm beer"), keep the rest
+  const kept = String(e.desc || "").split(/(?<=\.)\s+/)
+    .map(sn => sn.replace(/,?\s*(about|nearly|almost)?\s*(half|a quarter|three.quarters)?\s*full of [^,.]*/i, ""))
+    .filter(sn => sn.replace(/[\s.,]/g, "") && !/\b(contains?|sloshes|sloshing|left in it)\b/i.test(sn)).join(" ");
+  e.desc = `${kept} It is empty - only a smell of ${String(substance).replace(/_/g, " ")} left.`.trim().slice(0, 500);
+  out?.changes?.push(`${e.emoji} ${e.name}`);
+}
+function markFilled(e) {
+  e.name = e.name.replace(/^empty\s+/i, ""); if (e.full_emoji) e.emoji = e.full_emoji;
+  e.desc = String(e.desc || "").replace(/\s*It is empty - only a smell of [^.]*\.?$/, "");
+  delete e.empty_since;
+}
+// Fix up saves from older versions (e.g. a can drunk dry before containers were renamed when empty)
+export function migrateWorld(w) {
+  for (const e of Object.values(w.entities || {})) if (Array.isArray(e.contents) && !e.contents.length && DRINK_EMOJI.test(e.emoji || "")) markEmpty(e, (e.name.match(/beer|water|juice|soda|milk|wine/i) || ["drink"])[0].toLowerCase());
+  return w;
 }

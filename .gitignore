@@ -7,3 +7,6 @@ Thumbs.db
 .DS_Store
 .vscode/
 launcher/imagegen/
+game/music/**/*.mp3
+game/music/**/*.ogg
+game/music/**/*.wav

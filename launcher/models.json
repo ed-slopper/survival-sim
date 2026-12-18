@@ -9,4 +9,19 @@
     { "minVramGB": 0,  "minRamGB": 8,  "model": "qwen3:1.7b", "sizeGB": 1.4,  "why": "CPU only, 8 GB RAM: small model" },
     { "minVramGB": 0,  "minRamGB": 0,  "model": "qwen3:0.6b", "sizeGB": 0.5,  "why": "Very low memory fallback (weak reasoning)" }
   ]
+,
+  "_imageComment": "Local image generation (stable-diffusion.cpp). Checked top to bottom like the text tiers. All files are openly licensed and need no Hugging Face login. 'args' is passed to sd-server; {dir} = launcher\\imagegen\\models.",
+  "imageTiers": [
+    { "id": "zimage", "minVramGB": 12, "minRamGB": 16, "sizeGB": 5.7, "steps": 8, "cfg": 1.0, "iconSize": 512, "sceneW": 1024, "sceneH": 512,
+      "why": "12+ GB GPU: Z-Image-Turbo (Apache 2.0), high quality",
+      "files": [
+        { "name": "z_image_turbo-Q3_K.gguf", "url": "https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q3_K.gguf" },
+        { "name": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf", "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf" },
+        { "name": "ae.safetensors", "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors" } ],
+      "args": "--diffusion-model \"{dir}\\z_image_turbo-Q3_K.gguf\" --llm \"{dir}\\Qwen3-4B-Instruct-2507-Q4_K_M.gguf\" --vae \"{dir}\\ae.safetensors\" --offload-to-cpu" },
+    { "id": "sdxs", "minVramGB": 0, "minRamGB": 4, "sizeGB": 0.85, "steps": 1, "cfg": 1.0, "iconSize": 512, "sceneW": 768, "sceneH": 384,
+      "why": "Small and fast: SDXS-512 (openrail++), one step, ~1 GB of graphics memory so it fits next to the chat model",
+      "files": [ { "name": "sdxs.safetensors", "url": "https://huggingface.co/akleine/sdxs-512/resolve/main/sdxs.safetensors" } ],
+      "args": "--model \"{dir}\\sdxs.safetensors\"" }
+  ]
 }

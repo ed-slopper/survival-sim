@@ -55,6 +55,7 @@
   <div id="tab-settings" class="tab hidden">
     <p id="hwInfo"></p>
     <label>Model: <select id="modelSel"></select></label>
+    <label>Narrator voice: <select id="voiceSel"><option value="off">off</option><option value="system">Windows voice</option><option value="kokoro">AI voice (Kokoro, ~90 MB once)</option></select> <span id="voiceStatus" class="dim"></span></label>
     <p class="dim">Models come from your local Ollama. Change the default tiers in <code>launcher/models.json</code>.</p>
     <p><button id="newGame">New game</button> <button id="exportSave">Download save JSON</button></p>
     <details><summary>Body condition (hidden from the player in normal play)</summary><pre id="bodyDump"></pre></details>

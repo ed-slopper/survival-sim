@@ -13,10 +13,10 @@ export async function initModel() {
   } catch { return { ok: false, imagegen: false, model: modelName }; }
 }
 
-async function chat(system, user, schema, temperature = 0.6) {
+async function chat(system, user, schema, temperature = 0.6, maxTokens = 500) {
   const t0 = performance.now();
   const body = { model: modelName, stream: false, think: false, format: schema,
-    options: { temperature, num_ctx: 8192, num_predict: 500 }, messages: [{ role: "system", content: system }, { role: "user", content: user }] };
+    options: { temperature, num_ctx: 8192, num_predict: maxTokens }, messages: [{ role: "system", content: system }, { role: "user", content: user }] };
   const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 90000);
   let r = await fetch("/ollama/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ac.signal });
   clearTimeout(timer);
@@ -47,7 +47,7 @@ export async function generateCrew() {
   const out = await chat(
     "You create believable, original characters for a grounded science-fiction starship drama. No famous characters, no names from existing franchises. Backgrounds are 1-2 sentences, specific and human.",
     `Create the 5 senior crew of a small survey starship, in this order of roles: ${ROLES.join(", ")}. Mixed genders, ages 25-60, diverse names.`,
-    CREW_SCHEMA, 0.9);
+    CREW_SCHEMA, 0.9, 1800);
   return out.crew.slice(0, 5).map((c, i) => ({ ...FALLBACK_CREW[i], ...c }));
 }
 
@@ -60,7 +60,7 @@ const EP_SCHEMA = { type: "object", required: ["title", "vessel_name", "vessel_c
 export async function flavourEpisode(kind, truth) {
   return chat("You write flavour text for an original, grounded science-fiction episode. Never use names from existing franchises. Short.",
     `Episode kind: ${kind}. What is actually happening: ${truth}.\nInvent a short episode title. ${kind === "vessel" ? "Invent the other vessel's name, its captain's name, an original species and its look." : "There is NO other vessel in this episode: fill the vessel fields with \"none\"."}\nThe opening is ONE OR TWO short spoken sentences (under 200 characters) from the helm officer reporting only the first noticeable sign of THIS situation - nothing else, no anomalies, no other ships.`,
-    EP_SCHEMA, 0.9);
+    EP_SCHEMA, 0.9, 700);
 }
 
 // ---------------------------------------------------------------- what the captain says -> one order + replies

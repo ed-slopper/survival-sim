@@ -12,6 +12,7 @@
 param(
   [int]$Port = 8765,
   [string]$Model = "",      # force a model tag, e.g. -Model qwen3:8b
+  [string]$ImageModel = "", # force an image tier from models.json, e.g. -ImageModel zimage
   [switch]$NoBrowser,
   [switch]$SkipSetup        # never install or download anything (testing)
 )
@@ -80,7 +81,8 @@ if ($gpus.Count -eq 0) { Write-Host "  GPU:   none detected - CPU inference" }
 Write-Host ("  Disk:  {0} GB free" -f $hw.diskFreeGB)
 
 # ---------------------------------------------------------------- model choice
-$tiers = (Get-Content (Join-Path $PSScriptRoot "models.json") -Raw | ConvertFrom-Json).tiers
+$cfg   = Get-Content (Join-Path $PSScriptRoot "models.json") -Raw | ConvertFrom-Json
+$tiers = $cfg.tiers
 $choice = $null
 foreach ($t in $tiers) {
   if ($hw.vramGB -ge $t.minVramGB -and $hw.ramGB -ge $t.minRamGB) { $choice = $t; break }
@@ -204,33 +206,96 @@ if ($whisperOk) { Write-Host "  Offline voice ready (whisper.cpp on port $Whispe
 elseif ($whisperExe) { Write-Host "  whisper.cpp is installed but did not start - browser voice will be used." -ForegroundColor Yellow }
 else { Write-Host "  Using browser voice (needs Chrome or Edge, online)." }
 
-# ---------------------------------------------------------------- optional local image generation (stable-diffusion.cpp)
-# Not downloaded automatically. To enable: put sd-server.exe (+ its dlls) from a stable-diffusion.cpp Windows release
-# into launcher\imagegen\ and one model file (.gguf / .safetensors) into launcher\imagegen\models\ - see STARSHIP_DESIGN.md.
-# Extra flags (split models, --offload-to-cpu, ...) can go in launcher\imagegen\args.txt.
-Write-Step "Image generation (optional)"
-$SdDir  = Join-Path $PSScriptRoot "imagegen"
-$SdPort = 8767
+# ---------------------------------------------------------------- local image generation (stable-diffusion.cpp)
+# Makes item icons and scene pictures. Optional; asks once; picks a model for this PC from models.json (imageTiers).
+Write-Step "Image generation"
+$SdDir    = Join-Path $PSScriptRoot "imagegen"
+$SdBin    = Join-Path $SdDir "bin"
+$SdModels = Join-Path $SdDir "models"
+$SdPort   = 8767
 function Test-Sd { try { Invoke-WebRequest "http://127.0.0.1:$SdPort/sdapi/v1/options" -UseBasicParsing -TimeoutSec 2 | Out-Null; return $true } catch { return $false } }
+function Find-SdExe { if (Test-Path $SdDir) { $e = Get-ChildItem $SdDir -Recurse -Filter "sd-server.exe" -ErrorAction SilentlyContinue | Select-Object -First 1; if ($e) { return $e.FullName } }; return $null }
+function Get-File($url, $dest) {
+  # curl.exe (built into Windows 10+) shows progress and resumes; fall back to Invoke-WebRequest
+  $part = "$dest.part"
+  $curl = Get-Command curl.exe -ErrorAction SilentlyContinue
+  if ($curl) { & $curl.Source -L --fail --retry 3 -C - -o $part $url; if ($LASTEXITCODE -ne 0) { throw "download failed ($LASTEXITCODE): $url" } }
+  else { Invoke-WebRequest $url -OutFile $part -UseBasicParsing }
+  Move-Item $part $dest -Force
+}
+
+$imgTiers = @($cfg.imageTiers)
+$tierFile = Join-Path $SdDir "tier.txt"
+$imgTier = $null
+if ($ImageModel) { $imgTier = $imgTiers | Where-Object { $_.id -eq $ImageModel } | Select-Object -First 1 }
+if (-not $imgTier -and (Test-Path $tierFile)) { $saved = (Get-Content $tierFile -Raw).Trim(); $imgTier = $imgTiers | Where-Object { $_.id -eq $saved } | Select-Object -First 1 }
+if (-not $imgTier) { foreach ($t in $imgTiers) { if ($hw.vramGB -ge $t.minVramGB -and $hw.ramGB -ge $t.minRamGB) { $imgTier = $t; break } } }
+$sdExe = Find-SdExe
+$missing = @($imgTier.files | Where-Object { -not (Test-Path (Join-Path $SdModels $_.name)) })
+Write-Host "  Model: $($imgTier.id) - $($imgTier.why)"
+
+if ((-not $sdExe -or $missing.Count) -and -not $SkipSetup -and -not (Test-Path (Join-Path $SdDir ".declined"))) {
+  $useGpu = [bool]($gpus | Where-Object { $_.vendor -ne "Intel" })
+  Write-Host "  Pictures for items and scenes can be generated on this PC (replaces emoji placeholders)."
+  Write-Host ("  Downloads: stable-diffusion.cpp ({0} build) from github.com/leejet (~{1} MB) + model files from huggingface.co (~{2} GB)." -f ($(if ($useGpu) { "Vulkan GPU" } else { "CPU" })), ($(if ($useGpu) { 31 } else { 20 })), $imgTier.sizeGB)
+  if (Ask-YesNo "  Set up image generation now?") {
+    try {
+      [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+      $oldPP = $ProgressPreference; $ProgressPreference = "SilentlyContinue"
+      New-Item -ItemType Directory -Force -Path $SdBin, $SdModels | Out-Null
+      if (-not $sdExe) {
+        $pattern = if ($useGpu) { "-bin-win-vulkan-x64\.zip$" } else { "-bin-win-cpu-x64\.zip$" }
+        $rels = Invoke-RestMethod "https://api.github.com/repos/leejet/stable-diffusion.cpp/releases?per_page=10" -Headers @{ "User-Agent" = "adrift-launcher" }
+        $asset = $null; foreach ($r in $rels) { $asset = $r.assets | Where-Object { $_.name -match $pattern } | Select-Object -First 1; if ($asset) { break } }
+        if (-not $asset) { throw "no Windows build of stable-diffusion.cpp found" }
+        Write-Host "  Downloading $($asset.name) ($([math]::Round($asset.size/1MB)) MB)..."
+        $zip = Join-Path $SdDir $asset.name
+        Get-File $asset.browser_download_url $zip
+        Expand-Archive $zip -DestinationPath $SdBin -Force
+        Remove-Item $zip
+        $sdExe = Find-SdExe
+        if (-not $sdExe) { throw "sd-server.exe not found in $($asset.name)" }
+      }
+      foreach ($f in $missing) {
+        Write-Host "  Downloading $($f.name)..."
+        Get-File $f.url (Join-Path $SdModels $f.name)
+      }
+      Set-Content $tierFile $imgTier.id
+      $ProgressPreference = $oldPP
+      Write-Host "  Image generation installed." -ForegroundColor Green
+    } catch {
+      Write-Host "  Image generation setup failed: $($_.Exception.Message)" -ForegroundColor Red
+      Write-Host "  (Run start.bat again to resume - finished files are kept.)"
+    }
+  } else {
+    New-Item -ItemType Directory -Force -Path $SdDir | Out-Null
+    New-Item -ItemType File -Force -Path (Join-Path $SdDir ".declined") | Out-Null
+    Write-Host "  Skipped (won't ask again; delete launcher\imagegen\.declined to be asked again). Emoji will be used."
+  }
+}
+
 $sdOk = Test-Sd
-$sdExe = if (Test-Path $SdDir) { Get-ChildItem $SdDir -Recurse -Filter "sd-server.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 } else { $null }
-$sdModel = if (Test-Path (Join-Path $SdDir "models")) { Get-ChildItem (Join-Path $SdDir "models") -File -Include *.gguf, *.safetensors, *.ckpt -Recurse | Select-Object -First 1 } else { $null }
-if (-not $sdOk -and $sdExe -and $sdModel) {
-  $argsFile = Join-Path $SdDir "args.txt"
-  $extra = if (Test-Path $argsFile) { (Get-Content $argsFile -Raw).Trim() } else { "--model `"$($sdModel.FullName)`"" }
-  Start-Process -FilePath $sdExe.FullName -ArgumentList "--listen-ip 127.0.0.1 --listen-port $SdPort $extra" -WindowStyle Minimized -WorkingDirectory $sdExe.DirectoryName
-  for ($i = 0; $i -lt 120 -and -not (Test-Sd); $i++) { Start-Sleep -Milliseconds 500 }
+$missing = @($imgTier.files | Where-Object { -not (Test-Path (Join-Path $SdModels $_.name)) })
+if (-not $sdOk -and $sdExe -and -not $missing.Count) {
+  $sdArgs = $imgTier.args.Replace("{dir}", $SdModels)
+  $argsFile = Join-Path $SdDir "args.txt"   # optional manual override
+  if (Test-Path $argsFile) { $sdArgs = (Get-Content $argsFile -Raw).Trim() }
+  $sdLog = Join-Path $SdDir "server.log"
+  Write-Host "  Starting image server (first start loads the model, can take a minute)..."
+  Start-Process -FilePath $sdExe -ArgumentList "--listen-ip 127.0.0.1 --listen-port $SdPort $sdArgs" -WindowStyle Hidden -WorkingDirectory (Split-Path $sdExe) -RedirectStandardOutput $sdLog -RedirectStandardError "$sdLog.err"
+  for ($i = 0; $i -lt 240 -and -not (Test-Sd); $i++) { Start-Sleep -Milliseconds 500 }
   $sdOk = Test-Sd
 }
-if ($sdOk) { Write-Host "  Image generation ready (stable-diffusion.cpp on port $SdPort)." -ForegroundColor Green }
-elseif ($sdExe) { Write-Host "  sd-server.exe found but it did not start (model in launcher\imagegen\models?). Drawn placeholders will be used." -ForegroundColor Yellow }
-else { Write-Host "  Not installed - games use emoji and drawn placeholder images. (See STARSHIP_DESIGN.md to enable.)" }
+if ($sdOk) { Write-Host "  Image generation ready ($($imgTier.id), port $SdPort)." -ForegroundColor Green }
+elseif ($sdExe -and -not $missing.Count) { Write-Host "  The image server did not start - see launcher\imagegen\server.log.err. Emoji will be used." -ForegroundColor Yellow }
+else { Write-Host "  Not set up - games use emoji and drawn placeholders." }
+$imageInfo = [ordered]@{ tier = $imgTier.id; steps = $imgTier.steps; cfg = $imgTier.cfg; iconSize = $imgTier.iconSize; sceneW = $imgTier.sceneW; sceneH = $imgTier.sceneH }
 
-$status = [ordered]@{ hardware = $hw; model = $choice.model; modelWhy = $choice.why; installedModels = $installed; whisper = $whisperOk; imagegen = $sdOk }
+$status = [ordered]@{ hardware = $hw; model = $choice.model; modelWhy = $choice.why; installedModels = $installed; whisper = $whisperOk; imagegen = $sdOk; image = $imageInfo }
 
 # ---------------------------------------------------------------- web server
 $mime = @{ ".html"="text/html; charset=utf-8"; ".js"="text/javascript; charset=utf-8"; ".css"="text/css; charset=utf-8";
-           ".json"="application/json; charset=utf-8"; ".png"="image/png"; ".svg"="image/svg+xml"; ".ico"="image/x-icon" }
+           ".json"="application/json; charset=utf-8"; ".png"="image/png"; ".mp3"="audio/mpeg"; ".ogg"="audio/ogg"; ".wav"="audio/wav"; ".webp"="image/webp"; ".svg"="image/svg+xml"; ".ico"="image/x-icon" }
 
 function Send-Bytes($ctx, [byte[]]$bytes, $type, [int]$code = 200) {
   $ctx.Response.StatusCode = $code
@@ -270,6 +335,13 @@ while ($listener.IsListening) {
     elseif ($path -eq "/api/save" -and $ctx.Request.HttpMethod -eq "POST") {
       [System.IO.File]::WriteAllBytes((Join-Path $SaveDir "save.json"), (Read-Body $ctx))
       Send-Text $ctx '{"ok":true}'
+    }
+    elseif ($path -eq "/api/music") {
+      # lists your own music files in game/music/<scenario>/ (mp3, ogg, wav)
+      $sc = ($ctx.Request.QueryString["scenario"] -replace "[^a-zA-Z0-9_-]", "")
+      $dir = Join-Path $GameDir "music\$sc"
+      $files = @(); if ($sc -and (Test-Path $dir)) { $files = @(Get-ChildItem $dir -File | Where-Object { $_.Extension -match "^\.(mp3|ogg|wav)$" } | ForEach-Object { $_.Name }) }
+      Send-Text $ctx (@{ files = $files } | ConvertTo-Json -Compress)
     }
     elseif ($path -eq "/api/load") {
       $f = Join-Path $SaveDir "save.json"

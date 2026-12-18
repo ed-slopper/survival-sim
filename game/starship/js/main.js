@@ -1,5 +1,8 @@
 import * as THREE from "three";
 import { EPISODES, ROOMS, roomAt, walkable, newState, tick, startEpisode, firePhaser, pickUpItem, useHypo, applyOrder, aiContext, crewById, canHear, log, clock, rand, people } from "./ship.js";
+import { sceneImage, imageStatus } from "/js/imagegen.js";
+import { audio, ambience, music, sfx } from "/js/sound.js";
+import { speak as sayLine, setVoiceEngine, voiceEngine, onVoiceStatus, configureVoice } from "/js/voice.js";
 import { initModel, generateCrew, FALLBACK_CREW, flavourEpisode, interpret, lastCall, modelName } from "./brain.js";
 
 const $ = id => document.getElementById(id);
@@ -79,6 +82,7 @@ function paintViewscreen(t) {
     if (live) drawVessel(g, V, t);
   }
   g.fillStyle = "rgba(120,200,255,.8)"; g.font = "18px monospace";
+  if (vsPending) { g.fillStyle = `rgba(120,200,255,${0.5 + 0.5 * Math.sin(t * 5)})`; g.fillText("RECEIVING IMAGE…", 830, 495); g.fillStyle = "rgba(120,200,255,.8)"; }
   if (S?.ship.channel && V) g.fillText(`◉ CHANNEL OPEN — ${V.captain.toUpperCase()}, ${V.name.toUpperCase()}`, 20, 30);
   if (V && live) g.fillText(`${V.name}  ${Math.round(V.dist)} km  ${V.state}`, 20, 495);
   if (S?.ship.alert === "red") { g.strokeStyle = `rgba(255,40,40,${0.5 + 0.5 * Math.sin(t * 6)})`; g.lineWidth = 8; g.strokeRect(4, 4, 1016, 504); }
@@ -94,15 +98,11 @@ function drawVessel(g, V, t) { // an original, blocky freighter silhouette; size
   g.restore();
 }
 async function maybeGenerateVesselImage() {
-  const V = S?.vessel; if (!imagegen || !V || vsPending) return;
+  const V = S?.vessel; if (!V || vsPending) return;
   const key = V.name + V.look; if (key === vsImageKey) return;
   vsPending = true; vsImageKey = key;
-  try {
-    const r = await fetch("/sd/sdapi/v1/txt2img", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt: `cinematic space photograph, ${V.look}, a ${V.species} starship seen through a ship's viewscreen, deep space, stars, realistic`, negative_prompt: "text, logo, watermark", width: 1024, height: 512, steps: 4, cfg_scale: 1, seed: -1 }) });
-    const d = await r.json();
-    if (d.images?.[0]) { const img = new Image(); img.onload = () => { vsImage = img; }; img.src = "data:image/png;base64," + d.images[0]; }
-  } catch { /* no image server - keep the painted one */ }
+  const img = await sceneImage(`cinematic photograph of a starship in deep space seen through a window, ${V.look}, ${V.species} design, stars, nebula, realistic, detailed`);
+  if (img && vsImageKey === key) vsImage = img;
   vsPending = false;
 }
 
@@ -183,10 +183,12 @@ function addBeam(a, b, color) {
 $("cmd").addEventListener("submit", e => { e.preventDefault(); const t = $("cmdInput").value; $("cmdInput").value = ""; $("cmdInput").blur(); speakCommand(t); });
 async function speakCommand(text) {
   text = text.trim(); if (!text || busy || S.player.dead) return;
-  const viaComm = /^(comm|communicator|intercom|all hands|bridge to|captain to)\b/i.test(text);
+  const viaComm = lastViaComm = /^(comm|communicator|intercom|all hands|bridge to|captain to)\b/i.test(text);
+  if (viaComm) sfx("comm");
   log(S, "you", text); renderLog();
   if (!aiOk) { log(S, "sys", "The local AI isn't running (see the launcher window). You can still move, shoot and use items."); renderLog(); return; }
   busy = true; $("aistatus").textContent = "🧠 …";
+  { const who = S.crew.find(c => text.toLowerCase().includes(c.name.split(" ")[0].toLowerCase()) || text.toLowerCase().includes(c.role.split(" ")[0].toLowerCase())); thinking(viaComm ? `📡 ${who ? who.name : "The crew"} ${who ? "is" : "are"} answering over the comm…` : `💭 ${who ? who.name + " is" : "The crew are"} thinking…`); }
   const ctx = aiContext(S, viaComm), tr = { text, time: clock(S.t), ctx };
   traces.unshift(tr); if (traces.length > 12) traces.pop();
   try {
@@ -202,18 +204,20 @@ async function speakCommand(text) {
     }
     for (const r of results) { log(S, r.who, r.line); if (r.who === "vessel") speak({ voice: 9, gender: "male" }, r.line.replace(/^[^:]+:\s*/, "")); else if (S.crew.find(c => c.id === r.who)) speak(S.crew.find(c => c.id === r.who), r.line); }
   } catch (err) { log(S, "sys", `AI error: ${err.message}`); tr.error = err.message; }
-  busy = false; $("aistatus").textContent = `🧠 ${modelName}`; renderLog(); renderDebug();
+  busy = false; thinking(""); $("aistatus").textContent = `🧠 ${modelName}`; renderLog(); renderDebug();
 }
 
 // ---------------------------------------------------------------- voices out (offline Windows voices) and in (hold V)
-let voices = []; const loadVoices = () => { voices = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); }; loadVoices(); speechSynthesis.onvoiceschanged = loadVoices;
+// Kokoro neural voices (opt-in download) or Windows voices; crew over the communicator sound like a radio
+let lastViaComm = false;
 function speak(who, line) {
-  if (!$("voiceOn").checked || !line) return;
-  const u = new SpeechSynthesisUtterance(line.replace(/^[^:]{1,30}:\s*/, ""));
-  if (voices.length) u.voice = voices[(who.voice || 0) % voices.length];
-  u.pitch = 0.8 + ((who.voice || 0) * 0.13) % 0.5; u.rate = 1.05;
-  speechSynthesis.speak(u);
+  if (!line) return;
+  sayLine(line, { voice: who.voice || 0, gender: who.gender, radio: lastViaComm && who.id && roomAt(...(who.pos || [0, 0])) !== roomAt(...S.player.pos) });
 }
+configureVoice("voice_engine_ship", "system");
+$("voiceSel").value = voiceEngine();
+$("voiceSel").onchange = async ev => { ev.target.value = await setVoiceEngine(ev.target.value); };
+onVoiceStatus(t => { $("voiceStatus").textContent = t; });
 let rec = null, holding = false, heard = "";
 function startVoice() {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -228,11 +232,12 @@ function stopVoice() { holding = false; $("mic").classList.remove("on"); try { r
 
 // ---------------------------------------------------------------- ambient sound: engine hum + klaxon
 let actx = null, klaxonT = 0;
-function startAudio() {
-  if (actx) return; actx = new AudioContext();
-  const lp = actx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 220; const gain = actx.createGain(); gain.gain.value = 0.05;
-  for (const f of [55, 55.7, 110.3]) { const o = actx.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.connect(lp); o.start(); }
-  lp.connect(gain).connect(actx.destination);
+function startAudio() { if (actx) return; actx = audio(); ambience("ship"); music("ship", "calm"); }
+let lastMood = "";
+function updateMusic() {
+  if (!actx || !S) return;
+  const mood = S.player.dead ? "sad" : S.ship.alert === "red" || S.creatures.length > 10 ? "danger" : S.episode && !S.episode.done ? "tense" : "calm";
+  if (mood !== lastMood) { lastMood = mood; music("ship", mood); }
 }
 function beep(f, d, type = "square", vol = 0.06) { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.type = type; o.frequency.value = f; g.gain.value = vol; g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + d); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + d); }
 function zap(f) { if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.type = "sawtooth"; o.frequency.setValueAtTime(f * 2, actx.currentTime); o.frequency.exponentialRampToValueAtTime(f / 2, actx.currentTime + 0.25); g.gain.value = 0.08; g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.3); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.3); }
@@ -298,13 +303,18 @@ function frame(now) {
   for (const b of beams) { b.life -= dt; if (b.life <= 0) scene.remove(b.l); } beams = beams.filter(b => b.life > 0);
   syncSprites(now / 1000);
   paintViewscreen(now / 1000);
-  renderHud(); renderLog();
+  renderHud(); renderLog(); updateMusic();
+  if (S.vessel && S.vessel.state !== "gone" && !vsPending) maybeGenerateVesselImage();
+  if (actx && S.creatures.some(k => Math.hypot(k.pos[0] - P.pos[0], k.pos[1] - P.pos[1]) < 5) && Math.random() < dt * 1.2) sfx("squeak");
   saveT += dt; if (saveT > 10) { saveT = 0; localStorage.setItem("halcyon_save", JSON.stringify(S)); }
   renderer.render(scene, camera);
 }
 let shake = 0;
 
+// "the AI is working" banner: shown whenever the game waits on the local model or image generator
+function thinking(text) { const el = $("thinking"); el.textContent = text; el.classList.toggle("hidden", !text); }
 async function newEpisode() {
+  thinking("📡 Sensors are picking something up…");
   epBusy = true;
   const kinds = ["contagion", "infestation", "vessel"], kind = kinds[(S.ep_count + Math.floor(rand() * 3)) % 3];
   let fl = null;
@@ -313,25 +323,26 @@ async function newEpisode() {
   startEpisode(S, kind, fl);
   const helm = S.crew.find(c => c.id === "helm"); if (helm && !helm.dead) speak(helm, S.log.slice(-1)[0].text);
   vsImage = null; maybeGenerateVesselImage();
-  epBusy = false;
+  epBusy = false; thinking("");
 }
 
 // ---------------------------------------------------------------- start
 async function boot(fresh) {
-  const st = await initModel(); aiOk = st.ok; imagegen = st.imagegen;
+  const st = await initModel(); aiOk = st.ok; imagegen = st.imagegen; imageStatus();
   $("aistatus").textContent = aiOk ? `🧠 ${st.model}` : "🧠 offline";
   const saved = !fresh && JSON.parse(localStorage.getItem("halcyon_save") || "null");
   if (saved?.version === 1) { S = saved; }
   else {
-    $("overlayText").innerHTML = "<h2>Assembling your crew…</h2><p>The local AI is writing their backgrounds.</p>";
+    $("overlayText").innerHTML = "<div class=spinner></div><h2>Assembling your crew…</h2><p>The local AI is writing their backgrounds. This takes 10–30 seconds.</p>";
     let bios = FALLBACK_CREW;
-    if (aiOk) { try { bios = await generateCrew(); } catch (e) { console.warn("crew generation failed, using defaults", e); } }
+    if (aiOk) { try { bios = await generateCrew(); } catch (e) { console.warn("crew generation failed, using defaults", e); log(S || { log: [] }, "sys", "(The AI could not write the crew - using the standard crew.)"); } }
     S = newState(bios);
     log(S, "sys", "You are the captain of the survey ship Halcyon. Walk the ship, talk to your crew (T), give orders. Start with \"comm\" to use your communicator from anywhere.");
   }
   yaw = 0; $("overlay").classList.add("hidden");
   $("crewList").innerHTML = S.crew.map(c => `<div class="crewcard"><b>${c.emoji} ${esc(c.name)}</b> <span class="dim">${esc(c.role)}, ${c.age}</span><br>${esc(c.background)}<br><i>${esc(c.personality)}${c.quirk ? " · " + esc(c.quirk) : ""}</i></div>`).join("");
   lastLogLen = -1; renderLog();
+  maybeGenerateVesselImage();
 }
 $("newGame").onclick = () => { if (confirm("Start a new game with a new crew?")) boot(true); };
 $("crewBtn").onclick = () => $("crewPanel").classList.toggle("hidden");

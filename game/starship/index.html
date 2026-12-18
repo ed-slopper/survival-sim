@@ -16,6 +16,7 @@
   #hud { position: fixed; left: 10px; top: 10px; background: #050a14cc; border: 1px solid #2a3a55; border-radius: 8px; padding: 8px 12px; max-width: 520px; }
   #hud .red { color: #ff5a4a; font-weight: bold; } #hud .yellow { color: #ffd34a; font-weight: bold; } #hud .normal { color: #8fd; }
   #top { position: fixed; right: 10px; top: 10px; display: flex; gap: 8px; align-items: center; }
+  #top select { background: #0b1424; color: #cde; border: 1px solid #2a3a55; border-radius: 6px; padding: 4px; }
   #top button, #top a { background: #0b1424; color: #cde; border: 1px solid #2a3a55; border-radius: 6px; padding: 5px 10px; cursor: pointer; text-decoration: none; font: inherit; }
   #log { position: fixed; left: 10px; bottom: 70px; width: min(620px, 60vw); max-height: 34vh; overflow-y: auto; background: #050a14b0; border-radius: 8px; padding: 6px 10px; }
   #log .dim, .dim { color: #789; font-size: 12px; }
@@ -30,6 +31,10 @@
   #debug pre { background: #0008; padding: 6px; border-radius: 4px; max-height: 260px; overflow: auto; white-space: pre-wrap; }
   .dstep { border-left: 3px solid #456; padding-left: 8px; margin: 6px 0; } .d-final { border-color: #5c5; }
   #overlay { position: fixed; inset: 0; display: grid; place-items: center; background: #000c; text-align: center; z-index: 10; }
+  #thinking { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); background: #0b1424ee; border: 1px solid #3a6ab0; border-radius: 20px; padding: 6px 16px; color: #bfe0ff; animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .55; } }
+  .spinner { width: 34px; height: 34px; margin: 0 auto 10px; border: 3px solid #2a3a55; border-top-color: #7ab8ff; border-radius: 50%; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .hidden { display: none !important; }
 </style>
 </head>
@@ -37,10 +42,11 @@
 <canvas id="view"></canvas>
 <div id="crosshair"></div><div id="target"></div><div id="flash"></div>
 <div id="hud"></div>
-<div id="top"><span id="aistatus">🧠 …</span><label><input type="checkbox" id="voiceOn" checked> voices</label>
+<div id="top"><span id="aistatus">🧠 …</span><select id="voiceSel" title="Character voices"><option value="kokoro">🗣 AI voices (Kokoro)</option><option value="system">🗣 Windows voices</option><option value="off">🔇 No voices</option></select><span id="voiceStatus" class="dim"></span>
   <button id="crewBtn">👥 Crew</button><button id="newGame">New game</button><a href="/">☰ Scenarios</a></div>
 <div id="crewPanel" class="hidden"><b>Senior crew</b><div id="crewList"></div></div>
 <div id="log"></div>
+<div id="thinking" class="hidden"></div>
 <div id="help">Click to look · WASD move · T talk/order (start with "comm" to reach anyone) · V hold to talk · F fire phaser · X stun/kill · E pick up · H ready hypospray · Q inject self · F3 AI thinking</div>
 <form id="cmd"><button type="button" id="mic">🎙</button><input id="cmdInput" autocomplete="off" placeholder="Speak to whoever is in front of you, or 'comm engineering, ...'"></form>
 <div id="debug" class="hidden"><div style="color:#9cf">🧠 AI THINKING (F3): what the AI was told, what it answered, what the referee allowed</div><div id="debugBody"></div></div>

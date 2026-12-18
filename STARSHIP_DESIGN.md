@@ -33,7 +33,7 @@ Run `start.bat`, then open **http://localhost:8765/starship/**.
 
 ## Images: viewscreen and item icons
 
-The viewscreen uses a **procedural painter** by default: starfield, nebula, planet, or the vessel's silhouette drawn on a canvas. If a local image server is running, the game asks it for a real picture and puts it on the screen instead, falling back cleanly when it isn't.
+The viewscreen uses a **procedural painter** until local image generation is set up: starfield, nebula, planet, or the vessel's silhouette drawn on a canvas. If a local image server is running, the game asks it for a real picture and puts it on the screen instead, falling back cleanly when it isn't.
 
 ### What to run locally on this PC (GTX 1660 SUPER, 6 GB)
 
@@ -50,18 +50,50 @@ Research summary (Dec 2026):
   - Bigger models (Z-Image-Turbo, HiDream-O1 8B, Qwen-Image, FLUX.2 klein 9B) want 8 GB or more. Some have non-commercial licences (Qwen-Image 2.1; klein 9B's licence is disputed between sources).
 - **Not verified on this exact card:** no source I found has timings for a 1660 Super or confirms klein 4B in sd.cpp. Time one 512 px image before relying on it.
 
-### How to enable it (nothing is downloaded automatically)
+### Automatic setup (launcher)
 
-1. Download `sd-master-…-bin-win-vulkan-x64.zip` from the stable-diffusion.cpp releases page and unzip it into `launcher\imagegen\`.
-2. Put one model file into `launcher\imagegen\models\`.
-   - Split models (FLUX-family: diffusion model + text encoder + VAE) need their flags in `launcher\imagegen\args.txt`, e.g. `--diffusion-model models\x.gguf --llm models\y.gguf --vae models\z.safetensors --offload-to-cpu`.
-3. Restart `start.bat`. The launcher starts `sd-server` on port 8767 and the games reach it through `/sd/`.
+`start.bat` handles image generation by itself:
 
-## Audio
+1. It picks an image tier from `launcher/models.json` (`imageTiers`) for this PC:
+   - **sdxs** (default): SDXS-512, 842 MB, one step, about 1 GB of graphics memory. It fits next to the chat model on a 6 GB card.
+   - **zimage** (picked automatically on 12 GB+ cards): Z-Image-Turbo Q3_K, Qwen3-4B Q4_K_M and the VAE, about 5.7 GB.
+   - To choose a tier yourself, use `start.bat -ImageModel zimage`.
+2. It asks **once**. If you agree, it downloads the stable-diffusion.cpp Windows build: Vulkan if there's a GPU, CPU otherwise. Then it downloads the model files into `launcher\imagegen\`.
+   - Downloads use `curl.exe`, so they resume if interrupted.
+   - If you say no, it creates `.declined` and won't ask again.
+3. Each start, it runs `sd-server` hidden on port 8767 (log: `launcher\imagegen\server.log*`). `/api/status` reports `imagegen` and the tier's steps and sizes.
 
-- **Voices:** `speechSynthesis` uses the voices installed in Windows, so it works offline at zero cost. A local neural TTS (e.g. Piper) could replace it later behind the same `speak()` function.
-- **Music:** a WebAudio ambient drone plus an alert klaxon, generated in code. Local AI music generation is heavy (multi-GB models) and is left as a future option.
-- **Voice input:** hold V, using the same browser speech recognition as Adrift.
+In the browser, `game/js/imagegen.js` handles all requests:
+
+- **One request at a time.** Icons go first, scene pictures after.
+- **Same seed per item name**, so an item always gets the same picture.
+- **Icons are cut out:** the plain background is flood-filled away, then cropped to a 128 px PNG.
+- **Icons are cached in IndexedDB**, so each item is generated only once.
+- **Black pictures are caught.** If the model returns a black or blank picture (the known GTX 16xx fp16 problem), it switches itself off for the session, and the games keep their emoji.
+- **Where pictures are used:**
+  - **Adrift:** items in the boat and water, items in your hands, and the inventory list.
+  - **Halcyon:** the viewscreen shows the other ship.
+
+## Audio (automatic, all local)
+
+| what | how | download |
+|---|---|---|
+| **Character voices** | `game/js/voice.js`: **Kokoro-82M** neural voices (Apache-2.0) in the browser via `kokoro-js` (WebGPU, WASM fallback). Each crew member gets a voice by gender and index, and communicator lines sound like a radio. The fallback is Windows' built-in voices. | ~90 MB once from huggingface.co, only after the player picks "AI voices" and confirms |
+| **Sound effects** | `game/js/sound.js`, synthesised in WebAudio: splash, gulp, crunch, rip, thud, phaser, creature squeaks, communicator chirp, hull hit | none |
+| **Ambience** | surf (sea) and engine hum (ship), synthesised | none |
+| **Music** | Music follows the mood: calm, tense, danger, sad, hope. Drop your own tracks into `game/music/<sea\|ship>/` named by mood (`tense1.mp3`, `danger-boss.ogg`...) and they play instead of the generated score. | none |
+
+**Models researched (Dec 2026) for this PC** (GTX 1660 SUPER 6 GB, with about 2 GB free beside the chat model):
+
+- **Voices:** Kokoro is chosen.
+  - Pocket TTS (Kyutai) is good and has a Windows exe, but its weights need a Hugging Face login.
+  - Breeze TTS 2 needs about 8 GB of VRAM and is non-commercial.
+- **Music:** ACE-Step 1.5 (MIT) runs at 4–6 GB without its language model, so it's feasible offline once the chat model is unloaded. Not automated yet:
+  - `acestep.cpp`'s Windows binaries are hosted only on a personal site.
+  - `audio.cpp` (GitHub, Dec 2026) is very new.
+  - YuE / YuE2 needs 10–24 GB and is non-commercial.
+  - **Next step:** a "make music" launcher command that unloads Ollama, generates a few tracks per mood with ACE-Step or Stable Audio 3 Small-Music, and saves them into `game/music/`.
+- **Sound effects:** Stable Audio 3 Small-SFX is the best small model, but it's gated (needs a Hugging Face login) and has a revenue-limited licence. The synthesised effects cover the current needs.
 
 ## Next steps
 

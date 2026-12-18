@@ -1,8 +1,11 @@
 import * as THREE from "three";
 import { newWorld, timeLabel, isDaylight, reachableIds, addLog, wornIds } from "./world.js";
-import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris } from "./sim.js";
+import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld } from "./sim.js";
 import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall } from "./ai.js";
 import { loadEmojiIndex } from "./emoji.js";
+import { iconFor, imageStatus } from "./imagegen.js";
+import { audio, ambience, music, sfx } from "./sound.js";
+import { speak as sayLine, setVoiceEngine, voiceEngine, onVoiceStatus, configureVoice } from "./voice.js";
 
 const $ = id => document.getElementById(id);
 let world = null;
@@ -75,6 +78,20 @@ function makeSprite(emoji, size) {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTexture(emoji), transparent: true, depthWrite: false }));
   s.scale.setScalar(size); return s;
 }
+// Generated item icons (local image model) replace emoji once they are ready
+const iconUrls = new Map(), iconTex = new Map();
+function wantIcon(e) {
+  if (!e || iconUrls.has(e.name)) return;
+  iconUrls.set(e.name, null);
+  iconFor(e.name, e.desc).then(u => { if (u) { iconUrls.set(e.name, u); lastVersion = -1; } });
+}
+const look = e => iconUrls.get(e.name) || e.emoji;
+function spriteFor(e, size) {
+  const url = iconUrls.get(e.name); if (!url) return makeSprite(e.emoji, size);
+  if (!iconTex.has(url)) { const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; iconTex.set(url, t); }
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex.get(url), transparent: true, depthWrite: false })); s.scale.setScalar(size); return s;
+}
+const iconHtml = e => iconUrls.get(e.name) ? `<img src="${iconUrls.get(e.name)}" alt="">` : e.emoji;
 const sprites = new Map();          // entity id -> sprite
 const sightingSprites = new Map();  // sighting name -> sprite
 const handSprites = { left: null, right: null };
@@ -89,9 +106,10 @@ function syncScene() {
     if (!(e.place.kind === "boat" || e.place.kind === "ocean") || e.id === "bench_01") continue;
     seen.add(e.id);
     let s = sprites.get(e.id);
-    if (!s || s.userData.emoji !== e.emoji) {
+    wantIcon(e);
+    if (!s || s.userData.emoji !== look(e)) {
       if (s) s.removeFromParent();
-      s = makeSprite(e.emoji, sizeFor(e)); s.userData = { id: e.id, emoji: e.emoji }; sprites.set(e.id, s);
+      s = spriteFor(e, sizeFor(e)); s.userData = { id: e.id, emoji: look(e) }; sprites.set(e.id, s);
     }
     const parent = e.place.kind === "boat" ? boat : scene;
     if (s.parent !== parent) parent.add(s);
@@ -115,10 +133,11 @@ function syncScene() {
   // held items float in front of the camera
   for (const hand of ["left", "right"]) {
     const id = world.player.hands[hand], e = id && world.entities[id];
-    const want = e ? e.emoji : null;
+    if (e) wantIcon(e);
+    const want = e ? look(e) : null;
     if (handSprites[hand]?.userData.emoji !== want) {
       handSprites[hand]?.removeFromParent(); handSprites[hand] = null;
-      if (e) { const s = makeSprite(e.emoji, 0.22); s.userData.emoji = e.emoji; s.position.set(hand === "left" ? -0.32 : 0.32, -0.28, -0.6); camera.add(s); handSprites[hand] = s; }
+      if (e) { const s = spriteFor(e, 0.22); s.userData.emoji = want; s.position.set(hand === "left" ? -0.32 : 0.32, -0.28, -0.6); camera.add(s); handSprites[hand] = s; }
     }
   }
   updateHud();
@@ -128,7 +147,7 @@ function syncScene() {
 let yaw = 0, pitch = 0;
 const keys = {};
 const canvas = $("view");
-canvas.addEventListener("click", () => { if (!typing()) canvas.requestPointerLock(); });
+canvas.addEventListener("click", () => { if (!typing()) canvas.requestPointerLock(); startSound(); });
 document.addEventListener("mousemove", ev => {
   if (document.pointerLockElement !== canvas) return;
   yaw -= ev.movementX * 0.0022; pitch -= ev.movementY * 0.0022;
@@ -184,7 +203,7 @@ function updateHud() {
   $("weather").textContent = { clear: isDaylight(world.time_min) ? "☀️" : "🌙", cloudy: "☁️", rain: "🌧️", storm: "⛈️" }[world.env.weather];
   for (const [hand, el] of [["left", "handL"], ["right", "handR"]]) {
     const e = world.entities[world.player.hands[hand]];
-    $(el).querySelector(".e").textContent = e ? e.emoji : "✋";
+    $(el).querySelector(".e").innerHTML = e ? iconHtml(e) : "✋";
     $(el).querySelector(".n").textContent = e ? e.name : (abilities(world)[hand + "_grip"] ? `${hand} hand` : `${hand} hand (injured)`);
     $(el).title = e ? `${e.name}\n${describe(e)}` : "";
   }
@@ -232,8 +251,9 @@ async function submit(text) {
       const id = proposal.ingest[0].id, hand = Object.keys(heldBefore).find(h => heldBefore[h] === id || world.player.hands[h] === id);
       playUseAnim(hand || "right", /drink|sip|gulp/i.test(text) || world.entities[id]?.contents?.length ? "drink" : "eat");
     }
-    for (const line of res.lines) addLog(world, "ai", line);
+    for (const line of res.lines) { addLog(world, "ai", line); sayLine(line, { voice: "bm_george", gender: "male", rate: 1.0 }); }
     for (const line of res.events || []) addLog(world, "world", line);
+    if (res.changes?.some(c => /in the water/.test(c))) sfx("splash");
     if (res.changes?.length) addLog(world, "chg", res.changes.join("   ·   "));
     if (noChange && res.ok) addLog(world, "sys", "(Nothing in the world changed. Try saying it more directly, e.g. \"hold the X in my right hand\".)");
   } catch (err) {
@@ -495,12 +515,12 @@ function renderMenu() {
   if (tab === "discovered") {
     const list = Object.values(world.discovered);
     $("tab-discovered").innerHTML = `<p class="dim">Click an item to put its name in your command.</p>` +
-      (list.length ? list.map(d => itemRow(d.emoji, d.name, `${d.desc} — ${d.how} (${d.first_seen})`)).join("") : `<p class="dim">Nothing yet. Pick things up and make things.</p>`);
+      (list.length ? list.map(d => itemRow(iconUrls.get(d.name) ? `<img src="${iconUrls.get(d.name)}" alt="">` : d.emoji, d.name, `${d.desc} — ${d.how} (${d.first_seen})`)).join("") : `<p class="dim">Nothing yet. Pick things up and make things.</p>`);
   }
   if (tab === "carrying") {
     const rows = [];
-    for (const h of ["left", "right"]) { const e = world.entities[world.player.hands[h]]; if (e) rows.push(itemRow(e.emoji, e.name, `in ${h} hand · ${describe(e)}`)); }
-    for (const id of wornIds(world)) { const e = world.entities[id]; rows.push(itemRow(e.emoji, e.name, `${e.place.slot} · ${describe(e)}`)); }
+    for (const h of ["left", "right"]) { const e = world.entities[world.player.hands[h]]; if (e) rows.push(itemRow(iconHtml(e), e.name, `in ${h} hand · ${describe(e)}`)); }
+    for (const id of wornIds(world)) { const e = world.entities[id]; wantIcon(e); rows.push(itemRow(iconHtml(e), e.name, `${e.place.slot} · ${describe(e)}`)); }
     $("tab-carrying").innerHTML = rows.join("") || `<p class="dim">Nothing.</p>`;
   }
   if (tab === "status") $("tab-status").innerHTML = renderStatus();
@@ -693,7 +713,7 @@ function toggleSit() {
 
 // ------------------------------------------------------------------ eat / drink animation (Minecraft-style: item to mouth, bob)
 let useAnim = null;
-function playUseAnim(hand, kind) { useAnim = { hand, kind, t: 0, dur: kind === "drink" ? 1.6 : 1.3 }; }
+function playUseAnim(hand, kind) { useAnim = { hand, kind, t: 0, dur: kind === "drink" ? 1.6 : 1.3 }; sfx(kind === "drink" ? "gulp" : "crunch"); }
 function animateUse(dt) {
   for (const hand of ["left", "right"]) {
     const s = handSprites[hand]; if (!s) continue;
@@ -723,6 +743,7 @@ window.adrift = { get world() { return world; }, set world(w) { world = w; lastV
 (async function boot() {
   loadEmojiIndex();
   world = await loadSave();
+  if (world) migrateWorld(world);
   if (!world) newGame();
   renderLog(); syncScene(); checkEnd();
   frame();
@@ -741,3 +762,19 @@ window.adrift = { get world() { return world; }, set world(w) { world = w; lastV
     $("aistatus").textContent = "⚠️ start the game with start.bat";
   }
 })();
+
+// Narrator voice (settings tab). Off by default in this scenario.
+configureVoice("voice_engine_sea", "off");
+$("voiceSel").value = voiceEngine();
+$("voiceSel").onchange = async ev => { ev.target.value = await setVoiceEngine(ev.target.value); };
+onVoiceStatus(t => { $("voiceStatus").textContent = t; });
+
+// Sound: surf ambience + music that follows how things are going (your own tracks in game/music/sea/ win over the generated score)
+let soundOn = false, seaMood = "";
+function startSound() { if (soundOn) return; soundOn = true; audio(); ambience("sea"); updateSeaMusic(); setInterval(updateSeaMusic, 5000); }
+function updateSeaMusic() {
+  const p = world.player, v = p.vitals;
+  const mood = !p.alive ? "sad" : p.rescued || world.env.sightings.length ? "hope" : v.hydration < 30 || overallHealth(world) < 40 ? "danger"
+    : v.hydration < 50 || v.energy < 30 ? "tense" : isDaylight(world.time_min) ? "calm" : "sad";
+  if (mood !== seaMood) { seaMood = mood; music("sea", mood); }
+}
