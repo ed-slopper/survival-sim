@@ -13,10 +13,10 @@ export async function initModel() {
   } catch { return { ok: false, imagegen: false, model: modelName }; }
 }
 
-async function chat(system, user, schema, temperature = 0.6, maxTokens = 500) {
+async function chat(system, user, schema, temperature = 0.6, maxTokens = 500, turns = []) {
   const t0 = performance.now();
   const body = { model: modelName, stream: false, think: false, format: schema,
-    options: { temperature, num_ctx: 8192, num_predict: maxTokens }, messages: [{ role: "system", content: system }, { role: "user", content: user }] };
+    options: { temperature, num_ctx: 8192, num_predict: maxTokens }, messages: [{ role: "system", content: system }, ...turns, { role: "user", content: user }] };
   const ac = new AbortController(); const timer = setTimeout(() => ac.abort(), 90000);
   let r = await fetch("/ollama/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ac.signal });
   clearTimeout(timer);
@@ -87,7 +87,6 @@ const EXAMPLES = `EXAMPLES
 captain: "scan the ship for anything unusual" -> {"addressee":"science","order":"scan_ship","room":"","override":false,"reply":"Running an internal sweep now, Captain.","vessel_reply":"","vessel_action":"none"}
 captain: "comm Ruth, vent the cargo bay" (Ruth = engineer) -> {"addressee":"engineer","order":"vent_room","room":"cargo","override":false,"reply":"Venting cargo. Stand by.","vessel_reply":"","vessel_action":"none"}
 captain: "Doctor, come with me" -> {"addressee":"doctor","order":"crew_follow","room":"","override":false,"reply":"Right behind you.","vessel_reply":"","vessel_action":"none"}
-captain (ship.channel_open is true): "This is the Halcyon. Identify yourselves." -> {"addressee":"vessel","order":"none","room":"","override":false,"reply":"","vessel_reply":"Halcyon, this is Captain Orrin of the Morrow. We have no quarrel with you.","vessel_action":"none"}  (write YOUR OWN line for the real captain, true to HIDDEN_TRUTH - never copy this one)
 captain: "how are you feeling?" (to the helm officer) -> {"addressee":"helm","order":"none","room":"","override":false,"reply":"Tired, sir, but steady.","vessel_reply":"","vessel_action":"none"}`;
 
 export async function interpret(text, ctx) {
@@ -101,8 +100,48 @@ ${ORDER_HELP}
 RULES
 - addressee = the crew id being spoken to (match names, first names, roles: "doctor", "Ruth", "helm"). Ship-wide orders with no name: the most fitting bridge officer ("science" for scans, "helm" for course/alerts). "vessel" only when talking to the other ship over an open channel.
 - Replies: 1-2 short sentences, in character (background, personality, quirk), only facts in STATE. A crew member may push back on orders that would kill crew, unless the captain says override.
-- When ship.channel_open is true, anything the captain says that is not clearly to a named crew member is spoken TO THE OTHER SHIP: addressee "vessel", order "none" (never hail again), and write vessel_reply. Its captain acts according to HIDDEN_TRUTH. When no channel is open: vessel_reply "" and vessel_action "none".
+- You speak ONLY for the Halcyon's crew. Never speak for the other ship or for the captain: vessel_reply is always "" and vessel_action "none" (another system plays the other ship).
+- "conversation" in STATE says who the captain is probably talking to (who they named, are looking at, or were just talking with). Use that as the addressee unless the words clearly name someone else.
+- Short follow-ups ("how sure are you?", "why?", "and then?") are about the LAST thing in RECENT CONVERSATION: answer that question directly (a confidence, a reason, a next step), with new words.
 ${EXAMPLES}`;
-  const user = `STATE:\n${JSON.stringify(ctx)}\n\nCAPTAIN SAYS: "${text}"`;
-  return chat(system, user, schema, 0.4);
+  // put the live conversation where the model can't miss it: the person's recent lines, and what the other ship said
+  const who = ctx.crew.find(c => c.id === ctx.conversation?.probably_talking_to);
+  const recent = who?.recent_conversation?.length ? `\nRECENT CONVERSATION WITH ${who.name}:\n${who.recent_conversation.join("\n")}\n` : "";
+  const radio = ctx.vessel_channel_log?.length ? `\nWHAT WAS SAID OVER THE CHANNEL WITH THE OTHER SHIP (the crew heard it):\n${ctx.vessel_channel_log.join("\n")}\n` : "";
+  const user = `STATE:\n${JSON.stringify(ctx)}\n${radio}${recent}\nCAPTAIN SAYS: "${text}"\n(Answer this new line - do not repeat an earlier reply.)`;
+  let o = await chat(system, user, schema, 0.4);
+  const said = new Set((who?.recent_conversation || []).map(l => l.replace(/^[^:]+:\s*/, "").trim()));
+  if (o.reply && [...said].some(p => similar(p, o.reply))) o = await chat(system, user + `\n(You already said "${o.reply}". Say something new that answers it.)`, schema, 0.8);
+  return o;
+}
+
+// ---------------------------------------------------------------- the other ship's captain: its own call, its own role
+// Kept separate from the crew call so the model can never answer as the player or as the Halcyon.
+const VESSEL_SCHEMA = { type: "object", required: ["reply", "action"], properties: {
+  reply: { type: "string", maxLength: 400 },
+  action: { type: "string", enum: ["none", "comply", "flee", "attack", "send_survivors", "surrender"] } } };
+export async function vesselTalk(v, text, history) {
+  const system = `You are ${v.captain}, captain of the ${v.name}, a ${v.species} ship. You are talking over a radio channel to the captain of a different ship, the survey ship Halcyon.
+You are NOT the Halcyon's captain and you are NOT its crew. Speak only as yourself, ${v.captain}, in first person, to them.
+YOUR SECRET (act on it, never state it outright): ${v.truth_text}
+Your ship: ${v.look}. Distance ${Math.round(v.dist)} km. Your state: ${v.state}.
+Reply with 1-3 short spoken sentences that answer the LATEST thing they said. Never repeat a line you already said. "action" is what you decide to do now: none (just talking - the usual choice), comply (only when they asked you to do something and you agree), flee, attack (only if you are hostile raiders), send_survivors (send people across to them), surrender.`;
+  // earlier exchanges as real chat turns, so the model answers the new question instead of echoing an old answer
+  const turns = [];
+  for (const h of history.slice(-12)) {
+    if (h.startsWith("Halcyon captain: ")) turns.push({ role: "user", content: `THE HALCYON'S CAPTAIN SAYS: "${h.slice(17)}"` });
+    else turns.push({ role: "assistant", content: JSON.stringify({ reply: h.replace(/^[^:]+:\s*/, ""), action: "none" }) });
+  }
+  const said = new Set(history.filter(h => !h.startsWith("Halcyon captain: ")).map(h => h.replace(/^[^:]+:\s*/, "").trim()));
+  let out = await chat(system, `THE HALCYON'S CAPTAIN SAYS: "${text}"`, VESSEL_SCHEMA, 0.7, 400, turns);
+  if ([...said].some(p => similar(p, out.reply || ""))) out = await chat(system, `THE HALCYON'S CAPTAIN SAYS: "${text}"\n(You already said "${out.reply}". Answer this new question with something new.)`, VESSEL_SCHEMA, 0.9, 400, turns);
+  return out;
+}
+
+// true when two lines share most of their words (the model's favourite way of repeating itself)
+function similar(a, b) {
+  const w = x => new Set(String(x).toLowerCase().match(/[a-z']+/g) || []);
+  const A = w(a), B = w(b); if (!A.size || !B.size) return false;
+  let n = 0; for (const x of A) if (B.has(x)) n++;
+  return n / Math.min(A.size, B.size) > 0.7;
 }

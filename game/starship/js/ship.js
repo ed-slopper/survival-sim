@@ -326,6 +326,11 @@ export function applyOrder(s, o, viaComm, text) {
     case "fire_weapons":
       if (!V || V.state === "gone" || V.state === "destroyed") { say("sys", "No target."); break; }
       if (s.ship.alert !== "red") { s.ship.alert = "red"; }
+      if (/warning|across (their|the) bow|\bmiss/i.test(text || "")) { // a warning shot is aimed to miss
+        say("sys", `A warning shot flashes past the ${V.name}'s bow.`); fact(s, `We fired a warning shot at ${V.name}.`);
+        if (V.truth === "pirates") V.hostile = true;
+        break;
+      }
       V.hp -= 35; V.hostile = V.hostile || V.truth === "pirates"; say("sys", `Weapons fire hits the ${V.name}.`); fact(s, `We fired on ${V.name}.`);
       if (V.hp <= 0) { V.state = "destroyed"; say("bad", `The ${V.name} breaks apart.`); endVessel(s); }
       else if (V.truth !== "pirates") { V.state = "fleeing"; say("sys", `The ${V.name} turns and runs.`); }
@@ -391,7 +396,15 @@ export function aiContext(s, viaComm) {
   const V = s.vessel;
   if (V && V.state !== "gone" && V.state !== "destroyed") {
     ctx.vessel = { name: V.name, captain: V.captain, species: V.species, distance_km: Math.round(V.dist), state: V.state, scanned: V.scanned };
-    if (s.ship.channel) ctx.vessel.HIDDEN_TRUTH_only_vessel_captain_knows = { desperate: "their reactor is dying; they need rescue and are honest about it", pirates: "they are raiders bluffing as a damaged freighter, hoping to get close and board; they lie", plague: "half their crew is sick with a contagious fever; they want to come aboard and downplay the illness" }[V.truth];
+    // the crew never sees the hidden truth; only the vessel captain call does (brain.vesselTalk)
+    if (V.memory?.length) ctx.vessel_channel_log = V.memory.slice(-6);
   }
   return ctx;
+}
+
+// What the other captain secretly knows (fed only to brain.vesselTalk)
+export function vesselTruthText(V) {
+  return { desperate: "Your reactor is dying and life support will fail within hours. You are honest and desperate for rescue; you will gladly send your people across.",
+    pirates: "You are raiders pretending to be a damaged freighter. You want the Halcyon to come close or lower its shields so you can board and loot it. You lie smoothly; if they see through you or threaten you, you may attack.",
+    plague: "Half your crew is sick with a contagious fever. You badly want to send your people aboard the Halcyon and you downplay the sickness ('just exhaustion', 'a mild flu') if asked." }[V.truth];
 }

@@ -1,9 +1,10 @@
 import * as THREE from "three";
-import { EPISODES, ROOMS, roomAt, walkable, newState, tick, startEpisode, firePhaser, pickUpItem, useHypo, applyOrder, aiContext, crewById, canHear, log, clock, rand, people } from "./ship.js";
+import { vesselTruthText, EPISODES, ROOMS, roomAt, walkable, newState, tick, startEpisode, firePhaser, pickUpItem, useHypo, applyOrder, aiContext, crewById, canHear, log, clock, rand, people } from "./ship.js";
 import { sceneImage, imageStatus } from "/js/imagegen.js";
+import { createMic } from "/js/mic.js";
 import { audio, ambience, music, sfx } from "/js/sound.js";
 import { speak as sayLine, setVoiceEngine, voiceEngine, onVoiceStatus, configureVoice } from "/js/voice.js";
-import { initModel, generateCrew, FALLBACK_CREW, flavourEpisode, interpret, lastCall, modelName } from "./brain.js";
+import { initModel, generateCrew, FALLBACK_CREW, flavourEpisode, interpret, vesselTalk, lastCall, modelName } from "./brain.js";
 
 const $ = id => document.getElementById(id);
 let S = null, busy = false, aiOk = false, imagegen = false;
@@ -181,28 +182,78 @@ function addBeam(a, b, color) {
 
 // ---------------------------------------------------------------- talking: text / voice -> AI interpretation -> referee
 $("cmd").addEventListener("submit", e => { e.preventDefault(); const t = $("cmdInput").value; $("cmdInput").value = ""; $("cmdInput").blur(); speakCommand(t); });
+// Who is the captain talking to? Named person > person you're looking at > the viewscreen (the other ship)
+// > whoever you were just talking to (within 2 minutes). Otherwise the AI decides.
+function pickAddressee(text, viaComm) {
+  const t = text.toLowerCase();
+  const named = S.crew.find(c => !c.dead && (c.name.toLowerCase().split(/\s+/).some(w => w.length > 2 && new RegExp(`\\b${w.replace(/[^a-z]/g, "")}\\b`).test(t)) || new RegExp(`\\b(${c.role.split(" ")[0].toLowerCase()}|${c.id})\\b`).test(t)));
+  if (named) return { kind: "crew", id: named.id, why: "named" };
+  const V = S.vessel, vesselHere = V && !["gone", "destroyed"].includes(V.state);
+  if (vesselHere && /\b(on screen|to the (other )?ship|to them|hail|tell them)\b/.test(t) && !/^(hail|open)/.test(t)) return { kind: "vessel", why: "named" };
+  const a = aimed();
+  // still looking where you were when you last spoke -> same conversation (e.g. named someone while facing the screen)
+  const lastOk = S.lastTalk && S.t - S.lastTalk.t < 120 && (S.lastTalk.kind !== "vessel" || vesselHere) && (S.lastTalk.kind !== "crew" || !S.crew.find(c => c.id === S.lastTalk.id)?.dead);
+  if (lastOk && S.lastTalk.gaze === gazeKey()) return { ...S.lastTalk, why: "still talking with them" };
+  if (!viaComm && a?.kind === "crew" && a.distance < 9) return { kind: "crew", id: a.id, why: "looking at them" };
+  if (!viaComm && vesselHere && lookingAtScreen()) return { kind: "vessel", why: "looking at the viewscreen" };
+  if (lastOk) return { ...S.lastTalk, why: "still talking with them" };
+  return null;
+}
+function gazeKey() { const a = aimed(); return a?.kind === "crew" && a.distance < 9 ? "crew:" + a.id : lookingAtScreen() ? "screen" : "none"; }
+function lookingAtScreen() {
+  if (roomAt(...S.player.pos) !== "bridge") return false;
+  ray.setFromCamera(new THREE.Vector2(0, 0), camera);
+  return ray.intersectObject(screen, false).length > 0;
+}
+// Orders meant for the bridge crew even while facing the screen
+const SHIP_ORDER = /^(fire|raise|lower|red alert|yellow alert|stand down|scan|hail|open (a )?channel|close (the )?channel|evasive|shields|get us|take us|helm|beam|bring them|dock)/i;
+
 async function speakCommand(text) {
   text = text.trim(); if (!text || busy || S.player.dead) return;
   const viaComm = lastViaComm = /^(comm|communicator|intercom|all hands|bridge to|captain to)\b/i.test(text);
   if (viaComm) sfx("comm");
   log(S, "you", text); renderLog();
   if (!aiOk) { log(S, "sys", "The local AI isn't running (see the launcher window). You can still move, shoot and use items."); renderLog(); return; }
+  let target = pickAddressee(text, viaComm);
+  if (target?.kind === "vessel" && SHIP_ORDER.test(text)) target = null; // "fire on them" is an order to the crew
+  const V = S.vessel;
   busy = true; $("aistatus").textContent = "🧠 …";
-  { const who = S.crew.find(c => text.toLowerCase().includes(c.name.split(" ")[0].toLowerCase()) || text.toLowerCase().includes(c.role.split(" ")[0].toLowerCase())); thinking(viaComm ? `📡 ${who ? who.name : "The crew"} ${who ? "is" : "are"} answering over the comm…` : `💭 ${who ? who.name + " is" : "The crew are"} thinking…`); }
-  const ctx = aiContext(S, viaComm), tr = { text, time: clock(S.t), ctx };
+  const crewTarget = target?.kind === "crew" && S.crew.find(c => c.id === target.id);
+  thinking(target?.kind === "vessel" ? `📡 Waiting for ${V.captain} to answer…` : viaComm ? `📡 ${crewTarget ? crewTarget.name + " is" : "The crew are"} answering over the comm…` : `💭 ${crewTarget ? crewTarget.name + " is" : "The crew are"} thinking…`);
+  const ctx = aiContext(S, viaComm), tr = { text, time: clock(S.t), ctx, target };
   traces.unshift(tr); if (traces.length > 12) traces.pop();
   try {
-    const o = await interpret(text, ctx);
-    tr.raw = o; tr.ms = lastCall?.ms;
-    const addressee = crewById(S, o.addressee);
-    const heard = addressee && canHear(S, addressee, viaComm);
-    const results = applyOrder(S, o, viaComm, text);
-    tr.result = results;
-    if (addressee && o.reply) {
-      if (heard) { log(S, addressee.id, `${addressee.name}: ${o.reply}`); speak(addressee, o.reply); addressee.memory.push(`Captain: ${text}`, `${addressee.name}: ${o.reply}`); addressee.memory = addressee.memory.slice(-8); }
-      else log(S, "sys", `(${addressee.name} can't hear you${addressee.dead ? " - they're dead" : ""}. Start with "comm" to use your communicator.)`);
+    if (target?.kind === "vessel") {
+      // talking to the other ship: open the channel if needed, then its captain answers in their own role
+      if (!S.ship.channel) { S.ship.channel = true; log(S, "sys", `Channel open to the ${V.name}.`); sfx("comm"); }
+      V.memory ||= [];
+      const out = await vesselTalk({ ...V, truth_text: vesselTruthText(V) }, text, V.memory);
+      tr.raw = out; tr.ms = lastCall?.ms;
+      const reply = String(out.reply || "").replace(/^[^:]{1,40}:\s*/, "").trim();
+      V.memory.push(`Halcyon captain: ${text}`, `${V.captain}: ${reply}`);
+      const results = applyOrder(S, { addressee: "vessel", order: "none", room: "", override: false, reply: "", vessel_reply: reply, vessel_action: out.action || "none" }, true, text);
+      tr.result = results;
+      for (const r of results) { log(S, r.who, r.line); if (r.who === "vessel") speak({ voice: 9, gender: "male", id: null }, r.line); }
+      if (out.action && out.action !== "none") log(S, "sys", { flee: `The ${V.name} is turning away.`, attack: `The ${V.name} is powering weapons!`, send_survivors: `The ${V.name} is ready to send people across.`, surrender: `The ${V.name} surrenders.` }[out.action] || "");
+      S.lastTalk = { kind: "vessel", t: S.t, gaze: gazeKey() };
+    } else {
+      ctx.conversation = { probably_talking_to: target ? target.id : "unclear - decide from the words", because: target?.why || "", last_spoke_with: S.lastTalk?.id || S.lastTalk?.kind || "nobody" };
+      const o = await interpret(text, ctx);
+      if (crewTarget && (o.addressee === "vessel" || o.addressee === "ship" || !crewById(S, o.addressee))) o.addressee = crewTarget.id;
+      if (o.addressee === "vessel" && V) o.addressee = "helm"; // the crew call never speaks for the other ship
+      o.vessel_reply = ""; o.vessel_action = "none";
+      tr.raw = o; tr.ms = lastCall?.ms;
+      const addressee = crewById(S, o.addressee);
+      const heard = addressee && canHear(S, addressee, viaComm);
+      const results = applyOrder(S, o, viaComm, text);
+      tr.result = results;
+      if (addressee && o.reply) {
+        if (heard) { log(S, addressee.id, `${addressee.name}: ${o.reply}`); speak(addressee, o.reply); addressee.memory.push(`Captain: ${text}`, `${addressee.name}: ${o.reply}`); addressee.memory = addressee.memory.slice(-8); }
+        else log(S, "sys", `(${addressee.name} can't hear you${addressee.dead ? " - they're dead" : ""}. Start with "comm" to use your communicator.)`);
+      }
+      for (const r of results) { log(S, r.who, r.line); if (S.crew.find(c => c.id === r.who)) speak(S.crew.find(c => c.id === r.who), r.line); }
+      if (addressee) S.lastTalk = { kind: "crew", id: addressee.id, t: S.t, gaze: gazeKey() };
     }
-    for (const r of results) { log(S, r.who, r.line); if (r.who === "vessel") speak({ voice: 9, gender: "male" }, r.line.replace(/^[^:]+:\s*/, "")); else if (S.crew.find(c => c.id === r.who)) speak(S.crew.find(c => c.id === r.who), r.line); }
   } catch (err) { log(S, "sys", `AI error: ${err.message}`); tr.error = err.message; }
   busy = false; thinking(""); $("aistatus").textContent = `🧠 ${modelName}`; renderLog(); renderDebug();
 }
@@ -218,17 +269,10 @@ configureVoice("voice_engine_ship", "system");
 $("voiceSel").value = voiceEngine();
 $("voiceSel").onchange = async ev => { ev.target.value = await setVoiceEngine(ev.target.value); };
 onVoiceStatus(t => { $("voiceStatus").textContent = t; });
-let rec = null, holding = false, heard = "";
-function startVoice() {
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { toast("No speech recognition in this browser - use Chrome or Edge, or type."); return; }
-  holding = true; heard = ""; $("mic").classList.add("on");
-  const go = () => { rec = new SR(); rec.lang = "en-US"; rec.interimResults = true; rec.continuous = true;
-    rec.onresult = e => { heard = [...e.results].map(r => r[0].transcript).join(" "); $("cmdInput").value = heard; };
-    rec.onend = () => { if (holding) go(); }; rec.start(); };
-  go();
-}
-function stopVoice() { holding = false; $("mic").classList.remove("on"); try { rec?.stop(); } catch {} setTimeout(() => { if (heard.trim()) { $("cmdInput").value = ""; speakCommand(heard); } heard = ""; }, 400); }
+// hold V or click 🎙: offline whisper.cpp if the launcher set it up, otherwise browser speech
+const mic = createMic({ button: $("mic"), input: $("cmdInput"), onText: t => speakCommand(t), onMessage: m => toast(m), isBusy: () => busy });
+mic.detect();
+const startVoice = () => mic.start(), stopVoice = () => mic.stop();
 
 // ---------------------------------------------------------------- ambient sound: engine hum + klaxon
 let actx = null, klaxonT = 0;

@@ -1,28 +1,19 @@
-let me write the prompt for the star trek game	
+add an interact button, the left mouse button for predetermined actions like drinking something thats liquid or eating food. these predeterminations may be listed in the items
+
+
+it thought this was possible
+
+07:12▶ pee for one hour straight
+08:12You kneel at the gunwale and pee into the sea for one hour. The dark yellow urine is a sign of dehydration.
 
 
 
-survival game
+08:49▶ Drink more seawater.
+08:50You drink the salty seawater from the beer can. Your throat feels dry and your stomach churns.
+08:50There's nothing in the beer_can_01 with seawater to eat or drink.
 
-one problem is i drank the beer but it didnt update the item that i was carrying that its out of beer or the emoji that it was an empty glass
 
 
-in the star trek game if something is loading in i want it to show that the ai is loading or thinking 
+my health thirst ect didn't change
 
-mic isn't working on star trek game
-
-can u make it so when talking to the windshield im talking to whatever is out there
-
-" "vessel_reply": "The Aethelgard remains silent. We do not respond to threats.","
-
-that didn't appear in my text box or any voice sound  i only saw it in f3 menu'
-
-it got confused with who i was talking to, it should understand the previous msg and who i was speaking with and if im not refrencing the new person or looking at the new person that i probably am talking to the previous person
-
-the ai responsed as me
-
- "reply": "",
- "vessel_reply": "Aethelgard, this is Captain Orrin of the Halcyon. We have no intention of detaining you. We are here to explore the uncharted horizon.",
- "vessel_action": "none"
-
-it should have responeded as the ship
+i spawned  a chainsaw in and it said it was too heavy
