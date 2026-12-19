@@ -139,6 +139,34 @@ export function directMove(w, id, dest) {
   return problems[0] || "";
 }
 
+// Inventory: clicking an item while carrying another swaps their places (hands, pockets, packs, the ground).
+export function swapItems(w, a, b) {
+  const A = w.entities[a], B = w.entities[b]; if (!A || !B || a === b) return "Nothing to swap.";
+  for (const e of [A, B]) {
+    if (e.fixed) return `The ${e.name} can't be moved.`;
+    if (!reachableIds(w).has(e.id)) return `The ${e.name} is out of reach.`;
+    if (e.place.kind === "worn") return `Take off the ${e.name} first (drop it on the ground or into your hands).`;
+  }
+  const pa = A.place, pb = B.place;
+  const fits = (e, p, other) => {
+    if (p.kind === "hand") return e.mass_g > 25000 ? `The ${e.name} is too heavy to lift.` : "";
+    if (p.kind !== "in") return "";
+    const holder = w.entities[p.parent], st = storageOf(holder);
+    if (!st) return "";
+    if (holder.id === e.id || descendants(w, e.id).includes(holder.id)) return `The ${e.name} can't go inside itself.`;
+    if (e.mass_g > st.item_g) return `The ${e.name} is too big to fit in the ${holder.name}${st.label === "pocket" ? "'s pockets" : ""}.`;
+    const total = childrenOf(w, holder.id).filter(c => c.id !== other.id).reduce((s, c) => s + c.mass_g, 0);
+    return total + e.mass_g > st.total_g ? `There isn't enough room left in the ${holder.name}.` : "";
+  };
+  const why = fits(A, pb, B) || fits(B, pa, A); if (why) return why;
+  A.place = { ...pb }; B.place = { ...pa };
+  if (pa.kind === "hand") w.player.hands[pa.hand] = b;
+  if (pb.kind === "hand") w.player.hands[pb.hand] = a;
+  discover(w, A, "handled"); discover(w, B, "handled");
+  w.version++;
+  return "";
+}
+
 function freeHand(w, prefer) {
   const ok = h => !w.player.hands[h] && canGrip(w, h);
   if (prefer && ok(prefer)) return prefer;
@@ -325,7 +353,7 @@ export function applyProposal(w, p, playerText, opts = {}) {
   const where = e => whereText(w, e);
   const verdict = String(p.verdict || "impossible");
   const reason = String(p.reason || "").slice(0, 240);
-  const minutes = cheat ? 0 : clamp(Math.round(Number(p.minutes) || 1), 1, 240);
+  let minutes = cheat ? 0 : clamp(Math.round(Number(p.minutes) || 1), 1, 240);
 
   if (!cheat && (verdict === "impossible" || verdict === "need_more")) {
     out.lines.push(reason || "That isn't possible here.");
@@ -346,6 +374,7 @@ export function applyProposal(w, p, playerText, opts = {}) {
   // In the desert a whole tree / bush / cactus CAN go: chopped down, burnt, smashed apart (it leaves what the AI creates from it)
   const consume = (p.consume || []).filter(id => id && !ingests.some(i => i.id === id && w.entities[id]?.contents?.length) && (cheat || !w.entities[id]?.fixed || id === "bilge_water" || (DESERT(w) && w.entities[id]?.feature)));
   if (!cheat) noDuplicates(w, p, consume);
+  if (!cheat && DESERT(w)) { featureRename(w, p); minutes = fellingRules(w, p, consume, minutes, out, String(playerText || "")); takeIntoHands(w, p, String(playerText || "")); }
   // "count" lets the AI make several identical things at once (two laces from two shoes)
   const creates = (p.create || []).flatMap(c => Array(Math.max(1, Math.min(10, Math.round(Number(c?.count) || 1)))).fill(c)).filter(Boolean).slice(0, cheat ? 10 : 6);
   const modifies = (p.modify || []).slice(0, 6);
@@ -442,6 +471,7 @@ export function applyProposal(w, p, playerText, opts = {}) {
   const modifiedIds = new Set(modifies.map(m => m.id));
   for (const [id, names] of Object.entries(takenFrom)) {
     const e = w.entities[id]; if (!e) continue;
+    if (id === "ground_sand") { e.mass_g = startMass[id]; continue; } // the desert floor never runs out
     const frac = 1 - e.mass_g / startMass[id];
     if (!e.fixed && (frac >= 0.9 || e.mass_g <= 0.05)) { if (!consume.includes(id)) consume.push(id); continue; } // nothing useful left
     // Big chunks taken: the item is visibly changed - "tattered t-shirt", "remains of the bench"
@@ -598,6 +628,51 @@ function ingest(w, ing, out) {
 const EMOJI_RE = /\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic})*/u;
 const sig = n => new Set(String(n || "").toLowerCase().replace(/aluminium/g, "aluminum").replace(/[^a-z ]/g, " ").split(/\s+/).filter(x => x.length > 2 && !FILLER.has(x) && !/^(into|inside|made|makeshift|crude)$/.test(x)).map(stem));
 const FIRE_WORDS = /\b(fire|flames?|blaze|campfire|bonfire|embers?|burning|smoldering|smouldering)\b/i;
+// "cut a limb off the Joshua tree": small models rename the tree itself to "Joshua tree limb". A tree stays a tree;
+// the renamed thing is really a piece taken from it.
+function featureRename(w, p) {
+  for (const m of p.modify || []) {
+    const e = w.entities[m.id]; if (!e?.feature || !e.fixed || !m.name || norm(m.name) === norm(e.name)) continue;
+    if (/\b(burnt|burned|charred|scorched|stump|ash|smoldering|smouldering|burning|stripped|damaged|hacked|cut)\b/i.test(m.name) && norm(m.name).includes(norm(e.name).split(" ").pop())) continue;
+    (p.create ||= []).push({ name: m.name, emoji: m.emoji || "", emoji_keywords: [], from: [e.id], materials: e.materials, mass_g: 1500, tags: [], quality: 0.5, count: 1, to: "ground",
+      worn_slot: "", container: "", desc: `A piece taken from the ${e.name}.`, timer_min: 0, after_timer: "" });
+    delete m.name; delete m.desc; delete m.emoji;
+  }
+}
+// "grab bricks from the pile": what you take from something goes into your hands, not back onto the ground
+const TAKE_WORDS = /\b(pick up|pick|grab|take|get|collect|gather|pull|break off|snap off|cut off|hold)\b/i;
+function takeIntoHands(w, p, text) {
+  if (!TAKE_WORDS.test(text) || /\b(drop|leave|put (it |them )?down|on the ground|pile (it|them) up)\b/i.test(text)) return;
+  const free = ["right", "left"].filter(h => !w.player.hands[h]);
+  for (const c of p.create || []) {
+    if (!free.length) break;
+    if (!["ground", "boat", ""].includes(String(c.to || ""))) continue;
+    if ((Number(c.mass_g) || 0) > 25000 || /\b(fire|ash|embers|stump|trunk|hole|pit)\b/i.test(c.name || "")) continue;
+    c.to = `${free.shift()}_hand`;
+  }
+}
+// A whole tree comes down only with a real tool (or fire), it takes real time, and the wood doesn't vanish.
+const FELLING_TOOL = /\b(axe|hatchet|saw|chainsaw|machete|pickaxe|mattock|shovel|spade|crowbar|sledge ?hammer)\b/i;
+function fellingRules(w, p, consume, minutes, out, text = "") {
+  for (const id of [...consume]) {
+    const e = w.entities[id]; if (!e?.feature || e.tags?.includes("burning") || e.tags?.includes("embers")) continue;
+    const kg = e.mass_g / 1000;
+    if (kg < 30) continue; // a bush or small cactus can be ripped out or smashed with a rock
+    const tools = ["left", "right"].map(h => w.entities[w.player.hands[h]]).filter(Boolean);
+    if (!tools.some(t => FELLING_TOOL.test(t.name))) {
+      consume.splice(consume.indexOf(id), 1);
+      if (/\b(fell|chop (it )?down|cut (it )?down|bring (it )?down|whole|entire|all of)\b/i.test(text)) out.lines.push(`(With ${tools.length ? `only the ${tools.map(t => t.name).join(" and the ")}` : "your bare hands"} you can't bring down the whole ${e.name} - that takes an axe or a saw, or fire. You can still cut or break small pieces off it.)`);
+      for (const c of p.create || []) if ((c.from || []).includes(id)) c.mass_g = Math.min(Number(c.mass_g) || 0, 1500);
+      continue;
+    }
+    minutes = Math.max(minutes, Math.min(240, Math.round(20 + kg / 8))); // a 600 kg Joshua tree: ~1.5 hours of chopping
+    const made = (p.create || []).filter(c => (c.from || []).includes(id)).reduce((s, c) => s + (Number(c.mass_g) || 0) * Math.max(1, Math.round(Number(c.count) || 1)), 0);
+    const rest = e.mass_g * 0.85 - made;
+    if (rest > e.mass_g * 0.2) (p.create ||= []).push({ name: `felled ${e.name} trunk`.slice(0, 50), emoji: "🪵", emoji_keywords: [], from: [id], materials: e.materials, mass_g: Math.round(rest),
+      tags: [], quality: 0.5, count: 1, to: "ground", worn_slot: "", container: "", desc: `The bulk of the cut-down ${e.name}: the heavy trunk with limbs still attached. Far too heavy to carry whole - cut or break pieces off it.`, timer_min: 0, after_timer: "" });
+  }
+  return minutes;
+}
 function noDuplicates(w, p, consume) {
   const keep = [];
   for (const c of p.create || []) {
@@ -650,7 +725,7 @@ export function burnMinutes(e) {
 }
 const near = (w, e) => distToPlayer(w, e) < 45;
 export function ignite(w, e, out) {
-  if (!e || e.tags.includes("burning")) return;
+  if (!e || e.tags.includes("burning") || e.id === "ground_sand") return;
   if (isExplosive(e)) return explode(w, e, out);
   if (flammability(e) < 0.05) { if (near(w, e)) (out.events ||= []).push(`The ${e.name} chars and blackens but won't burn.`); return; }
   e.tags = e.tags.filter(t => t !== "embers"); e.tags.push("burning"); delete e.spent;

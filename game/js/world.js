@@ -140,7 +140,7 @@ export function storageOf(e) {
 export function slotName(w, e) { // "front left pocket of the denim jeans"
   if (e.place.kind !== "in") return "";
   const p = w.entities[e.place.parent], st = storageOf(p);
-  const i = childrenOf(w, p?.id).indexOf(e);
+  const i = e.place.idx ?? childrenOf(w, p?.id).indexOf(e);
   return `${st?.names?.[i] || (st?.label === "pocket" ? "pocket" : "inside")} of the ${p?.name || "?"}`;
 }
 // Everything on you: in your hands, worn, and whatever is inside those

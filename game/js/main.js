@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { newWorld, timeLabel, isDaylight, reachableIds, addLog, wornIds, childrenOf, storageOf, outermost, distToPlayer } from "./world.js";
-import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld, quickAction, directMove, loadInfo, whereText, wearSlotFor } from "./sim.js";
+import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld, quickAction, directMove, swapItems, loadInfo, whereText, wearSlotFor } from "./sim.js";
 import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall, aiAbort } from "./ai.js";
 import { loadEmojiIndex } from "./emoji.js";
 import { iconFor, imageStatus } from "./imagegen.js";
@@ -108,7 +108,7 @@ function syncScene() {
   pickables.length = 0;
   const seen = new Set();
   for (const e of Object.values(world.entities)) {
-    if (!(e.place.kind === "boat" || e.place.kind === "ocean") || e.id === "bench_01") continue;
+    if (!(e.place.kind === "boat" || e.place.kind === "ocean") || e.id === "bench_01" || e.id === "ground_sand") continue;
     seen.add(e.id);
     let s = sprites.get(e.id);
     wantIcon(e);
@@ -184,8 +184,26 @@ let yaw = 0, pitch = 0;
 const keys = {};
 const canvas = $("view");
 canvas.addEventListener("click", () => { if (!typing() && document.pointerLockElement !== canvas) canvas.requestPointerLock(); startSound(); });
-// left mouse button while looking around = the quick action (sip, bite, scoop, pick up)
-canvas.addEventListener("mousedown", ev => { if (ev.button === 0 && document.pointerLockElement === canvas) interact(); });
+// Like Minecraft: left click picks up (or scoops); HOLD right click to eat / drink, so a stray click never eats anything
+let useHold = null;
+canvas.addEventListener("mousedown", ev => {
+  if (document.pointerLockElement !== canvas) return;
+  if (ev.button === 0) interact(false);
+  if (ev.button === 2 && !useHold) {
+    const bar = $("useBar"); bar.classList.remove("hidden"); bar.firstElementChild.style.transition = "none"; bar.firstElementChild.style.width = "0%";
+    requestAnimationFrame(() => { bar.firstElementChild.style.transition = "width 0.7s linear"; bar.firstElementChild.style.width = "100%"; });
+    useHold = setTimeout(() => { endUseHold(); interact(true); }, 700);
+  }
+});
+function endUseHold() { clearTimeout(useHold); useHold = null; $("useBar")?.classList.add("hidden"); }
+addEventListener("mouseup", ev => { if (ev.button === 2) endUseHold(); });
+canvas.addEventListener("contextmenu", ev => ev.preventDefault());
+// tabbing out / losing the mouse must not leave a key "held" (walking forever)
+const releaseKeys = () => { for (const k in keys) keys[k] = false; endUseHold(); };
+addEventListener("blur", releaseKeys);
+document.addEventListener("visibilitychange", releaseKeys);
+document.addEventListener("pointerlockchange", () => { if (document.pointerLockElement !== canvas) releaseKeys(); });
+const lockMouse = () => { if (!typing()) try { canvas.requestPointerLock()?.catch?.(() => {}); } catch {} };
 document.addEventListener("mousemove", ev => {
   if (document.pointerLockElement !== canvas) return;
   yaw -= ev.movementX * 0.0022; pitch -= ev.movementY * 0.0022;
@@ -194,14 +212,17 @@ document.addEventListener("mousemove", ev => {
 const typing = () => ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
 addEventListener("keydown", ev => {
   if (ev.code === "Backquote") { ev.preventDefault(); toggleDev(); return; }
-  if (ev.code === "F3") { ev.preventDefault(); toggleDebug(); return; }
+  if (ev.code === "F3") { ev.preventDefault(); toggleCoords(); return; }
+  if (ev.code === "F4") { ev.preventDefault(); toggleDebug(); return; }
   if (DESERT && ev.key === "Escape" && desertMapOpen()) { closeDesertMap(); return; }
   if (invOpen()) { if (["Escape", "KeyE", "KeyI", "Tab"].includes(ev.code)) { ev.preventDefault(); closeInv(); } return; }
-  if (typing() || devOpen()) { if (ev.key === "Escape") { $("cmdInput").blur(); if (devOpen()) toggleDev(); } return; }
+  if (typing() || devOpen()) { if (ev.key === "Escape") { if (devOpen()) toggleDev(); else closeChat(true); } return; }
   keys[ev.code] = true;
-  if (ev.code === "KeyT" || ev.code === "Enter") { ev.preventDefault(); document.exitPointerLock(); $("cmdInput").focus(); }
+  if (ev.code === "KeyT" || ev.code === "Enter") { ev.preventDefault(); openChat(); }
+  if (ev.code === "Slash") { ev.preventDefault(); openChat(); }
   if (ev.code === "KeyE") { const t = target && world.entities[target]; if (t && !t.fixed) say("sys", pickUp(world, target), true); else openInv(); }
   if (ev.code === "KeyI" || ev.code === "Tab") { ev.preventDefault(); openInv(); }
+  if (ev.code === "KeyQ") say("sys", drop(world, world.player.hands.left ? "left" : "right"), true); // left hand first, then right
   if (ev.code === "KeyG") say("sys", drop(world, "right"), true);
   if (ev.code === "KeyH") say("sys", drop(world, "left"), true);
   if (ev.code === "KeyV" && !ev.repeat) startVoice();
@@ -234,14 +255,19 @@ function heldAction() {
   return null;
 }
 // Left click: use what you hold (sip, bite, scoop), else the thing you look at (sip from it, or pick it up)
-function interact() {
+// consume = true: held right click (eat / drink). false: left click (pick up, scoop / fill).
+function interact(consume) {
   if (busy || !world.player.alive || world.player.rescued) return;
-  let use = heldAction();
   const t = target && world.entities[target];
-  if (!use && t && reachableIds(world).has(t.id)) {
-    const a = quickAction(world, t);
-    if (a && a.kind !== "fill") use = { hand: null, e: t, a };
-    else if (!t.fixed) { say("sys", pickUp(world, t.id), true); return; }
+  let use = null;
+  if (consume) {
+    use = heldAction();
+    if (use?.a.kind === "fill") use = null;
+    if (!use && t && reachableIds(world).has(t.id)) { const a = quickAction(world, t); if (a && a.kind !== "fill") use = { hand: null, e: t, a }; }
+  } else {
+    const fill = heldAction();
+    if (fill?.a.kind === "fill") use = fill;
+    else if (t && reachableIds(world).has(t.id) && !t.fixed) { say("sys", pickUp(world, t.id), true); return; }
   }
   if (!use) return;
   const res = applyProposal(world, structuredClone(use.a.proposal), use.a.label);
@@ -260,12 +286,22 @@ function say(who, text, save) {
   renderLog();
   if (save) { world.version++; persist(); }
 }
+// Chat like a block game: new lines pop up above the bar and fade after ~10 s. T (or ☰) opens the whole history.
+const logSeen = new WeakMap(); let logBoot = true, logPinned = false, logTimer = null;
+const chatOpen = () => logPinned || document.activeElement === $("cmdInput");
 function renderLog() {
-  const el = $("log");
-  el.innerHTML = world.log.slice(-40).map(l =>
-    `<div class="${l.who}"><span class="t">${timeLabel(l.t).split(", ")[1]}</span>${l.who === "you" ? "▶ " : ""}${escapeHtml(l.text)}</div>`).join("")
-    + (busy ? `<div class="thinking">…considering whether that's possible</div>` : "");
+  const el = $("log"), now = performance.now(), open = chatOpen();
+  el.classList.toggle("open", open);
+  let next = Infinity;
+  el.innerHTML = world.log.slice(-60).map((l, i, all) => {
+    if (!logSeen.has(l)) logSeen.set(l, logBoot && i < all.length - 2 ? -1e9 : now); // on load, show only the last lines
+    const age = now - logSeen.get(l), fresh = age < 10000;
+    if (fresh) next = Math.min(next, 10000 - age);
+    return `<div class="line ${l.who}${fresh ? " fresh" : ""}" style="animation-delay:-${Math.round(Math.min(age, 10000))}ms"><span class="t">${timeLabel(l.t).split(", ")[1]}</span>${l.who === "you" ? "▶ " : ""}${escapeHtml(l.text)}</div>`;
+  }).join("") + (busy ? `<div class="line thinking fresh">…considering whether that's possible</div>` : "");
+  logBoot = false;
   el.scrollTop = el.scrollHeight;
+  clearTimeout(logTimer); if (next < Infinity) logTimer = setTimeout(renderLog, next + 50);
 }
 const escapeHtml = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
@@ -289,7 +325,7 @@ async function submit(text) {
   text = text.trim();
   if (!text || busy || !world.player.alive || world.player.rescued) return;
   $("cmdInput").value = "";
-  $("cmdInput").blur();
+  closeChat(true);
   say("you", text);
   // "combine them" / "put these together": say which two things, so the AI never has to guess
   const hl = world.entities[world.player.hands.left], hr = world.entities[world.player.hands.right];
@@ -369,11 +405,25 @@ const ITEM_NOUNS = { lace: ["lace"], shoelace: ["lace"], hook: ["hook"], tab: ["
   spear: ["spear"], hat: ["hat"], mirror: ["mirror", "reflect"], bait: ["bait"], plank: ["plank", "wood"], stick: ["stick"], net: ["net"],
   pouch: ["pouch", "bag"], bag: ["bag", "pouch"], sling: ["sling"], jeans: ["jeans"], pants: ["jeans", "pants"], shirt: ["shirt"],
   sneaker: ["sneaker", "shoe"], shoe: ["sneaker", "shoe"], belt: ["belt"], sock: ["sock"], button: ["button"], rivet: ["rivet"],
-  wire: ["wire"], paddle: ["paddle"], oar: ["oar"], sail: ["sail"], lens: ["lens"] };
+  wire: ["wire"], paddle: ["paddle"], oar: ["oar"], sail: ["sail"], lens: ["lens"],
+  brick: ["brick"], nail: ["nail"], branch: ["branch", "limb", "stick", "log", "wood"], twig: ["twig", "stick", "branch", "kindling"], limb: ["limb", "branch", "log"], log: ["log", "trunk", "limb"] };
 
 // Deterministic clean-up before auditing: things small models reliably get wrong that the game can fix itself.
 function repair(p, text) {
   if (!p || !Array.isArray(p.move)) return p;
+  // "grab a brick from the rubble" proposed as moving the whole (fixed) pile: take one piece of it instead,
+  // named from the narration ("a brick from the rubble" -> brick)
+  for (const m of [...p.move]) {
+    const e = world.entities[m.id];
+    if (!e?.fixed || (p.create || []).some(c => (c.from || []).includes(e.id))) continue;
+    const said = String(p.narration || "").match(/\b(?:an?|one|two|three|some|a few|a handful of|handful of)\s+((?:[a-z-]+\s){0,2}?[a-z-]+?)s?\s+(?:from|off|out of)\b/i);
+    const name = (said ? said[1] : `piece of the ${e.name}`).replace(/^(small|large|big|loose)\s+/i, "").slice(0, 40);
+    const g = /brick/.test(name) ? 2300 : /nail|screw/.test(name) ? 15 : /stone|rock|chunk/.test(name) ? 1200 : /limb|branch|log/.test(name) ? 1500 : /twig|leaf|spine|fibre|fiber/.test(name) ? 40 : 600;
+    (p.create ||= []).push({ name, emoji: "", emoji_keywords: [], from: [e.id], materials: e.materials || [], mass_g: g, tags: [], quality: 0.5, count: 1,
+      to: /hand/.test(m.to) ? m.to : "ground", worn_slot: "", container: "", desc: `Taken from the ${e.name}.`, timer_min: 0, after_timer: "" });
+  }
+  // something fixed that a piece was taken from stays put (small models also "move" the tree they cut a limb off)
+  p.move = p.move.filter(m => !(world.entities[m.id]?.fixed && (p.create || []).some(c => (c.from || []).includes(m.id))));
   // Tools used AS tools survive: only consume things that became something (a "from" source), were eaten, or the player destroyed
   if (Array.isArray(p.consume) && !/\b(destroy|break|smash|burn|throw|toss|eat|use up|dump|sink|crush|wreck|ruin|discard|feed|fuel|add|chop|fell|cut down|hack|uproot|pull up|melt|cook|light|ignite)\b/i.test(text)) {
     const fromIds = new Set((p.create || []).flatMap(c => c.from || []));
@@ -402,6 +452,15 @@ function audit(p, text) {
     return `Your narration says "${p.narration}" but you listed NO changes (move/create/consume/modify/ingest are all empty), so nothing would happen in the game. If it really happened, add the matching entries. If nothing physically changes, keep them empty.`;
   }
   if (p.verdict !== "success" && p.verdict !== "partial") return null;
+  // a tree / rock / pile can't walk off: cutting or breaking a piece off it is a create "from" it
+  for (const m of p.move || []) {
+    const e = world.entities[m.id];
+    if (e?.fixed && !(p.create || []).some(c => (c.from || []).includes(e.id))) return `The ${e.name} (${e.id}) is fixed in place and can't be moved. If the player cuts, breaks, digs or takes a piece off it, CREATE that piece with "from": ["${e.id}"] (a realistic size and mass for the tool used) and do not move the ${e.name}.`;
+  }
+  // "useful rubble items": name what it really is, one kind of thing per create
+  for (const c of p.create || []) if (/\b(items?|stuff|things|materials|useful|assorted|various|misc\w*|objects?|resources?)\b/i.test(c.name || "")) {
+    return `"${c.name}" is too vague. Name each created thing for exactly what it is (e.g. "red clay brick", "handful of rusty square nails", "flat stone") - one kind of thing per create entry, with "count" for several of the same.`;
+  }
   // "take the laces OUT OF my sneakers": the sneakers must not be the thing that moves
   const src = String(text).toLowerCase().match(/\b(\w+)\s+(?:out of|off of|from|off)\s+(?:(?:my|the|your|a|an|both|his|her|each|one)\s+)*([a-z]+)/);
   const VERBS = /^(take|took|pull|pulled|get|got|rip|tear|kick|slip|peel|strip|yank|step|climb|jump|fall|throw|come|it|them|that|this)$/;
@@ -586,11 +645,11 @@ $("mic").addEventListener("click", () => (voiceOn || local.on) ? stopVoice() : s
 // Right-click anything that holds things to look inside it.
 const inv = { held: null, open: new Set() };
 document.body.insertAdjacentHTML("beforeend", `<div id="inv" class="hidden"><div class="invhead"><b>🎒 Inventory</b>
-  <span class="dim">click an item to lift it · click a slot to put it there · right-click a bag / pot to look inside · E, I or Esc closes</span><button id="invClose">✕</button></div>
+  <span class="dim">click to lift · click a slot to put it there · click another item to swap · shift-click to hands / pockets · right-click a bag / pot to look inside · E, I or Esc closes</span><button id="invClose">✕</button></div>
   <div id="invBody"></div><div id="invMsg"></div></div><div id="invCursor"></div><div id="invTip" class="hidden"></div>`);
 const invOpen = () => !$("inv").classList.contains("hidden");
 function openInv() { inv.held = null; inv.open.clear(); $("inv").classList.remove("hidden"); $("invMsg").textContent = ""; document.exitPointerLock(); renderInv(); }
-function closeInv() { inv.held = null; $("inv").classList.add("hidden"); $("invCursor").innerHTML = ""; $("invTip").classList.add("hidden"); }
+function closeInv() { inv.held = null; $("inv").classList.add("hidden"); $("invCursor").innerHTML = ""; $("invTip").classList.add("hidden"); lockMouse(); }
 $("invClose").onclick = closeInv;
 function slotHtml(e, dest, label = "") {
   const d = Object.entries(dest).map(([k, v]) => `data-${k}="${escapeHtml(String(v))}"`).join(" ");
@@ -621,22 +680,55 @@ function renderInv() {
   const held = E(inv.held);
   $("invCursor").innerHTML = held ? iconHtml(held) : "";
 }
+// Whatever you do by hand in the inventory goes in the log too, so the AI knows (jeans stuffed into a burning pot…)
+function logHandMove(ids, before) {
+  const lines = ids.map(i => world.entities[i]).filter(e => e && JSON.stringify(e.place) !== before[e.id]).map(e => `${e.emoji} ${e.name} → ${whereText(world, e)}`);
+  if (lines.length) { addLog(world, "chg", `(by hand) ${lines.join("   ·   ")}`); renderLog(); }
+}
+const placesOf = ids => Object.fromEntries(ids.filter(i => world.entities[i]).map(i => [i, JSON.stringify(world.entities[i].place)]));
+const invFailed = msg => msg && /can't|full|too |taken|isn't|out of reach|already|first|nothing/i.test(msg);
 function invMove(id, dest) {
+  const before = placesOf([id]);
   const msg = directMove(world, id, dest);
   $("invMsg").textContent = msg;
+  logHandMove([id], before);
   persist(); syncScene(); renderInv();
-  return !msg || !/can't|full|too |taken|isn't|out of reach|already/i.test(msg);
+  return !invFailed(msg);
+}
+function invSwap(a, b) {
+  const before = placesOf([a, b]);
+  const msg = swapItems(world, a, b);
+  $("invMsg").textContent = msg;
+  logHandMove([a, b], before);
+  persist(); syncScene(); renderInv();
+  return !invFailed(msg);
+}
+// Shift-click: from anywhere into a free hand (right first); from a hand into the first pocket / pack with room.
+function invQuick(id) {
+  const e = world.entities[id]; if (!e) return;
+  if (e.place.kind !== "hand") {
+    const h = ["right", "left"].find(h => !world.player.hands[h]);
+    if (!h) { $("invMsg").textContent = "Both hands are full."; return; }
+    invMove(id, { to: `${h}_hand` }); return;
+  }
+  const holders = wornIds(world).map(i => world.entities[i]).filter(h => h && storageOf(h) && h.id !== id).sort((x, y) => (storageOf(x).label === "pocket" ? 0 : 1) - (storageOf(y).label === "pocket" ? 0 : 1));
+  const before = placesOf([id]);
+  let msg = "You have nowhere to put it - no pocket or pack with room.";
+  for (const h of holders) { const m = directMove(world, id, { to: "inside", container: h.id }); if (!invFailed(m)) { msg = m; break; } msg = m; }
+  $("invMsg").textContent = msg; logHandMove([id], before); persist(); syncScene(); renderInv();
 }
 $("inv").addEventListener("click", ev => {
   const s = ev.target.closest(".slot"); if (!s) return;
   const id = s.dataset.id, dest = { to: s.dataset.to, container: s.dataset.container, idx: s.dataset.idx != null ? Number(s.dataset.idx) : undefined };
+  if (ev.shiftKey && id && !inv.held) { invQuick(id); return; }
   if (!inv.held) { if (id) { inv.held = id; $("invMsg").textContent = ""; renderInv(); } return; }
   if (id === inv.held) { inv.held = null; renderInv(); return; }
-  // dropping onto something that holds things puts it inside; onto anything else, the slot's own place
   const target = id && world.entities[id];
-  const to = target && storageOf(target) && dest.to !== "inside" ? { to: "inside", container: target.id } : id && dest.to === "inside" ? { to: "inside", container: dest.container } : dest;
-  if (id && dest.to !== "boat" && dest.to !== "worn" && !(target && storageOf(target))) { $("invMsg").textContent = "That space is taken."; return; }
-  if (invMove(inv.held, to)) inv.held = null;
+  // onto a bag / pot / pocketed clothing: put it inside
+  if (target && storageOf(target) && dest.to !== "inside" && !ev.altKey) { if (invMove(inv.held, { to: "inside", container: target.id })) inv.held = null; renderInv(); return; }
+  // onto any other item: swap places (the other item ends up on your cursor's old spot)
+  if (target && dest.to !== "worn") { if (invSwap(inv.held, id)) inv.held = null; renderInv(); return; }
+  if (invMove(inv.held, dest)) inv.held = null;
   renderInv();
 });
 $("inv").addEventListener("contextmenu", ev => {
@@ -653,12 +745,60 @@ addEventListener("mousemove", ev => {
   else tip.classList.add("hidden");
 });
 
-// ------------------------------------------------------------------ chat log: collapse with the button top-left
-document.body.insertAdjacentHTML("beforeend", `<button id="logBtn" title="Show / hide the log">☰<span class="badge hidden">0</span></button>`);
-let logUnread = 0;
-function setLogHidden(h) { $("log").classList.toggle("hidden", h); localStorage.setItem("adrift_log_hidden", h ? "1" : "0"); if (!h) { logUnread = 0; $("logBtn").querySelector(".badge").classList.add("hidden"); } }
-$("logBtn").onclick = () => setLogHidden(!$("log").classList.contains("hidden"));
-setLogHidden(localStorage.getItem("adrift_log_hidden") === "1");
+// ------------------------------------------------------------------ chat: ☰ shows the whole history; T opens the typing bar
+document.body.insertAdjacentHTML("beforeend", `<button id="logBtn" title="Show the whole log">☰</button><div id="suggest"></div>
+  <div id="coords" class="hidden"></div><div id="useBar" class="hidden"><div></div></div>`);
+$("logBtn").onclick = () => { logPinned = !logPinned; $("logBtn").classList.toggle("on", logPinned); renderLog(); };
+function openChat(prefill = "") {
+  $("cmd").classList.add("show"); document.exitPointerLock();
+  const inp = $("cmdInput"); if (prefill) inp.value = prefill;
+  inp.focus(); renderSuggest(); renderLog();
+}
+function closeChat(relock) {
+  $("cmdInput").blur(); $("suggest").innerHTML = ""; $("log").style.bottom = "";
+  if (!busy) $("cmd").classList.remove("show");
+  renderLog(); if (relock) lockMouse();
+}
+$("cmdInput").addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== $("cmdInput")) { $("suggest").innerHTML = ""; $("log").style.bottom = ""; if (!busy && !local.on && !voiceOn) $("cmd").classList.remove("show"); renderLog(); } }, 0));
+$("cmdInput").addEventListener("focus", () => { $("cmd").classList.add("show"); renderSuggest(); renderLog(); });
+$("cmdInput").addEventListener("input", renderSuggest);
+// Clickable suggestions: things you recently typed that fit what you're holding, plus a few obvious ones
+function renderSuggest() {
+  const held = ["left", "right"].map(h => world.entities[world.player.hands[h]]).filter(Boolean);
+  const words = held.flatMap(e => e.name.toLowerCase().split(/[^a-z]+/).filter(x => x.length > 3));
+  const typed = $("cmdInput").value.trim().toLowerCase();
+  const recent = [...new Set(world.log.filter(l => l.who === "you").map(l => l.text.trim()).reverse())];
+  const score = t => words.filter(x => t.toLowerCase().includes(x)).length;
+  const picks = recent.filter(t => score(t) > 0).sort((a, b) => score(b) - score(a)).slice(0, 4);
+  const extra = [];
+  if (held.length === 2) extra.push("combine them");
+  for (const e of held) {
+    const n = e.name.toLowerCase();
+    if (e.contents?.length) extra.push(`drink from the ${n}`);
+    if (storageOf(e)) extra.push(`look inside the ${n}`); else extra.push(`put the ${n} in my pocket`);
+  }
+  if (!held.length) extra.push(...recent.slice(0, 3));
+  const all = [...new Set([...picks, ...extra])].filter(t => !typed || t.toLowerCase().includes(typed)).slice(0, 6);
+  $("suggest").innerHTML = all.map(t => `<button type="button" class="chip">${escapeHtml(t)}</button>`).join("");
+  const sh = $("suggest").offsetHeight; $("log").style.bottom = (sh ? 58 + sh : 62) + "px";
+}
+$("suggest").addEventListener("mousedown", ev => ev.preventDefault()); // keep the typing bar focused
+$("suggest").addEventListener("click", ev => { const b = ev.target.closest(".chip"); if (b) { $("cmdInput").value = b.textContent; $("cmdInput").focus(); renderSuggest(); } });
+
+// ------------------------------------------------------------------ F3: where you are (like a block game's debug screen)
+function toggleCoords() { $("coords").classList.toggle("hidden"); }
+let fpsN = 0, fpsT = performance.now(), fps = 0;
+function renderCoords() {
+  fpsN++; const now = performance.now(); if (now - fpsT > 500) { fps = Math.round(fpsN * 1000 / (now - fpsT)); fpsN = 0; fpsT = now; }
+  if ($("coords").classList.contains("hidden")) return;
+  const p = world.player.pos || [0, 0, 0], deg = ((-yaw * 180 / Math.PI) % 360 + 360) % 360;
+  const dir = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(deg / 45) % 8];
+  const ld = loadInfo(world);
+  $("coords").innerHTML = [`Adrift (${DESERT ? "desert" : "sea"}) · ${fps} fps`, `XYZ: ${p[0].toFixed(2)} / ${(p[1] || 0).toFixed(2)} / ${p[2].toFixed(2)}`,
+    `Facing: ${dir} (${deg.toFixed(1)}°) · pitch ${(pitch * 180 / Math.PI).toFixed(1)}°`, `Time: ${timeLabel(world.time_min)} · weather ${world.env.weather}`,
+    `Carrying: ${ld.kg} kg · speed ${Math.round(ld.speed * 100)}%`, `Looking at: ${world.entities[target]?.name || "-"}`,
+    ...(world.env.waypoints || []).map(w => { const dx = w.x - p[0], dz = w.z - p[2], b = ((Math.atan2(dx, -dz) * 180 / Math.PI) + 360) % 360; return `Waypoint ${w.n}: ${Math.round(Math.hypot(dx, dz))} m at ${b.toFixed(0)}°`; }), `F4: AI thinking`].map(escapeHtml).join("<br>");
+}
 
 // ------------------------------------------------------------------ cancel what you just said / typed
 let currentAbort = null;
@@ -666,6 +806,7 @@ function setBusyUI() {
   const btn = $("cmd").querySelector("button:last-of-type"); // the Try button (doubles as Cancel)
   const working = busy || local.on || voiceOn || transcribing;
   btn.textContent = working ? "✕ Cancel" : "Try"; btn.id = working ? "cancelBtn" : ""; btn.type = working ? "button" : "submit";
+  $("cmd").classList.toggle("busy", !!working);
 }
 $("cmd").addEventListener("click", ev => { if (ev.target.id === "cancelBtn") { ev.preventDefault(); cancelAll(); } });
 function cancelAll() {
@@ -716,7 +857,11 @@ $("exportSave").onclick = () => {
   a.href = URL.createObjectURL(new Blob([JSON.stringify(world, null, 2)], { type: "application/json" }));
   a.download = "adrift-save.json"; a.click();
 };
-$("modelSel").onchange = ev => setModel(ev.target.value);
+// Swap the AI model in game: the 🧠 in the top bar is a menu of every model Ollama has installed
+$("aistatus").insertAdjacentHTML("afterend", `<select id="hudModel" title="AI model (swap any time)"></select>`);
+function pickModel(m) { setModel(m); $("modelSel").value = m; $("hudModel").value = m; $("aistatus").textContent = "🧠"; say("sys", `AI model: ${m}. The next thing you try uses it.`); }
+$("modelSel").onchange = ev => pickModel(ev.target.value);
+$("hudModel").onchange = ev => { pickModel(ev.target.value); ev.target.blur(); };
 
 // ------------------------------------------------------------------ save / load
 let saveTimer = 0;
@@ -746,11 +891,21 @@ const loadCache = {};
 let idleAcc = 0;
 const REAL_SECONDS_PER_GAME_MINUTE = 4;
 const skyDay = new THREE.Color(DESERT ? 0xc9dbe8 : 0x9cc6e6), skyNight = new THREE.Color(0x05080f), skyStorm = new THREE.Color(0x4a5560);
+// Desert sky: deep blue overhead fading to a dusty, pale haze at the horizon, like real desert air
+const hazeDay = new THREE.Color(0xe6dac4), skyHigh = new THREE.Color(0x7fa9d6), hazeTmp = new THREE.Vector3();
+const hazeDome = DESERT ? new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false, fog: false,
+  uniforms: { uTop: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() } },
+  vertexShader: `varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform vec3 uTop; uniform vec3 uHaze; varying vec3 vDir; void main() { float h = smoothstep(-0.03, 0.32, vDir.y); gl_FragColor = vec4(mix(uHaze, uTop, pow(h, 0.7)), 1.0); }`,
+})) : null;
+if (hazeDome) { hazeDome.renderOrder = -1; hazeDome.frustumCulled = false; scene.add(hazeDome); }
 
 function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
   if (!world) return;
+  renderCoords();
 
   if (!(t - (loadCache.t ?? -9) < 0.5)) { loadCache.t = t; loadCache.v = loadInfo(world); } // carried weight slows you (checked twice a second)
   // walk inside the boat
@@ -779,6 +934,7 @@ function frame() {
       if (desertStep(world)) world.version++;
       drawDesertMap(yaw || 0.0001);
     }
+    desertView?.faceCamera(rig.position);
   } else
   rig.position.set(world.player.pos[0], 0.1, world.player.pos[2]);
   const eyeY = { sitting: 1.0, floor: 0.75 }[world.player.posture] ?? 1.55;
@@ -799,6 +955,12 @@ function frame() {
   const sky = skyNight.clone().lerp(world.env.weather === "storm" || world.env.weather === "rain" ? skyStorm : skyDay, dayAmt);
   scene.background = sky; scene.fog.color.copy(sky); oceanMat.uniforms.uFog.value.copy(sky);
   scene.fog.far = (DESERT ? 230 : 900) * abilities(world).sight; scene.fog.near = (DESERT ? 40 : 60) * abilities(world).sight;
+  if (hazeDome) { // desert: dust and heat haze - the far ground and the bottom of the sky melt into one pale band
+    const haze = sky.clone().lerp(hazeDay, 0.6 * dayAmt);
+    hazeDome.material.uniforms.uTop.value.copy(sky).lerp(skyHigh, 0.5 * dayAmt); hazeDome.material.uniforms.uHaze.value.copy(haze);
+    scene.fog.color.copy(haze); scene.fog.near = 12 * abilities(world).sight; scene.fog.far = 250 * abilities(world).sight;
+    hazeDome.position.copy(camera.getWorldPosition(hazeTmp));
+  }
   sun.intensity = 0.1 + 1.5 * dayAmt; hemi.intensity = 0.15 + 0.85 * dayAmt;
   desertView?.setLight(dayAmt);
 
@@ -961,10 +1123,11 @@ window.adrift = { get world() { return world; }, set world(w) { world = w; lastV
     whisperAvailable = !!s.whisper;
     $("mic").title = whisperAvailable ? "Hold V or click to talk (offline voice)" : "Hold V or click to talk (browser voice: Chrome/Edge, online)";
     const models = s.installedModels || [];
-    $("modelSel").innerHTML = [...new Set([modelName, ...models])].map(m => `<option ${m === modelName ? "selected" : ""}>${m}</option>`).join("");
+    const opts = [...new Set([modelName, ...models])].map(m => `<option ${m === modelName ? "selected" : ""}>${m}</option>`).join("");
+    $("modelSel").innerHTML = opts; $("hudModel").innerHTML = opts; $("hudModel").classList.toggle("hidden", models.length < 1);
     if (!s.ollamaRunning) $("aistatus").textContent = "⚠️ Ollama not running";
     else if (!models.some(m => m === modelName || m === modelName + ":latest")) $("aistatus").textContent = `⚠️ ${modelName} not downloaded`;
-    else $("aistatus").textContent = `🧠 ${modelName}`;
+    else $("aistatus").textContent = "🧠";
   } catch {
     $("aistatus").textContent = "⚠️ start the game with start.bat";
   }

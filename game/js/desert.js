@@ -48,19 +48,19 @@ export const FEATURES = {
   cholla: { w: 0.06, name: "teddy-bear cholla", emoji: "🌵", color: "#c9c07a", materials: ["cactus", "spines"], mass_g: 20000, tags: [], desc: "A metre-tall cactus so densely covered in silvery spines it looks soft. The joints break off at a touch and the barbed spines hook deep into skin." },
   barrel: { w: 0.04, name: "barrel cactus", emoji: "🌵", color: "#5c8a3a", materials: ["cactus", "spines"], mass_g: 40000, tags: [], desc: "A squat, ribbed cactus the size of a bucket with thick hooked red spines. The pulp inside is wet but bitter and alkaline - eating it can cause vomiting and diarrhoea." },
   boulder: { w: 0.07, name: "granite boulder pile", emoji: "🪨", color: "#bba383", materials: ["granite"], mass_g: 9000000, tags: ["shade"], desc: "A heap of huge rounded tan boulders, some as big as a car. Deep shade in the gaps between them; loose flakes of granite at the base." },
-  rock: { w: 0.09, loose: true, name: "fist-sized rock", emoji: "🪨", color: "#8f8576", materials: ["granite"], mass_g: 700, tags: ["lever"], desc: "A rough, fist-sized lump of granite with one sharp edge. Good for hammering; it could be knapped against another rock." },
-  deadwood: { w: 0.05, loose: true, name: "dry dead branch", emoji: "🪵", color: "#9a8466", materials: ["wood"], mass_g: 800, tags: ["lever", "fire_tool"], desc: "A grey, sun-dried branch about 1 m long from a dead Joshua tree. Light, fibrous, bone dry - it would burn fast." },
-  trash: { w: 0.03, loose: true, name: "trash", emoji: "🗑️", color: "#a0a0a0" },
-  bones: { w: 0.015, loose: true, name: "bleached animal bones", emoji: "🦴", color: "#e8e2d0", materials: ["bone"], mass_g: 600, tags: [], desc: "The sun-whitened leg bones and jaw of a coyote. Dry and light. A long bone could be broken to a sharp point." },
-  rubble: { w: 0.015, name: "pile of rubble", emoji: "🧱", color: "#9a6a52", materials: ["brick", "stone", "rust"], mass_g: 400000, tags: [], desc: "The broken foundation of some old building: chunks of brick, flat stones, a few square nails and scraps of rusted tin in the sand." },
-  iron: { w: 0.012, name: "iron ore outcrop", emoji: "🟤", color: "#8a4a32", ore: true, materials: ["hematite", "rock"], mass_g: 5000000, tags: [], desc: "A rust-red, unusually heavy band of rock streaked with dark hematite. Chips of it leave a red-brown smear." },
-  coal: { w: 0.006, name: "coal seam", emoji: "⚫", color: "#2a2a2a", ore: true, materials: ["coal", "shale"], mass_g: 3000000, tags: ["fire_tool"], desc: "A black, crumbly seam of low-grade coal exposed in a cut bank. Lumps break off by hand and blacken your fingers. It burns, slowly and hot." },
-  silver: { w: 0.004, name: "silver-bearing quartz vein", emoji: "⚪", color: "#c8ccd4", ore: true, materials: ["quartz", "silver ore"], mass_g: 2000000, tags: [], desc: "A white quartz vein in dark rock with grey, metallic streaks of silver sulphide that tarnish black." },
-  gold: { w: 0.0025, name: "gold-flecked quartz vein", emoji: "🟡", color: "#e0b84a", ore: true, materials: ["quartz", "gold"], mass_g: 2000000, tags: [], desc: "A milky quartz vein with tiny yellow flecks of native gold that glint and don't tarnish. There is very little of it." },
-  oil: { w: 0.003, name: "oil seep", emoji: "🛢️", color: "#111111", materials: ["crude oil", "sand"], mass_g: 50000, tags: ["fire_tool"], contents: [{ substance: "crude oil", amount: 20000, unit: "ml" }], desc: "Black, sticky tar oozing from cracked ground into a shallow pool. Smells of asphalt. It burns with a smoky orange flame. Not drinkable." },
+  rock: { w: 0.04, loose: true, name: "fist-sized rock", emoji: "🪨", color: "#8f8576", materials: ["granite"], mass_g: 700, tags: ["lever"], desc: "A rough, fist-sized lump of granite with one sharp edge. Good for hammering; it could be knapped against another rock." },
+  deadwood: { w: 0.03, loose: true, name: "dry dead branch", emoji: "🪵", color: "#9a8466", materials: ["wood"], mass_g: 800, tags: ["lever", "fire_tool"], desc: "A grey, sun-dried branch about 1 m long from a dead Joshua tree. Light, fibrous, bone dry - it would burn fast." },
+  trash: { w: 0.008, loose: true, name: "trash", emoji: "🗑️", color: "#a0a0a0" },
+  bones: { w: 0.005, loose: true, name: "bleached animal bones", emoji: "🦴", color: "#e8e2d0", materials: ["bone"], mass_g: 600, tags: [], desc: "The sun-whitened leg bones and jaw of a coyote. Dry and light. A long bone could be broken to a sharp point." },
+  rubble: { w: 0.003, name: "pile of rubble", emoji: "🧱", color: "#9a6a52", materials: ["brick", "stone", "rust"], mass_g: 400000, tags: [], desc: "The broken foundation of some old building: chunks of brick, flat stones, a few square nails and scraps of rusted tin in the sand." },
+  iron: { w: 0.002, name: "iron ore outcrop", emoji: "🟤", color: "#8a4a32", ore: true, materials: ["hematite", "rock"], mass_g: 5000000, tags: [], desc: "A rust-red, unusually heavy band of rock streaked with dark hematite. Chips of it leave a red-brown smear." },
+  coal: { w: 0.001, name: "coal seam", emoji: "⚫", color: "#2a2a2a", ore: true, materials: ["coal", "shale"], mass_g: 3000000, tags: ["fire_tool"], desc: "A black, crumbly seam of low-grade coal exposed in a cut bank. Lumps break off by hand and blacken your fingers. It burns, slowly and hot." },
+  silver: { w: 0.0006, name: "silver-bearing quartz vein", emoji: "⚪", color: "#c8ccd4", ore: true, materials: ["quartz", "silver ore"], mass_g: 2000000, tags: [], desc: "A white quartz vein in dark rock with grey, metallic streaks of silver sulphide that tarnish black." },
+  gold: { w: 0.0003, name: "gold-flecked quartz vein", emoji: "🟡", color: "#e0b84a", ore: true, materials: ["quartz", "gold"], mass_g: 2000000, tags: [], desc: "A milky quartz vein with tiny yellow flecks of native gold that glint and don't tarnish. There is very little of it." },
+  oil: { w: 0.0006, name: "oil seep", emoji: "🛢️", color: "#111111", materials: ["crude oil", "sand"], mass_g: 50000, tags: ["fire_tool"], contents: [{ substance: "crude oil", amount: 20000, unit: "ml" }], desc: "Black, sticky tar oozing from cracked ground into a shallow pool. Smells of asphalt. It burns with a smoky orange flame. Not drinkable." },
   tinaja: { w: 0.003, name: "rock water pocket", emoji: "💧", color: "#3a8aa0", materials: ["granite", "rainwater"], mass_g: 6000, tags: ["water_source"], contents: [{ substance: "rainwater", amount: 6000, unit: "ml" }], desc: "A natural basin worn into the granite, shaded by an overhang, holding stagnant rainwater. Green at the edges, a few drowned insects. Drinkable, if risky." },
   monument: { w: 0.002, name: "landmark", emoji: "🗿", color: "#d8d0b0" },
-  pack: { w: 0.0025, loose: true, name: "old canvas daypack", emoji: "🎒", color: "#6a6a3a", materials: ["canvas", "nylon", "plastic"], mass_g: 700, tags: ["clothing"], desc: "A faded olive canvas daypack half buried in the sand. One shoulder strap is frayed but holds; the zip still works. Empty inside, about 20 litres." },
+  pack: { w: 0.0012, loose: true, name: "old canvas daypack", emoji: "🎒", color: "#6a6a3a", materials: ["canvas", "nylon", "plastic"], mass_g: 700, tags: ["clothing"], desc: "A faded olive canvas daypack half buried in the sand. One shoulder strap is frayed but holds; the zip still works. Empty inside, about 20 litres." },
 };
 const KINDS = Object.keys(FEATURES);
 function pickKind(r) { let x = r; for (const k of KINDS) { if ((x -= FEATURES[k].w) < 0) return k; } return null; }
@@ -131,6 +131,10 @@ export function materializeAt(w, x, z, r) {
 export function desertStep(w) {
   const [px, , pz] = w.player.pos;
   markExplored(w, px, pz);
+  // the ground itself, always underfoot: dig it, scoop it, pile it up, bury things in it
+  const g = (w.entities.ground_sand ||= { id: "ground_sand", name: "sand (the ground)", emoji: "🏜️", fixed: true, materials: ["sand", "gravel", "soil"], mass_g: 1e12, condition: 100, quality: 0.5, tags: ["ground"],
+    desc: "Coarse, sun-baked granite sand and fine gravel underfoot, everywhere you look. A hand's depth down it is cooler and slightly damp. Easy to dig with hands or a flat tool.", place: { kind: "boat", pos: [px, 0, pz] } });
+  g.place = { kind: "boat", pos: [px, 0, pz] };
   return materializeAt(w, px, pz, 5);
 }
 export const roadDistance = w => { const r = w.env.road, [px, , pz] = w.player.pos; return Math.abs(px * r.nx + pz * r.nz - r.d); };
@@ -255,6 +259,10 @@ function blendPhotoSand(tex, img) {
   const tg = tex.image.getContext("2d"); tg.globalAlpha = 0.5; tg.globalCompositeOperation = "overlay"; tg.drawImage(c, 0, 0); tg.globalAlpha = 1; tg.globalCompositeOperation = "source-over";
   tex.needsUpdate = true;
 }
+const BILLBOARD = new THREE.PlaneGeometry(1, 1).translate(0, 0.48, 0); // bottom edge just below the ground line
+const BEAM = new THREE.CylinderGeometry(0.25, 0.25, 120, 8, 1, true).translate(0, 60, 0);
+const BEAM_MAT = new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0.45, fog: false, depthWrite: false, side: THREE.DoubleSide });
+
 // Generated pictures for the big things: each kind has a few variants (same picture for the same variant, every game)
 const SPRITES = {
   joshua: { h: 4.4, n: 3, p: "a single Joshua tree from the Mojave desert, shaggy fibrous trunk, crooked arms ending in clusters of spiky leaves" },
@@ -286,7 +294,7 @@ export class DesertView {
     this.sand = sandTexture();
     this.ground = new THREE.MeshLambertMaterial({ vertexColors: true, map: this.sand });
     this.spriteMats = new Map(); // "joshua#1" -> { mat, aspect } once its picture exists
-    this.asked = new Set();
+    this.asked = new Set(); this.bills = new Set();
     cachedScene("desert-sand-ground-v1", "seamless top-down photograph of coarse tan desert sand and fine gravel, Mojave desert ground texture, even lighting, no shadows, no plants", 512, 512)
       .then(url => { if (!url) return; const img = new Image(); img.onload = () => { blendPhotoSand(this.sand, img); this.photoSand = true; }; img.src = url; })
       .catch(() => {});
@@ -314,13 +322,15 @@ export class DesertView {
       this.asked.add(vkey);
       spriteImage(`desert-${vkey}`, s.p).then(url => { if (!url) return; new THREE.TextureLoader().load(url, t => {
         t.colorSpace = THREE.SRGBColorSpace;
-        const mat = new THREE.SpriteMaterial({ map: t, transparent: true, alphaTest: 0.35, depthWrite: true });
+        const mat = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.35, depthWrite: true, side: THREE.DoubleSide });
         mat.color.setScalar(this.light);
         this.spriteMats.set(vkey, { mat, aspect: t.image.width / t.image.height, h: s.h });
       }); }).catch(() => {});
     }
     return null;
   }
+  // turn every picture to face the camera around its upright axis only
+  faceCamera(p) { for (const b of this.bills) b.rotation.y = Math.atan2(p.x - b.position.x, p.z - b.position.z); }
   setLight(k) { k = 0.25 + 0.75 * k; if (Math.abs(k - this.light) < 0.01) return; this.light = k; for (const v of this.spriteMats.values()) v.mat.color.setScalar(k); }
   // build what's around the player, drop what's far away
   update(px, pz, w) {
@@ -337,7 +347,7 @@ export class DesertView {
           const m = model(f); m.position.set(f.x, this.height(f.x, f.z), f.z); m.userData.f = f; ch.feats.add(m); ch.models.push(m);
         }
         this.scene.add(ch.feats);
-      } else if (!nearF && ch.feats) { this.scene.remove(ch.feats); ch.feats = null; }
+      } else if (!nearF && ch.feats) { this.scene.remove(ch.feats); for (const m of ch.models) this.bills.delete(m.userData.sprite); ch.feats = null; }
       if (!ch.feats) continue;
       for (const m of ch.models) {
         const f = m.userData.f, loose = FEATURES[f.kind].loose || f.kind === "trash";
@@ -346,14 +356,23 @@ export class DesertView {
         let sp = m.userData.sprite;
         if (show && !sp) { const s = this.spriteFor(f); if (s) {
           const size = SPRITES[spriteKey(f)].h * (["joshua", "boulder", "creosote", "cholla", "yucca"].includes(f.kind) ? f.s : 1);
-          sp = new THREE.Sprite(s.mat); sp.center.set(0.5, 0.02); sp.scale.set(size * s.aspect, size, 1);
+          // stands upright and only turns to face you (a flat sprite would tip over and balloon when you look up at it)
+          sp = new THREE.Mesh(BILLBOARD, s.mat); sp.scale.set(size * s.aspect, size, 1); sp.userData.bill = true; this.bills.add(sp);
           sp.position.copy(m.position); sp.position.y -= 0.05; ch.feats.add(sp); m.userData.sprite = sp;
         } }
         m.visible = show && !sp; if (sp) sp.visible = show;
       }
     }
-    for (const [k, ch] of this.chunks) if (!want.has(k)) { this.scene.remove(ch.mesh); ch.mesh.geometry.dispose(); if (ch.feats) this.scene.remove(ch.feats); this.chunks.delete(k); }
+    for (const [k, ch] of this.chunks) if (!want.has(k)) { this.scene.remove(ch.mesh); ch.mesh.geometry.dispose(); if (ch.feats) { this.scene.remove(ch.feats); for (const m of ch.models) this.bills.delete(m.userData.sprite); } this.chunks.delete(k); }
     if (!this.road) this.buildRoad(w);
+    this.syncWaypoints(w);
+  }
+  // waypoints from the map: a tall red light beam you can see from far off (it ignores the haze)
+  syncWaypoints(w) {
+    const wps = w.env.waypoints || [], key = wps.map(p => `${p.n}:${p.x}:${p.z}`).join("|");
+    if (key === this.wpKey) return; this.wpKey = key;
+    for (const b of this.beams || []) this.scene.remove(b);
+    this.beams = wps.map(p => { const b = new THREE.Mesh(BEAM, BEAM_MAT); b.position.set(p.x, this.height(p.x, p.z), p.z); this.scene.add(b); return b; });
   }
   buildRoad(w) { // a straight highway, draped over the hills
     const r = w.env.road, ux = -r.nz, uz = r.nx, cx = r.nx * r.d, cz = r.nz * r.d, L = 6000, SEG = 600;
@@ -370,8 +389,22 @@ export function initDesertMap(getWorld) {
   const cv = document.getElementById("mapCanvas"), $ = id => document.getElementById(id);
   mapUI = { getWorld, view: null, drag: null, hover: null };
   const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
-  cv.addEventListener("mousedown", e => { const [x, y] = at(e); mapUI.drag = { x, y, cx: mapUI.view.cx, cz: mapUI.view.cz }; });
-  addEventListener("mouseup", () => { mapUI.drag = null; });
+  cv.addEventListener("mousedown", e => { if (e.button !== 0) return; const [x, y] = at(e); mapUI.drag = { x, y, cx: mapUI.view.cx, cz: mapUI.view.cz }; });
+  // a click (not a drag) drops a waypoint; right-click one to delete it
+  addEventListener("mouseup", e => {
+    const d = mapUI.drag; mapUI.drag = null;
+    if (!d || e.button !== 0 || e.target !== cv) return;
+    const [x, y] = at(e); if (Math.hypot(x - d.x, y - d.y) > 4) return;
+    const v = mapUI.view, w = getWorld(), wps = (w.env.waypoints ||= []);
+    const n = (wps.reduce((m, p) => Math.max(m, p.n), 0) || 0) + 1;
+    wps.push({ x: +(v.cx + (x - cv.width / 2) / v.ppm).toFixed(1), z: +(v.cz + (y - cv.height / 2) / v.ppm).toFixed(1), n }); w.version++; drawDesertMap();
+  });
+  cv.addEventListener("contextmenu", e => {
+    e.preventDefault(); const [x, y] = at(e), v = mapUI.view, w = getWorld(), wps = w.env.waypoints || [];
+    const X = p => cv.width / 2 + (p.x - v.cx) * v.ppm, Z = p => cv.height / 2 + (p.z - v.cz) * v.ppm;
+    const near = wps.map((p, i) => [Math.hypot(X(p) - x, Z(p) - y), i]).sort((a, b) => a[0] - b[0])[0];
+    if (near && near[0] < 16) { wps.splice(near[1], 1); w.version++; drawDesertMap(); }
+  });
   cv.addEventListener("mousemove", e => {
     const [x, y] = at(e), v = mapUI.view;
     if (mapUI.drag) { v.cx = mapUI.drag.cx - (x - mapUI.drag.x) / v.ppm; v.cz = mapUI.drag.cz - (y - mapUI.drag.y) / v.ppm; drawDesertMap(); return; }
@@ -433,6 +466,13 @@ export function drawDesertMap(yaw = mapUI?.yaw || 0) {
     for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) { const o = (j * cols + i) * 4, ex = w.env.explored[`${fx0 + i},${fz0 + j}`], n = h01(w.seed, fx0 + i, fz0 + j, 5);
       img.data[o] = 120 + n * 25; img.data[o + 1] = 108 + n * 22; img.data[o + 2] = 92 + n * 18; img.data[o + 3] = ex ? 0 : 245; }
     fg.putImageData(img, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(fog, X(fx0 * E), Z(fz0 * E), cols * E * v.ppm, rows * E * v.ppm);
+  }
+  // your waypoints: numbered flags with how far they are
+  for (const p of w.env.waypoints || []) {
+    const d = Math.hypot(p.x - w.player.pos[0], p.z - w.player.pos[2]);
+    g.fillStyle = "#d22"; g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc(X(p.x), Z(p.z), 7, 0, 7); g.fill(); g.stroke();
+    g.fillStyle = "#fff"; g.font = "bold 10px system-ui"; g.textAlign = "center"; g.fillText(String(p.n), X(p.x), Z(p.z) + 0.5);
+    g.fillStyle = "#5a1010"; g.font = "bold 12px system-ui"; g.fillText(d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`, X(p.x), Z(p.z) - 15);
   }
   // where you started, and where you are (arrow = the way you face)
   g.fillStyle = "#a33"; g.font = "bold 13px system-ui"; g.fillText("✕ start", X(0), Z(0));

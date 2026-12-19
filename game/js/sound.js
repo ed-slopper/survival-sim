@@ -66,13 +66,18 @@ export function ambience(kind) {
     const lfo2 = c.createOscillator(), lg2 = c.createGain(); lfo2.frequency.value = 0.07; lg2.gain.value = 0.06; lfo2.connect(lg2).connect(g.gain);
     s.connect(f).connect(g).connect(master); s.start(); lfo.start(); lfo2.start(); nodes.push(s, lfo, lfo2);
   }
-  if (kind === "wind") { // desert: dry wind gusting over sand and scrub
+  if (kind === "wind") { // desert: a faint dry hiss with irregular gusts - no slow regular swell (that reads as surf)
     const s = c.createBufferSource(); s.buffer = NOISE; s.loop = true;
-    const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 700; f.Q.value = 0.6;
-    const g = c.createGain(); g.gain.value = 0.05;
-    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.05; lg.gain.value = 0.04; lfo.connect(lg).connect(g.gain);
-    const lfo2 = c.createOscillator(), lg2 = c.createGain(); lfo2.frequency.value = 0.13; lg2.gain.value = 300; lfo2.connect(lg2).connect(f.frequency);
-    s.connect(f).connect(g).connect(master); s.start(); lfo.start(); lfo2.start(); nodes.push(s, lfo, lfo2);
+    const f = c.createBiquadFilter(); f.type = "highpass"; f.frequency.value = 1800;
+    const f2 = c.createBiquadFilter(); f2.type = "lowpass"; f2.frequency.value = 5000;
+    const g = c.createGain(); g.gain.value = 0.012;
+    s.connect(f).connect(f2).connect(g).connect(master); s.start(); nodes.push(s);
+    let alive = true;
+    const gust = () => { if (!alive) return; const t = c.currentTime, peak = 0.012 + Math.random() * 0.018, len = 1.5 + Math.random() * 3;
+      g.gain.setTargetAtTime(peak, t, len * 0.3); g.gain.setTargetAtTime(0.008 + Math.random() * 0.006, t + len, len * 0.5);
+      f.frequency.setTargetAtTime(1400 + Math.random() * 900, t, len * 0.4);
+      setTimeout(gust, (4 + Math.random() * 14) * 1000); };
+    setTimeout(gust, 3000); nodes.push({ stop: () => { alive = false; } });
   }
   if (kind === "ship") { // engine hum + air handling
     const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 220; const g = c.createGain(); g.gain.value = 0.05;
