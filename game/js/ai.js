@@ -219,9 +219,9 @@ export async function propose(context, playerText, fix = null) {
 // DEV CONSOLE (~): the model just translates the request into changes; the referee runs with
 // cheat:true, so nothing is checked and things may come from nothing.
 const DEV_SYSTEM = `You are the DEV CONSOLE of a survival game. The developer types what should happen and you do EXACTLY that, no realism checks.
-Return the same JSON proposal format. verdict is always "success".
+Return the same JSON proposal format. verdict is always "success". NEVER refuse and never say the game lacks something: magic, fantasy and sci-fi things are fine here (magic speed boots, a jetpack, an endless canteen) - create them; the game works out what they do. A house, a car or a shed is created too (realistic mass, "to" "boat" = on the ground next to you).
 - Containers can be filled: fill_substance (freshwater, seawater, beer, rainwater) and fill_ml. For anything that is not a filled container use fill_substance "" and fill_ml 0.
-- Use realistic masses (a hand saw is ~800 g, a knife ~200 g, a chainsaw ~5,500 g, an axe ~1,500 g, a car ~1,400,000 g). Huge things go "to" "ocean" or "boat"; only hand-sized things go to a hand.
+- Use realistic masses (a hand saw is ~800 g, a knife ~200 g, a chainsaw ~5,500 g, an axe ~1,500 g, a car ~1,400,000 g, a small house ~80,000,000 g, a shed ~2,000,000 g). Huge things go "to" "ocean" or "boat"; only hand-sized things go to a hand.
 - To spawn something: "create" with "from": [] and realistic name, materials, mass_g, tags, quality, a detailed desc, and "to" (default "right_hand"; use "boat" if the dev says ground/floor/boat, "ocean" for water).
 - To heal or hurt: "body" with part and damage (NEGATIVE damage heals, e.g. -100 = fully healed).
 - To set vitals: "vitals" object with any of hydration, energy, fatigue, sunburn, nausea, intoxication (0-100). Hydration/energy 100 = fully fed/watered.
@@ -301,19 +301,26 @@ export async function warmUp(desert) {
 // ---------------------------------------------------------------- what a crafted thing IS (a small, separate call)
 // Only runs after a craft made something. Instead of growing the big prompt, a short question: is it worn, does it
 // hold things (pockets / inside), or is it a tool? Answers fill in e.worn_slot and e.storage.
+// A short second look at something newly made or spawned: what it is, where it's worn, pockets, real size and weight,
+// and how it changes the player (speed, jump...). Follows a small decision tree so it never needs the big prompt.
+const FX = { type: "object", properties: {
+  walk: { type: "number" }, sprint: { type: "number" }, jump: { type: "number" }, carry: { type: "number" }, stamina: { type: "number" },
+  water: { type: "number" }, heat: { type: "number" }, sight: { type: "number" }, note: { type: "string" }, when: { type: "string", enum: ["worn", "held", "carried", "none"] } },
+  required: ["walk", "sprint", "jump", "carry", "stamina", "water", "heat", "sight", "note", "when"] };
 const MADE_SCHEMA = { type: "object", properties: { items: { type: "array", items: { type: "object", properties: {
-  name: { type: "string" }, kind: { type: "string", enum: ["wearable", "container", "tool", "food", "material", "other"] },
-  worn_slot: { type: "string" }, pockets: { type: "integer" }, pocket_names: { type: "array", items: { type: "string" } }, item_max_g: { type: "integer" } },
-  required: ["name", "kind", "worn_slot", "pockets", "pocket_names", "item_max_g"] } } }, required: ["items"] };
-export async function classifyMade(items) {
-  const list = items.map(e => `- ${e.name}: ${e.desc || ""} (made from ${(e.made_from || []).join(", ") || "?"}, ${e.mass_g} g)`).join("\n");
+  name: { type: "string" }, kind: { type: "string", enum: ["wearable", "container", "tool", "food", "material", "structure", "other"] },
+  worn_slot: { type: "string" }, pockets: { type: "integer" }, pocket_names: { type: "array", items: { type: "string" } }, item_max_g: { type: "integer" },
+  real_mass_g: { type: "number" }, size_m: { type: "number" }, can_carry: { type: "boolean" }, effects: FX },
+  required: ["name", "kind", "worn_slot", "pockets", "pocket_names", "item_max_g", "real_mass_g", "size_m", "can_carry", "effects"] } } }, required: ["items"] };
+export async function classifyMade(items, { magic = false } = {}) {
+  const list = items.map(e => `- ${e.name}: ${e.desc || ""} (${e.made_from ? "made from " + e.made_from.join(", ") + ", " : ""}${e.mass_g} g)`).join("\n");
   const { json } = await chat([
-    { role: "system", content: `You sort newly crafted survival items. For each item answer:
-- kind: wearable (worn on the body: clothing, a sling bag, a belt, a hat, a pack), container (holds things but is carried / set down), tool, food, material, or other.
-- worn_slot: where it is worn if wearable - one of: head, neck, torso, "across the body", "on your back", waist, legs, feet, hands, wrist. A sling, purse, shoulder bag or strap is "across the body"; only a real backpack is "on your back". Empty if not wearable.
-- pockets: how many separate places it holds things (a purse 1-2, a bag 1, a quiver 1, a tool belt 3, a pot 1). 0 if it holds nothing.
-- pocket_names: a short name for each (e.g. "main pouch", "side pocket"). item_max_g: the heaviest single thing one of them can hold, in grams.
-Something made from a pot, can, bag or cloth that you carry on a strap is wearable AND holds things.` },
+    { role: "system", content: `You sort new things in a survival game. For each item, go step by step:
+1. kind: wearable (clothing, a sling bag, belt, hat, boots, pack), container (holds things, carried or set down), tool, food, material, structure (a building, shelter, vehicle, anything you can't carry), or other.
+2. If wearable: worn_slot = head, neck, torso, "across the body", "on your back", waist, legs, feet, hands or wrist (a sling, purse or strap is "across the body"; only a real backpack is "on your back"). Otherwise "".
+3. If it holds things: pockets = how many separate places (purse 1-2, bag 1, tool belt 3, pot 1), pocket_names = a short name each, item_max_g = heaviest single thing one holds. Else 0, [], 0.
+4. real_mass_g = what it REALLY weighs in grams (a small house 80000000, a cabin 30000000, a shed 2000000, a car 1400000, a tent 3000, boots 1200). size_m = its biggest dimension in metres (house 10, car 4.5, boots 0.3). can_carry = false if one person can't pick it up.
+5. effects = how it changes the person while worn / held / carried ("when"; "none" if it changes nothing). Each number multiplies: 1 = no change. walk and sprint speed, jump height, carry (how much load you manage), stamina (how long before you tire), water (how fast you lose water), heat (how much of the sun's heat reaches you), sight. ${magic ? "This is a CHEAT / magic spawn: if the name says it does something (magic speed boots, jump boots, cooling cloak), give it that effect strongly - e.g. speed boots walk 2.5, sprint 2.5." : "Be realistic: good boots walk 1.05 on rough ground, a heavy pack carry 1.3 (it spreads the load), a wide hat heat 0.85, a water-soaked cloth heat 0.7, sunglasses sight 1.1. Most things are 1 everywhere and when \"none\"."} note = a few words saying what it does, "" if nothing.` },
     { role: "user", content: list }], MADE_SCHEMA);
   return json.items || [];
 }

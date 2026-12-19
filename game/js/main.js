@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { newWorld, discover, timeLabel, isDaylight, reachableIds, addLog, wornIds, childrenOf, storageOf, outermost, distToPlayer } from "./world.js";
-import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld, quickAction, directMove, swapItems, loadInfo, whereText, wearSlotFor } from "./sim.js";
+import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld, quickAction, directMove, swapItems, loadInfo, whereText, wearSlotFor, gearEffects, EFFECT_KEYS } from "./sim.js";
 import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall, aiAbort, kevJudge, kevState, setKev, warmUp, classifyMade } from "./ai.js";
 import { loadEmojiIndex } from "./emoji.js";
 import { iconFor, imageStatus, imagePause, regenIcon, undoIcon, resetImages, bgModel } from "./imagegen.js";
@@ -103,7 +103,7 @@ const sightingSprites = new Map();  // sighting name -> sprite
 const handSprites = { left: null, right: null };
 const pickables = [];
 
-function sizeFor(e) { return Math.min(0.9, Math.max(0.18, Math.cbrt(e.mass_g) * 0.04)); }
+function sizeFor(e) { return e.size_m ? Math.min(40, Math.max(0.12, e.size_m)) : Math.min(0.9, Math.max(0.18, Math.cbrt(e.mass_g) * 0.04)); }
 
 function syncScene() {
   pickables.length = 0;
@@ -241,7 +241,7 @@ addEventListener("keydown", ev => {
   if ((ev.code === "ControlLeft" || ev.code === "ControlRight") && !ev.repeat && !invOpen() && !(DESERT && desertMapOpen())) run.latched = !run.latched;
   if (ev.code === "KeyS") run.latched = false;
   if (ev.code === "KeyF") swapHands();
-  if (ev.code === "Space" && !ev.repeat) { ev.preventDefault(); if (jump.y === 0 && !world.player.posture?.match(/sitting|floor/)) jump.v = 3.6 * Math.max(0.4, loadCache.v?.speed ?? 1); }
+  if (ev.code === "Space" && !ev.repeat) { ev.preventDefault(); if (jump.y === 0 && !world.player.posture?.match(/sitting|floor/)) jump.v = 3.6 * Math.max(0.4, loadCache.v?.speed ?? 1) * Math.sqrt(loadCache.g?.jump ?? 1); }
   // R does nothing (it used to strike; left click does that now)
   if (ev.code === "KeyI" || ev.code === "Tab") { ev.preventDefault(); openInv(); }
   if (ev.code === "KeyQ") say("sys", drop(world, world.player.hands.left ? "left" : "right"), true); // left hand first, then right
@@ -410,10 +410,10 @@ function swapIds(o, map) {
 // make another one. Only answers where every new thing is visibly made out of its sources are safe to repeat
 // (a chip off a boulder is granite from granite; beans "from" a cabin are not).
 const SEARCH_WORDS = /\b(search|inspect|look|check|examine|explore|rummage|loot|scavenge|find|dig through|go through|open)\b/i;
-function safeToRepeat(text, p) {
+function safeToRepeat(text, p, snap = null) {
   if (SEARCH_WORDS.test(text) || (p.verdict !== "success" && p.verdict !== "partial")) return false;
   for (const c of p.create || []) {
-    const srcs = (c.from || []).map(id => world.entities[id]).filter(Boolean);
+    const srcs = (c.from || []).map(id => world.entities[id] || (snap?.id === id ? snap : null)).filter(Boolean);
     if (!srcs.length) return false;
     const mats = new Set(srcs.flatMap(s => (s.materials || []).map(norm))), made = (c.materials || []).map(norm);
     if (!made.some(m => mats.has(m) || [...mats].some(s => s.includes(m) || m.includes(s)))) return false;
@@ -517,9 +517,10 @@ function learnUse(text, proposal, res, tgtId, toolId, tSnap = null, forced = fal
   const looked = world.entities[tgtId] || tSnap;
   const t = looked && acted.some(e => e.id === looked.id) ? looked : acted[0] || looked;
   if (!t) return "look at the thing you want to use it on";
+  const tName = tSnap?.id === t.id ? tSnap.name : t.name; // saved under the name it had ("Joshua tree", not "Joshua tree cut")
   if (!(t.fixed || t.immovable)) return `the ${t.name} is something you can pick up - learned uses are for things fixed in place (use the crafting grid for those)`;
   if (!res.ok) return "it didn't work";
-  if (!forced && !safeToRepeat(text, proposal)) return "that depends on luck or other things";
+  if (!forced && !safeToRepeat(text, proposal, tSnap)) return "that depends on luck or other things";
   if (!idsIn(proposal).has(t.id) && !(proposal.create || []).some(c => (c.from || []).includes(t.id))) return `nothing happened to the ${t.name}`;
   // the held item it used: named in the text, or used in the answer; otherwise it's done by hand
   let tool = world.entities[toolId];
@@ -532,19 +533,19 @@ function learnUse(text, proposal, res, tgtId, toolId, tSnap = null, forced = fal
   p.modify = (p.modify || []).filter(m => keep(m.id)); p.ingest = []; p.fill = []; p.body = []; // a scratch the first time is not repeated every swing
   p.create = (p.create || []).map(c => ({ ...c, from: (c.from || []).filter(id => keep(id) || id === tool?.id) })).filter(c => c.from.length);
   if (!p.create.length && !p.modify.length && !p.move.length && !p.consume.length) return `nothing came off or changed on the ${t.name}`;
-  const names = {}; for (const id of idsIn(p)) names[id] = id === t.id ? t.name : world.entities[id]?.name;
+  const names = {}; for (const id of idsIn(p)) names[id] = id === t.id ? tName : world.entities[id]?.name;
   if (tool) delete names[tool.id];
   const verb = THROW_WORDS.test(text) ? "throw" : HIT_WORDS.test(text) ? "hit" : "use";
   const label = submitShow && !isUseText(submitShow) ? submitShow.trim().slice(0, 80) : isUseText(text) && tool ? (verb === "throw" ? `throw the ${tool.name} at the ${t.name}` : `swing the ${tool.name} at the ${t.name}`)
     : text.replace(/\s+/g, " ").replace(/ (in|with|using) (my|the) (left|right) hand\b/i, "").replace(/ in my (left|right) hand\b/i, "").replace(/ I'm looking at/i, "").trim().slice(0, 80);
   const made = (p.create || []).map(c => c.name);
-  const entry = { verb, label, text, target: t.name, toolId: tool?.id || null, targetId: t.id, proposal: p, names,
+  const entry = { verb, label, text, target: tName, toolId: tool?.id || null, targetId: t.id, proposal: p, names,
     result: made.length ? made.join(", ") : (p.reason || "").slice(0, 60),
     seconds: Math.max(0.6, Math.min(10, Number(proposal.action_seconds) || 1.2)),
     wear: tool ? Math.max(0, Math.min(50, Number(proposal.tool_wear) || 0)) : 0 };
   const key = tool ? tool.name : HANDS, reg = (world.toolUses ||= {}), list = reg[key] || [];
-  reg[key] = list.filter(u => !(u.target === t.name && norm(u.label) === norm(label))).concat([entry]).slice(-24);
-  (world.toolDefault ||= {})[t.name] = label; lastLearned = entry; // the new one becomes the default
+  reg[key] = list.filter(u => !(u.target === tName && norm(u.label) === norm(label))).concat([entry]).slice(-24);
+  (world.toolDefault ||= {})[tName] = label; lastLearned = entry; // the new one becomes the default
   if (tool) {
     for (const e of Object.values(world.entities)) if (e.name === tool.name) { delete e.uses; delete e.handles_like; }
     // the first use wears the tool too (unless the AI already changed its condition)
@@ -628,6 +629,7 @@ async function submit(text, preset = null, show = null) { // show: what the log 
     else     if ((!cached || forceLearn) && !complaint && !vetoed) { lastLearned = null;
       const why = learnUse(text, proposal, res, tgt0, tool0, tSnap, forceLearn);
       if (forceLearn && why) learnMsg = `(Couldn't learn that as a use: ${why}.)`;
+      else if (why && tool0 && !/^(look at|nothing|the .* is something you can pick up|it didn't work)/.test(why)) learnMsg = `(Not saved as a use of the ${world.entities[tool0]?.name || "tool"}: ${why}. Start with "learn tool:" to save it anyway.)`;
       else if (!why && lastLearned) learnMsg = `🧠 Learned: "${lastLearned.label}" on the ${lastLearned.target}${lastLearned.toolId ? ` with the ${world.entities[lastLearned.toolId]?.name || "tool"}` : " by hand"}. Look at one and hold left click to do it again; right click switches between what you know.`;
     } else if (forceLearn) learnMsg = "(Couldn't learn that as a tool use: it didn't work.)";
     lastSubmitOk = res.ok && !noChange;
@@ -1339,7 +1341,7 @@ function frame() {
   if (!world) return;
   renderCoords();
 
-  if (!(t - (loadCache.t ?? -9) < 0.5)) { loadCache.t = t; loadCache.v = loadInfo(world); } // carried weight slows you (checked twice a second)
+  if (!(t - (loadCache.t ?? -9) < 0.5)) { loadCache.t = t; loadCache.v = loadInfo(world); loadCache.g = gearEffects(world); } // carried weight slows you (checked twice a second)
   // walk inside the boat
   const speed = 1.4 * dt * abilities(world).move_speed * (loadCache.v?.speed ?? 1), fwd = (keys.KeyW || run.latched ? 1 : 0) - (keys.KeyS ? 1 : 0), side = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   if (!typing() && (fwd || side) && world.player.posture && world.player.posture !== "standing") { world.player.posture = "standing"; say("sys", "You stand up."); }
@@ -1349,7 +1351,7 @@ function frame() {
 
       // like a block game: hold Ctrl (or double-tap W) = hurry (costs more water), Shift = crouch (slow and low)
       const sprint = run.latched || run.on && keys.KeyW, crouch = keys.ShiftLeft || keys.ShiftRight;
-      const len = Math.hypot(fwd, side) || 1, sp = (crouch ? 0.6 : sprint ? 3.2 : 1.5) * dt * abilities(world).move_speed * loadCache.v.speed;
+      const len = Math.hypot(fwd, side) || 1, sp = (crouch ? 0.6 : sprint ? 3.2 * (loadCache.g?.sprint ?? 1) : 1.5) * dt * abilities(world).move_speed * loadCache.v.speed;
       const dx = (Math.cos(yaw) * side - Math.sin(yaw) * fwd) / len * sp, dz = (-Math.sin(yaw) * side - Math.cos(yaw) * fwd) / len * sp;
       p[0] += dx; p[2] += dz; world.player.walk_m = (world.player.walk_m || 0) + Math.hypot(dx, dz) * (sprint ? 1.8 : 1);
     } else {
@@ -1429,6 +1431,7 @@ function describe(e) {
   const cond = e.condition >= 90 ? "good" : e.condition >= 60 ? "worn" : e.condition >= 30 ? "damaged" : "badly damaged";
   bits.push(`Condition: ${cond} (${e.condition}%) · ${fmtMass(e.mass_g)}` +
     (e.quality != null && e.made_from ? ` · works ${e.quality >= 0.7 ? "well" : e.quality >= 0.4 ? "okay" : "poorly"}` : ""));
+  if (e.effects) bits.push(`✨ ${e.effects.note ? e.effects.note + " - " : ""}${effectText(e)}.`);
   if (e.timer) { const m = e.timer.left, when = m >= 2880 ? `about ${Math.round(m / 1440)} days` : m >= 120 ? `about ${Math.round(m / 60)} hours` : `${m} min`; bits.push(e.timer.then ? `Becomes ${e.timer.then} in ${when}.` : `Gone in ${when}.`); }
   const uses = world.toolUses?.[e.name] || e.uses;
   if (uses?.length) bits.push(`Handles like: ${toolClass(e)}. Known uses: ${uses.map(u => `${u.label || `${u.verb === "throw" ? "thrown at" : "swung at"} ${u.target}`} → ${u.result} (${u.seconds ?? 1}s${u.wear ? `, -${u.wear}% condition` : ""})`).join("; ")}.`);
@@ -1502,7 +1505,10 @@ $("devForm").addEventListener("submit", async ev => {
     else {
       devLog("…asking the AI (no realism checks)");
       const p = await devPropose(aiContext(world, target), text);
+      const before = new Set(Object.keys(world.entities)), nameBefore = Object.fromEntries(Object.values(world.entities).map(e => [e.id, e.name]));
       const res = applyProposal(world, p, text, { cheat: true });
+      const fresh = Object.keys(world.entities).filter(id => !before.has(id) || (p.modify || []).some(m => m.id === id && m.name && norm(m.name) !== norm(nameBefore[id] || "")));
+      if (fresh.length) { devLog("…working out its real size, weight and effects"); await classifyNew(fresh, null, true); devLog(fresh.map(id => world.entities[id]).filter(Boolean).map(e => `${e.name}: ${fmtMass(e.mass_g)}${e.size_m ? `, ${e.size_m} m` : ""}${e.effects ? " · " + effectText(e) : ""}`).join("\n")); }
       devLog([...res.lines, ...res.changes].join("\n") || "(nothing changed)");
       addLog(world, "sys", `[dev] ${text}`);
       if (res.changes.length) addLog(world, "chg", res.changes.join("   ·   "));
@@ -1552,14 +1558,14 @@ function crumb(s) { // tiny particle so eating reads as eating
 }
 
 // Dev console hook: adrift.world, adrift.look(yaw, pitch)
-window.adrift = { get world() { return world; }, set world(w) { world = w; lastVersion = -1; }, look(y, p) { yaw = y; pitch = p; }, submit, audit, traces };
+window.adrift = { get world() { return world; }, set world(w) { world = w; lastVersion = -1; }, look(y, p) { yaw = y; pitch = p; }, get target() { return target; }, set target(id) { target = id; }, submit, audit, traces };
 
 // ------------------------------------------------------------------ boot
 (async function boot() {
   loadEmojiIndex();
   if (DESERT) { initDesertMap(() => world); $("mapBtn").onclick = () => openDesertMap(); }
   world = await loadSave();
-  if (world) migrateWorld(world);
+  if (world) { migrateWorld(world); for (const e of Object.values(world.entities)) if (!e.effects && /magic|enchant/i.test(e.name)) { const fx = magicBoost(e, {}); if (EFFECT_KEYS.some(k => fx[k])) e.effects = { when: /boot|shoe|sandal|hat|cloak|ring|amulet|belt|glove|goggle|glasses|cape|vest|suit/i.test(e.name) ? "worn" : "held", note: "magic", ...fx }; if (e.fixed && e.mass_g < 30000 && !e.feature) { e.fixed = false; delete e.immovable; } } }
   if (!world) newGame();
   renderLog(); syncScene(); checkEnd();
   frame();
@@ -1903,7 +1909,18 @@ $("inv").addEventListener("contextmenu", ev => {
 
 // what a crafted thing is: worn (where), holds things (how many pockets), or a tool - from a short AI call, kept with
 // the recipe so crafting it again from the book gives the same thing
-function applyMadeProps(e, pr) {
+// a cheat thing named for what it does ("magic speed boots") does it properly, even if the model was timid
+const MAGIC_FX = [[/speed|fast|swift|haste|sprint|running/, { walk: 2.5, sprint: 2.5 }], [/jump|spring|leap|bounc/, { jump: 3 }],
+  [/strength|strong|giant|feather|weightless/, { carry: 3 }], [/endless|stamina|endurance|tireless/, { stamina: 3 }],
+  [/cool|frost|ice|chill/, { heat: 0.3 }], [/hydrat|water ?saving|camel/, { water: 0.3 }], [/eagle|far ?sight|telescop|night ?vision/, { sight: 2 }]];
+function magicBoost(e, fx) {
+  if (!/magic|enchant|cursed|cheat|super|mythic|legendary/i.test(e.name)) return fx;
+  for (const [re, add] of MAGIC_FX) if (re.test(e.name.toLowerCase())) for (const [k, v] of Object.entries(add)) {
+    const cur = Number(fx[k]) || 1; fx[k] = v > 1 ? Math.max(cur, v) : Math.min(cur, v);
+  }
+  return fx;
+}
+function applyMadeProps(e, pr, spawned = false) {
   if (!e || !pr) return;
   if (pr.worn_slot) e.worn_slot = String(pr.worn_slot).replace(/_/g, " ").slice(0, 40);
   const n = Math.max(0, Math.min(8, Number(pr.pockets) || 0));
@@ -1913,18 +1930,37 @@ function applyMadeProps(e, pr) {
     if (e.storage.names.length < n) e.storage.names = Array.from({ length: n }, (_, i) => e.storage.names[i] || `pocket ${i + 1}`);
   }
   if (pr.kind === "wearable" && !e.tags.includes("clothing")) e.tags.push("clothing");
+  if (Number(pr.size_m) > 0) e.size_m = Math.min(40, Math.max(0.05, Number(pr.size_m)));
+  // a spawned house said to weigh 150 kg: give it what the real thing weighs (crafted things keep the weight of their parts)
+  const real = Number(pr.real_mass_g);
+  if (spawned && real > 0 && (real > e.mass_g * 3 || real < e.mass_g / 3)) e.mass_g = Math.round(real);
+  if (spawned && /\b(house|home|cabin|building|cottage|barn|church|bungalow)\b/i.test(e.name) ) { if (e.mass_g < 20000000) e.mass_g = 60000000; e.size_m = Math.max(e.size_m || 0, 9); } // a whole house is tens of tonnes
+  if ((pr.can_carry === false || pr.kind === "structure" || e.mass_g > 1000000) && e.mass_g > 30000 && !["hand", "worn", "in"].includes(e.place.kind)) { e.fixed = true; e.immovable = true; }
+  const fx = spawned ? magicBoost(e, { ...(pr.effects || {}) }) : pr.effects;
+  if (fx && (!fx.when || fx.when === "none")) fx.when = pr.kind === "wearable" || pr.worn_slot ? "worn" : pr.kind === "tool" ? "held" : "carried"; // numbers given but "none": it still does it
+  if (fx && EFFECT_KEYS.some(k => Number(fx[k]) > 0 && Math.abs(Number(fx[k]) - 1) > 0.01)) {
+    e.effects = { when: fx.when, note: String(fx.note || "").slice(0, 80), ...Object.fromEntries(EFFECT_KEYS.filter(k => Number(fx[k]) > 0 && Math.abs(Number(fx[k]) - 1) > 0.01).map(k => [k, +Number(fx[k]).toFixed(2)])) };
+  } else delete e.effects;
 }
-async function classifyNew(newIds, recipe) {
+const FX_WORDS = { walk: "walking", sprint: "sprinting", jump: "jumping", carry: "carrying", stamina: "stamina", water: "water loss", heat: "heat", sight: "sight" };
+function effectText(e) {
+  const fx = e.effects; if (!fx) return "";
+  const parts = EFFECT_KEYS.filter(k => fx[k]).map(k => `${FX_WORDS[k]} ×${fx[k]}`);
+  return parts.length ? `${fx.when === "held" ? "in your hand" : fx.when === "carried" ? "while carried" : "while worn"}: ${parts.join(", ")}` : "";
+}
+async function classifyNew(newIds, recipe, spawned = false) {
   const items = newIds.map(id => world.entities[id]).filter(Boolean); if (!items.length) return;
   let out = [];
-  try { out = await classifyMade(items); } catch (e) { console.warn("classify failed:", e.message); return; }
+  try { out = await classifyMade(items, { magic: spawned }); } catch (e) { console.warn("classify failed:", e.message); return; }
   const props = {};
   for (const e of items) {
     const c = out.find(o => norm(o.name) === norm(e.name)) || out[items.indexOf(e)]; if (!c) continue;
-    const pr = { kind: c.kind, worn_slot: c.kind === "wearable" ? c.worn_slot : "", pockets: ["wearable", "container"].includes(c.kind) ? c.pockets : 0, pocket_names: c.pocket_names, item_g: c.item_max_g };
-    applyMadeProps(e, pr); props[norm(e.name)] = pr;
-    const bits = [pr.worn_slot && `worn ${pr.worn_slot}`, e.storage && `${e.storage.slots} ${e.storage.slots > 1 ? "pockets" : "pocket"} (up to ${fmtMass(e.storage.item_g)} each)`].filter(Boolean);
-    if (bits.length) addLog(world, "sys", `${e.emoji} The ${e.name}: ${bits.join(", ")}.`);
+    const pr = { kind: c.kind, worn_slot: c.kind === "wearable" ? c.worn_slot : "", pockets: ["wearable", "container"].includes(c.kind) ? c.pockets : 0, pocket_names: c.pocket_names, item_g: c.item_max_g,
+      size_m: c.size_m, real_mass_g: c.real_mass_g, can_carry: c.can_carry, effects: c.effects };
+    applyMadeProps(e, pr, spawned); props[norm(e.name)] = pr;
+    const bits = [pr.worn_slot && `worn ${pr.worn_slot}`, e.storage && `${e.storage.slots} ${e.storage.slots > 1 ? "pockets" : "pocket"} (up to ${fmtMass(e.storage.item_g)} each)`,
+      spawned && `${fmtMass(e.mass_g)}, about ${e.size_m ?? "?"} m${e.fixed ? ", too big to carry" : ""}`, effectText(e)].filter(Boolean);
+    if (bits.length) addLog(world, "sys", `${e.emoji} The ${e.name}: ${bits.join(" · ")}.`);
   }
   if (recipe) recipe.props = props;
   world.version++; persist(); renderLog(); renderInv();

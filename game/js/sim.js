@@ -57,6 +57,21 @@ function sanitizeNarration(w, text, fallback) {
 
 // ---------------------------------------------------------------------------
 // Body -> abilities. Injuries change what the character can physically do.
+// Gear effects: what you wear / hold / carry can change how you move and how your body copes. The AI decides the
+// numbers when the thing is made or spawned (see classifyMade); each is a multiplier, 1 = no change.
+export const EFFECT_KEYS = ["walk", "sprint", "jump", "carry", "stamina", "water", "heat", "sight"];
+export function gearEffects(w) {
+  const g = Object.fromEntries(EFFECT_KEYS.map(k => [k, 1]));
+  const held = new Set(heldIds(w)), worn = new Set(wornIds(w)), carried = new Set(carriedIds(w));
+  for (const e of Object.values(w.entities)) {
+    const fx = e.effects; if (!fx) continue;
+    const when = fx.when || "worn", on = when === "held" ? held.has(e.id) : when === "carried" ? carried.has(e.id) : worn.has(e.id);
+    if (!on) continue;
+    for (const k of EFFECT_KEYS) { const v = Number(fx[k]); if (v > 0 && v !== 1) g[k] *= clamp(v, 0.05, 20); }
+  }
+  for (const k of EFFECT_KEYS) g[k] = +clamp(g[k], 0.05, 30).toFixed(3);
+  return g;
+}
 export function abilities(w) {
   const b = w.player.body;
   const legs = Math.min((b.left_leg + b.right_leg) / 2, b.feet + 20);
@@ -64,8 +79,8 @@ export function abilities(w) {
     left_grip: b.left_hand >= 25 && b.left_arm >= 20,
     right_grip: b.right_hand >= 25 && b.right_arm >= 20,
     dexterity: clamp(((b.left_hand + b.right_hand) / 2) / 100, 0.15, 1),  // fine work: knots, bending, hooks
-    move_speed: clamp(legs / 100, 0.2, 1),
-    sight: clamp(b.eyes / 100, 0.2, 1),
+    move_speed: clamp(legs / 100, 0.2, 1) * gearEffects(w).walk,
+    sight: clamp(b.eyes / 100 * gearEffects(w).sight, 0.2, 3),
   };
 }
 export function overallHealth(w) {
@@ -897,7 +912,7 @@ function timerTick(w, out) {
 // 15 kg ≈ 95% speed, 20 kg ≈ 87%, 30 kg ≈ 66%, 40 kg ≈ 39%, 50 kg+ you can barely shuffle.
 // Water, food and stamina drain faster the more you carry: ×1.25 at 10 kg, ×1.7 at 20 kg, ×3 at 40 kg.
 export function loadInfo(w) {
-  const kg = carriedMass(w) / 1000;
+  const kg = carriedMass(w) / 1000 / gearEffects(w).carry;
   const speed = kg <= 8 ? 1 : clamp(1 - 0.55 * Math.pow((kg - 8) / 30, 1.6), 0.08, 1);
   return { kg: +kg.toFixed(1), speed: +speed.toFixed(2), drain: +(1 + Math.pow(kg / 25, 1.5)).toFixed(2) };
 }
@@ -957,7 +972,7 @@ export function advanceTime(w, minutes, out = { lines: [] }, activity = "none") 
     const shaded = wornIds(w).some(id => w.entities[id].tags.includes("shade")) || (DESERT(w) && inShade(w));
     const resting = activity === "rest";
 
-    const load = loadInfo(w);
+    const load = loadInfo(w), gx = gearEffects(w), h0 = v.hydration, f0 = v.fatigue;
     if (DESERT(w)) { // desert heat: ~6%/h in the sun (less in shade), more while walking; cold nights cost little water. Carrying more costs more.
       const walkedKm = (w.player.walk_m || 0) / 1000; w.player.walk_m = 0;
       v.hydration = clamp(v.hydration - (sunny ? (shaded ? 0.06 : 0.1) : day ? 0.06 : 0.025) * (resting ? 0.8 : 1) * (1 + (load.drain - 1) * 0.3) - walkedKm * (sunny ? 2.2 : 1.2) * load.drain, 0, 100);
@@ -967,11 +982,14 @@ export function advanceTime(w, minutes, out = { lines: [] }, activity = "none") 
     v.hydration = clamp(v.hydration - (sunny ? 0.065 : 0.035) * (resting ? 0.8 : 1), 0, 100);
     v.energy = clamp(v.energy - 0.025, 0, 100);
     v.fatigue = clamp(v.fatigue + (resting ? -0.15 : (day ? 0.02 : 0.04) * (1 + (load.drain - 1) * 0.5)), 0, 100);
+    // gear: water = how fast you lose water, heat = how much of the sun's heat reaches you, stamina = how long you last
+    if (v.hydration < h0) v.hydration = clamp(h0 - (h0 - v.hydration) * gx.water * (sunny ? gx.heat : 1), 0, 100);
+    if (v.fatigue > f0) v.fatigue = clamp(f0 + (v.fatigue - f0) / gx.stamina, 0, 100);
     v.nausea = clamp(v.nausea - 0.03, 0, 100);
     v.intoxication = clamp(v.intoxication - 0.05, 0, 100);
     if (sunny && !shaded) v.sunburn = clamp(v.sunburn + (shirt ? 0.015 : 0.06), 0, 100);
     else if (!day) v.sunburn = clamp(v.sunburn - 0.01, 0, 100);
-    v.body_temp_c = DESERT(w) ? +(36.8 + (sunny && !shaded ? 0.9 : 0) - (!day ? 0.6 : 0) + (v.hydration < 25 ? 0.9 : 0)).toFixed(1) : +(36.8 + (sunny ? 0.6 : 0) - (w.env.weather === "storm" ? 0.8 : 0) + (v.hydration < 20 ? 0.7 : 0)).toFixed(1);
+    v.body_temp_c = DESERT(w) ? +(36.8 + (sunny && !shaded ? 0.9 * gx.heat : 0) - (!day ? 0.6 : 0) + (v.hydration < 25 ? 0.9 : 0)).toFixed(1) : +(36.8 + (sunny ? 0.6 : 0) - (w.env.weather === "storm" ? 0.8 : 0) + (v.hydration < 20 ? 0.7 : 0)).toFixed(1);
     passiveBody(w, out, { sunny, shirt, shaded, resting });
     if (v.hydration <= 0) { w.player.alive = false; out.lines.push("Your body gives out. You have died of dehydration."); }
     else if (overallHealth(w) <= 5) { w.player.alive = false; out.lines.push("Your body gives out. You have died."); }
