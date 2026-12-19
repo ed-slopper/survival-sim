@@ -260,8 +260,36 @@ function blendPhotoSand(tex, img) {
   tex.needsUpdate = true;
 }
 const BILLBOARD = new THREE.PlaneGeometry(1, 1).translate(0, 0.48, 0); // bottom edge just below the ground line
-const BEAM = new THREE.CylinderGeometry(0.25, 0.25, 120, 8, 1, true).translate(0, 60, 0);
-const BEAM_MAT = new THREE.MeshBasicMaterial({ color: 0xff3020, transparent: true, opacity: 0.45, fog: false, depthWrite: false, side: THREE.DoubleSide });
+// waypoints: a smoke signal - a column of grey puffs rising from a small fire, leaning with the wind and spreading as it climbs
+const SMOKE_N = 90, SMOKE_LIFE = 26; // puffs per column, seconds each puff takes to rise
+const SMOKE_TEX = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.45, "rgba(255,255,255,.55)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+const SMOKE_MAT = new THREE.ShaderMaterial({
+  uniforms: { uTex: { value: SMOKE_TEX }, uScale: { value: 600 } }, transparent: true, depthWrite: false, fog: false,
+  vertexShader: `attribute float aSize; attribute float aAlpha; attribute float aShade; varying float vA; varying float vS;
+    uniform float uScale; void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(aSize * uScale / -mv.z, 1.5, 400.0); vA = aAlpha; vS = aShade; }`,
+  fragmentShader: `uniform sampler2D uTex; varying float vA; varying float vS; void main() { vec4 t = texture2D(uTex, gl_PointCoord); gl_FragColor = vec4(vec3(vS), t.a * vA); if (gl_FragColor.a < 0.01) discard; }`,
+});
+function makeSmoke(x, y, z) {
+  const geo = new THREE.BufferGeometry(), pos = new Float32Array(SMOKE_N * 3), size = new Float32Array(SMOKE_N), alpha = new Float32Array(SMOKE_N), shade = new Float32Array(SMOKE_N), seed = new Float32Array(SMOKE_N);
+  for (let i = 0; i < SMOKE_N; i++) { seed[i] = Math.random(); shade[i] = 0.55 + Math.random() * 0.25; }
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("aSize", new THREE.BufferAttribute(size, 1));
+  geo.setAttribute("aAlpha", new THREE.BufferAttribute(alpha, 1)); geo.setAttribute("aShade", new THREE.BufferAttribute(shade, 1));
+  const pts = new THREE.Points(geo, SMOKE_MAT); pts.frustumCulled = false; pts.position.set(x, y, z); pts.userData.seed = seed;
+  const fire = new THREE.PointLight(0xff8a3a, 2, 12); fire.position.set(0, 0.4, 0); pts.add(fire);
+  return pts;
+}
+function stepSmoke(pts, t, wind) {
+  const g = pts.geometry, pos = g.attributes.position.array, size = g.attributes.aSize.array, alpha = g.attributes.aAlpha.array, seed = pts.userData.seed;
+  for (let i = 0; i < SMOKE_N; i++) {
+    const a = ((t / SMOKE_LIFE + i / SMOKE_N) % 1), h = a * 140, s = seed[i];   // age 0..1, height up to 140 m
+    const lean = a * a * 55, wob = Math.sin(t * 0.7 + s * 40 + a * 6) * (1 + a * 10);
+    pos[i * 3] = wind[0] * lean + wob; pos[i * 3 + 1] = h; pos[i * 3 + 2] = wind[1] * lean + Math.cos(t * 0.5 + s * 30) * (1 + a * 8);
+    size[i] = 1.2 + a * 22 + s * 3;
+    alpha[i] = Math.min(1, a * 25) * (1 - a) * 0.8;
+  }
+  g.attributes.position.needsUpdate = g.attributes.aSize.needsUpdate = g.attributes.aAlpha.needsUpdate = true;
+}
 
 // Generated pictures for the big things: each kind has a few variants (same picture for the same variant, every game)
 const SPRITES = {
@@ -330,7 +358,11 @@ export class DesertView {
     return null;
   }
   // turn every picture to face the camera around its upright axis only
-  faceCamera(p) { for (const b of this.bills) b.rotation.y = Math.atan2(p.x - b.position.x, p.z - b.position.z); }
+  faceCamera(p) {
+    for (const b of this.bills) b.rotation.y = Math.atan2(p.x - b.position.x, p.z - b.position.z);
+    const t = performance.now() / 1000, wind = [Math.cos(this.seedAng ??= Math.random() * 6.28), Math.sin(this.seedAng)];
+    for (const s of this.beams || []) stepSmoke(s, t, wind);
+  }
   setLight(k) { k = 0.25 + 0.75 * k; if (Math.abs(k - this.light) < 0.01) return; this.light = k; for (const v of this.spriteMats.values()) v.mat.color.setScalar(k); }
   // build what's around the player, drop what's far away
   update(px, pz, w) {
@@ -367,12 +399,12 @@ export class DesertView {
     if (!this.road) this.buildRoad(w);
     this.syncWaypoints(w);
   }
-  // waypoints from the map: a tall red light beam you can see from far off (it ignores the haze)
+  // waypoints from the map: a smoke signal you can see from far off (it shows through the haze)
   syncWaypoints(w) {
     const wps = w.env.waypoints || [], key = wps.map(p => `${p.n}:${p.x}:${p.z}`).join("|");
     if (key === this.wpKey) return; this.wpKey = key;
     for (const b of this.beams || []) this.scene.remove(b);
-    this.beams = wps.map(p => { const b = new THREE.Mesh(BEAM, BEAM_MAT); b.position.set(p.x, this.height(p.x, p.z), p.z); this.scene.add(b); return b; });
+    this.beams = wps.map(p => { const b = makeSmoke(p.x, this.height(p.x, p.z), p.z); this.scene.add(b); return b; });
   }
   buildRoad(w) { // a straight highway, draped over the hills
     const r = w.env.road, ux = -r.nz, uz = r.nx, cx = r.nx * r.d, cz = r.nz * r.d, L = 6000, SEG = 600;

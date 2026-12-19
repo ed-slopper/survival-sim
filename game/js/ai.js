@@ -27,6 +27,7 @@ HARD RULES
 - Only move items the player talks about. Wearing, holding or dropping an EXISTING item is "move" - never create a copy of it.
 - Taking a PART off something (laces out of shoes, tab off a can, strip off a shirt, button off jeans) = CREATE the part with "from" = that item. Do not move the whole item unless the player asks to.
 - If the player refers to something that is not in the STATE (e.g. "the laces" before any laces were created), verdict "impossible": it does not exist yet.
+- "looking_at" is the id of what the player is looking at (their crosshair is on it). "it", "this", "that", or a kind of thing without saying which one ("chop the tree", "hit the rock", "open the cabin door") means looking_at when it fits. Use that id, not another one of the same kind.
 - New items may only be made from listed objects (put their ids in "from"), or "player_body" for hair, blood, saliva, nail (a few grams max).
 - Matter is conserved: a created item's mass_g comes out of its sources. Only list a source in "consume" if nothing of it is left.
 - The player has 2 hands, each holds ONE item. If both hands are full, new things go to "boat" unless the player says otherwise.
@@ -37,6 +38,7 @@ HARD RULES
 - Drinking/eating: "ingest" with the id and amount (ml or g). Never consume the can/bottle when drinking from it. A sip is ~30 ml, a gulp ~80 ml; "drink it" = all of it.
 - An EMPTY container has nothing to drink. To drink seawater: "fill" the container from "ocean" first (same proposal) and then ingest it, or ingest id "ocean" to drink from cupped hands. Drinking seawater is allowed (it is harmful).
 - Waiting for luck is not up to you. Casting / putting the line in the water / fishing = activity "fishing" (the hook and line STAY in the player's hands - do not move them). Pulling the line back in / reeling in / checking the line = activity "reel_in". Catching rain = "collect_rain", waving/flashing at a ship = "signal", sleeping = "rest". NEVER say a fish was caught or not, or that a ship saw them. The simulation rolls dice for that and tells the player.
+- BREAKING A PIECE OFF something big (striking a boulder, cliff or slab with a rock or tool): CREATE the broken-off piece(s) from the big thing. The tool used stays as it is (maybe chipped: modify its condition) - you end with the tool AND the new piece(s). Never hand back only the tool.
 - SPLITTING: breaking/cutting/bending something into pieces = create the pieces (use "count") and the original is gone (put it in "consume"). A pull tab bent in half = 2 halves, no tab left.
 - COMBINING: tying/attaching A to B makes ONE new combined item from BOTH (from = [A, B], mass = A + B, consume A and B). Its tags combine (a hook tied to a lace = tags fishing_hook + fishing_line).
 - ALL / ENTIRE / WHOLE: if the player uses up all of something ("unravel my entire shirt into thread"), the created mass_g is almost the whole source mass and the source goes in "consume". Partial use ("rip a strip off") takes a realistic fraction and the source stays, damaged.
@@ -185,7 +187,7 @@ async function chat(messages, format = PROPOSAL_SCHEMA) {
   if (data.error) throw new Error(data.error);
   const raw = data.message?.content || "";
   const thinking = data.message?.thinking || (raw.match(/<think>([\s\S]*?)<\/think>/) || [])[1] || "";
-  lastCall = { ms: Math.round(performance.now() - t0), thinking: thinking.trim(), raw, promptTokens: data.prompt_eval_count, outTokens: data.eval_count, promptMs: Math.round((data.prompt_eval_duration || 0) / 1e6), genMs: Math.round((data.eval_duration || 0) / 1e6) };
+  lastCall = { ms: Math.round(performance.now() - t0), thinking: thinking.trim(), raw, promptTokens: data.prompt_eval_count, cachedTokens: data.prompt_eval_cached_count, outTokens: data.eval_count, promptMs: Math.round((data.prompt_eval_duration || 0) / 1e6), genMs: Math.round((data.eval_duration || 0) / 1e6) };
   let text = raw.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
   try { return { text, json: JSON.parse(text) }; }
   catch { const m = text.match(/\{[\s\S]*\}/); if (m) return { text, json: JSON.parse(m[0]) }; throw new Error("model returned invalid JSON"); }

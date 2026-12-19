@@ -20,8 +20,10 @@ function enqueue(fn, urgent) {
     pump();
   });
 }
+// set while the AI is answering; pictures wait and start again afterwards
+export const imagePause = { on: false, set(v) { this.on = v; if (!v) pump(); } };
 async function pump() {
-  if (running) return;
+  if (running || imagePause.on) return; // the AI is answering: don't fight it for the graphics card
   const job = queue.shift(); if (!job) return;
   running = true;
   try { job.resolve(await job.fn()); } catch (e) { job.reject(e); }

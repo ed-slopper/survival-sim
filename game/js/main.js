@@ -3,7 +3,7 @@ import { newWorld, timeLabel, isDaylight, reachableIds, addLog, wornIds, childre
 import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld, quickAction, directMove, swapItems, loadInfo, whereText, wearSlotFor } from "./sim.js";
 import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall, aiAbort, kevJudge, kevState, setKev, warmUp } from "./ai.js";
 import { loadEmojiIndex } from "./emoji.js";
-import { iconFor, imageStatus, regenIcon, undoIcon } from "./imagegen.js";
+import { iconFor, imageStatus, imagePause, regenIcon, undoIcon } from "./imagegen.js";
 import { audio, ambience, music, sfx } from "./sound.js";
 import { speak as sayLine, setVoiceEngine, voiceEngine, onVoiceStatus, configureVoice } from "./voice.js";
 import { newDesertWorld, DesertView, desertStep, heightAt, initDesertMap, openDesertMap, closeDesertMap, desertMapOpen, drawDesertMap, roadDistance } from "./desert.js";
@@ -185,17 +185,28 @@ const keys = {};
 const canvas = $("view");
 canvas.addEventListener("click", () => { if (!typing() && document.pointerLockElement !== canvas) canvas.requestPointerLock(); startSound(); });
 // Like Minecraft: left click picks up (or scoops); HOLD right click to eat / drink, so a stray click never eats anything
+const jump = { y: 0, v: 0 }, run = { on: false, lastW: 0 };
 let useHold = null;
+// what holding right click would eat / drink: what you hold, else what you look at
+function consumeUse() {
+  let use = heldAction();
+  if (use?.a.kind === "fill") use = null;
+  const t = target && world.entities[target];
+  if (!use && t && reachableIds(world).has(t.id)) { const a = quickAction(world, t); if (a && a.kind !== "fill") use = { hand: null, e: t, a }; }
+  return use;
+}
 canvas.addEventListener("mousedown", ev => {
   if (document.pointerLockElement !== canvas) return;
   if (ev.button === 0) interact(false);
-  if (ev.button === 2 && !useHold) {
-    const bar = $("useBar"); bar.classList.remove("hidden"); bar.firstElementChild.style.transition = "none"; bar.firstElementChild.style.width = "0%";
-    requestAnimationFrame(() => { bar.firstElementChild.style.transition = "width 0.7s linear"; bar.firstElementChild.style.width = "100%"; });
-    useHold = setTimeout(() => { endUseHold(); interact(true); }, 700);
+  if (ev.button === 2 && !useHold && !busy) {
+    // like a block game: the eating / drinking plays while you hold; let go early and nothing is eaten
+    const use = consumeUse(); if (!use) return;
+    const kind = use.a.kind === "drink" ? "drink" : "eat", dur = kind === "drink" ? 1.6 : 1.3;
+    playUseAnim(use.hand || "right", kind);
+    useHold = setTimeout(() => { useHold = null; interact(true, use); }, dur * 1000);
   }
 });
-function endUseHold() { clearTimeout(useHold); useHold = null; $("useBar")?.classList.add("hidden"); }
+function endUseHold() { if (!useHold) return; clearTimeout(useHold); useHold = null; if (useAnim) useAnim.dur = Math.min(useAnim.dur, useAnim.t + 0.2); } // stopped early: lower the hand, eat nothing
 addEventListener("mouseup", ev => { if (ev.button === 2) endUseHold(); });
 canvas.addEventListener("contextmenu", ev => ev.preventDefault());
 // tabbing out / losing the mouse must not leave a key "held" (walking forever)
@@ -221,7 +232,10 @@ addEventListener("keydown", ev => {
   if (ev.code === "KeyT" || ev.code === "Enter") { ev.preventDefault(); openChat(); }
   if (ev.code === "Slash") { ev.preventDefault(); openChat(); }
   if (ev.code === "KeyE") openInv(); // like Minecraft: E is the inventory, left click picks up
+  if (ev.code === "KeyW" && !ev.repeat) { const now = performance.now(); run.on = now - run.lastW < 300; run.lastW = now; }
   if (ev.code === "KeyF") swapHands();
+  if (ev.code === "Space" && !ev.repeat) { ev.preventDefault(); if (jump.y === 0 && !world.player.posture?.match(/sitting|floor/)) jump.v = 3.6 * Math.max(0.4, loadCache.v?.speed ?? 1); }
+  if (ev.code === "KeyR") strike();
   if (ev.code === "KeyI" || ev.code === "Tab") { ev.preventDefault(); openInv(); }
   if (ev.code === "KeyQ") say("sys", drop(world, world.player.hands.left ? "left" : "right"), true); // left hand first, then right
   if (ev.code === "KeyG") say("sys", drop(world, "right"), true);
@@ -256,6 +270,15 @@ function heldAction() {
   return null;
 }
 // Left click: use what you hold (sip, bite, scoop), else the thing you look at (sip from it, or pick it up)
+// R: hit what you're looking at with what's in your right hand (or your fist); the AI judges what happens
+function strike() {
+  if (busy || !world.player.alive) return;
+  const t = target && world.entities[target];
+  if (!t) { say("sys", "Look at something to hit it."); return; }
+  if (!reachableIds(world).has(t.id)) { say("sys", `The ${t.name} is out of reach.`); return; }
+  const r = world.entities[world.player.hands.right];
+  submit(r ? `hit the ${t.name} I'm looking at hard with the ${r.name} in my right hand` : `punch the ${t.name} I'm looking at with my right fist`);
+}
 // F: swap what is in your left and right hands
 function swapHands() {
   const h = world.player.hands, L = h.left, R = h.right;
@@ -265,11 +288,12 @@ function swapHands() {
   h.left = R; h.right = L; world.version++; persist();
 }
 // consume = true: held right click (eat / drink). false: left click (pick up, scoop / fill).
-function interact(consume) {
+function interact(consume, held = null) {
   if (busy || !world.player.alive || world.player.rescued) return;
   const t = target && world.entities[target];
   let use = null;
-  if (consume) {
+  if (consume && held) use = held; // the animation already played while the button was held
+  else if (consume) {
     use = heldAction();
     if (use?.a.kind === "fill") use = null;
     if (!use && t && reachableIds(world).has(t.id)) { const a = quickAction(world, t); if (a && a.kind !== "fill") use = { hand: null, e: t, a }; }
@@ -283,7 +307,7 @@ function interact(consume) {
   for (const line of res.lines) addLog(world, "ai", line);
   for (const line of res.events || []) addLog(world, "world", line);
   if (res.changes?.length) addLog(world, "chg", res.changes.join("   ·   "));
-  if (res.ok && use.a.kind !== "fill") playUseAnim(use.hand || "right", use.a.kind === "drink" ? "drink" : "eat");
+  if (res.ok && use.a.kind !== "fill" && !held) playUseAnim(use.hand || "right", use.a.kind === "drink" ? "drink" : "eat");
   if (res.ok && use.a.kind === "fill") sfx("splash");
   world.version++; renderLog(); persist(); checkEnd();
 }
@@ -306,7 +330,7 @@ function renderLog() {
     if (!logSeen.has(l)) logSeen.set(l, logBoot && i < all.length - 2 ? -1e9 : now); // on load, show only the last lines
     const age = now - logSeen.get(l), fresh = age < 10000;
     if (fresh) next = Math.min(next, 10000 - age);
-    return `<div class="line ${l.who}${fresh ? " fresh" : ""}" style="animation-delay:-${Math.round(Math.min(age, 10000))}ms"><span class="t">${timeLabel(l.t).split(", ")[1]}</span>${l.who === "you" ? "▶ " : ""}${escapeHtml(l.text)}</div>`;
+    return `<div class="line ${l.who}${fresh ? " fresh" : ""}"${l.who === "you" ? ` data-text="${escapeHtml(l.text)}" title="Click to type this again"` : ""} style="animation-delay:-${Math.round(Math.min(age, 10000))}ms"><span class="t">${timeLabel(l.t).split(", ")[1]}</span>${l.who === "you" ? "▶ " : ""}${escapeHtml(l.text)}</div>`;
   }).join("") + (busy ? `<div class="line thinking fresh">…considering whether that's possible</div>` : "");
   logBoot = false;
   el.scrollTop = el.scrollHeight;
@@ -330,6 +354,44 @@ function updateHud() {
 // ------------------------------------------------------------------ actions
 $("cmd").addEventListener("submit", ev => { ev.preventDefault(); submit($("cmdInput").value); });
 
+// ------------------------------------------------------------------ instant answers for repeated commands
+// Same words + same things in your hands + the same kinds of things to use = reuse the AI's earlier answer (no model call).
+// Ids are stored as names and matched to what's here now: hands first, then what you look at, then the nearest one in reach.
+const AI_CACHE_KEY = `adrift_cache_${DESERT ? "desert" : "sea"}`;
+const aiCache = (() => { try { return JSON.parse(localStorage.getItem(AI_CACHE_KEY)) || {}; } catch { return {}; } })();
+const cacheKey = text => [norm(text), ...["left", "right"].map(h => norm(world.entities[world.player.hands[h]]?.name))].join("|");
+function idsIn(o, out = new Set()) {
+  if (typeof o === "string") { if (world.entities[o]) out.add(o); }
+  else if (Array.isArray(o)) o.forEach(x => idsIn(x, out));
+  else if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) if (!["name", "desc", "narration", "reason", "emoji"].includes(k)) idsIn(v, out);
+  return out;
+}
+function swapIds(o, map) {
+  if (typeof o === "string") return map[o] ?? o;
+  if (Array.isArray(o)) return o.map(x => swapIds(x, map));
+  if (o && typeof o === "object") return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, ["name", "desc", "narration", "reason", "emoji"].includes(k) ? v : swapIds(v, map)]));
+  return o;
+}
+function cacheStore(text, proposal) {
+  const names = {}; for (const id of idsIn(proposal)) names[id] = world.entities[id].name;
+  aiCache[cacheKey(text)] = { proposal, names, at: Date.now() };
+  const keys = Object.keys(aiCache); if (keys.length > 300) for (const k of keys.sort((a, b) => aiCache[a].at - aiCache[b].at).slice(0, keys.length - 300)) delete aiCache[k];
+  try { localStorage.setItem(AI_CACHE_KEY, JSON.stringify(aiCache)); } catch {}
+}
+function cacheLookup(text) {
+  const hit = aiCache[cacheKey(text)]; if (!hit) return null;
+  const reach = reachableIds(world), here = [world.player.hands.right, world.player.hands.left, target, ...reach].filter(Boolean);
+  const p0 = world.player.pos, dist = id => { const e = world.entities[id], q = e?.place?.pos; return q ? Math.hypot(q[0] - p0[0], q[2] - p0[2]) : 0; };
+  const map = {}, used = new Set();
+  for (const [oldId, name] of Object.entries(hit.names)) {
+    if (oldId === "ground_sand" || oldId === "ocean") { map[oldId] = oldId; continue; }
+    const cand = [...new Set(here)].filter(id => !used.has(id) && world.entities[id] && norm(world.entities[id].name) === norm(name));
+    const best = cand.find(id => id === world.player.hands.right || id === world.player.hands.left) || cand.find(id => id === target) || cand.sort((a, b) => dist(a) - dist(b))[0];
+    if (!best) return null; // something it needs isn't here - ask the AI
+    map[oldId] = best; used.add(best);
+  }
+  return swapIds(structuredClone(hit.proposal), map);
+}
 async function submit(text) {
   text = text.trim();
   if (!text || busy || !world.player.alive || world.player.rescued) return;
@@ -341,18 +403,21 @@ async function submit(text) {
   if (/\b(combine|merge|join|attach|put together|tie together|stick together|mix)\b/i.test(text) && hl && hr && !/\b(with|to|and|into)\b.*\w{3}/i.test(text.replace(/\b(them|these|both|together|items|things)\b/gi, ""))) text = `${text} (the ${hr.name} in my right hand and the ${hl.name} in my left hand)`;
   busy = true; renderLog();
   currentAbort = new AbortController(); aiAbort.signal = currentAbort.signal; setBusyUI();
+  imagePause.set(true);
   const tr = { text, time: timeLabel(world.time_min), steps: [], t0: performance.now() };
   traces.unshift(tr); if (traces.length > 15) traces.pop();
   const step = (kind, data) => { tr.steps.push({ kind, ...(lastCall && kind !== "audit" && kind !== "final" ? { ms: lastCall.ms, thinking: lastCall.thinking } : {}), data }); renderDebug(); };
   try {
     const ctx = aiContext(world, target);
     tr.context = ctx;
-    const kevP = kevJudge(ctx, text).catch(err => ({ error: err.message })); // Kev's second opinion, in parallel
-    let proposal = repair(await propose(ctx, text), text);
-    step("proposal", proposal);
+    let vetoed = false;
+    const kevP = kevState.on && kevState.available && !cacheLookup(text) ? kevJudge(ctx, text).catch(err => ({ error: err.message })) : Promise.resolve(null); // Kev's second opinion, in parallel
+    const cached = cacheLookup(text);
+    let proposal = cached || repair(await propose(ctx, text), text);
+    step(cached ? "cached answer (no AI call)" : "proposal", proposal);
     // Dry-run on a copy: does the result match what the AI says happened? Up to two correction rounds.
     // If it still doesn't add up, nothing happens - better than applying a wrong change.
-    let complaint = audit(proposal, text);
+    let complaint = cached ? null : audit(proposal, text);
     for (let round = 0; complaint && round < 1; round++) { // one correction round: a second rarely helps and doubles the wait
       step("audit", complaint);
       try {
@@ -367,17 +432,18 @@ async function submit(text) {
       proposal = { verdict: "need_more", reason: "I couldn't work out exactly what that changes. Try one step at a time, e.g. \"pull the lace out of my left sneaker\".", minutes: 1 };
     }
     // Kev, when it is confident the attempt can't realistically work, overrides a "success" (not plain picking up / drinking)
-    const kev = await kevP;
+    const kev = cached ? null : await kevP;
     if (kev) { step("kev", kev); kevState.last = { ...kev, text }; }
     const simple = !(proposal.create || []).length && !(proposal.consume || []).length && !(proposal.body || []).length;
     if (kev && !kev.error && kev.impossible >= kevState.veto && (proposal.verdict === "success" || proposal.verdict === "partial") && !looksEmpty(proposal) && !simple) {
       step("kev veto", `${Math.round(kev.impossible * 100)}% sure it can't be done - the attempt fails`);
-      proposal = { verdict: "impossible", reason: "You try, but it doesn't work - with what you have, that isn't realistically possible.", minutes: 3 };
+      vetoed = true;       proposal = { verdict: "impossible", reason: "You try, but it doesn't work - with what you have, that isn't realistically possible.", minutes: 3 };
       addLog(world, "sys", `⚖️ Kev is ${Math.round(kev.impossible * 100)}% sure that can't be done with what you have. (Turn Kev off in F4 if it gets in the way.)`);
     }
     const noChange = looksEmpty(proposal);
     const heldBefore = { ...world.player.hands };
-    const res = applyProposal(world, proposal, text);
+    const res = applyProposal(world, structuredClone(proposal), text);
+    if (!cached && !complaint && !vetoed && res.ok && !noChange && (proposal.verdict === "success" || proposal.verdict === "partial")) cacheStore(text, proposal);
     step("final", { applied: res.ok, lines: res.lines, changes: res.changes, events: res.events || [] });
     if (res.ok && (proposal.ingest || []).length) {
       const id = proposal.ingest[0].id, hand = Object.keys(heldBefore).find(h => heldBefore[h] === id || world.player.hands[h] === id);
@@ -396,6 +462,7 @@ async function submit(text) {
   tr.total_ms = Math.round(performance.now() - tr.t0);
   renderDebug();
   busy = false; currentAbort = null; aiAbort.signal = null; setBusyUI();
+  imagePause.set(false);
   world.version++;
   renderLog(); persist(); checkEnd();
 }
@@ -432,8 +499,23 @@ const ITEM_NOUNS = { lace: ["lace"], shoelace: ["lace"], hook: ["hook"], tab: ["
   brick: ["brick"], nail: ["nail"], branch: ["branch", "limb", "stick", "log", "wood"], twig: ["twig", "stick", "branch", "kindling"], limb: ["limb", "branch", "log"], log: ["log", "trunk", "limb"] };
 
 // Deterministic clean-up before auditing: things small models reliably get wrong that the game can fix itself.
+const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 function repair(p, text) {
   if (!p || !Array.isArray(p.move)) return p;
+  // hitting / using something doesn't mean letting go of it: a held item only goes to the ground if the player said so
+  if (!/\b(drop|put|place|set|lay|leave|throw|toss|let go|down|ground|floor)\b/i.test(text))
+    p.move = p.move.filter(m => !(m.to === "boat" && Object.values(world.player.hands).includes(m.id)));
+  // "smash the boulder with my rock" answered as: the rock is used up and a rock comes back (made from rock + boulder).
+  // The striking rock is still there - keep it, and the new piece comes only out of the big thing.
+  for (const c of p.create || []) {
+    const from = (c.from || []).map(id => world.entities[id]).filter(Boolean), big = from.find(e => e.fixed), tool = from.find(e => !e.fixed && e.place?.kind === "hand");
+    if (!big || !tool || !(p.consume || []).includes(tool.id)) continue;
+    p.consume = p.consume.filter(id => id !== tool.id);
+    c.from = c.from.filter(id => id !== tool.id);
+    c.mass_g = Math.max(50, Math.round((c.mass_g || 0) - (norm(c.name) === norm(tool.name) || c.mass_g > tool.mass_g ? tool.mass_g : 0)) || 300);
+    if (norm(c.name) === norm(tool.name)) c.name = `${tool.name.replace(/^(fist-sized|small|large|big)\s+/i, "")} chip of ${big.name}`.replace(/^rock chip/, "chunk");
+    if (c.to === "right_hand" || c.to === "left_hand") { const free = ["right", "left"].find(h => !world.player.hands[h]); c.to = free ? `${free}_hand` : "boat"; }
+  }
   // "grab a brick from the rubble" proposed as moving the whole (fixed) pile: take one piece of it instead,
   // named from the narration ("a brick from the rubble" -> brick)
   for (const m of [...p.move]) {
@@ -668,7 +750,7 @@ $("mic").addEventListener("click", () => (voiceOn || local.on) ? stopVoice() : s
 // Right-click anything that holds things to look inside it.
 const inv = { held: null, open: new Set() };
 document.body.insertAdjacentHTML("beforeend", `<div id="inv" class="hidden"><div class="invhead"><b>🎒 Inventory</b>
-  <span class="dim">click to lift · click a slot to put it there · click another item to swap · shift-click to hands / pockets · right-click a bag / pot to look inside · E, I or Esc closes</span><button id="invClose">✕</button></div>
+  <span class="dim">click to lift · click a slot to put it there · click another item to swap · shift-click to hands / pockets · shift+right-click drops · right-click a bag / pot to look inside · E, I or Esc closes</span><button id="invClose">✕</button></div>
   <div id="invBody"></div><div id="invMsg"></div></div><div id="invCursor"></div><div id="invTip" class="hidden"></div>`);
 const invOpen = () => !$("inv").classList.contains("hidden");
 function openInv() { inv.held = null; inv.open.clear(); $("inv").classList.remove("hidden"); $("invMsg").textContent = ""; document.exitPointerLock(); renderInv(); }
@@ -731,7 +813,7 @@ function invQuick(id) {
   const e = world.entities[id]; if (!e) return;
   if (e.place.kind !== "hand") {
     const h = ["right", "left"].find(h => !world.player.hands[h]);
-    if (!h) { $("invMsg").textContent = "Both hands are full."; return; }
+    if (!h) { if (e.place.kind === "boat") { $("invMsg").textContent = "Both hands are full."; return; } invMove(id, { to: "boat" }); if (!$("invMsg").textContent) $("invMsg").textContent = DESERT ? "Hands full - you set it on the ground." : "Hands full - you put it down."; return; }
     invMove(id, { to: `${h}_hand` }); return;
   }
   // nearest space outside your hands: pockets, then a worn pack, then anything you hold or opened that has room, then the ground
@@ -762,6 +844,7 @@ $("inv").addEventListener("click", ev => {
 $("inv").addEventListener("contextmenu", ev => {
   ev.preventDefault();
   const s = ev.target.closest(".slot"), e = s && world.entities[s.dataset.id]; if (!e) return;
+  if (ev.shiftKey) { if (e.place.kind !== "boat") { invMove(e.id, { to: "boat" }); if (inv.held === e.id) inv.held = null; } return; } // shift + right-click: drop it on the ground
   if (!storageOf(e)) { $("invMsg").textContent = `The ${e.name} can't hold anything.`; return; }
   inv.open.has(e.id) ? inv.open.delete(e.id) : inv.open.add(e.id); renderInv();
 });
@@ -775,7 +858,7 @@ addEventListener("mousemove", ev => {
 
 // ------------------------------------------------------------------ chat: ☰ shows the whole history; T opens the typing bar
 document.body.insertAdjacentHTML("beforeend", `<button id="logBtn" title="Show the whole log">☰</button><div id="suggest"></div>
-  <div id="coords" class="hidden"></div><div id="useBar" class="hidden"><div></div></div>`);
+  <div id="coords" class="hidden"></div>`);
 $("logBtn").onclick = () => { logPinned = !logPinned; $("logBtn").classList.toggle("on", logPinned); renderLog(); };
 function openChat(prefill = "") {
   $("cmd").classList.add("show"); document.exitPointerLock();
@@ -967,12 +1050,15 @@ function frame() {
     const p = world.player.pos;
     if (DESERT) { // walk the desert: no edge. Shift = hurry (costs more water)
 
-      const len = Math.hypot(fwd, side) || 1, sp = (keys.ShiftLeft ? 3.2 : 1.5) * dt * abilities(world).move_speed * loadCache.v.speed;
+      // like a block game: double-tap W = hurry (costs more water), Shift = crouch (slow and low)
+      const sprint = run.on && keys.KeyW, crouch = keys.ShiftLeft || keys.ShiftRight;
+      const len = Math.hypot(fwd, side) || 1, sp = (crouch ? 0.6 : sprint ? 3.2 : 1.5) * dt * abilities(world).move_speed * loadCache.v.speed;
       const dx = (Math.cos(yaw) * side - Math.sin(yaw) * fwd) / len * sp, dz = (-Math.sin(yaw) * side - Math.cos(yaw) * fwd) / len * sp;
-      p[0] += dx; p[2] += dz; world.player.walk_m = (world.player.walk_m || 0) + Math.hypot(dx, dz) * (keys.ShiftLeft ? 1.8 : 1);
+      p[0] += dx; p[2] += dz; world.player.walk_m = (world.player.walk_m || 0) + Math.hypot(dx, dz) * (sprint ? 1.8 : 1);
     } else {
-      p[0] += (Math.cos(yaw) * side - Math.sin(yaw) * fwd) * speed;
-      p[2] += (-Math.sin(yaw) * side - Math.cos(yaw) * fwd) * speed;
+      const crouch = keys.ShiftLeft || keys.ShiftRight, k = crouch ? 0.45 : 1;
+      p[0] += (Math.cos(yaw) * side - Math.sin(yaw) * fwd) * speed * k;
+      p[2] += (-Math.sin(yaw) * side - Math.cos(yaw) * fwd) * speed * k;
       p[0] = Math.max(-0.55, Math.min(0.55, p[0])); p[2] = Math.max(-1.7, Math.min(1.9, p[2]));
     }
   }
@@ -989,8 +1075,11 @@ function frame() {
     desertView?.faceCamera(rig.position);
   } else
   rig.position.set(world.player.pos[0], 0.1, world.player.pos[2]);
-  const eyeY = { sitting: 1.0, floor: 0.75 }[world.player.posture] ?? 1.55;
-  camera.position.y += (eyeY - camera.position.y) * Math.min(1, dt * 8);
+  // Space = jump (a little gravity sim on top of the eye height); Shift = crouch
+  if (jump.v || jump.y > 0) { jump.y = Math.max(0, jump.y + jump.v * dt); jump.v = jump.y > 0 ? jump.v - 9.8 * dt : 0; }
+  const crouching = (keys.ShiftLeft || keys.ShiftRight) && !typing() && !invOpen();
+  const eyeY = ({ sitting: 1.0, floor: 0.75 }[world.player.posture] ?? (crouching ? 1.05 : 1.55)) + jump.y;
+  camera.position.y += (eyeY - camera.position.y) * Math.min(1, dt * (jump.y > 0 ? 30 : 8));
   animateUse(dt); animateFires(t);
   camera.rotation.set(pitch, yaw, 0, "YXZ");
 
@@ -1200,3 +1289,54 @@ function updateSeaMusic() {
     : v.hydration < 50 || v.energy < 30 ? "tense" : isDaylight(world.time_min) ? "calm" : "sad";
   if (mood !== seaMood) { seaMood = mood; music(DESERT ? "desert" : "sea", mood); }
 }
+
+// ------------------------------------------------------------------ chat bar extras
+// click something you said before to put it back in the bar
+$("log").addEventListener("click", ev => {
+  const l = ev.target.closest(".line.you"); if (!l || !chatOpen()) return;
+  openChat(l.dataset.text); const i = $("cmdInput"); i.setSelectionRange(i.value.length, i.value.length);
+});
+// Up / Down in the bar: step through what you sent before (like a terminal / block game chat)
+const sentHist = { i: -1, draft: "" };
+$("cmdInput").addEventListener("keydown", ev => {
+  if (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") return;
+  const said = [...new Set(world.log.filter(l => l.who === "you").map(l => l.text).reverse())];
+  if (!said.length) return;
+  ev.preventDefault();
+  if (sentHist.i === -1) sentHist.draft = ev.target.value;
+  sentHist.i = Math.max(-1, Math.min(said.length - 1, sentHist.i + (ev.key === "ArrowUp" ? 1 : -1)));
+  ev.target.value = sentHist.i === -1 ? sentHist.draft : said[sentHist.i];
+  ev.target.setSelectionRange(ev.target.value.length, ev.target.value.length); renderSuggest();
+});
+$("cmdInput").addEventListener("focus", () => { sentHist.i = -1; });
+
+// ------------------------------------------------------------------ stat change popups (top right)
+// Each vital is watched; once it has moved by a whole point a card pops in: green growing for good, red shrinking for bad,
+// with the new value and the +n / -n. Changes to the same stat within a moment add up on the same card.
+const STATS = { hydration: ["💧", "Hydration", 1, "%"], energy: ["⚡", "Energy", 1, "%"], fatigue: ["😴", "Fatigue", -1, "%"], body_temp_c: ["🌡️", "Body temp", 0, "°C"],
+  sunburn: ["☀️", "Sunburn", -1, "%"], nausea: ["🤢", "Nausea", -1, "%"], intoxication: ["🥴", "Intoxication", -1, "%"] };
+const statSeen = {}, statCards = {};
+let statWorld = null;
+function watchStats() {
+  const v = world.player?.vitals; if (!v) return;
+  if (statWorld !== world) { statWorld = world; for (const k in STATS) statSeen[k] = v[k]; return; } // new game / load: no popups for the starting values
+  for (const [k, [icon, label, dir, unit]] of Object.entries(STATS)) {
+    if (typeof v[k] !== "number") continue;
+    const step = k === "body_temp_c" ? 0.1 : 1, d = v[k] - statSeen[k];
+    if (Math.abs(d) < step) continue;
+    const shown = k === "body_temp_c" ? Math.round(d * 10) / 10 : Math.trunc(d);
+    statSeen[k] += shown;
+    const good = dir ? Math.sign(shown) === dir : Math.abs(v[k] - 37) < Math.abs(v[k] - shown - 37);
+    let c = statCards[k];
+    if (c && performance.now() - c.t < 2500) { c.total += shown; c.t = performance.now(); }
+    else { c = statCards[k] = { total: shown, t: performance.now(), el: document.createElement("div") }; $("statPops").prepend(c.el); }
+    const g = dir ? Math.sign(c.total) === dir : good;
+    const n = k === "body_temp_c" ? c.total.toFixed(1) : c.total;
+    c.el.className = `statPop ${g ? "good" : "bad"}`; void c.el.offsetWidth; c.el.classList.add("pop");
+    c.el.innerHTML = `<span class="i">${icon}</span><span class="l">${label} <b>${k === "body_temp_c" ? v[k].toFixed(1) : Math.round(v[k])}${unit}</b></span><span class="d">${c.total > 0 ? "+" : ""}${n}${unit === "%" ? "" : unit}</span><span class="bar"><i style="width:${k === "body_temp_c" ? Math.max(0, Math.min(100, (v[k] - 33) * 20)) : Math.max(0, Math.min(100, v[k]))}%"></i></span>`;
+    clearTimeout(c.timer); const el = c.el;
+    c.timer = setTimeout(() => { el.classList.add("gone"); setTimeout(() => el.remove(), 500); if (statCards[k]?.el === el) delete statCards[k]; }, 3500);
+  }
+}
+document.body.insertAdjacentHTML("beforeend", `<div id="statPops"></div>`);
+setInterval(watchStats, 250);

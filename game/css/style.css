@@ -138,3 +138,18 @@ details.nest[open] > summary::before { content: "▾ "; }
 #menu .undoImg { display: block; font-size: 10px; padding: 1px 5px; margin-top: 3px; }
 #menu .regenErr { font-size: 10px; color: #f99; max-width: 90px; }
 #tab-discovered .item .e { width: 74px; flex: none; }
+/* the "considering..." line stays until the answer comes; old prompts are clickable when the chat is open */
+#log .line.thinking { display: block; opacity: 1; animation: pulse 1s infinite !important; }
+#log.open .line.you { cursor: pointer; }
+#log.open .line.you:hover { background: #ffffff14; }
+/* stat change popups */
+#statPops { position: fixed; top: 64px; right: 12px; z-index: 7; display: flex; flex-direction: column; gap: 6px; align-items: flex-end; pointer-events: none; }
+.statPop { display: grid; grid-template-columns: auto auto auto; grid-template-areas: "i l d" "b b b"; align-items: center; gap: 2px 8px; padding: 5px 10px; border-radius: 8px; font-size: 13px; color: #fff; background: #000b; border: 1px solid; min-width: 170px; transition: opacity .5s, transform .5s; }
+.statPop .i { grid-area: i; font-size: 18px; } .statPop .l { grid-area: l; } .statPop .d { grid-area: d; font-weight: bold; font-size: 16px; text-align: right; }
+.statPop .bar { grid-area: b; height: 4px; background: #fff2; border-radius: 2px; overflow: hidden; } .statPop .bar i { display: block; height: 100%; transition: width .6s; }
+.statPop.good { border-color: #5d5; } .statPop.good .d { color: #7f7; } .statPop.good .bar i { background: #5d5; }
+.statPop.bad { border-color: #e55; } .statPop.bad .d { color: #f77; } .statPop.bad .bar i { background: #e55; }
+.statPop.good.pop { animation: statGrow .6s ease-out; } .statPop.bad.pop { animation: statShrink .6s ease-out; }
+@keyframes statGrow { 0% { transform: scale(.6); opacity: 0 } 60% { transform: scale(1.15); opacity: 1 } 100% { transform: scale(1) } }
+@keyframes statShrink { 0% { transform: scale(1.35); opacity: 0 } 60% { transform: scale(.88); opacity: 1 } 100% { transform: scale(1) } }
+.statPop.gone { opacity: 0; transform: translateX(30px); }

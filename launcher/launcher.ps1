@@ -117,6 +117,9 @@ if (-not $ollamaOk -and -not $ollamaExe -and -not $SkipSetup) {
 }
 if (-not $ollamaOk -and $ollamaExe) {
   Write-Host "  Starting Ollama server..."
+  # smaller AI working memory (8-bit cache) so the model and the picture server both fit on a 6 GB card
+  if (-not $env:OLLAMA_FLASH_ATTENTION) { $env:OLLAMA_FLASH_ATTENTION = "1" }
+  if (-not $env:OLLAMA_KV_CACHE_TYPE) { $env:OLLAMA_KV_CACHE_TYPE = "q8_0" }
   Start-Process -FilePath $ollamaExe -ArgumentList "serve" -WindowStyle Hidden
   for ($i = 0; $i -lt 30 -and -not (Test-Ollama); $i++) { Start-Sleep -Milliseconds 500 }
   $ollamaOk = Test-Ollama
@@ -301,6 +304,7 @@ if (-not $sdOk -and $sdExe -and -not $missing.Count) {
   $sdArgs = $imgTier.args.Replace("{dir}", $SdModels)
   $argsFile = Join-Path $SdDir "args.txt"   # optional manual override
   if (Test-Path $argsFile) { $sdArgs = (Get-Content $argsFile -Raw).Trim() }
+  if ($sdArgs -notmatch "offload-to-cpu") { $sdArgs += " --offload-to-cpu" } # weights wait in RAM, so the AI keeps the graphics card when no picture is being made
   $sdLog = Join-Path $SdDir "server.log"
   Write-Host "  Starting image server (first start loads the model, can take a minute)..."
   Start-Process -FilePath $sdExe -ArgumentList "--listen-ip 127.0.0.1 --listen-port $SdPort $sdArgs" -WindowStyle Hidden -WorkingDirectory (Split-Path $sdExe) -RedirectStandardOutput $sdLog -RedirectStandardError "$sdLog.err"
