@@ -596,9 +596,9 @@ export function applyProposal(w, p, playerText, opts = {}) {
     // Up to 100: deliberate or catastrophic injuries (a saw through a leg) can destroy a part outright
     const dmg = clamp(Math.round(Number(b.damage) || 0), cheat ? -100 : 0, 100);
     if (!dmg) continue;
-    w.player.body[b.part] = clamp(w.player.body[b.part] - dmg, 0, 100);
+    const was = w.player.body[b.part]; w.player.body[b.part] = clamp(was - dmg, 0, 100);
     if (dmg > 0) w.player.injuries.push({ part: b.part, note: String(b.note || "").slice(0, 120), time_min: w.time_min });
-    if (dmg > 0 && w.player.body[b.part] === 0) (out.events ||= []).push(`Your ${b.part.replace("_", " ")} is gone or useless now. This is permanent.`);
+    if (dmg > 0 && was > 0 && w.player.body[b.part] === 0) (out.events ||= []).push(`Your ${b.part.replace("_", " ")} is gone or useless now. This is permanent.`);
     if (dmg >= 50) { w.player.vitals.energy = clamp(w.player.vitals.energy - dmg / 4, 0, 100); w.player.vitals.hydration = clamp(w.player.vitals.hydration - dmg / 5, 0, 100); } // shock and blood loss
   }
   if (cheat && p.vitals) for (const [k, v] of Object.entries(p.vitals)) if (k in w.player.vitals && Number.isFinite(v)) w.player.vitals[k] = v;

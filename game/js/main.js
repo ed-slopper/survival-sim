@@ -242,7 +242,7 @@ addEventListener("keydown", ev => {
   if (ev.code === "KeyS") run.latched = false;
   if (ev.code === "KeyF") swapHands();
   if (ev.code === "Space" && !ev.repeat) { ev.preventDefault(); if (jump.y === 0 && !world.player.posture?.match(/sitting|floor/)) jump.v = 3.6 * Math.max(0.4, loadCache.v?.speed ?? 1); }
-  if (ev.code === "KeyR") strike();
+  // R does nothing (it used to strike; left click does that now)
   if (ev.code === "KeyI" || ev.code === "Tab") { ev.preventDefault(); openInv(); }
   if (ev.code === "KeyQ") say("sys", drop(world, world.player.hands.left ? "left" : "right"), true); // left hand first, then right
   if (ev.code === "KeyG") say("sys", drop(world, "right"), true);
@@ -302,9 +302,9 @@ let swingHold = null;
 function startSwing(k) {
   if (swingHold || busy) return;
   const t = world.entities[target], tool = k.heldId && world.entities[k.heldId], preset = t && replayFor(k, t);
-  if (!preset) { submit(k.text); return; } // something it needs isn't here any more: ask the AI
+  if (!preset) { submit(k.text, null, k.label); return; } // something it needs isn't here any more: ask the AI
   playUseAnim(k.hand || toolHand(), k.verb === "throw" ? "throw" : "swing", k.seconds); startCracks(k.seconds);
-  swingHold = setTimeout(async () => { swingHold = null; stopCracks(); await submit(k.text, preset); if (lastSubmitOk && tool) wearTool(tool.id, k.wear); }, k.seconds * 1000);
+  swingHold = setTimeout(async () => { swingHold = null; stopCracks(); await submit(k.text, preset, k.label); if (lastSubmitOk && tool) wearTool(tool.id, k.wear); }, k.seconds * 1000);
 }
 function endSwingHold() { if (!swingHold) return; clearTimeout(swingHold); swingHold = null; stopCracks(); if (useAnim) useAnim.dur = Math.min(useAnim.dur, useAnim.t + 0.2); }
 addEventListener("mouseup", ev => { if (ev.button === 0) endSwingHold(); });
@@ -330,7 +330,7 @@ function interact(consume, held = null) {
     const fill = heldAction();
     if (fill?.a.kind === "fill") use = fill;
     else if (t && reachableIds(world).has(t.id) && learnedFor(t)) { startSwing(learnedFor(t)); return; } // a known swing: hold for its time, then it happens
-    else if (t && reachableIds(world).has(t.id) && (t.fixed || t.immovable) && t.id !== "ground_sand" && toolItem()) { playUseAnim(toolHand(), "swing", 0.7); submit(useText("hit", toolItem(), t)); return; } // first time: the AI works out what happens
+    else if (t && reachableIds(world).has(t.id) && (t.fixed || t.immovable) && t.id !== "ground_sand" && toolItem()) { askUse(t); return; } // first time: the AI works out what happens
     else if (t && reachableIds(world).has(t.id) && !t.fixed) { if (world.player.hands.left && world.player.hands.right && !t.fixed) { const before = placesOf([t.id]), m = stowAway(t.id); say("sys", m || "Both hands are full and your pockets have no room for it.", true); if (m) { logHandMove([t.id], before); syncScene(); } return; } // hands full: next pocket with room
       say("sys", pickUp(world, t.id), true); return; }
   }
@@ -527,7 +527,7 @@ function learnUse(text, proposal, res, tgtId, toolId, tSnap = null, forced = fal
   const names = {}; for (const id of idsIn(p)) names[id] = id === t.id ? t.name : world.entities[id]?.name;
   if (tool) delete names[tool.id];
   const verb = THROW_WORDS.test(text) ? "throw" : HIT_WORDS.test(text) ? "hit" : "use";
-  const label = isUseText(text) && tool ? (verb === "throw" ? `throw the ${tool.name} at the ${t.name}` : `swing the ${tool.name} at the ${t.name}`)
+  const label = submitShow && !isUseText(submitShow) ? submitShow.trim().slice(0, 80) : isUseText(text) && tool ? (verb === "throw" ? `throw the ${tool.name} at the ${t.name}` : `swing the ${tool.name} at the ${t.name}`)
     : text.replace(/\s+/g, " ").replace(/ (in|with|using) (my|the) (left|right) hand\b/i, "").replace(/ in my (left|right) hand\b/i, "").replace(/ I'm looking at/i, "").trim().slice(0, 80);
   const made = (p.create || []).map(c => c.name);
   const entry = { verb, label, text, target: t.name, toolId: tool?.id || null, targetId: t.id, proposal: p, names,
@@ -554,14 +554,16 @@ function wearTool(id, wear) {
   world.version++; renderLog(); persist();
 }
 let lastSubmitOk = false;
-async function submit(text, preset = null) {
+let submitShow = null;
+async function submit(text, preset = null, show = null) { // show: what the log says you did (the AI still gets text)
+  submitShow = show;
   // "learn tool: swing rock at cactus to despine it" = do it, and make sure it's remembered as a tool use
   let forceLearn = false, learnMsg = null; { const m = /^\s*learn(?: tool)?\s*:\s*(.+)$/i.exec(text || ""); if (m && !preset) { text = m[1].trim(); forceLearn = true; } } // preset: a learned answer to apply without asking the AI
   text = text.trim();
   if (!text || busy || !world.player.alive || world.player.rescued) return;
   $("cmdInput").value = "";
   closeChat(true);
-  say("you", text);
+  say("you", show || text);
   // "combine them" / "put these together": say which two things, so the AI never has to guess
   const hl = world.entities[world.player.hands.left], hr = world.entities[world.player.hands.right];
   if (/\b(combine|merge|join|attach|put together|tie together|stick together|mix)\b/i.test(text) && hl && hr && !/\b(with|to|and|into)\b.*\w{3}/i.test(text.replace(/\b(them|these|both|together|items|things)\b/gi, ""))) text = `${text} (the ${hr.name} in my right hand and the ${hl.name} in my left hand)`;
@@ -703,6 +705,10 @@ function repair(p, text) {
     if (norm(c.name) === norm(tool.name)) c.name = `${tool.name.replace(/^(fist-sized|small|large|big)\s+/i, "")} chip of ${big.name}`.replace(/^rock chip/, "chunk");
     if (c.to === "right_hand" || c.to === "left_hand") { const free = ["right", "left"].find(h => !world.player.hands[h]); c.to = free ? `${free}_hand` : "boat"; }
   }
+  // swinging a tool you hold doesn't hurt the hand holding it (the model likes to add "a small cut" every time) -
+  // unless you say it slips, or you hit with your bare fist
+  if (HIT_WORDS.test(text) && Object.values(world.player.hands).some(Boolean) && !/\b(slip|hurt|injur|cut (my|your)self|bare|fist|punch|careless)/i.test(text))
+    p.body = (p.body || []).filter(b => !/hand|arm|finger|wrist/i.test(String(b.part)));
   // a big fixed thing (a cactus, a tree, a boulder) doesn't vanish because a few chunks were taken from it
   p.consume = (p.consume || []).filter(id => {
     const e = world.entities[id]; if (!e || !(e.fixed || e.immovable)) return true;
@@ -720,7 +726,7 @@ function repair(p, text) {
       const from = (c.from || []).filter(id => !tools.some(t => t.id === id));
       const tool = tools.find(t => (c.from || []).includes(t.id) || noun(t.name) === noun(c.name));
       const mats = (c.materials || []).map(norm), srcMats = new Set([...from.map(id => world.entities[id]), struck].filter(Boolean).flatMap(s => (s.materials || []).map(norm)));
-      const copyOfTool = tool && noun(tool.name) === noun(c.name) && !mats.some(m => srcMats.has(m) && !(tool.materials || []).map(norm).includes(m));
+      const copyOfTool = tool && !from.some(id => world.entities[id]?.fixed || world.entities[id]?.immovable) && noun(tool.name) === noun(c.name) && !mats.some(m => srcMats.has(m) && !(tool.materials || []).map(norm).includes(m));
       if (copyOfTool) return false;
       if (!from.length) { if (!struck) return false; from.push(struck.id); }
       c.from = from; return true;
@@ -764,6 +770,12 @@ function repair(p, text) {
 
 function audit(p, text) {
   if (!p) return null;
+  // "two flakes break off and fall to the ground" with nothing in "create": the pieces it describes must exist
+  { const t = target && world.entities[target];
+    if (t && (t.fixed || t.immovable) && t.id !== "ground_sand" && !(p.create || []).length && !/\b(no|nothing|doesn't|does not|fail)\b[^.]*\b(off|loose)\b/i.test(p.narration || "")
+      && /\b(break|breaks|broke|chip|chips|chipped|knock|knocks|knocked|flake|flakes|splinter|splinters|peel|peels|strip|strips|come|comes|fall|falls|drop|drops|tear|tears)\b[^.]*\b(off|loose|away|free|to the ground|on the ground)\b/i.test(p.narration || ""))
+      return `Your narration says pieces come off the ${t.name} ("${p.narration}") but "create" is empty, so nothing would appear. Add them: {"name": "<the pieces, e.g. ${(t.materials?.[0] || "")} flakes>", "from": ["${t.id}"], "mass_g": 100, "count": 2, "to": "ground"}. If nothing really comes off, say so in the narration instead.`;
+  }
   if (looksEmpty(p) && !LOOK_ONLY.test(text)) {
     const t = target && world.entities[target];
     if (t && (t.fixed || t.immovable) && t.id !== "ground_sand" && !/\b(no|not|can't|cannot|nothing|fail)/i.test(p.narration || ""))
@@ -995,7 +1007,7 @@ function renderInv() {
   const cells = inv.craft.map((id, i) => { const e = E(id); return `<div class="slot craftCell" data-craft="${i}" title="${e ? escapeHtml(e.name) + " - click to take it out of the grid" : "Pick something up, then click here"}">${e ? iconHtml(e) + `<span class="lbl">${escapeHtml(e.name)}</span>` : ""}</div>`; }).join("");
   const book = (W.recipes || []).map((r, i) => { const ok = recipeReady(r); return `<div class="recipe${ok ? " ok" : ""}"><span>${r.inputs.map(escapeHtml).join(" + ")} → <b>${r.outputs.map(escapeHtml).join(", ")}</b> <span class="dim">(${r.seconds}s)</span></span> <button data-recipe="${i}" ${ok ? "" : "disabled"}>${ok ? "Craft" : "missing things"}</button></div>`; }).join("");
   const craftHtml = (`<h5>🔨 Crafting</h5><p class="dim small">Put things in the grid, then Craft. The AI decides what they make, and it is learned for next time.</p>
-    <div class="craftRow"><div class="craftGrid">${cells}</div><div><button id="craftBtn">🔨 Craft</button> <button id="craftClear">Clear</button> <button id="bookBtn">📖 Crafting book (${(W.recipes || []).length})</button></div></div>
+    <div class="craftRow"><div class="craftGrid" title="Right click: switch between what these make">${cells}</div>${gridRecipes().length ? `<div class="makes">Makes: <b>${escapeHtml(pickedRecipe().outputs.join(", "))}</b>${gridRecipes().length > 1 ? ` <span class="dim">(${inv.pick + 1}/${gridRecipes().length} · right click the grid to switch)</span>` : ""}</div>` : ""}<input id="craftWant" autocomplete="off" placeholder="what to make (optional), e.g. a knife" value="${escapeHtml(inv.want || "")}"><div><button id="craftBtn">🔨 Craft</button> <button id="craftClear">Clear</button> <button id="bookBtn">📖 Crafting book (${(W.recipes || []).length})</button></div></div>
     ${inv.book ? `<div class="book">${book || `<p class="dim">Nothing learned yet. Craft something first.</p>`}</div>` : ""}`);
   const worn = wornIds(W).map(E);
   html.push(`<h5>👕 Wearing</h5><div class="row">${worn.map(e => slotHtml(e, { to: "worn" }, e.place.slot)).join("")}${slotHtml(null, { to: "worn" }, "wear")}</div>`);
@@ -1004,6 +1016,7 @@ function renderInv() {
   const ld = loadInfo(W);
   html.push(`<p class="dim">Carrying ${fmtKg(ld.kg)}${ld.speed < 1 ? ` · walking at ${Math.round(ld.speed * 100)}% speed` : ""}${ld.drain > 1.3 ? ` · tiring ${Math.round((ld.drain - 1) * 100)}% faster` : ""}</p>`);
   $("invBody").innerHTML = `<div class="invCols"><div class="invMain">${html.join("")}</div><div class="invSide">${craftHtml}</div></div>`;
+  if (inv.wantFocus) { const i = $("craftWant"); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
   const held = E(inv.held);
   $("invCursor").innerHTML = held ? iconHtml(held) : "";
 }
@@ -1259,7 +1272,7 @@ function newGame() {
   for (const s of sprites.values()) s.removeFromParent(); sprites.clear();
   if (desertView) { desertView.dispose?.(); }
   world = DESERT ? newDesertWorld() : newWorld();
-  if (DESERT) { for (const ch of desertView?.chunks.values() || []) { scene.remove(ch.mesh); if (ch.feats) scene.remove(ch.feats); } if (desertView?.road) scene.remove(desertView.road); desertView = null; }
+  if (DESERT) { for (const ch of desertView?.chunks.values() || []) { scene.remove(ch.mesh); if (ch.feats) scene.remove(ch.feats); } if (desertView?.road) scene.remove(desertView.road); for (const b of desertView?.beams || []) scene.remove(b); desertView = null; }
   addLog(world, "world", DESERT ? "You wake up face-down in hot sand. Your head pounds. Rolling desert in every direction - Joshua trees, cactus, rocks. No car, no road, no one. Someone left you here. A crumpled water bottle lies beside you. (📜 / M: your map)" : "You wake up in a small boat. Water in every direction. You don't remember how you got here. Your mouth is dry.");
   lastVersion = -1; persist(); renderLog();
 }
@@ -1743,21 +1756,32 @@ function learnRecipe(ids, text, proposal, res) {
   for (const id of ids) names[id] ||= namesBefore[id];
   const r = { key: craftKey(inputs), inputs, outputs: made.map(c => c.name), proposal: p, names, text,
     seconds: Math.max(0.6, Math.min(30, Number(proposal.action_seconds) || 3)) };
-  world.recipes = (world.recipes || []).filter(x => x.key !== r.key).concat([r]);
+  world.recipes = (world.recipes || []).filter(x => !(x.key === r.key && x.outputs.join() === r.outputs.join())).concat([r]); // several crafts per set of things
   return `📖 Learned a craft: ${inputs.join(" + ")} → ${r.outputs.join(", ")}. It's in the crafting book now.`;
 }
 let namesBefore = {};
+// the learned crafts for what's in the grid now (order in the grid doesn't matter), and which one is picked
+function gridRecipes() {
+  const ids = [...new Set(inv.craft.filter(Boolean))]; if (!ids.length) return [];
+  const key = craftKey(ids.map(id => world.entities[id].name));
+  return (world.recipes || []).filter(r => r.key === key);
+}
+function pickedRecipe() { const L = gridRecipes(); if (!L.length) return null; inv.pick = ((inv.pick || 0) % L.length + L.length) % L.length; return L[inv.pick]; }
 async function craftFromGrid() {
   const ids = [...new Set(inv.craft.filter(Boolean))];
   if (!ids.length) { $("invMsg").textContent = "Put something in the crafting grid first (pick it up, click a grid square)."; return; }
-  const names = ids.map(id => world.entities[id].name);
-  const known = (world.recipes || []).find(r => r.key === craftKey(names));
+  const names = ids.map(id => world.entities[id].name), want = ($("craftWant")?.value || "").trim();
+  const L = gridRecipes();
+  // typed what to make: a learned one with that name, else ask the AI for it. Nothing typed: the picked learned one
+  const known = want ? L.find(r => r.outputs.some(o => norm(o).includes(norm(want)) || norm(want).includes(norm(o)))) : pickedRecipe();
   if (known) { await craftRecipe(known); return; }
-  const list = names.map(n => `the ${n}`), text = `craft: combine ${list.length > 1 ? list.slice(0, -1).join(", ") + " and " + list.at(-1) : list[0]} into something useful (crafting with my hands - only these things are used, they are right here)`;
+  const list = names.map(n => `the ${n}`), all = list.length > 1 ? list.slice(0, -1).join(", ") + " and " + list.at(-1) : list[0];
+  const text = want ? `craft: make ${/^(a|an|some|the)\b/i.test(want) ? want : "a " + want} from ${all} (crafting with my hands - only these things are used, they are right here)`
+    : `craft: combine ${all} into something useful (crafting with my hands - only these things are used, they are right here)`;
   namesBefore = Object.fromEntries(ids.map(id => [id, world.entities[id].name]));
-  craftNow = ids; $("invMsg").textContent = "Working out what those make…";
-  try { await submit(text); } finally { craftNow = null; }
-  inv.craft = [null, null, null, null]; renderInv();
+  craftNow = ids; $("invMsg").textContent = want ? `Working out whether those make ${want}…` : "Working out what those make…";
+  try { await submit(text, null, want ? `craft ${want} from ${names.join(" + ")}` : `craft: ${names.join(" + ")}`); } finally { craftNow = null; }
+  inv.craft = [null, null, null, null]; inv.want = ""; renderInv();
 }
 async function craftRecipe(r) {
   const have = recipeHave(r); if (!have) { $("invMsg").textContent = "You don't have everything for that here."; return; }
@@ -1786,4 +1810,38 @@ $("inv").addEventListener("click", ev => {
   else if (btn.id === "craftClear") { ev.stopImmediatePropagation(); inv.craft = [null, null, null, null]; renderInv(); }
   else if (btn.id === "bookBtn") { ev.stopImmediatePropagation(); inv.book = !inv.book; renderInv(); }
   else if (btn.dataset.recipe != null) { ev.stopImmediatePropagation(); const r = world.recipes?.[Number(btn.dataset.recipe)]; if (r && !busy) craftRecipe(r); }
+}, true);
+
+// ------------------------------------------------------------------ first use of a tool on a thing: ask what to do
+// Left click on something fixed with a tool in hand, when you don't know any use for it yet: a box asks what you
+// want to do ("shave the bark off it"). Empty = just swing it. The answer is learned like any other use.
+let askFor = null;
+function askUse(t) {
+  const tool = toolItem(); if (!tool || busy) return;
+  askFor = { t: t.id, tool: tool.id, hand: toolHand() };
+  $("askUseQ").textContent = `What do you want to do to the ${t.name} with the ${tool.name}?`;
+  $("askUseIn").value = ""; $("askUse").classList.remove("hidden");
+  document.exitPointerLock(); setTimeout(() => $("askUseIn").focus(), 0);
+}
+function closeAsk() { $("askUse").classList.add("hidden"); askFor = null; }
+$("askUse").addEventListener("submit", ev => {
+  ev.preventDefault(); if (!askFor) return;
+  const a = askFor, t = world.entities[a.t], tool = world.entities[a.tool], said = $("askUseIn").value.trim(); closeAsk(); lockMouse();
+  if (!t || !tool) return;
+  playUseAnim(a.hand, "swing", 0.7);
+  if (!said) { submit(useText("hit", tool, t), null, `swing the ${tool.name} at the ${t.name}`); return; }
+  submit(`${said} (using the ${tool.name} in my ${a.hand} hand, on the ${t.name} I'm looking at)`, null, said);
+});
+$("askUseIn").addEventListener("keydown", ev => { ev.stopPropagation(); if (ev.key === "Escape") { ev.preventDefault(); closeAsk(); lockMouse(); } });
+// typing in "what to make": keys stay in the box (E would close the inventory), and the text survives redraws
+$("inv").addEventListener("input", ev => { if (ev.target.id === "craftWant") inv.want = ev.target.value; });
+$("inv").addEventListener("focusin", ev => { inv.wantFocus = ev.target.id === "craftWant"; });
+$("inv").addEventListener("focusout", ev => { if (ev.target.id === "craftWant" && ev.relatedTarget) inv.wantFocus = false; });
+$("inv").addEventListener("keydown", ev => { if (ev.target.id !== "craftWant") return; ev.stopPropagation(); if (ev.key === "Enter") { ev.preventDefault(); if (!busy) craftFromGrid(); } }, true);
+// right click the grid: the next thing these make
+$("inv").addEventListener("contextmenu", ev => {
+  if (!ev.target.closest(".craftGrid")) return;
+  ev.preventDefault(); ev.stopImmediatePropagation();
+  const n = gridRecipes().length; if (n > 1) { inv.pick = ((inv.pick || 0) + 1) % n; renderInv(); }
+  else $("invMsg").textContent = n ? "That's the only thing learned for these so far. Type something else to make, then Craft." : "Nothing learned for these yet. Craft once (or type what to make) and it's learned.";
 }, true);
