@@ -206,6 +206,25 @@ if ($whisperOk) { Write-Host "  Offline voice ready (whisper.cpp on port $Whispe
 elseif ($whisperExe) { Write-Host "  whisper.cpp is installed but did not start - browser voice will be used." -ForegroundColor Yellow }
 else { Write-Host "  Using browser voice (needs Chrome or Edge, online)." }
 
+
+# ---------------------------------------------------------------- Kev decision model (second opinion on what is possible)
+# github.com/jaredpalmer/kev, Kev-0.8B on the processor (as fast as the GPU here, and leaves the GPU to Ollama / images). Installed in launcher\kev (Python + uv set up there); started if present.
+Write-Step "Kev decision model"
+$KevDir  = Join-Path $PSScriptRoot "kev"
+$KevPort = 8009
+function Test-Kev { try { Invoke-WebRequest "http://127.0.0.1:$KevPort/v1/models" -UseBasicParsing -TimeoutSec 2 | Out-Null; return $true } catch { return $false } }
+$kevPy = Join-Path $KevDir ".venv\Scripts\python.exe"
+$kevOk = Test-Kev
+if (-not $kevOk -and (Test-Path $kevPy)) {
+  $env:HF_HOME = Join-Path $KevDir ".hf"; $env:KEV_DTYPE = "fp32"; $env:PYTHONIOENCODING = "utf-8"; $env:HF_HUB_OFFLINE = "1"
+  Start-Process -FilePath $kevPy -ArgumentList "-m kev.serve --run jaredpalmer/kev-0.8b --port $KevPort --host 127.0.0.1 --device cpu" -WindowStyle Hidden -WorkingDirectory $KevDir -RedirectStandardOutput (Join-Path $KevDir "kev-serve.log") -RedirectStandardError (Join-Path $KevDir "kev-serve.err")
+  Write-Host "  Starting Kev-0.8B (about half a minute)..."
+  for ($i = 0; $i -lt 60 -and -not (Test-Kev); $i++) { Start-Sleep -Seconds 1 }
+  $kevOk = Test-Kev
+}
+if ($kevOk) { Write-Host "  Kev ready (port $KevPort) - it double-checks what the AI allows." -ForegroundColor Green }
+elseif (Test-Path $kevPy) { Write-Host "  Kev is installed but not up yet - see launcher\kev\kev-serve.err. Games work without it." -ForegroundColor Yellow }
+else { Write-Host "  Not installed - games work without it." }
 # ---------------------------------------------------------------- local image generation (stable-diffusion.cpp)
 # Makes item icons and scene pictures. Optional; asks once; picks a model for this PC from models.json (imageTiers).
 Write-Step "Image generation"
@@ -291,7 +310,7 @@ elseif ($sdExe -and -not $missing.Count) { Write-Host "  The image server did no
 else { Write-Host "  Not set up - games use emoji and drawn placeholders." }
 $imageInfo = [ordered]@{ tier = $imgTier.id; steps = $imgTier.steps; cfg = $imgTier.cfg; iconSize = $imgTier.iconSize; sceneW = $imgTier.sceneW; sceneH = $imgTier.sceneH }
 
-$status = [ordered]@{ hardware = $hw; model = $choice.model; modelWhy = $choice.why; installedModels = $installed; whisper = $whisperOk; imagegen = $sdOk; image = $imageInfo }
+$status = [ordered]@{ hardware = $hw; model = $choice.model; modelWhy = $choice.why; installedModels = $installed; whisper = $whisperOk; imagegen = $sdOk; image = $imageInfo; kev = $kevOk }
 
 # ---------------------------------------------------------------- web server
 $mime = @{ ".html"="text/html; charset=utf-8"; ".js"="text/javascript; charset=utf-8"; ".css"="text/css; charset=utf-8";
@@ -329,6 +348,7 @@ while ($listener.IsListening) {
       $status.ollamaRunning = (Test-Ollama)
       $status.whisper = (Test-Whisper)
       $status.imagegen = (Test-Sd)
+      $status.kev = (Test-Kev)
       if ($status.ollamaRunning) { $status.installedModels = @((Invoke-RestMethod "$OllamaUrl/api/tags").models | ForEach-Object { $_.name }) }
       Send-Text $ctx ($status | ConvertTo-Json -Depth 6)
     }
@@ -348,8 +368,8 @@ while ($listener.IsListening) {
       if (Test-Path $f) { Send-Bytes $ctx ([System.IO.File]::ReadAllBytes($f)) "application/json; charset=utf-8" }
       else { Send-Text $ctx '{"error":"no save"}' "application/json" 404 }
     }
-    elseif ($path.StartsWith("/ollama/") -or $path.StartsWith("/whisper/") -or $path.StartsWith("/sd/")) {
-      $target = if ($path.StartsWith("/ollama/")) { $OllamaUrl + $path.Substring(7) } elseif ($path.StartsWith("/sd/")) { "http://127.0.0.1:$SdPort" + $path.Substring(3) } else { "http://127.0.0.1:$WhisperPort" + $path.Substring(8) }
+    elseif ($path.StartsWith("/ollama/") -or $path.StartsWith("/whisper/") -or $path.StartsWith("/sd/") -or $path.StartsWith("/kev/")) {
+      $target = if ($path.StartsWith("/kev/")) { "http://127.0.0.1:$KevPort" + $path.Substring(4) } elseif ($path.StartsWith("/ollama/")) { $OllamaUrl + $path.Substring(7) } elseif ($path.StartsWith("/sd/")) { "http://127.0.0.1:$SdPort" + $path.Substring(3) } else { "http://127.0.0.1:$WhisperPort" + $path.Substring(8) }
       $req = [System.Net.HttpWebRequest]::Create($target)
       $req.Method = $ctx.Request.HttpMethod
       $req.Timeout = 600000; $req.ReadWriteTimeout = 600000

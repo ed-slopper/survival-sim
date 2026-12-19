@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { newWorld, timeLabel, isDaylight, reachableIds, addLog, wornIds, childrenOf, storageOf, outermost, distToPlayer } from "./world.js";
 import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld, quickAction, directMove, swapItems, loadInfo, whereText, wearSlotFor } from "./sim.js";
-import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall, aiAbort } from "./ai.js";
+import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall, aiAbort, kevJudge, kevState, setKev } from "./ai.js";
 import { loadEmojiIndex } from "./emoji.js";
 import { iconFor, imageStatus } from "./imagegen.js";
 import { audio, ambience, music, sfx } from "./sound.js";
@@ -338,6 +338,7 @@ async function submit(text) {
   try {
     const ctx = aiContext(world, target);
     tr.context = ctx;
+    const kevP = kevJudge(ctx, text).catch(err => ({ error: err.message })); // Kev's second opinion, in parallel
     let proposal = repair(await propose(ctx, text), text);
     step("proposal", proposal);
     // Dry-run on a copy: does the result match what the AI says happened? Up to two correction rounds.
@@ -355,6 +356,15 @@ async function submit(text) {
     if (complaint && !looksEmpty(proposal)) {
       step("audit", "still inconsistent - rejected: " + complaint);
       proposal = { verdict: "need_more", reason: "I couldn't work out exactly what that changes. Try one step at a time, e.g. \"pull the lace out of my left sneaker\".", minutes: 1 };
+    }
+    // Kev, when it is confident the attempt can't realistically work, overrides a "success" (not plain picking up / drinking)
+    const kev = await kevP;
+    if (kev) step("kev", kev);
+    const simple = !(proposal.create || []).length && !(proposal.consume || []).length && !(proposal.body || []).length;
+    if (kev && !kev.error && kev.impossible >= kevState.veto && (proposal.verdict === "success" || proposal.verdict === "partial") && !looksEmpty(proposal) && !simple) {
+      step("kev veto", `${Math.round(kev.impossible * 100)}% sure it can't be done - the attempt fails`);
+      proposal = { verdict: "impossible", reason: "You try, but it doesn't work - with what you have, that isn't realistically possible.", minutes: 3 };
+      addLog(world, "sys", `⚖️ Kev is ${Math.round(kev.impossible * 100)}% sure that can't be done with what you have. (Turn Kev off in F4 if it gets in the way.)`);
     }
     const noChange = looksEmpty(proposal);
     const heldBefore = { ...world.player.hands };
@@ -396,6 +406,10 @@ function renderDebug() {
 }
 function toggleDebug() { $("debug").classList.toggle("hidden"); renderDebug(); }
 $("thinkToggle").checked = aiSettings.think;
+$("thinkToggle").parentElement.insertAdjacentHTML("afterend", ` <label title="Kev-0.8B (github.com/jaredpalmer/kev) double-checks whether what you try is realistically possible"><input type="checkbox" id="kevToggle"> ⚖️ Kev second opinion</label>`);
+$("kevToggle").checked = kevState.on;
+$("kevToggle").onchange = ev => { setKev(ev.target.checked); showKev(); };
+function showKev() { $("kevMark").classList.toggle("hidden", !(kevState.on && kevState.available)); }
 $("thinkToggle").onchange = ev => { aiSettings.think = ev.target.checked; localStorage.setItem("adrift_think", ev.target.checked ? "1" : "0"); };
 
 // Item words the AI might claim exist. Aliases cover the player's / AI's everyday words.
@@ -858,7 +872,7 @@ $("exportSave").onclick = () => {
   a.download = "adrift-save.json"; a.click();
 };
 // Swap the AI model in game: the 🧠 in the top bar is a menu of every model Ollama has installed
-$("aistatus").insertAdjacentHTML("afterend", `<select id="hudModel" title="AI model (swap any time)"></select>`);
+$("aistatus").insertAdjacentHTML("afterend", `<select id="hudModel" title="AI model (swap any time)"></select><span id="kevMark" class="hidden" title="Kev-0.8B double-checks what is possible (F4 to turn off)">⚖️</span>`);
 function pickModel(m) { setModel(m); $("modelSel").value = m; $("hudModel").value = m; $("aistatus").textContent = "🧠"; say("sys", `AI model: ${m}. The next thing you try uses it.`); }
 $("modelSel").onchange = ev => pickModel(ev.target.value);
 $("hudModel").onchange = ev => { pickModel(ev.target.value); ev.target.blur(); };
@@ -1120,7 +1134,7 @@ window.adrift = { get world() { return world; }, set world(w) { world = w; lastV
     const s = await getStatus();
     const hw = s.hardware;
     $("hwInfo").textContent = `${hw.cpu} · ${hw.ramGB} GB RAM · ${(hw.gpus || []).map(g => `${g.name} ${g.vramGB} GB`).join(", ") || "no GPU"} → recommended: ${s.model} (${s.modelWhy})`;
-    whisperAvailable = !!s.whisper;
+    whisperAvailable = !!s.whisper; kevState.available = !!s.kev; showKev();
     $("mic").title = whisperAvailable ? "Hold V or click to talk (offline voice)" : "Hold V or click to talk (browser voice: Chrome/Edge, online)";
     const models = s.installedModels || [];
     const opts = [...new Set([modelName, ...models])].map(m => `<option ${m === modelName ? "selected" : ""}>${m}</option>`).join("");

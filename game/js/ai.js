@@ -246,3 +246,32 @@ export function desertText(s) {
     .replace(/"ocean" or "boat"/g, '"ground"').replace(/"boat"/g, '"ground"').replace(/\bin the boat\b/g, "on the ground").replace(/\bto the boat\b/g, "to the ground").replace(/\bthe boat\b/g, "the ground").replace(/,? ?"ocean" for water/g, "");
 }
 export const desertSchema = s => JSON.parse(JSON.stringify(s).replace(/"boat","ocean"/g, '"ground"'));
+
+// ---------------------------------------------------------------- Kev: a small decision model as a second opinion
+// github.com/jaredpalmer/kev (Kev-0.8B, run by the launcher). It can't write the changes - it only answers questions with
+// probabilities. We ask it whether the attempt is realistically possible; when it is confident it is NOT, the game
+// overrides the main AI's "success". Runs alongside the main AI, so it adds no waiting.
+export const kevState = { on: localStorage.getItem("adrift_kev") !== "0", available: false, veto: 0.65 };
+export function setKev(on) { kevState.on = on; localStorage.setItem("adrift_kev", on ? "1" : "0"); }
+export async function kevJudge(ctx, text) {
+  if (!kevState.on || !kevState.available) return null;
+  const nm = e => (typeof e === "string" ? e : e?.name) || "";
+  const held = [nm(ctx.player?.left_hand), nm(ctx.player?.right_hand)].filter(n => n && n !== "empty");
+  const near = [...new Set((ctx.within_reach || []).map(nm).filter(n => n && !/the ground/.test(n)))].slice(0, 10);
+  const state = `Player holds: ${held.join(" and ") || "nothing"}. Next to them: ${near.join(", ") || "nothing special"}. They try: ${String(text).slice(0, 300)}`;
+  const questions = {
+    doable: { type: "noul", instructions: "Answer yes if an ordinary adult could do exactly this, right now, using only the listed items and their hands. Answer no if it needs a tool, strength or thing they do not have." },
+    difficulty: { type: "choice", instructions: "How hard is this for an ordinary adult with only the listed items?", criteria: {
+      trivial: "Anyone does it in seconds, like picking up a stone or drinking from a bottle",
+      hard: "Possible but slow, tiring or might fail",
+      impossible: "Cannot be done with these items, like cutting down a big tree with a can lid" } },
+  };
+  const t0 = performance.now();
+  const signals = [AbortSignal.timeout(20000), aiAbort.signal].filter(Boolean);
+  const r = await fetch("/kev/v1/systemone", { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ model: "kev-latest", state, questions }), signal: AbortSignal.any ? AbortSignal.any(signals) : signals[0] });
+  if (!r.ok) throw new Error(`Kev ${r.status}`);
+  const a = (await r.json()).answers || {};
+  const doable = a.doable?.noul ?? 0.5, p = a.difficulty?.probabilities || {};
+  return { state, doable, trivial: p.trivial ?? 0, hard: p.hard ?? 0, impossible: +(((1 - doable) + (p.impossible ?? 0.5)) / 2).toFixed(3), ms: Math.round(performance.now() - t0) };
+}
