@@ -341,7 +341,20 @@ function Read-Body($ctx) {
 
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://localhost:$Port/")
-$listener.Start()
+try { $listener.Start() }
+catch {
+  # usually an older launcher window is still open on this port: close it and take over
+  $old = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='pwsh.exe'" | Where-Object {
+    $_.ProcessId -ne $PID -and $_.CommandLine -match 'launcher\.ps1' -and
+    ((($_.CommandLine -match '-Port\s+(\d+)') -and [int]$Matches[1] -eq $Port) -or ($_.CommandLine -notmatch '-Port' -and $Port -eq 8765)) })
+  if (-not $old.Count) { Write-Host "  Port $Port is in use by another program. Close it, or run: launcher.ps1 -Port 8766" -ForegroundColor Red; throw }
+  Write-Host "  An older launcher is still running on port $Port - closing it..."
+  foreach ($p in $old) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
+  $listener = New-Object System.Net.HttpListener
+  $listener.Prefixes.Add("http://localhost:$Port/")
+  for ($i = 0; $i -lt 20; $i++) { try { $listener.Start(); break } catch { Start-Sleep -Milliseconds 500; $listener = New-Object System.Net.HttpListener; $listener.Prefixes.Add("http://localhost:$Port/") } }
+  if (-not $listener.IsListening) { $listener.Start() }
+}
 $url = "http://localhost:$Port/"
 Write-Step "Game running at $url  (close this window to stop)"
 if (-not $NoBrowser) { Start-Process $url }
