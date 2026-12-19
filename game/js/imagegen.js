@@ -168,3 +168,33 @@ export async function spriteImage(key, prompt) {
   pending.set(k, p);
   return p;
 }
+
+// ---------------------------------------------------------------- "regen image?" / "undo image" (discovered items menu)
+// Makes a different picture for an item (new seed); the one it replaces is kept so Undo can swap back (Undo again = redo).
+const iconKey = name => `${info?.tier || "none"}:${String(name).toLowerCase().trim()}`;
+export async function regenIcon(name, desc = "") {
+  await imageStatus();
+  if (!imagesOn()) throw new Error("the image generator isn't running");
+  const key = iconKey(name), prev = await cacheGet(key);
+  let n = Number(await cacheGet(key + "#n")) || 0;
+  const short = String(desc).split(/[.;]/)[0].slice(0, 120);
+  const prompt = `one single ${name}${short ? ", " + short : ""}, only one object, centered, whole object visible, isolated on a pure white background, no shadow, product photo, sharp, realistic`;
+  for (let tries = 0; tries < 3; tries++) {
+    n++;
+    const img = await enqueue(() => txt2img(prompt, "text, words, hands, people, two, three, many, group, set, multiple objects, cropped, frame, shadow, floor", info.iconSize, info.iconSize, (hash(name) + n * 7919) >>> 0), true);
+    const url = cutout(img);
+    if (!url) continue; // background didn't cut out cleanly: try another seed
+    cachePut(key + "#n", n); cachePut(key + "#prev", prev ?? ""); cachePut(key, url); pending.delete(key);
+    return url;
+  }
+  cachePut(key + "#n", n);
+  throw new Error("couldn't get a clean picture - try again");
+}
+export async function undoIcon(name) {
+  await imageStatus();
+  const key = iconKey(name), prev = await cacheGet(key + "#prev");
+  if (prev == null) return undefined;
+  const cur = await cacheGet(key);
+  cachePut(key, prev); cachePut(key + "#prev", cur ?? ""); pending.delete(key);
+  return prev || null; // null = back to the emoji
+}

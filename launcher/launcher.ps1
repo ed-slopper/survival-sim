@@ -214,8 +214,9 @@ $KevDir  = Join-Path $PSScriptRoot "kev"
 $KevPort = 8009
 function Test-Kev { try { Invoke-WebRequest "http://127.0.0.1:$KevPort/v1/models" -UseBasicParsing -TimeoutSec 2 | Out-Null; return $true } catch { return $false } }
 $kevPy = Join-Path $KevDir ".venv\Scripts\python.exe"
-$kevOk = Test-Kev
-if (-not $kevOk -and (Test-Path $kevPy)) {
+$kevOk = (Test-Path (Join-Path $KevDir ".enabled")) -and (Test-Kev)
+# Off for now: it only starts if launcher\kev\.enabled exists (create that file to turn Kev back on).
+if (-not $kevOk -and (Test-Path $kevPy) -and (Test-Path (Join-Path $KevDir ".enabled"))) {
   $env:HF_HOME = Join-Path $KevDir ".hf"; $env:KEV_DTYPE = "fp32"; $env:PYTHONIOENCODING = "utf-8"; $env:HF_HUB_OFFLINE = "1"
   Start-Process -FilePath $kevPy -ArgumentList "-m kev.serve --run jaredpalmer/kev-0.8b --port $KevPort --host 127.0.0.1 --device cpu" -WindowStyle Hidden -WorkingDirectory $KevDir -RedirectStandardOutput (Join-Path $KevDir "kev-serve.log") -RedirectStandardError (Join-Path $KevDir "kev-serve.err")
   Write-Host "  Starting Kev-0.8B (about half a minute)..."
@@ -223,6 +224,7 @@ if (-not $kevOk -and (Test-Path $kevPy)) {
   $kevOk = Test-Kev
 }
 if ($kevOk) { Write-Host "  Kev ready (port $KevPort) - it double-checks what the AI allows." -ForegroundColor Green }
+elseif ((Test-Path $kevPy) -and -not (Test-Path (Join-Path $KevDir ".enabled"))) { Write-Host "  Kev is installed but turned off (create launcher\kev\.enabled to turn it on)." }
 elseif (Test-Path $kevPy) { Write-Host "  Kev is installed but not up yet - see launcher\kev\kev-serve.err. Games work without it." -ForegroundColor Yellow }
 else { Write-Host "  Not installed - games work without it." }
 # ---------------------------------------------------------------- local image generation (stable-diffusion.cpp)
@@ -348,7 +350,7 @@ while ($listener.IsListening) {
       $status.ollamaRunning = (Test-Ollama)
       $status.whisper = (Test-Whisper)
       $status.imagegen = (Test-Sd)
-      $status.kev = (Test-Kev)
+      $status.kev = (Test-Path (Join-Path $KevDir ".enabled")) -and (Test-Kev)
       if ($status.ollamaRunning) { $status.installedModels = @((Invoke-RestMethod "$OllamaUrl/api/tags").models | ForEach-Object { $_.name }) }
       Send-Text $ctx ($status | ConvertTo-Json -Depth 6)
     }

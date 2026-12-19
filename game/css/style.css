@@ -128,3 +128,13 @@ details.nest[open] > summary::before { content: "▾ "; }
 #useBar div { height: 100%; width: 0; background: #ffd479; border-radius: 3px; }
 #hudModel { background: transparent; color: #9cf; border: 1px solid #fff2; border-radius: 6px; font: inherit; font-size: 13px; padding: 2px 4px; cursor: pointer; }
 #hudModel option { background: #0d1620; color: #fff; }
+/* discovered items: regenerate / undo a picture */
+#menu .regen { position: relative; cursor: pointer; display: inline-block; }
+#menu .regen img { transition: opacity .25s; }
+#menu .regen.faded img { opacity: .3; }
+#menu .regen .ov { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; font-size: 10px; font-weight: bold; color: #fff; text-shadow: 0 1px 2px #000; line-height: 1.1; }
+#menu .regen:hover .ov, #menu .regen .ov.on { display: flex; }
+#menu .regen:hover img { opacity: .45; }
+#menu .undoImg { display: block; font-size: 10px; padding: 1px 5px; margin-top: 3px; }
+#menu .regenErr { font-size: 10px; color: #f99; max-width: 90px; }
+#tab-discovered .item .e { width: 74px; flex: none; }

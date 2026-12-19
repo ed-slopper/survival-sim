@@ -149,11 +149,14 @@ const TAG_HELP = `Allowed tags for created items / add_tags: fishing_hook, fishi
 
 export let modelName = null;
 
+// requests made before the launcher answered (the model name isn't known yet) wait for it
+const statusReady = {}; statusReady.p = new Promise(r => { statusReady.done = r; });
 export async function getStatus() {
   const r = await fetch("/api/status");
   if (!r.ok) throw new Error("launcher not reachable");
   const s = await r.json();
   modelName = localStorage.getItem("adrift_model") || s.model;
+  statusReady.done?.();
   return s;
 }
 export function setModel(m) { modelName = m; localStorage.setItem("adrift_model", m); }
@@ -171,9 +174,10 @@ export const aiSettings = { think: localStorage.getItem("adrift_think") === "1" 
 export const aiAbort = { signal: null }; // the page sets an AbortController signal here so the player can cancel a request
 export let lastCall = null; // for the F3 panel: { ms, thinking, raw }
 async function chat(messages, format = PROPOSAL_SCHEMA) {
+  if (!modelName) await Promise.race([statusReady.p, new Promise(r => setTimeout(r, 15000))]);
   const t0 = performance.now();
   const body = { model: modelName, stream: false, think: aiSettings.think, format,
-    options: { temperature: 0.2, num_ctx: 8192 }, messages };
+    keep_alive: "60m", options: { temperature: 0.2, num_ctx: 8192, num_predict: 900 }, messages };
   const post = () => fetch("/ollama/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: aiAbort.signal });
   let r = await post();
   if (r.status === 400) { delete body.think; r = await post(); } // older Ollama / non-thinking model
@@ -181,7 +185,7 @@ async function chat(messages, format = PROPOSAL_SCHEMA) {
   if (data.error) throw new Error(data.error);
   const raw = data.message?.content || "";
   const thinking = data.message?.thinking || (raw.match(/<think>([\s\S]*?)<\/think>/) || [])[1] || "";
-  lastCall = { ms: Math.round(performance.now() - t0), thinking: thinking.trim(), raw };
+  lastCall = { ms: Math.round(performance.now() - t0), thinking: thinking.trim(), raw, promptTokens: data.prompt_eval_count, outTokens: data.eval_count, promptMs: Math.round((data.prompt_eval_duration || 0) / 1e6), genMs: Math.round((data.eval_duration || 0) / 1e6) };
   let text = raw.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
   try { return { text, json: JSON.parse(text) }; }
   catch { const m = text.match(/\{[\s\S]*\}/); if (m) return { text, json: JSON.parse(m[0]) }; throw new Error("model returned invalid JSON"); }
@@ -251,7 +255,7 @@ export const desertSchema = s => JSON.parse(JSON.stringify(s).replace(/"boat","o
 // github.com/jaredpalmer/kev (Kev-0.8B, run by the launcher). It can't write the changes - it only answers questions with
 // probabilities. We ask it whether the attempt is realistically possible; when it is confident it is NOT, the game
 // overrides the main AI's "success". Runs alongside the main AI, so it adds no waiting.
-export const kevState = { on: localStorage.getItem("adrift_kev") !== "0", available: false, veto: 0.65 };
+export const kevState = { on: localStorage.getItem("adrift_kev") === "1", available: false, veto: 0.65, last: null }; // off unless turned on in F3
 export function setKev(on) { kevState.on = on; localStorage.setItem("adrift_kev", on ? "1" : "0"); }
 export async function kevJudge(ctx, text) {
   if (!kevState.on || !kevState.available) return null;
@@ -274,4 +278,14 @@ export async function kevJudge(ctx, text) {
   const a = (await r.json()).answers || {};
   const doable = a.doable?.noul ?? 0.5, p = a.difficulty?.probabilities || {};
   return { state, doable, trivial: p.trivial ?? 0, hard: p.hard ?? 0, impossible: +(((1 - doable) + (p.impossible ?? 0.5)) / 2).toFixed(3), ms: Math.round(performance.now() - t0) };
+}
+
+// Read the (long, fixed) instructions once in the background when the game loads, so Ollama has them cached and the
+// first thing the player tries doesn't wait for them.
+export async function warmUp(desert) {
+  try {
+    await fetch("/ollama/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      model: modelName, stream: false, think: false, keep_alive: "60m", options: { temperature: 0.2, num_ctx: 8192, num_predict: 1 },
+      messages: [{ role: "system", content: desert ? desertText(SYSTEM + "\n\n" + TAG_HELP + "\n\n" + EXAMPLES) : SYSTEM + "\n\n" + TAG_HELP + "\n\n" + EXAMPLES }, { role: "user", content: "ready" }] }) });
+  } catch {}
 }

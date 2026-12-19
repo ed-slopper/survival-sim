@@ -374,7 +374,7 @@ export function applyProposal(w, p, playerText, opts = {}) {
   // In the desert a whole tree / bush / cactus CAN go: chopped down, burnt, smashed apart (it leaves what the AI creates from it)
   const consume = (p.consume || []).filter(id => id && !ingests.some(i => i.id === id && w.entities[id]?.contents?.length) && (cheat || !w.entities[id]?.fixed || id === "bilge_water" || (DESERT(w) && w.entities[id]?.feature)));
   if (!cheat) noDuplicates(w, p, consume);
-  if (!cheat && DESERT(w)) { featureRename(w, p); minutes = fellingRules(w, p, consume, minutes, out, String(playerText || "")); takeIntoHands(w, p, String(playerText || "")); }
+  if (!cheat && DESERT(w)) { lightFeatureInstead(w, p, consume); featureRename(w, p); minutes = fellingRules(w, p, consume, minutes, out, String(playerText || "")); takeIntoHands(w, p, String(playerText || "")); }
   // "count" lets the AI make several identical things at once (two laces from two shoes)
   const creates = (p.create || []).flatMap(c => Array(Math.max(1, Math.min(10, Math.round(Number(c?.count) || 1)))).fill(c)).filter(Boolean).slice(0, cheat ? 10 : 6);
   const modifies = (p.modify || []).slice(0, 6);
@@ -385,6 +385,16 @@ export function applyProposal(w, p, playerText, opts = {}) {
     .filter(m => m && m.id && m.to && !((activity === "fishing" || activity === "reel_in") && gearIds.has(m.id)))
     // shuffling an item between hands just before it is used up / turned into something only clutters the log
     .filter(m => !consume.includes(m.id) && !(/hand/.test(m.to) && creates.some(c => (c.from || []).includes(m.id)))).slice(0, 6);
+  // Small models sometimes name things that don't exist ("energy", "the yucca's flames") in places where it doesn't matter:
+  // drop those references instead of refusing the whole action. A thing made only from nothing, or drinking / filling from
+  // nothing, is still refused below.
+  if (!cheat) {
+    const ghost = id => id && !exists(id);
+    for (let i = consume.length - 1; i >= 0; i--) if (ghost(consume[i])) consume.splice(i, 1);
+    for (let i = modifies.length - 1; i >= 0; i--) if (ghost(modifies[i].id)) modifies.splice(i, 1);
+    for (let i = moves.length - 1; i >= 0; i--) if (ghost(moves[i].id)) moves.splice(i, 1);
+    for (const c of p.create || []) if ((c.from || []).some(exists)) c.from = c.from.filter(exists);
+  }
   const refs = new Set([...consume, ...creates.flatMap(c => c.from || []), ...modifies.map(m => m.id), ...ingests.map(i => i.id).filter(id => id !== "ocean"), ...moves.map(m => m.id),
     ...fills.map(f => f.id), ...fills.map(f => f.from).filter(id => id && id !== "ocean")]);
 
@@ -638,6 +648,18 @@ function featureRename(w, p) {
       worn_slot: "", container: "", desc: `A piece taken from the ${e.name}.`, timer_min: 0, after_timer: "" });
     delete m.name; delete m.desc; delete m.emoji;
   }
+}
+// "burn the yucca": small models create a new "burning yucca" next to the old one. Light the real plant instead
+// (the fire rules then burn it down to embers and ash).
+function lightFeatureInstead(w, p, consume) {
+  p.create = (p.create || []).filter(c => {
+    if (!(c.tags || []).includes("burning")) return true;
+    const src = (c.from || []).map(id => w.entities[id]).find(e => e?.feature && e.fixed);
+    if (!src || !norm(c.name).includes(norm(src.name).split(" ").pop())) return true;
+    (p.modify ||= []).push({ id: src.id, name: "", desc: "", condition: -1, add_tags: ["burning"] });
+    if (consume.includes(src.id)) consume.splice(consume.indexOf(src.id), 1);
+    return false;
+  });
 }
 // "grab bricks from the pile": what you take from something goes into your hands, not back onto the ground
 const TAKE_WORDS = /\b(pick up|pick|grab|take|get|collect|gather|pull|break off|snap off|cut off|hold)\b/i;

@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { newWorld, timeLabel, isDaylight, reachableIds, addLog, wornIds, childrenOf, storageOf, outermost, distToPlayer } from "./world.js";
 import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld, quickAction, directMove, swapItems, loadInfo, whereText, wearSlotFor } from "./sim.js";
-import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall, aiAbort, kevJudge, kevState, setKev } from "./ai.js";
+import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall, aiAbort, kevJudge, kevState, setKev, warmUp } from "./ai.js";
 import { loadEmojiIndex } from "./emoji.js";
-import { iconFor, imageStatus } from "./imagegen.js";
+import { iconFor, imageStatus, regenIcon, undoIcon } from "./imagegen.js";
 import { audio, ambience, music, sfx } from "./sound.js";
 import { speak as sayLine, setVoiceEngine, voiceEngine, onVoiceStatus, configureVoice } from "./voice.js";
 import { newDesertWorld, DesertView, desertStep, heightAt, initDesertMap, openDesertMap, closeDesertMap, desertMapOpen, drawDesertMap, roadDistance } from "./desert.js";
@@ -220,7 +220,8 @@ addEventListener("keydown", ev => {
   keys[ev.code] = true;
   if (ev.code === "KeyT" || ev.code === "Enter") { ev.preventDefault(); openChat(); }
   if (ev.code === "Slash") { ev.preventDefault(); openChat(); }
-  if (ev.code === "KeyE") { const t = target && world.entities[target]; if (t && !t.fixed) say("sys", pickUp(world, target), true); else openInv(); }
+  if (ev.code === "KeyE") openInv(); // like Minecraft: E is the inventory, left click picks up
+  if (ev.code === "KeyF") swapHands();
   if (ev.code === "KeyI" || ev.code === "Tab") { ev.preventDefault(); openInv(); }
   if (ev.code === "KeyQ") say("sys", drop(world, world.player.hands.left ? "left" : "right"), true); // left hand first, then right
   if (ev.code === "KeyG") say("sys", drop(world, "right"), true);
@@ -255,6 +256,14 @@ function heldAction() {
   return null;
 }
 // Left click: use what you hold (sip, bite, scoop), else the thing you look at (sip from it, or pick it up)
+// F: swap what is in your left and right hands
+function swapHands() {
+  const h = world.player.hands, L = h.left, R = h.right;
+  if (!L && !R) return;
+  if (L) world.entities[L].place = { kind: "hand", hand: "right" };
+  if (R) world.entities[R].place = { kind: "hand", hand: "left" };
+  h.left = R; h.right = L; world.version++; persist();
+}
 // consume = true: held right click (eat / drink). false: left click (pick up, scoop / fill).
 function interact(consume) {
   if (busy || !world.player.alive || world.player.rescued) return;
@@ -344,7 +353,7 @@ async function submit(text) {
     // Dry-run on a copy: does the result match what the AI says happened? Up to two correction rounds.
     // If it still doesn't add up, nothing happens - better than applying a wrong change.
     let complaint = audit(proposal, text);
-    for (let round = 0; complaint && round < 2; round++) {
+    for (let round = 0; complaint && round < 1; round++) { // one correction round: a second rarely helps and doubles the wait
       step("audit", complaint);
       try {
         const fixed = repair(await propose(ctx, text, { previous: proposal, complaint }), text);
@@ -359,7 +368,7 @@ async function submit(text) {
     }
     // Kev, when it is confident the attempt can't realistically work, overrides a "success" (not plain picking up / drinking)
     const kev = await kevP;
-    if (kev) step("kev", kev);
+    if (kev) { step("kev", kev); kevState.last = { ...kev, text }; }
     const simple = !(proposal.create || []).length && !(proposal.consume || []).length && !(proposal.body || []).length;
     if (kev && !kev.error && kev.impossible >= kevState.veto && (proposal.verdict === "success" || proposal.verdict === "partial") && !looksEmpty(proposal) && !simple) {
       step("kev veto", `${Math.round(kev.impossible * 100)}% sure it can't be done - the attempt fails`);
@@ -725,10 +734,15 @@ function invQuick(id) {
     if (!h) { $("invMsg").textContent = "Both hands are full."; return; }
     invMove(id, { to: `${h}_hand` }); return;
   }
-  const holders = wornIds(world).map(i => world.entities[i]).filter(h => h && storageOf(h) && h.id !== id).sort((x, y) => (storageOf(x).label === "pocket" ? 0 : 1) - (storageOf(y).label === "pocket" ? 0 : 1));
+  // nearest space outside your hands: pockets, then a worn pack, then anything you hold or opened that has room, then the ground
+  const other = world.entities[world.player.hands[e.place.hand === "left" ? "right" : "left"]];
+  const holders = [...wornIds(world).map(i => world.entities[i]).filter(h => h && storageOf(h) && h.id !== id).sort((x, y) => (storageOf(x).label === "pocket" ? 0 : 1) - (storageOf(y).label === "pocket" ? 0 : 1)),
+    ...[other, ...[...inv.open].map(i => world.entities[i])].filter(h => h && storageOf(h) && h.id !== id)];
   const before = placesOf([id]);
-  let msg = "You have nowhere to put it - no pocket or pack with room.";
-  for (const h of holders) { const m = directMove(world, id, { to: "inside", container: h.id }); if (!invFailed(m)) { msg = m; break; } msg = m; }
+  let msg = "";
+  let placed = false;
+  for (const h of holders) { const m = directMove(world, id, { to: "inside", container: h.id }); if (!invFailed(m)) { msg = m; placed = true; break; } }
+  if (!placed) { msg = directMove(world, id, { to: "boat" }); if (!invFailed(msg)) msg = msg || (DESERT ? "No room in your pockets or pack - you set it on the ground." : "No room on you - you put it down."); }
   $("invMsg").textContent = msg; logHandMove([id], before); persist(); syncScene(); renderInv();
 }
 $("inv").addEventListener("click", ev => {
@@ -811,6 +825,8 @@ function renderCoords() {
   $("coords").innerHTML = [`Adrift (${DESERT ? "desert" : "sea"}) · ${fps} fps`, `XYZ: ${p[0].toFixed(2)} / ${(p[1] || 0).toFixed(2)} / ${p[2].toFixed(2)}`,
     `Facing: ${dir} (${deg.toFixed(1)}°) · pitch ${(pitch * 180 / Math.PI).toFixed(1)}°`, `Time: ${timeLabel(world.time_min)} · weather ${world.env.weather}`,
     `Carrying: ${ld.kg} kg · speed ${Math.round(ld.speed * 100)}%`, `Looking at: ${world.entities[target]?.name || "-"}`,
+    `Kev: ${!kevState.available ? "not running (create launcher\\kev\\.enabled and restart the launcher)" : kevState.on ? "running and judging" : "running, judging off (F4)"}`,
+    ...(kevState.last ? [kevState.last.error ? `Kev last: error - ${kevState.last.error}` : `Kev last: "${kevState.last.text.slice(0, 40)}" -> ${Math.round(kevState.last.impossible * 100)}% can't be done (doable ${Math.round(kevState.last.doable * 100)}%, easy ${Math.round(kevState.last.trivial * 100)}%, hard ${Math.round(kevState.last.hard * 100)}%, ${kevState.last.ms} ms)${kevState.last.impossible >= kevState.veto ? ` (over the ${Math.round(kevState.veto * 100)}% line)` : ""}`] : []),
     ...(world.env.waypoints || []).map(w => { const dx = w.x - p[0], dz = w.z - p[2], b = ((Math.atan2(dx, -dz) * 180 / Math.PI) + 360) % 360; return `Waypoint ${w.n}: ${Math.round(Math.hypot(dx, dz))} m at ${b.toFixed(0)}°`; }), `F4: AI thinking`].map(escapeHtml).join("<br>");
 }
 
@@ -840,14 +856,36 @@ document.querySelectorAll("#menu .tabs button[data-tab]").forEach(b => b.onclick
   document.querySelectorAll("#menu .tab").forEach(t => t.classList.toggle("hidden", t.id !== "tab-" + tab));
   renderMenu();
 });
+// Discovered items: click a picture -> it fades and asks "regen image?"; click again to make a new one. "undo image" swaps back.
+const regen = { asking: null, busy: new Set(), undo: new Set(), err: {} };
+function regenCell(d) {
+  const n = d.name, img = iconUrls.get(n) ? `<img src="${iconUrls.get(n)}" alt="">` : d.emoji;
+  const state = regen.busy.has(n) ? `<span class="ov on">making…</span>` : regen.asking === n ? `<span class="ov on">regen image?</span>` : `<span class="ov">regen image?</span>`;
+  return `<div class="regen${regen.asking === n || regen.busy.has(n) ? " faded" : ""}" data-regen="${escapeHtml(n)}">${img}${state}</div>`
+    + (regen.undo.has(n) && !regen.busy.has(n) ? `<button class="undoImg" data-undo="${escapeHtml(n)}">undo image</button>` : "")
+    + (regen.err[n] ? `<div class="regenErr">${escapeHtml(regen.err[n])}</div>` : "");
+}
+$("menu").addEventListener("click", async ev => {
+  const u = ev.target.closest(".undoImg");
+  if (u) { ev.stopPropagation(); const n = u.dataset.undo, url = await undoIcon(n); if (url !== undefined) { iconUrls.set(n, url); lastVersion = -1; } renderMenu(); return; }
+  const c = ev.target.closest(".regen"); if (!c) return;
+  ev.stopPropagation();
+  const n = c.dataset.regen; delete regen.err[n];
+  if (regen.busy.has(n)) return;
+  if (regen.asking !== n) { regen.asking = n; renderMenu(); return; }
+  regen.asking = null; regen.busy.add(n); renderMenu();
+  try { const url = await regenIcon(n, world.discovered[n]?.desc || ""); iconUrls.set(n, url); regen.undo.add(n); lastVersion = -1; }
+  catch (e) { regen.err[n] = e.message; }
+  regen.busy.delete(n); renderMenu();
+}, true);
 function itemRow(emoji, name, desc) {
   return `<div class="item" data-name="${escapeHtml(name)}"><div class="e">${emoji}</div><div><div class="n">${escapeHtml(name)}</div><div class="d">${escapeHtml(desc)}</div></div></div>`;
 }
 function renderMenu() {
   if (tab === "discovered") {
     const list = Object.values(world.discovered);
-    $("tab-discovered").innerHTML = `<p class="dim">Click an item to put its name in your command.</p>` +
-      (list.length ? list.map(d => itemRow(iconUrls.get(d.name) ? `<img src="${iconUrls.get(d.name)}" alt="">` : d.emoji, d.name, `${d.desc} — ${d.how} (${d.first_seen})`)).join("") : `<p class="dim">Nothing yet. Pick things up and make things.</p>`);
+    $("tab-discovered").innerHTML = `<p class="dim">Click an item to put its name in your command. Click its picture to make a different one.</p>` +
+      (list.length ? list.map(d => itemRow(regenCell(d), d.name, `${d.desc} — ${d.how} (${d.first_seen})`)).join("") : `<p class="dim">Nothing yet. Pick things up and make things.</p>`);
   }
   if (tab === "carrying") {
     const rows = [];
@@ -1141,7 +1179,7 @@ window.adrift = { get world() { return world; }, set world(w) { world = w; lastV
     $("modelSel").innerHTML = opts; $("hudModel").innerHTML = opts; $("hudModel").classList.toggle("hidden", models.length < 1);
     if (!s.ollamaRunning) $("aistatus").textContent = "⚠️ Ollama not running";
     else if (!models.some(m => m === modelName || m === modelName + ":latest")) $("aistatus").textContent = `⚠️ ${modelName} not downloaded`;
-    else $("aistatus").textContent = "🧠";
+    else { $("aistatus").textContent = "🧠"; warmUp(DESERT); }
   } catch {
     $("aistatus").textContent = "⚠️ start the game with start.bat";
   }
