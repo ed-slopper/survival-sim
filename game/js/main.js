@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { newWorld, discover, timeLabel, isDaylight, reachableIds, addLog, wornIds, childrenOf, storageOf, outermost, distToPlayer } from "./world.js";
 import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld, quickAction, directMove, swapItems, loadInfo, whereText, wearSlotFor } from "./sim.js";
-import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall, aiAbort, kevJudge, kevState, setKev, warmUp } from "./ai.js";
+import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall, aiAbort, kevJudge, kevState, setKev, warmUp, classifyMade } from "./ai.js";
 import { loadEmojiIndex } from "./emoji.js";
 import { iconFor, imageStatus, imagePause, regenIcon, undoIcon, resetImages, bgModel } from "./imagegen.js";
 import { audio, ambience, music, sfx } from "./sound.js";
@@ -202,9 +202,9 @@ canvas.addEventListener("mousedown", ev => {
   if (ev.button === 2 && !useHold && !busy) {
     // like a block game: the eating / drinking plays while you hold; let go early and nothing is eaten
     const lt = target && world.entities[target];
-    if (lt && reachableIds(world).has(lt.id) && learnedList(lt).length) { cycleLearned(lt); return; } // things you know how to do to it: right click picks the next one
+    if (cyclable(lt) && learnedList(lt).length) { cycleLearned(lt); return; } // things you know how to do to it: right click picks the next one (then "new prompt…")
     const use = consumeUse();
-    if (!use) return;
+    if (!use) { if (cyclable(lt)) cycleLearned(lt); return; } // nothing known yet: right click offers "new prompt…"
     const kind = use.a.kind === "drink" ? "drink" : "eat", dur = kind === "drink" ? 1.6 : 1.3;
     playUseAnim(use.hand || "right", kind);
     useHold = setTimeout(() => { useHold = null; interact(true, use); }, dur * 1000);
@@ -270,8 +270,10 @@ function updateTarget() {
   const qa = can && quickAction(world, e), u = heldAction();
   const known = can && learnedFor(e), hints = [];
   const held = toolItem(), swingable = can && held && (e.fixed || e.immovable) && e.id !== "ground_sand";
-  if (can && known) hints.push(`Hold left click: ${known.label} (known, ${known.seconds}s${known.wear ? `, wears it ${known.wear}%` : ""})${known.count > 1 ? ` · Right click: next (${known.idx + 1}/${known.count})` : ""}`);
-  else if (swingable) hints.push(`Left click: swing the ${held.name} at the ${e.name}`);
+  if (can && known?.newPrompt) hints.push(`Left click: type something new to do to it · Right click: next (${known.idx + 1}/${known.count})`);
+  else if (can && known) hints.push(`Hold left click: ${known.label} (known, ${known.seconds}s${known.wear ? `, wears it ${known.wear}%` : ""}) · Right click: next (${known.idx + 1}/${known.count})`);
+  else if (swingable) hints.push(`Left click: use the ${held.name} on the ${e.name}`);
+  else if (can && (e.fixed || e.immovable) && e.id !== "ground_sand") hints.push("Right click: type something to do to it");
   else if (can && !e.fixed && !e.immovable) hints.push("Left click: pick up");
   const use = u || (qa && { a: qa });
   if (can && use && !(known && use.a.kind !== "fill")) hints.push(`${use.a.kind === "fill" ? "Left click" : "Hold right click"}: ${use.a.label}`);
@@ -329,7 +331,7 @@ function interact(consume, held = null) {
   } else {
     const fill = heldAction();
     if (fill?.a.kind === "fill") use = fill;
-    else if (t && reachableIds(world).has(t.id) && learnedFor(t)) { startSwing(learnedFor(t)); return; } // a known swing: hold for its time, then it happens
+    else if (t && reachableIds(world).has(t.id) && learnedFor(t)) { const k = learnedFor(t); if (k.newPrompt) askUse(t); else startSwing(k); return; } // a known swing: hold for its time, then it happens
     else if (t && reachableIds(world).has(t.id) && (t.fixed || t.immovable) && t.id !== "ground_sand" && toolItem()) { askUse(t); return; } // first time: the AI works out what happens
     else if (t && reachableIds(world).has(t.id) && !t.fixed) { if (world.player.hands.left && world.player.hands.right && !t.fixed) { const before = placesOf([t.id]), m = stowAway(t.id); say("sys", m || "Both hands are full and your pockets have no room for it.", true); if (m) { logHandMove([t.id], before); syncScene(); } return; } // hands full: next pocket with room
       say("sys", pickUp(world, t.id), true); return; }
@@ -472,15 +474,20 @@ function learnedList(t) {
   for (const u of world.toolUses?.[HANDS] || []) if (u.target === t.name && u.proposal) out.push({ ...u, heldId: null, hand: toolHand() });
   return out;
 }
+// The right-click list for a thing: everything you know to do to it, then "new prompt…" (type something new).
+const NEW_PROMPT = "__new__";
+const cyclable = t => t && (t.fixed || t.immovable) && t.id !== "ground_sand" && reachableIds(world).has(t.id);
 function learnedFor(t) {
-  const L = learnedList(t); if (!L.length) return null;
-  const key = `${t.name}`, want = world.toolDefault?.[key];
+  if (!cyclable(t)) return null;
+  const L = learnedList(t), key = `${t.name}`, want = world.toolDefault?.[key];
+  if (want === NEW_PROMPT || !L.length) return want === NEW_PROMPT ? { newPrompt: true, label: "new prompt…", idx: L.length, count: L.length + 1, key } : null;
   let idx = L.findIndex(u => u.label === want); if (idx < 0) idx = L.length - 1;
-  return { ...L[idx], idx, count: L.length, key };
+  return { ...L[idx], idx, count: L.length + 1, key };
 }
 function cycleLearned(t) {
-  const k = learnedFor(t); if (!k) return false;
-  if (k.count > 1) { const L = learnedList(t); (world.toolDefault ||= {})[k.key] = L[(k.idx + 1) % L.length].label; persist(); }
+  if (!cyclable(t)) return false;
+  const L = learnedList(t), k = learnedFor(t), next = k ? (k.idx + 1) % (L.length + 1) : 0;
+  (world.toolDefault ||= {})[t.name] = next === L.length ? NEW_PROMPT : L[next].label; persist();
   updateTarget(); return true;
 }
 // a learned use, rewritten for the held item and target you have now (and anything else it needs, by name)
@@ -516,7 +523,8 @@ function learnUse(text, proposal, res, tgtId, toolId, tSnap = null, forced = fal
   if (!idsIn(proposal).has(t.id) && !(proposal.create || []).some(c => (c.from || []).includes(t.id))) return `nothing happened to the ${t.name}`;
   // the held item it used: named in the text, or used in the answer; otherwise it's done by hand
   let tool = world.entities[toolId];
-  if (tool && !(isUseText(text) || norm(text).includes(nounOf(tool.name)) || idsIn(proposal).has(tool.id))) tool = null;
+  // naming it isn't enough ("dig the rubble with the tin can"): if the answer neither used nor wore it, hands do the job - any item, or none
+  if (tool && !(isUseText(text) || idsIn(proposal).has(tool.id) || Number(proposal.tool_wear) > 0)) tool = null;
   // keep only what concerns the tool, the target and the ground; the tool stays in hand, its wear is handled below
   const keep = id => id === t.id || id === "ground_sand";
   const p = structuredClone(proposal);
@@ -705,6 +713,28 @@ function repair(p, text) {
     if (norm(c.name) === norm(tool.name)) c.name = `${tool.name.replace(/^(fist-sized|small|large|big)\s+/i, "")} chip of ${big.name}`.replace(/^rock chip/, "chunk");
     if (c.to === "right_hand" || c.to === "left_hand") { const free = ["right", "left"].find(h => !world.player.hands[h]); c.to = free ? `${free}_hand` : "boat"; }
   }
+  // "plant the cactus cutting in the hole" answered with the planted cutting made only from the hole: the cactus has
+  // to come from somewhere - add the held / nearby thing it obviously comes from (shares a word and the material)
+  { const words = s => norm(s).split(" ").filter(x => x.length > 2 && !/^(the|and|with|from|into|planted|small|piece)$/.test(x));
+    const pool = [world.player.hands.right, world.player.hands.left, ...reachableIds(world)].map(id => world.entities[id]).filter((e, i, a) => e && !e.fixed && a.indexOf(e) === i);
+    for (const c of p.create || []) {
+      const from = (c.from ||= []), srcMats = from.flatMap(id => (world.entities[id]?.materials || []).map(norm));
+      const missing = (c.materials || []).map(norm).filter(m => m && !srcMats.some(s => s.includes(m) || m.includes(s)));
+      if (!missing.length) continue;
+      const cw = new Set([...words(c.name), ...words(text)]);
+      const src = pool.find(e => !from.includes(e.id) && words(e.name).some(x => cw.has(x)) && (e.materials || []).map(norm).some(m => missing.some(x => m.includes(x) || x.includes(m))))
+        || pool.find(e => !from.includes(e.id) && words(e.name).some(x => cw.has(x)));
+      if (src) { from.push(src.id); if (/\b(plant|sow|bury)\b/i.test(text) && !(p.consume ||= []).includes(src.id)) p.consume.push(src.id); }
+    }
+  }
+  // crafting: everything you put in the grid goes into what you make (the pot IS the purse), unless the answer
+  // does something else with it (sharpens it, keeps it as the tool it used)
+  if (craftNow && (p.create || []).length) {
+    for (const c of p.create) if (!/\b(hole|pit|trench|shelter|lean-to|windbreak|campsite)s?\b/i.test(c.name || "")) c.can_pick_up = true; // something you crafted in your hands can be carried
+    const used = new Set([...(p.consume || []), ...(p.modify || []).map(m => m.id), ...(p.move || []).map(m => m.id), ...p.create.flatMap(c => c.from || [])]);
+    for (const id of craftNow) if (world.entities[id] && !used.has(id)) { (p.consume ||= []).push(id); (p.create[0].from ||= []).push(id); }
+    for (const c of p.create) for (const id of c.from || []) if (craftNow.includes(id) && !(p.modify || []).some(m => m.id === id) && !(p.consume || []).includes(id)) p.consume.push(id);
+  }
   // swinging a tool you hold doesn't hurt the hand holding it (the model likes to add "a small cut" every time) -
   // unless you say it slips, or you hit with your bare fist
   if (HIT_WORDS.test(text) && Object.values(world.player.hands).some(Boolean) && !/\b(slip|hurt|injur|cut (my|your)self|bare|fist|punch|careless)/i.test(text))
@@ -738,6 +768,7 @@ function repair(p, text) {
   for (const m of [...p.move]) {
     const e = world.entities[m.id];
     if (!e?.fixed || (p.create || []).some(c => (c.from || []).includes(e.id))) continue;
+    if (e.immovable) { p.move = p.move.filter(x => x !== m); continue; } // a hole or shelter you made: it just stays put, there is no "piece" of it
     const said = String(p.narration || "").match(/\b(?:an?|one|two|three|some|a few|a handful of|handful of)\s+((?:[a-z-]+\s){0,2}?[a-z-]+?)s?\s+(?:from|off|out of)\b/i);
     const name = (said ? said[1] : `piece of the ${e.name}`).replace(/^(small|large|big|loose)\s+/i, "").slice(0, 40);
     const g = /brick/.test(name) ? 2300 : /nail|screw/.test(name) ? 15 : /stone|rock|chunk/.test(name) ? 1200 : /limb|branch|log/.test(name) ? 1500 : /twig|leaf|spine|fibre|fiber/.test(name) ? 40 : 600;
@@ -987,7 +1018,7 @@ function slotHtml(e, dest, label = "") {
   if (!e) return `<div class="slot empty" ${d}>${label ? `<span class="lbl">${escapeHtml(label)}</span>` : ""}</div>`;
   wantIcon(e);
   const kids = childrenOf(world, e.id).length, lit = e.tags?.includes("burning") || e.tags?.includes("embers");
-  return `<div class="slot${lit ? " fire" : ""}${inv.open.has(e.id) ? " open" : ""}${inv.held === e.id ? " empty" : ""}" data-id="${e.id}" ${d}>${inv.held === e.id ? "" : iconHtml(e)}${kids ? `<span class="cnt">${kids}</span>` : ""}<span class="lbl">${escapeHtml(label || e.name)}</span></div>`;
+  return `<div class="slot${lit ? " fire" : ""}${e.fixed ? " stuck" : ""}${inv.open.has(e.id) ? " open" : ""}${inv.held === e.id ? " empty" : ""}" data-id="${e.id}" ${d}>${inv.held === e.id ? "" : iconHtml(e)}${kids ? `<span class="cnt">${kids}</span>` : ""}<span class="lbl">${escapeHtml(label || e.name)}</span></div>`;
 }
 function renderInv() {
   if (!invOpen()) return;
@@ -1005,13 +1036,21 @@ function renderInv() {
   const reach = reachableIds(W);
   inv.craft = inv.craft.map(id => id && E(id) && reach.has(id) && !E(id).fixed ? id : null);
   const cells = inv.craft.map((id, i) => { const e = E(id); return `<div class="slot craftCell" data-craft="${i}" title="${e ? escapeHtml(e.name) + " - click to take it out of the grid" : "Pick something up, then click here"}">${e ? iconHtml(e) + `<span class="lbl">${escapeHtml(e.name)}</span>` : ""}</div>`; }).join("");
-  const book = (W.recipes || []).map((r, i) => { const ok = recipeReady(r); return `<div class="recipe${ok ? " ok" : ""}"><span>${r.inputs.map(escapeHtml).join(" + ")} → <b>${r.outputs.map(escapeHtml).join(", ")}</b> <span class="dim">(${r.seconds}s)</span></span> <button data-recipe="${i}" ${ok ? "" : "disabled"}>${ok ? "Craft" : "missing things"}</button></div>`; }).join("");
+  // the book: what you can make now on top, then (folded) what you have some of the parts for, then the rest
+  const have = new Set([...reach].map(E).filter(e => e && !e.fixed).map(e => norm(e.name)));
+  const row = (r, i, ok) => `<div class="recipe${ok ? " ok" : ""}"><span>${r.inputs.map(n => `<span class="${have.has(norm(n)) ? "" : "miss"}">${escapeHtml(n)}</span>`).join(" + ")} → <b>${r.outputs.map(escapeHtml).join(", ")}</b> <span class="dim">(${r.seconds}s)</span></span>${ok ? ` <button data-recipe="${i}">Craft</button>` : ""}</div>`;
+  const groups = { ready: [], some: [], none: [] };
+  (W.recipes || []).forEach((r, i) => { const n = r.inputs.filter(x => have.has(norm(x))).length; (recipeReady(r) ? groups.ready : n ? groups.some : groups.none).push(row(r, i, recipeReady(r))); });
+  const fold = (key, title, list) => list.length ? `<details class="bookGroup" data-fold="${key}"${inv.fold?.[key] ? " open" : ""}><summary>${title} (${list.length})</summary>${list.join("")}</details>` : "";
+  const book = (groups.ready.length ? `<div class="bookGroup"><div class="bookHead">Can make now (${groups.ready.length})</div>${groups.ready.join("")}</div>` : `<p class="dim">Nothing you can make right now.</p>`)
+    + fold("some", "Have some of the parts", groups.some) + fold("none", "Missing everything", groups.none);
   const craftHtml = (`<h5>🔨 Crafting</h5><p class="dim small">Put things in the grid, then Craft. The AI decides what they make, and it is learned for next time.</p>
     <div class="craftRow"><div class="craftGrid" title="Right click: switch between what these make">${cells}</div>${gridRecipes().length ? `<div class="makes">Makes: <b>${escapeHtml(pickedRecipe().outputs.join(", "))}</b>${gridRecipes().length > 1 ? ` <span class="dim">(${inv.pick + 1}/${gridRecipes().length} · right click the grid to switch)</span>` : ""}</div>` : ""}<input id="craftWant" autocomplete="off" placeholder="what to make (optional), e.g. a knife" value="${escapeHtml(inv.want || "")}"><div><button id="craftBtn">🔨 Craft</button> <button id="craftClear">Clear</button> <button id="bookBtn">📖 Crafting book (${(W.recipes || []).length})</button></div></div>
-    ${inv.book ? `<div class="book">${book || `<p class="dim">Nothing learned yet. Craft something first.</p>`}</div>` : ""}`);
+    ${inv.book ? `<div class="book">${(W.recipes || []).length ? book : `<p class="dim">Nothing learned yet. Craft something first.</p>`}</div>` : ""}`);
   const worn = wornIds(W).map(E);
   html.push(`<h5>👕 Wearing</h5><div class="row">${worn.map(e => slotHtml(e, { to: "worn" }, e.place.slot)).join("")}${slotHtml(null, { to: "worn" }, "wear")}</div>`);
-  const ground = [...reachableIds(W)].map(E).filter(e => e && e.place.kind === "boat" && !e.fixed).sort((a, b) => distToPlayer(W, a) - distToPlayer(W, b)).slice(0, 26);
+  // loose things, plus things made here that stay put (a hole, a planted cutting, rubble on a bush) - shown, but can't be picked up
+  const ground = [...reachableIds(W)].map(E).filter(e => e && e.place.kind === "boat" && (!e.fixed || (!e.feature && e.id !== "ground_sand" && e.id !== "boat_01"))).sort((a, b) => (a.fixed - b.fixed) || distToPlayer(W, a) - distToPlayer(W, b)).slice(0, 30);
   html.push(`<h5>⬇️ ${DESERT ? "On the ground around you" : "In the boat"}</h5><div class="row">${ground.map(e => slotHtml(e, { to: "boat" })).join("")}${slotHtml(null, { to: "boat" }, DESERT ? "drop" : "put down")}</div>`);
   const ld = loadInfo(W);
   html.push(`<p class="dim">Carrying ${fmtKg(ld.kg)}${ld.speed < 1 ? ` · walking at ${Math.round(ld.speed * 100)}% speed` : ""}${ld.drain > 1.3 ? ` · tiring ${Math.round((ld.drain - 1) * 100)}% faster` : ""}</p>`);
@@ -1082,6 +1121,7 @@ $("inv").addEventListener("click", ev => {
   const s = ev.target.closest(".slot"); if (!s) return;
   const id = s.dataset.id, dest = { to: s.dataset.to, container: s.dataset.container, idx: s.dataset.idx != null ? Number(s.dataset.idx) : undefined };
   if (ev.shiftKey && id && !inv.held) { invQuick(id); return; }
+  if (!inv.held && id && world.entities[id]?.fixed) { $("invMsg").textContent = `The ${world.entities[id].name} stays where it is - you can't pick it up. Look at it to work on it.`; return; }
   if (!inv.held) { if (id) { inv.held = id; $("invMsg").textContent = ""; renderInv(); } return; }
   if (id === inv.held) { inv.held = null; renderInv(); return; }
   const target = id && world.entities[id];
@@ -1389,6 +1429,7 @@ function describe(e) {
   const cond = e.condition >= 90 ? "good" : e.condition >= 60 ? "worn" : e.condition >= 30 ? "damaged" : "badly damaged";
   bits.push(`Condition: ${cond} (${e.condition}%) · ${fmtMass(e.mass_g)}` +
     (e.quality != null && e.made_from ? ` · works ${e.quality >= 0.7 ? "well" : e.quality >= 0.4 ? "okay" : "poorly"}` : ""));
+  if (e.timer) { const m = e.timer.left, when = m >= 2880 ? `about ${Math.round(m / 1440)} days` : m >= 120 ? `about ${Math.round(m / 60)} hours` : `${m} min`; bits.push(e.timer.then ? `Becomes ${e.timer.then} in ${when}.` : `Gone in ${when}.`); }
   const uses = world.toolUses?.[e.name] || e.uses;
   if (uses?.length) bits.push(`Handles like: ${toolClass(e)}. Known uses: ${uses.map(u => `${u.label || `${u.verb === "throw" ? "thrown at" : "swung at"} ${u.target}`} → ${u.result} (${u.seconds ?? 1}s${u.wear ? `, -${u.wear}% condition` : ""})`).join("; ")}.`);
   return bits.join(" ");
@@ -1780,7 +1821,10 @@ async function craftFromGrid() {
     : `craft: combine ${all} into something useful (crafting with my hands - only these things are used, they are right here)`;
   namesBefore = Object.fromEntries(ids.map(id => [id, world.entities[id].name]));
   craftNow = ids; $("invMsg").textContent = want ? `Working out whether those make ${want}…` : "Working out what those make…";
+  const before = new Set(Object.keys(world.entities)), nRec = (world.recipes || []).length;
   try { await submit(text, null, want ? `craft ${want} from ${names.join(" + ")}` : `craft: ${names.join(" + ")}`); } finally { craftNow = null; }
+  const made = Object.keys(world.entities).filter(id => !before.has(id) && !world.entities[id].fixed);
+  if (made.length && lastSubmitOk) await classifyNew(made, (world.recipes || []).length > nRec || (world.recipes || []).length ? world.recipes.at(-1) : null);
   inv.craft = [null, null, null, null]; inv.want = ""; renderInv();
 }
 async function craftRecipe(r) {
@@ -1790,10 +1834,14 @@ async function craftRecipe(r) {
   const oldIds = Object.keys(r.names).filter(id => r.inputs.map(norm).includes(norm(r.names[id]))), used = new Set();
   for (const id of oldIds) { const i = have.findIndex((h, k) => !used.has(k) && norm(world.entities[h].name) === norm(r.names[id])); if (i >= 0) { used.add(i); map[id] = have[i]; } }
   const preset = remapHit({ proposal: r.proposal, names: r.names }, map);
+  for (const c of preset?.create || []) if (!/\b(hole|pit|trench|shelter|lean-to|windbreak|campsite)s?\b/i.test(c.name || "")) c.can_pick_up = true;
   if (!preset) { $("invMsg").textContent = "You don't have everything for that here."; return; }
   $("invMsg").textContent = `Crafting… (${r.seconds}s)`;
   await new Promise(res => setTimeout(res, r.seconds * 1000));
-  await submit(r.text, preset);
+  const before = new Set(Object.keys(world.entities));
+  await submit(r.text, preset, `craft: ${r.inputs.join(" + ")} → ${r.outputs.join(", ")}`);
+  for (const id of Object.keys(world.entities)) if (!before.has(id)) applyMadeProps(world.entities[id], r.props?.[norm(world.entities[id].name)]);
+  if (!r.props) { const made = Object.keys(world.entities).filter(id => !before.has(id)); if (made.length) await classifyNew(made, r); }
   $("invMsg").textContent = lastSubmitOk ? `Made: ${r.outputs.join(", ")}.` : "That didn't work this time.";
   inv.craft = [null, null, null, null]; renderInv();
 }
@@ -1817,22 +1865,29 @@ $("inv").addEventListener("click", ev => {
 // want to do ("shave the bark off it"). Empty = just swing it. The answer is learned like any other use.
 let askFor = null;
 function askUse(t) {
-  const tool = toolItem(); if (!tool || busy) return;
-  askFor = { t: t.id, tool: tool.id, hand: toolHand() };
-  $("askUseQ").textContent = `What do you want to do to the ${t.name} with the ${tool.name}?`;
+  if (busy || !t) return;
+  const tool = toolItem();
+  askFor = { t: t.id, tool: tool?.id || null, hand: toolHand() };
+  $("askUseQ").textContent = tool ? `What do you want to do to the ${t.name} with the ${tool.name}?` : `What do you want to do to the ${t.name}?`;
   $("askUseIn").value = ""; $("askUse").classList.remove("hidden");
   document.exitPointerLock(); setTimeout(() => $("askUseIn").focus(), 0);
 }
-function closeAsk() { $("askUse").classList.add("hidden"); askFor = null; }
+function closeAsk(relock = true) { if ($("askUse").classList.contains("hidden")) return; $("askUse").classList.add("hidden"); askFor = null; if (relock) lockMouse(); }
 $("askUse").addEventListener("submit", ev => {
   ev.preventDefault(); if (!askFor) return;
-  const a = askFor, t = world.entities[a.t], tool = world.entities[a.tool], said = $("askUseIn").value.trim(); closeAsk(); lockMouse();
-  if (!t || !tool) return;
-  playUseAnim(a.hand, "swing", 0.7);
-  if (!said) { submit(useText("hit", tool, t), null, `swing the ${tool.name} at the ${t.name}`); return; }
-  submit(`${said} (using the ${tool.name} in my ${a.hand} hand, on the ${t.name} I'm looking at)`, null, said);
+  const a = askFor, t = world.entities[a.t], tool = a.tool && world.entities[a.tool], said = $("askUseIn").value.trim(); closeAsk();
+  if (!t) return;
+  if (tool) playUseAnim(a.hand, "swing", 0.7);
+  if (!said) { if (tool) submit(useText("hit", tool, t), null, `swing the ${tool.name} at the ${t.name}`); return; }
+  submit(tool ? `${said} (the ${tool.name} is in my ${a.hand} hand if it helps; on the ${t.name} I'm looking at)` : `${said} (on the ${t.name} I'm looking at)`, null, said);
 });
-$("askUseIn").addEventListener("keydown", ev => { ev.stopPropagation(); if (ev.key === "Escape") { ev.preventDefault(); closeAsk(); lockMouse(); } });
+// Esc, Tab, E (with nothing typed) or clicking anywhere else closes it
+$("askUseIn").addEventListener("keydown", ev => {
+  ev.stopPropagation();
+  if (ev.key === "Escape" || ev.key === "Tab" || (ev.code === "KeyE" && !$("askUseIn").value)) { ev.preventDefault(); closeAsk(); }
+});
+$("askUseIn").addEventListener("blur", ev => { if (!ev.relatedTarget?.closest?.("#askUse")) closeAsk(false); });
+addEventListener("mousedown", ev => { if (!$("askUse").classList.contains("hidden") && !ev.target.closest("#askUse")) closeAsk(false); }, true);
 // typing in "what to make": keys stay in the box (E would close the inventory), and the text survives redraws
 $("inv").addEventListener("input", ev => { if (ev.target.id === "craftWant") inv.want = ev.target.value; });
 $("inv").addEventListener("focusin", ev => { inv.wantFocus = ev.target.id === "craftWant"; });
@@ -1845,3 +1900,34 @@ $("inv").addEventListener("contextmenu", ev => {
   const n = gridRecipes().length; if (n > 1) { inv.pick = ((inv.pick || 0) + 1) % n; renderInv(); }
   else $("invMsg").textContent = n ? "That's the only thing learned for these so far. Type something else to make, then Craft." : "Nothing learned for these yet. Craft once (or type what to make) and it's learned.";
 }, true);
+
+// what a crafted thing is: worn (where), holds things (how many pockets), or a tool - from a short AI call, kept with
+// the recipe so crafting it again from the book gives the same thing
+function applyMadeProps(e, pr) {
+  if (!e || !pr) return;
+  if (pr.worn_slot) e.worn_slot = String(pr.worn_slot).replace(/_/g, " ").slice(0, 40);
+  const n = Math.max(0, Math.min(8, Number(pr.pockets) || 0));
+  if (n) {
+    const g = Math.max(50, Math.min(8000, Number(pr.item_g) || 800));
+    e.storage = { slots: n, item_g: g, total_g: g * n, label: n > 1 ? "pocket" : "bag", names: (pr.pocket_names || []).slice(0, n).map(s => String(s).slice(0, 30)) };
+    if (e.storage.names.length < n) e.storage.names = Array.from({ length: n }, (_, i) => e.storage.names[i] || `pocket ${i + 1}`);
+  }
+  if (pr.kind === "wearable" && !e.tags.includes("clothing")) e.tags.push("clothing");
+}
+async function classifyNew(newIds, recipe) {
+  const items = newIds.map(id => world.entities[id]).filter(Boolean); if (!items.length) return;
+  let out = [];
+  try { out = await classifyMade(items); } catch (e) { console.warn("classify failed:", e.message); return; }
+  const props = {};
+  for (const e of items) {
+    const c = out.find(o => norm(o.name) === norm(e.name)) || out[items.indexOf(e)]; if (!c) continue;
+    const pr = { kind: c.kind, worn_slot: c.kind === "wearable" ? c.worn_slot : "", pockets: ["wearable", "container"].includes(c.kind) ? c.pockets : 0, pocket_names: c.pocket_names, item_g: c.item_max_g };
+    applyMadeProps(e, pr); props[norm(e.name)] = pr;
+    const bits = [pr.worn_slot && `worn ${pr.worn_slot}`, e.storage && `${e.storage.slots} ${e.storage.slots > 1 ? "pockets" : "pocket"} (up to ${fmtMass(e.storage.item_g)} each)`].filter(Boolean);
+    if (bits.length) addLog(world, "sys", `${e.emoji} The ${e.name}: ${bits.join(", ")}.`);
+  }
+  if (recipe) recipe.props = props;
+  world.version++; persist(); renderLog(); renderInv();
+}
+// the book's folded groups stay as you left them
+$("inv").addEventListener("toggle", ev => { const d = ev.target.closest?.("[data-fold]"); if (d) (inv.fold ||= {})[d.dataset.fold] = d.open; }, true);

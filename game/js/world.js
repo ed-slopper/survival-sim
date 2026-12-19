@@ -133,6 +133,7 @@ export function storageOf(e) {
   if (/backpack|rucksack|daypack|\bpack\b|knapsack/.test(n)) return { slots: 18, item_g: 8000, total_g: 16000, label: "pack" };
   if (/jeans|pants|trousers|shorts|cargo/.test(n)) return { slots: 4, item_g: 600, total_g: 1600, label: "pocket", names: ["front left pocket", "front right pocket", "back left pocket", "back right pocket"] };
   if (/jacket|coat|vest|hoodie/.test(n)) return { slots: 2, item_g: 700, total_g: 1400, label: "pocket", names: ["left pocket", "right pocket"] };
+  if (/\b(purse|sling|wallet|quiver|holster)\b/.test(n)) return { slots: 1, item_g: 800, total_g: 1200, label: "bag" };
   if (/\b(bag|sack|pouch|satchel|basket|bundle)\b/.test(n)) return { slots: 6, item_g: 3000, total_g: 8000, label: "bag" };
   if (/\b(pot|pan|bucket|bowl|tin|can|box|crate|jar|cup|mug|kettle)\b/.test(n)) return { slots: 3, item_g: 1500, total_g: 3000, label: "inside" };
   return null;

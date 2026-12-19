@@ -178,3 +178,5 @@ body { user-select: none; -webkit-user-select: none; }
 #askUse input { width: 100%; box-sizing: border-box; font-size: 16px; padding: 8px 10px; }
 #askUse .dim { font-size: 12px; margin-top: 6px; }
 #craftWant { width: 100%; box-sizing: border-box; padding: 5px 7px; } .makes { font-size: 13px; }
+.bookHead { font-weight: 600; margin: 4px 0 2px; } .bookGroup summary { cursor: pointer; margin: 6px 0 2px; font-weight: 600; } .recipe .miss { color: #e88; }
+.slot.stuck { opacity: .7; outline: 1px dashed #fff6; outline-offset: -4px; }

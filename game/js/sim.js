@@ -109,9 +109,9 @@ export function drop(w, hand) {
 }
 
 // The inventory screen moves things directly (no AI): between hands, pockets, a backpack, being worn, and the ground.
-const WEAR_SLOT = [[/backpack|rucksack|daypack|\bpack\b|knapsack/, "on your back"], [/cap|hat|bandana|hood/, "head"], [/shirt|jacket|coat|hoodie|vest|sweater/, "torso"],
+const WEAR_SLOT = [[/purse|sling|satchel|shoulder bag|messenger bag|quiver/, "across the body"], [/backpack|rucksack|daypack|\bpack\b|knapsack/, "on your back"], [/cap|hat|bandana|hood/, "head"], [/shirt|jacket|coat|hoodie|vest|sweater/, "torso"],
   [/jeans|pants|trousers|shorts|skirt/, "legs"], [/sneaker|shoe|boot|sandal/, "feet"], [/sock/, "feet"], [/glove/, "hands"], [/belt/, "waist"], [/watch|bracelet/, "wrist"], [/necklace|scarf/, "neck"]];
-export function wearSlotFor(e) { const n = e.name.toLowerCase(); return (WEAR_SLOT.find(([re]) => re.test(n)) || [0, null])[1]; }
+export function wearSlotFor(e) { if (e.worn_slot) return e.worn_slot; const n = e.name.toLowerCase(); return (WEAR_SLOT.find(([re]) => re.test(n)) || [0, null])[1]; }
 export function directMove(w, id, dest) {
   const e = w.entities[id]; if (!e) return "Nothing there.";
   if (e.fixed) return `The ${e.name} can't be moved.`;
@@ -131,7 +131,7 @@ export function directMove(w, id, dest) {
   } else if (dest.to === "worn") {
     const slot = wearSlotFor(e);
     if (!slot) return `You can't simply wear the ${e.name}. Press T and describe how you'd carry it on you.`;
-    if (wornIds(w).some(i => i !== id && w.entities[i].place.slot === slot && slot !== "torso")) return `You're already wearing something on your ${slot.replace("on your ", "")}.`;
+    if (wornIds(w).some(i => i !== id && w.entities[i].place.slot === slot && !["torso", "across the body", "waist", "neck"].includes(slot))) return `You're already wearing something on your ${slot.replace("on your ", "")}.`;
     placeEntity(w, e, "worn", slot, problems);
   } else placeEntity(w, e, "boat", "", problems);
   discover(w, e, "handled");
@@ -545,11 +545,12 @@ export function applyProposal(w, p, playerText, opts = {}) {
     };
     if (cheat && c.fill_substance && Number(c.fill_ml) > 0) { e.contents = [{ substance: String(c.fill_substance).toLowerCase().replace(/\s+/g, "_"), amount: Number(c.fill_ml), unit: "ml" }]; if (!e.tags.includes("container")) e.tags.push("container"); }
     const burningNow = e.tags.includes("burning"); e.tags = e.tags.filter(t => t !== "burning");
-    if (Number(c.timer_min) > 0 && !burningNow) e.timer = { left: clamp(Math.round(Number(c.timer_min)), 1, 60 * 24 * 30), then: String(c.after_timer || "").slice(0, 50) };
+    if (Number(c.timer_min) > 0 && !burningNow) e.timer = { left: clamp(Math.round(Number(c.timer_min)), 1, 60 * 24 * 400), then: String(c.after_timer || "").slice(0, 50) };
     // holes, pits, a fire ring dug into the ground, a shelter: they stay where they are made and can't be picked up
     if (!cheat && (c.can_pick_up === false || /\b(hole|pit|trench|ditch|burrow|crater|furrow|foxhole|shelter|lean-to|windbreak|cairn|campsite)s?\b/i.test(e.name))) { e.fixed = true; e.immovable = true; if (c.to !== "boat") c.to = "boat"; }
     w.entities[id] = e;
     placeEntity(w, e, c.to || c.put || "right_hand", c.worn_slot, out.lines, c.container);
+    if (e.place.kind === "worn" && c.worn_slot) e.worn_slot = String(c.worn_slot).replace(/_/g, " ").slice(0, 40); // made to be worn: it can be put back on later
     // Made on the ground from something on the ground (logs from a felled tree, a fire on the sand): it's there, not at your feet
     const src = (c.from || []).map(f => w.entities[f] || gone[f]).find(s => s?.place?.kind === "boat" && s.place.pos);
     if (e.place.kind === "boat" && src) e.place.pos = [src.place.pos[0] + (rand(w) - 0.5) * 0.8, src.place.pos[1], src.place.pos[2] + (rand(w) - 0.5) * 0.8];
@@ -856,11 +857,37 @@ function fireTick(w, out) {
   }
 }
 // Things with a clock the AI gave them (ice melting, meat spoiling, glue setting): when it runs out they change or go
+// ---------------------------------------------------------------------------
+// Growing: a planted thing goes through real stages on its own (the AI only sets the first one when you plant it).
+// Days per stage for the plant named, then a generic plant: sprouted/rooted -> young plant -> grown -> (crop) ripe.
+const DAY = 1440;
+const GROWTH = [
+  [/wheat|barley|oat|rye|grass|grain/, { young: 21, grown: 60, ripe: 40, crop: "ripe wheat ready to harvest" }],
+  [/corn|maize/, { young: 14, grown: 50, ripe: 30, crop: "ripe corn ready to harvest" }],
+  [/bean|pea/, { young: 10, grown: 30, ripe: 20, crop: "bean plant with ripe pods" }],
+  [/tomato|pepper|squash|melon/, { young: 14, grown: 45, ripe: 25, crop: "plant with ripe fruit" }],
+  [/cactus|cholla|prickly|succulent|agave|yucca/, { young: 90, grown: 365, ripe: 0 }],
+  [/joshua|creosote|mesquite|tree|bush|shrub|sapling/, { young: 120, grown: 400, ripe: 0 }],
+];
+const STAGE = [
+  [/\b(seedling|sprout(ed|ing)?|rooted)\b/, "young"],
+  [/\byoung\b/, "grown"],
+  [/\b(grown|mature)\b/, "ripe"],
+];
+function growOn(e) {
+  const n = e.name.toLowerCase(); if (/\b(dead|dried|withered|ripe|harvest)/.test(n)) return;
+  const st = STAGE.find(([re]) => re.test(n)); if (!st) return;
+  const [, g] = GROWTH.find(([re]) => re.test(n)) || [null, { young: 30, grown: 120, ripe: 0 }];
+  const kind = n.replace(/\b(planted|rooted|seedling|sprouted|sprouting|sprout|young|grown|mature|cutting|seed|starter|plant)\b/g, " ").replace(/\s+/g, " ").trim() || "plant";
+  const next = st[1] === "young" ? `young ${kind} plant` : st[1] === "grown" ? `grown ${kind} plant` : g.ripe ? (g.crop || `ripe ${kind}`) : null;
+  const days = st[1] === "ripe" ? g.ripe : g[st[1]];
+  if (next && days) e.timer = { left: Math.round(days * DAY * (0.85 + Math.random() * 0.3)), then: next, grow: true };
+}
 function timerTick(w, out) {
   for (const e of Object.values(w.entities)) {
     if (!e.timer || --e.timer.left > 0) continue;
     const then = e.timer.then; delete e.timer;
-    if (then) { const old = e.name; e.name = then; e.emoji = emojiFor([then], e.emoji); e.desc = `${e.desc || ""} (It used to be: ${old}.)`.slice(-DESC_MAX); if (near(w, e)) (out.events ||= []).push(`${e.emoji} The ${old} is now ${then}.`); }
+    if (then) { const old = e.name; e.name = then; growOn(e); e.emoji = emojiFor([then], e.emoji); e.desc = `${e.desc || ""} (It used to be: ${old}.)`.slice(-DESC_MAX); if (near(w, e)) (out.events ||= []).push(`${e.emoji} The ${old} is now ${then}.`); }
     else { if (near(w, e)) (out.events ||= []).push(`The ${e.name} is gone.`); removeEntity(w, e.id); }
   }
 }
@@ -1134,7 +1161,7 @@ export function aiContext(w, lookingAt) {
     if (e.place.kind === "ocean") o.note = `floating in the water ${distToPlayer(w, e).toFixed(1)} m away`;
     if (e.place.kind === "boat" && DESERT(w)) o.distance_m = +distToPlayer(w, e).toFixed(1);
     if (e.burn) o.fire = e.tags.includes("embers") ? `glowing embers, about ${Math.round(e.burn.left)} min until cold` : `ON FIRE, about ${Math.round(e.burn.left)} min of fuel left`;
-    if (e.timer) o.timer = `${e.timer.left} min until it ${e.timer.then ? "becomes " + e.timer.then : "is gone"}`;
+    if (e.timer) o.timer = `${e.timer.left >= 2880 ? Math.round(e.timer.left / 1440) + " days" : e.timer.left + " min"} until it ${e.timer.then ? "becomes " + e.timer.then : "is gone"}`;
     const kids = childrenOf(w, e.id), st = storageOf(e);
     if (st) o.can_hold = `${st.slots} ${st.label === "pocket" ? "pockets" : "spaces"} (${st.slots - kids.length} free), things up to ${st.item_g} g each`;
     if (kids.length) o.inside = kids.map(k => ent(k.id));
@@ -1222,6 +1249,8 @@ function markFilled(e) {
 // Fix up saves from older versions (e.g. a can drunk dry before containers were renamed when empty)
 export function migrateWorld(w) {
   for (const e of Object.values(w.entities || {})) if (Array.isArray(e.contents) && !e.contents.length && DRINK_EMOJI.test(e.emoji || "")) markEmpty(e, (e.name.match(/beer|water|juice|soda|milk|wine/i) || ["drink"])[0].toLowerCase());
+  // a crafted bag / purse / sling / hat that the model marked "can't pick up": it can be carried
+  for (const e of Object.values(w.entities || {})) if (e.fixed && !e.feature && e.made_from && /\b(purse|bag|sling|pouch|satchel|belt|hat|basket|quiver|holster|pack|wallet|strap|cloak|poncho|sandal|shoe|glove)s?\b/i.test(e.name) && !/\b(planted|hole|pit)\b/i.test(e.name)) { e.fixed = false; delete e.immovable; }
   return w;
 }
 

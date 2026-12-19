@@ -75,7 +75,8 @@ NAMES
 
 OTHER CREATE FIELDS
 - emoji: ONE emoji that best shows the new item (🔥 fire, 🪓 axe, 🗡️ blade, 🧺 basket). Each new thing may have its own.
-- timer_min: only for things that change by themselves over time (ice melting ~30, meat spoiling in heat ~240, a smoke signal ~20, glue setting ~60): minutes until it changes, and after_timer = what it becomes ("" if it is simply gone). 0 for everything else.`;
+- timer_min: only for things that change by themselves over time (ice melting ~30, meat spoiling in heat ~240, a smoke signal ~20, glue setting ~60): minutes until it changes, and after_timer = what it becomes ("" if it is simply gone). 0 for everything else.
+- PLANTING a seed, cutting or seedling (in a hole, in the ground, in a pot): the seed / cutting is "from" and is used up; create the planted thing (e.g. "planted barrel cactus cutting", "planted wheat seed") with "can_pick_up": false, timer_min = REAL minutes until the next stage and after_timer = the next stage's name (e.g. "wheat seedling", "rooted barrel cactus cutting"). Real times: wheat / grass seed sprouts in 7-10 days (about 12000), beans 1 week, cactus seed 2-4 weeks, a cactus or succulent cutting roots in 3-6 weeks (about 40000), a tree seed 3-8 weeks. The game grows it on from there.`;
 
 const EXAMPLES = `EXAMPLE 1 (state: beer_can_01 in right hand, left hand empty)
 player: "take the tab off the beer can and make a hook out of it"
@@ -295,4 +296,24 @@ export async function warmUp(desert) {
       model: modelName, stream: false, think: false, keep_alive: "60m", options: { temperature: 0.2, num_ctx: 8192, num_predict: 1 },
       messages: [{ role: "system", content: desert ? desertText(SYSTEM + "\n\n" + TAG_HELP + "\n\n" + EXAMPLES) : SYSTEM + "\n\n" + TAG_HELP + "\n\n" + EXAMPLES }, { role: "user", content: "ready" }] }) });
   } catch {}
+}
+
+// ---------------------------------------------------------------- what a crafted thing IS (a small, separate call)
+// Only runs after a craft made something. Instead of growing the big prompt, a short question: is it worn, does it
+// hold things (pockets / inside), or is it a tool? Answers fill in e.worn_slot and e.storage.
+const MADE_SCHEMA = { type: "object", properties: { items: { type: "array", items: { type: "object", properties: {
+  name: { type: "string" }, kind: { type: "string", enum: ["wearable", "container", "tool", "food", "material", "other"] },
+  worn_slot: { type: "string" }, pockets: { type: "integer" }, pocket_names: { type: "array", items: { type: "string" } }, item_max_g: { type: "integer" } },
+  required: ["name", "kind", "worn_slot", "pockets", "pocket_names", "item_max_g"] } } }, required: ["items"] };
+export async function classifyMade(items) {
+  const list = items.map(e => `- ${e.name}: ${e.desc || ""} (made from ${(e.made_from || []).join(", ") || "?"}, ${e.mass_g} g)`).join("\n");
+  const { json } = await chat([
+    { role: "system", content: `You sort newly crafted survival items. For each item answer:
+- kind: wearable (worn on the body: clothing, a sling bag, a belt, a hat, a pack), container (holds things but is carried / set down), tool, food, material, or other.
+- worn_slot: where it is worn if wearable - one of: head, neck, torso, "across the body", "on your back", waist, legs, feet, hands, wrist. A sling, purse, shoulder bag or strap is "across the body"; only a real backpack is "on your back". Empty if not wearable.
+- pockets: how many separate places it holds things (a purse 1-2, a bag 1, a quiver 1, a tool belt 3, a pot 1). 0 if it holds nothing.
+- pocket_names: a short name for each (e.g. "main pouch", "side pocket"). item_max_g: the heaviest single thing one of them can hold, in grams.
+Something made from a pot, can, bag or cloth that you carry on a strap is wearable AND holds things.` },
+    { role: "user", content: list }], MADE_SCHEMA);
+  return json.items || [];
 }
