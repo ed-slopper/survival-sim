@@ -56,7 +56,7 @@ async function cacheGet(k) { try { const d = await db(); return await new Promis
 async function cachePut(k, v) { try { const d = await db(); d.transaction("icons", "readwrite").objectStore("icons").put(v, k); } catch {} }
 
 // ---------------------------------------------------------------- cut the plain background away -> transparent, cropped, square icon
-function cutout(img, out = 128) {
+function cutout(img, out = 128, square = true) {
   const s = Math.min(img.width, 512), c = document.createElement("canvas"); c.width = c.height = s;
   const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0, s, s);
   const id = g.getImageData(0, 0, s, s), d = id.data;
@@ -66,16 +66,19 @@ function cutout(img, out = 128) {
   br /= n; bg /= n; bb /= n;
   const diff = p => Math.abs(d[p] - br) + Math.abs(d[p + 1] - bg) + Math.abs(d[p + 2] - bb);
   const TOL = 70, seen = new Uint8Array(s * s), stack = [];
-  for (let i = 0; i < s; i++) stack.push(i, (s - 1) * s + i, i * s, i * s + s - 1);
+  for (let i = 0; i < s; i++) for (const q of [i, (s - 1) * s + i, i * s, i * s + s - 1]) stack.push(q, -1);
+  // sprites: also follow smooth gradients (grey studio backdrops, soft floor shadows) from pixel to pixel
+  const near = (p, r) => r >= 0 && !square && Math.abs(d[p] - d[r]) + Math.abs(d[p + 1] - d[r + 1]) + Math.abs(d[p + 2] - d[r + 2]) < 20;
   while (stack.length) {
-    const q = stack.pop(); if (seen[q]) continue; seen[q] = 1;
+    const ref = stack.pop(), q = stack.pop(); if (seen[q]) continue;
     const p = q * 4;
     const mx = Math.max(d[p], d[p + 1], d[p + 2]), mn = Math.min(d[p], d[p + 1], d[p + 2]);
     const nearWhite = mn > 232 && mx - mn < 14; // bright off-white floor counts as background
-    if (diff(p) > TOL && !nearWhite) continue;
+    if (diff(p) > TOL && !nearWhite && !near(p, ref)) continue;
+    seen[q] = 1;
     d[p + 3] = 0;
     const x = q % s, y = (q / s) | 0;
-    if (x > 0) stack.push(q - 1); if (x < s - 1) stack.push(q + 1); if (y > 0) stack.push(q - s); if (y < s - 1) stack.push(q + s);
+    if (x > 0) stack.push(q - 1, p); if (x < s - 1) stack.push(q + 1, p); if (y > 0) stack.push(q - s, p); if (y < s - 1) stack.push(q + s, p);
   }
   // soften the edge: pixels next to removed ones become partly transparent
   let x0 = s, y0 = s, x1 = 0, y1 = 0, kept = 0;
@@ -91,6 +94,12 @@ function cutout(img, out = 128) {
   if (biggest < kept * 0.6) return null;
   g.putImageData(id, 0, 0);
   const w = x1 - x0 + 1, h = y1 - y0 + 1, side = Math.max(w, h) * 1.08;
+  if (!square) { // keep the object's own shape, cropped tight: a sprite standing on the ground by its bottom edge
+    let solid = 0; for (let i = 0; i < s; i++) for (const q of [i, (s - 1) * s + i, i * s, i * s + s - 1]) if (d[q * 4 + 3] > 200) solid++;
+    if (solid > s * 4 * 0.08) return null; // background left on the edges: a boxed-in picture looks worse than the plain model
+    const k = out / Math.max(w, h), o = document.createElement("canvas"); o.width = Math.max(1, Math.round(w * k)); o.height = Math.max(1, Math.round(h * k));
+    o.getContext("2d").drawImage(c, x0, y0, w, h, 0, 0, o.width, o.height); return o.toDataURL("image/png");
+  }
   const o = document.createElement("canvas"); o.width = o.height = out;
   o.getContext("2d").drawImage(c, x0, y0, w, h, (out - w / side * out) / 2, (out - h / side * out) / 2, w / side * out, h / side * out);
   return o.toDataURL("image/png");
@@ -138,5 +147,24 @@ export async function cachedScene(key, prompt, w, h) {
   })();
   pending.set(k, p);
   p.then(v => { if (!v) pending.delete(k); });
+  return p;
+}
+// A picture of a big thing in the world (a tree, a boulder pile), cut out and cropped to its own shape, for a billboard.
+// key picks the variant (same key = same picture every time). Returns a PNG data URL or null.
+export async function spriteImage(key, prompt) {
+  await imageStatus();
+  const k = `sprite2:${info?.tier || "none"}:${key}`;
+  if (pending.has(k)) return pending.get(k);
+  const p = (async () => {
+    const hit = await cacheGet(k); if (hit != null) return hit || null;
+    if (!imagesOn()) return null;
+    try {
+      const img = await enqueue(() => txt2img(`${prompt}, the whole thing visible from its base to its top, centered, isolated on a pure white background, no ground, no shadow, photo, sharp, realistic`,
+        "text, words, people, animals, landscape, horizon, sky, ground, multiple objects, cropped, frame, shadow, border", info.iconSize, info.iconSize, hash(key)), false);
+      const url = cutout(img, 384, false);
+      cachePut(k, url || ""); return url;
+    } catch (e) { console.warn("sprite failed for", key, e.message); return null; }
+  })();
+  pending.set(k, p);
   return p;
 }

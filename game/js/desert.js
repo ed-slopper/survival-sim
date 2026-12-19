@@ -4,6 +4,7 @@
 // Also: the explored-area map (📜 / M) - the desert stays clouded until you have been near it.
 import * as THREE from "three";
 import { newWorld } from "./world.js";
+import { spriteImage, cachedScene } from "./imagegen.js";
 
 export const CELL = 16;      // feature cell size (m)
 const CHUNK = 64;            // terrain chunk (m)
@@ -59,6 +60,7 @@ export const FEATURES = {
   oil: { w: 0.003, name: "oil seep", emoji: "🛢️", color: "#111111", materials: ["crude oil", "sand"], mass_g: 50000, tags: ["fire_tool"], contents: [{ substance: "crude oil", amount: 20000, unit: "ml" }], desc: "Black, sticky tar oozing from cracked ground into a shallow pool. Smells of asphalt. It burns with a smoky orange flame. Not drinkable." },
   tinaja: { w: 0.003, name: "rock water pocket", emoji: "💧", color: "#3a8aa0", materials: ["granite", "rainwater"], mass_g: 6000, tags: ["water_source"], contents: [{ substance: "rainwater", amount: 6000, unit: "ml" }], desc: "A natural basin worn into the granite, shaded by an overhang, holding stagnant rainwater. Green at the edges, a few drowned insects. Drinkable, if risky." },
   monument: { w: 0.002, name: "landmark", emoji: "🗿", color: "#d8d0b0" },
+  pack: { w: 0.0025, loose: true, name: "old canvas daypack", emoji: "🎒", color: "#6a6a3a", materials: ["canvas", "nylon", "plastic"], mass_g: 700, tags: ["clothing"], desc: "A faded olive canvas daypack half buried in the sand. One shoulder strap is frayed but holds; the zip still works. Empty inside, about 20 litres." },
 };
 const KINDS = Object.keys(FEATURES);
 function pickKind(r) { let x = r; for (const k of KINDS) { if ((x -= FEATURES[k].w) < 0) return k; } return null; }
@@ -114,11 +116,10 @@ const markExplored = (w, x, z) => { for (let ix = Math.floor((x - SIGHT) / EXPLO
 const isExplored = (w, x, z) => !!w.env.explored[`${Math.floor(x / EXPLORE_CELL)},${Math.floor(z / EXPLORE_CELL)}`];
 
 // Called every half second or so: uncover the map, and turn features within reach into real items
-export function desertStep(w) {
-  const [px, , pz] = w.player.pos;
-  markExplored(w, px, pz);
+// Turn the generated features around (x, z) into real game items (once each). Used around you, and around a fire.
+export function materializeAt(w, x, z, r) {
   let changed = false;
-  for (const f of featuresNear(w.seed, px, pz, 4.5)) {
+  for (const f of featuresNear(w.seed, x, z, r)) {
     if (w.env.spawned[f.id]) continue;
     w.env.spawned[f.id] = 1;
     const it = featureItem(f), id = `${f.kind}_${w.next_id++}`;
@@ -127,8 +128,13 @@ export function desertStep(w) {
   }
   return changed;
 }
+export function desertStep(w) {
+  const [px, , pz] = w.player.pos;
+  markExplored(w, px, pz);
+  return materializeAt(w, px, pz, 5);
+}
 export const roadDistance = w => { const r = w.env.road, [px, , pz] = w.player.pos; return Math.abs(px * r.nx + pz * r.nz - r.d); };
-export function inShade(w) { const [px, , pz] = w.player.pos; return featuresNear(w.seed, px, pz, 2.2).some(f => featureItem(f).tags.includes("shade")); }
+export function inShade(w) { const [px, , pz] = w.player.pos; return featuresNear(w.seed, px, pz, 2.2).some(f => !w.env.removed?.[f.id] && featureItem(f).tags.includes("shade")); }
 
 // Each game minute (sim.js calls this instead of the ocean's world tick)
 export function desertTick(w, out) {
@@ -202,52 +208,152 @@ function model(f) {
     case "deadwood": part(g, G.cylLo, M.wood, [0, 0.05, 0], [0.04, 1.0, 0.04], [Math.PI / 2, 0, 0]); break;
     case "bones": for (let i = 0; i < 3; i++) part(g, G.cylLo, M.bone, [(i - 1) * 0.15, 0.03, 0], [0.025, 0.35, 0.025], [Math.PI / 2, i * 0.5, 0]); break;
     case "trash": part(g, G.box, M.rust, [0, 0.06, 0], [0.12, 0.12, 0.12]); break;
+    case "pack": part(g, G.box, M.wood, [0, 0.12, 0], [0.32, 0.22, 0.42], [0.3, 0, 0.2]); break;
   }
   g.rotation.y = f.rot; g.scale.setScalar(["joshua", "boulder", "creosote", "cholla", "yucca"].includes(f.kind) ? f.s : 1);
   return g;
 }
 
+// Sand: a tiling texture made here (grain, pebbles, wind ripples), replaced by a locally generated photo texture when the
+// image model is running. Vertex colours on top give the big, slow light/dark patches across the hills.
+function sandTexture() {
+  const S = 512, c = document.createElement("canvas"); c.width = c.height = S;
+  const g = c.getContext("2d"), img = g.createImageData(S, S), d = img.data, TAU = Math.PI * 2;
+  let seed = 12345; const rnd = () => ((seed = Math.imul(seed ^ (seed >>> 15), 2246822507) + 0x9e3779b9 | 0) >>> 0) / 4294967296;
+  // periodic (tileable) wave mix for ripples and patches: integer frequencies wrap seamlessly
+  const waves = Array.from({ length: 7 }, (_, i) => ({ fx: 1 + Math.floor(rnd() * 4), fy: Math.floor(rnd() * 3), ph: rnd() * TAU, a: 0.5 / (i + 1) }));
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const u = x / S, v = y / S;
+    let warp = 0; for (const w of waves) warp += Math.sin(TAU * (w.fx * u + w.fy * v) + w.ph) * w.a;
+    const ripple = Math.sin(TAU * (9 * v + 2 * u) + warp * 3) * 0.5 + 0.5;           // wind ripples
+    const grain = rnd(), coarse = rnd() < 0.05 ? rnd() * 0.6 : 0;                      // individual grains, the odd darker grit
+    const l = 0.82 + ripple * 0.1 + (grain - 0.5) * 0.16 - coarse * 0.35 + warp * 0.05;
+    const o = (y * S + x) * 4; d[o] = 222 * l; d[o + 1] = 186 * l; d[o + 2] = 136 * l; d[o + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  for (let i = 0; i < 700; i++) { // pebbles, drawn wrapped so the tile stays seamless
+    const x = rnd() * S, y = rnd() * S, r = 0.8 + rnd() * rnd() * 4, k = 90 + rnd() * 90;
+    g.fillStyle = `rgb(${k + 20},${k + 8},${k - 10})`;
+    for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { g.beginPath(); g.ellipse(x + ox, y + oy, r, r * (0.6 + rnd() * 0.4), rnd() * 3, 0, 7); g.fill(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+// Lay a generated sand photo over the drawn sand. The photo is first made seamless (blended with a half-shifted copy of
+// itself, so its edges vanish) and kept at half strength, so it adds real grit without odd repeating shapes.
+function blendPhotoSand(tex, img) {
+  const S = tex.image.width, c = document.createElement("canvas"); c.width = c.height = S;
+  const g = c.getContext("2d"); g.drawImage(img, 0, 0, S, S);
+  const a = g.getImageData(0, 0, S, S).data, out = g.createImageData(S, S), o = out.data, h = S / 2;
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const wa = Math.min(1, Math.min(x, S - 1 - x, y, S - 1 - y) / (S * 0.25)), k = wa * wa * (3 - 2 * wa);
+    const i = (y * S + x) * 4, j = (((y + h) % S) * S + (x + h) % S) * 4;
+    for (let ch = 0; ch < 3; ch++) o[i + ch] = a[i + ch] * k + a[j + ch] * (1 - k);
+    o[i + 3] = 255;
+  }
+  g.putImageData(out, 0, 0);
+  const tg = tex.image.getContext("2d"); tg.globalAlpha = 0.5; tg.globalCompositeOperation = "overlay"; tg.drawImage(c, 0, 0); tg.globalAlpha = 1; tg.globalCompositeOperation = "source-over";
+  tex.needsUpdate = true;
+}
+// Generated pictures for the big things: each kind has a few variants (same picture for the same variant, every game)
+const SPRITES = {
+  joshua: { h: 4.4, n: 3, p: "a single Joshua tree from the Mojave desert, shaggy fibrous trunk, crooked arms ending in clusters of spiky leaves" },
+  cholla: { h: 1.2, n: 2, p: "a single teddy-bear cholla cactus, dense silvery spines" },
+  barrel: { h: 0.85, n: 2, p: "a single barrel cactus with red hooked spines" },
+  yucca: { h: 1.3, n: 2, p: "a single Mojave yucca plant, a clump of stiff blue-green dagger leaves" },
+  creosote: { h: 1.2, n: 3, p: "a single creosote bush, an olive-green desert shrub with small leaves" },
+  boulder: { h: 3.2, n: 3, p: "a pile of huge rounded tan granite boulders, Joshua Tree style rock formation" },
+  iron: { h: 1.1, n: 1, p: "a rust-red iron ore rock outcrop streaked with dark hematite" },
+  coal: { h: 0.9, n: 1, p: "a crumbly black coal rock outcrop" },
+  silver: { h: 0.9, n: 1, p: "a white quartz rock with grey metallic silver ore veins" },
+  gold: { h: 0.9, n: 1, p: "a milky white quartz rock with small flecks of gold" },
+  rock: { h: 0.22, n: 2, p: "a fist-sized rough grey granite rock" },
+  deadwood: { h: 0.35, n: 2, p: "a dry grey dead tree branch lying flat" },
+  bones: { h: 0.3, n: 1, p: "a few sun-bleached coyote bones" },
+  pack: { h: 0.45, n: 1, p: "an old faded olive canvas backpack" },
+  "monument:0": { h: 1.6, n: 1, p: "a waist-high pile of stacked stones, a survey cairn" },
+  "monument:1": { h: 6, n: 1, p: "an abandoned weathered timber mine headframe tower" },
+  "monument:2": { h: 2.2, n: 1, p: "the roofless ruined stone walls of an old miner's cabin" },
+  "monument:3": { h: 1.7, n: 1, p: "a rusted-out abandoned 1950s sedan car with no wheels" },
+};
+const spriteKey = f => f.kind === "monument" ? `monument:${f.v % 4}` : f.kind;
+
+
+
 export class DesertView {
   constructor(scene, seed) {
-    this.scene = scene; this.seed = seed; this.chunks = new Map();
-    this.ground = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.scene = scene; this.seed = seed; this.chunks = new Map(); this.light = 1;
+    this.sand = sandTexture();
+    this.ground = new THREE.MeshLambertMaterial({ vertexColors: true, map: this.sand });
+    this.spriteMats = new Map(); // "joshua#1" -> { mat, aspect } once its picture exists
+    this.asked = new Set();
+    cachedScene("desert-sand-ground-v1", "seamless top-down photograph of coarse tan desert sand and fine gravel, Mojave desert ground texture, even lighting, no shadows, no plants", 512, 512)
+      .then(url => { if (!url) return; const img = new Image(); img.onload = () => { blendPhotoSand(this.sand, img); this.photoSand = true; }; img.src = url; })
+      .catch(() => {});
   }
   height(x, z) { return heightAt(this.seed, x, z); }
   terrain(cx, cz) {
     const N = 32, geo = new THREE.PlaneGeometry(CHUNK, CHUNK, N, N); geo.rotateX(-Math.PI / 2);
-    const p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color();
+    const p = geo.attributes.position, uv = geo.attributes.uv, col = new Float32Array(p.count * 3), c = new THREE.Color();
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i) + (cx + 0.5) * CHUNK, z = p.getZ(i) + (cz + 0.5) * CHUNK, y = this.height(x, z); p.setY(i, y);
-      const n = vnoise(this.seed, x / 6, z / 6, 9), m = vnoise(this.seed, x / 40, z / 40, 8);
-      c.setRGB(0.88 + n * 0.08 - m * 0.06, 0.71 + n * 0.07 - m * 0.05, 0.47 + n * 0.05 - m * 0.06); col.set([c.r, c.g, c.b], i * 3);
+      uv.setXY(i, x / 6, z / 6); // a 6 m texture tile, in world space so chunks line up
+      const n = vnoise(this.seed, x / 6, z / 6, 9), m = vnoise(this.seed, x / 40, z / 40, 8), r = vnoise(this.seed, x / 90, z / 90, 7);
+      c.setRGB(1.02 + n * 0.08 - m * 0.12 + r * 0.06, 0.98 + n * 0.07 - m * 0.1, 0.92 + n * 0.05 - m * 0.1 - r * 0.05); col.set([c.r, c.g, c.b], i * 3);
     }
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, this.ground); mesh.position.set((cx + 0.5) * CHUNK, 0, (cz + 0.5) * CHUNK);
     return mesh;
   }
+  // the picture for a feature, if it exists yet (asks for it the first time)
+  spriteFor(f) {
+    const key = spriteKey(f), s = SPRITES[key]; if (!s) return null;
+    const vkey = `${key}#${f.v % s.n}`;
+    const got = this.spriteMats.get(vkey); if (got) return got;
+    if (!this.asked.has(vkey)) {
+      this.asked.add(vkey);
+      spriteImage(`desert-${vkey}`, s.p).then(url => { if (!url) return; new THREE.TextureLoader().load(url, t => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        const mat = new THREE.SpriteMaterial({ map: t, transparent: true, alphaTest: 0.35, depthWrite: true });
+        mat.color.setScalar(this.light);
+        this.spriteMats.set(vkey, { mat, aspect: t.image.width / t.image.height, h: s.h });
+      }); }).catch(() => {});
+    }
+    return null;
+  }
+  setLight(k) { k = 0.25 + 0.75 * k; if (Math.abs(k - this.light) < 0.01) return; this.light = k; for (const v of this.spriteMats.values()) v.mat.color.setScalar(k); }
   // build what's around the player, drop what's far away
   update(px, pz, w) {
-    const ccx = Math.floor(px / CHUNK), ccz = Math.floor(pz / CHUNK), want = new Set();
+    const ccx = Math.floor(px / CHUNK), ccz = Math.floor(pz / CHUNK), want = new Set(), removed = w.env.removed || {};
     for (let dx = -TERRAIN_R; dx <= TERRAIN_R; dx++) for (let dz = -TERRAIN_R; dz <= TERRAIN_R; dz++) {
       const key = `${ccx + dx},${ccz + dz}`; want.add(key);
       let ch = this.chunks.get(key);
       if (!ch) { ch = { mesh: this.terrain(ccx + dx, ccz + dz), feats: null }; this.scene.add(ch.mesh); this.chunks.set(key, ch); }
       const nearF = Math.abs(dx) <= FEATURE_R && Math.abs(dz) <= FEATURE_R;
       if (nearF && !ch.feats) {
-        ch.feats = new THREE.Group(); ch.loose = [];
+        ch.feats = new THREE.Group(); ch.models = [];
         const c0x = (ccx + dx) * CHUNK / CELL, c0z = (ccz + dz) * CHUNK / CELL;
         for (let i = 0; i < CHUNK / CELL; i++) for (let j = 0; j < CHUNK / CELL; j++) for (const f of featuresInCell(this.seed, c0x + i, c0z + j)) {
-          const m = model(f); m.position.set(f.x, this.height(f.x, f.z), f.z); m.userData.f = f; ch.feats.add(m);
-          if (FEATURES[f.kind].loose || f.kind === "trash") ch.loose.push(m);
+          const m = model(f); m.position.set(f.x, this.height(f.x, f.z), f.z); m.userData.f = f; ch.feats.add(m); ch.models.push(m);
         }
         this.scene.add(ch.feats);
       } else if (!nearF && ch.feats) { this.scene.remove(ch.feats); ch.feats = null; }
-      // a loose thing you've reached is now an item (with its own picture) - hide the stand-in
-      if (ch.feats) for (const m of ch.loose) m.visible = !w.env.spawned[m.userData.f.id];
+      if (!ch.feats) continue;
+      for (const m of ch.models) {
+        const f = m.userData.f, loose = FEATURES[f.kind].loose || f.kind === "trash";
+        // gone for good (chopped, burnt), or picked up / reached: a loose thing is a real item with its own picture now
+        const show = !removed[f.id] && !(loose && w.env.spawned[f.id]);
+        let sp = m.userData.sprite;
+        if (show && !sp) { const s = this.spriteFor(f); if (s) {
+          const size = SPRITES[spriteKey(f)].h * (["joshua", "boulder", "creosote", "cholla", "yucca"].includes(f.kind) ? f.s : 1);
+          sp = new THREE.Sprite(s.mat); sp.center.set(0.5, 0.02); sp.scale.set(size * s.aspect, size, 1);
+          sp.position.copy(m.position); sp.position.y -= 0.05; ch.feats.add(sp); m.userData.sprite = sp;
+        } }
+        m.visible = show && !sp; if (sp) sp.visible = show;
+      }
     }
     for (const [k, ch] of this.chunks) if (!want.has(k)) { this.scene.remove(ch.mesh); ch.mesh.geometry.dispose(); if (ch.feats) this.scene.remove(ch.feats); this.chunks.delete(k); }
     if (!this.road) this.buildRoad(w);
-    this.road.position.set(0, 0, 0);
   }
   buildRoad(w) { // a straight highway, draped over the hills
     const r = w.env.road, ux = -r.nz, uz = r.nx, cx = r.nx * r.d, cz = r.nz * r.d, L = 6000, SEG = 600;
@@ -311,11 +417,11 @@ export function drawDesertMap(yaw = mapUI?.yaw || 0) {
   g.strokeStyle = "#444"; g.lineWidth = Math.max(2, 7 * v.ppm); g.beginPath(); g.moveTo(X(rd.nx * rd.d - ux * 5000), Z(rd.nz * rd.d - uz * 5000)); g.lineTo(X(rd.nx * rd.d + ux * 5000), Z(rd.nz * rd.d + uz * 5000)); g.stroke();
   // things you've seen
   const fs = [];
-  for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) for (const f of featuresInCell(w.seed, cx, cz)) if (isExplored(w, f.x, f.z)) fs.push(f);
+  for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) for (const f of featuresInCell(w.seed, cx, cz)) if (isExplored(w, f.x, f.z) && !w.env.removed?.[f.id]) fs.push(f);
   const big = v.ppm >= 1.6;
   g.textAlign = "center"; g.textBaseline = "middle";
   for (const f of fs) {
-    const d = FEATURES[f.kind], important = d.ore || ["oil", "tinaja", "monument", "rubble", "joshua", "boulder"].includes(f.kind);
+    const d = FEATURES[f.kind], important = d.ore || ["oil", "tinaja", "monument", "rubble", "joshua", "boulder", "pack"].includes(f.kind);
     if (!big && !important) continue;
     if (big || important && v.ppm > 0.5) { g.font = `${Math.max(10, Math.min(22, (important ? 9 : 6) * v.ppm))}px 'Segoe UI Emoji',sans-serif`; g.globalAlpha = w.env.spawned[f.id] && (d.loose || f.kind === "trash") ? 0.25 : 1; g.fillText(featureEmoji(f), X(f.x), Z(f.z)); g.globalAlpha = 1; }
     else { g.fillStyle = d.color; g.beginPath(); g.arc(X(f.x), Z(f.z), 2.5, 0, 7); g.fill(); }

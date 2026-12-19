@@ -112,18 +112,51 @@ export function heldIds(w) { return [w.player.hands.left, w.player.hands.right].
 export function wornIds(w) { return Object.values(w.entities).filter(e => e.place.kind === "worn").map(e => e.id); }
 
 export function distToPlayer(w, e) {
-  if (!e.place.pos) return Infinity;
+  e = outermost(w, e);
+  if (!e?.place.pos) return e && (e.place.kind === "hand" || e.place.kind === "worn") ? 0 : Infinity;
   const [x, , z] = e.place.pos, [px, , pz] = w.player.pos;
   return Math.hypot(x - px, z - pz);
 }
 
-// Things the player can touch right now.
+// ---- things inside things: pockets, bags, backpacks, pots. place = { kind: "in", parent: id }
+export const childrenOf = (w, id) => Object.values(w.entities).filter(e => e.place.kind === "in" && e.place.parent === id);
+export function outermost(w, e) { // the item that actually sits somewhere (in a hand, worn, on the ground)
+  for (let i = 0; e && e.place.kind === "in" && i < 20; i++) e = w.entities[e.place.parent];
+  return e;
+}
+export function descendants(w, id, out = []) { for (const c of childrenOf(w, id)) { out.push(c.id); descendants(w, c.id, out); } return out; }
+// How many things an item can hold, and how big. Clothes have pockets; bags and packs have room; pots hold a few small things.
+export function storageOf(e) {
+  if (!e) return null;
+  if (e.storage) return e.storage;
+  const n = `${e.name} ${e.tags?.includes("clothing") ? "clothing" : ""}`.toLowerCase();
+  if (/backpack|rucksack|daypack|\bpack\b|knapsack/.test(n)) return { slots: 18, item_g: 8000, total_g: 16000, label: "pack" };
+  if (/jeans|pants|trousers|shorts|cargo/.test(n)) return { slots: 4, item_g: 600, total_g: 1600, label: "pocket", names: ["front left pocket", "front right pocket", "back left pocket", "back right pocket"] };
+  if (/jacket|coat|vest|hoodie/.test(n)) return { slots: 2, item_g: 700, total_g: 1400, label: "pocket", names: ["left pocket", "right pocket"] };
+  if (/\b(bag|sack|pouch|satchel|basket|bundle)\b/.test(n)) return { slots: 6, item_g: 3000, total_g: 8000, label: "bag" };
+  if (/\b(pot|pan|bucket|bowl|tin|can|box|crate|jar|cup|mug|kettle)\b/.test(n)) return { slots: 3, item_g: 1500, total_g: 3000, label: "inside" };
+  return null;
+}
+export function slotName(w, e) { // "front left pocket of the denim jeans"
+  if (e.place.kind !== "in") return "";
+  const p = w.entities[e.place.parent], st = storageOf(p);
+  const i = childrenOf(w, p?.id).indexOf(e);
+  return `${st?.names?.[i] || (st?.label === "pocket" ? "pocket" : "inside")} of the ${p?.name || "?"}`;
+}
+// Everything on you: in your hands, worn, and whatever is inside those
+export function carriedIds(w) { const top = [...heldIds(w), ...wornIds(w)]; return [...top, ...top.flatMap(id => descendants(w, id))]; }
+export const fullMass = e => (e?.mass_g || 0) + (e?.contents || []).reduce((s, c) => s + (c.unit === "ml" || c.unit === "g" ? c.amount : 0), 0); // water weighs 1 g per ml
+export function carriedMass(w) { return carriedIds(w).reduce((s, id) => s + fullMass(w.entities[id]), 0); }
+
+// Things the player can touch right now. In the desert that is everything within ~3 m (a 6 m circle).
 export function reachableIds(w) {
   const out = new Set([...heldIds(w), ...wornIds(w), "boat_01"]);
+  const R = w.scenario === "desert" ? 3 : 1.6;
   for (const e of Object.values(w.entities)) {
-    if (e.place.kind === "boat" && distToPlayer(w, e) <= 1.6) out.add(e.id);
+    if (e.place.kind === "boat" && distToPlayer(w, e) <= R) out.add(e.id);
     if (e.place.kind === "ocean" && distToPlayer(w, e) <= 1.4) out.add(e.id); // floating right beside the hull
   }
+  for (const id of [...out]) for (const c of descendants(w, id)) out.add(c);
   return out;
 }
 

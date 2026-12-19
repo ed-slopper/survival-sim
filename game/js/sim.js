@@ -3,9 +3,10 @@
 
 import {
   BODY_PARTS, PREFABS, heldIds, wornIds, reachableIds, discover, addLog, rand, isDaylight, timeLabel, distToPlayer,
+  childrenOf, outermost, descendants, storageOf, slotName, carriedMass, carriedIds,
 } from "./world.js";
 import { emojiFor } from "./emoji.js";
-import { desertTick, inShade, featuresNear, featureName } from "./desert.js";
+import { desertTick, inShade, featuresNear, featureName, materializeAt, FEATURES } from "./desert.js";
 // Scenario words: in the desert, the "boat" place is simply the ground around you and there is no sea
 const DESERT = w => w.scenario === "desert";
 const DOWN = w => DESERT(w) ? "on the ground" : "in the boat";
@@ -15,7 +16,7 @@ const BODY_MATERIALS = ["hair", "blood", "saliva", "skin", "nail", "sweat", "uri
 const PART_MASS = { teeth: 30, left_hand: 450, right_hand: 450, left_arm: 3500, right_arm: 3500, left_leg: 11000, right_leg: 11000, feet: 1000, eyes: 15, mouth: 50, skin: 500, head: 5000 };
 const ALLOWED_TAGS = new Set([
   "fishing_hook", "fishing_line", "bait", "container", "cutting_tool", "cordage", "shade", "signal",
-  "water_source", "food", "bandage", "lever", "fire_tool", "weapon", "float", "clothing", "surface", "reflective",
+  "water_source", "food", "bandage", "lever", "fire_tool", "weapon", "float", "clothing", "surface", "reflective", "burning", "embers", "explosive", "hot",
 ]);
 const SUBSTANCES = {
   // per ml / g: hydration, energy, nausea, intoxication
@@ -107,6 +108,37 @@ export function drop(w, hand) {
   return `You set the ${e.name} down ${DOWN(w)}.`;
 }
 
+// The inventory screen moves things directly (no AI): between hands, pockets, a backpack, being worn, and the ground.
+const WEAR_SLOT = [[/backpack|rucksack|daypack|\bpack\b|knapsack/, "on your back"], [/cap|hat|bandana|hood/, "head"], [/shirt|jacket|coat|hoodie|vest|sweater/, "torso"],
+  [/jeans|pants|trousers|shorts|skirt/, "legs"], [/sneaker|shoe|boot|sandal/, "feet"], [/sock/, "feet"], [/glove/, "hands"], [/belt/, "waist"], [/watch|bracelet/, "wrist"], [/necklace|scarf/, "neck"]];
+export function wearSlotFor(e) { const n = e.name.toLowerCase(); return (WEAR_SLOT.find(([re]) => re.test(n)) || [0, null])[1]; }
+export function directMove(w, id, dest) {
+  const e = w.entities[id]; if (!e) return "Nothing there.";
+  if (e.fixed) return `The ${e.name} can't be moved.`;
+  if (!reachableIds(w).has(id)) return `The ${e.name} is out of reach.`;
+  const problems = [];
+  if (dest.to === "left_hand" || dest.to === "right_hand") {
+    const h = dest.to.split("_")[0];
+    if (w.player.hands[h] === id) return "";
+    if (w.player.hands[h]) return `Your ${h} hand is full.`;
+    if (!canGrip(w, h)) return `Your ${h} hand is too hurt to grip.`;
+    if (e.mass_g > 25000) return `The ${e.name} is too heavy to lift.`;
+    detach(w, e); e.place = { kind: "hand", hand: h }; w.player.hands[h] = id;
+  } else if (dest.to === "inside") {
+    const holder = w.entities[dest.container], why = roomFor(w, e, holder, dest.idx);
+    if (why) return why;
+    detach(w, e); e.place = { kind: "in", parent: holder.id, idx: freeIdx(w, holder, dest.idx) };
+  } else if (dest.to === "worn") {
+    const slot = wearSlotFor(e);
+    if (!slot) return `You can't simply wear the ${e.name}. Press T and describe how you'd carry it on you.`;
+    if (wornIds(w).some(i => i !== id && w.entities[i].place.slot === slot && slot !== "torso")) return `You're already wearing something on your ${slot.replace("on your ", "")}.`;
+    placeEntity(w, e, "worn", slot, problems);
+  } else placeEntity(w, e, "boat", "", problems);
+  discover(w, e, "handled");
+  w.version++;
+  return problems[0] || "";
+}
+
 function freeHand(w, prefer) {
   const ok = h => !w.player.hands[h] && canGrip(w, h);
   if (prefer && ok(prefer)) return prefer;
@@ -116,16 +148,59 @@ function freeHand(w, prefer) {
 function detach(w, e) {
   if (e.place.kind === "hand") w.player.hands[e.place.hand] = null;
 }
+// An item leaves the world. Whatever was inside it falls out where it was; a felled / burnt desert feature is gone for good.
+export function removeEntity(w, id) {
+  const e = w.entities[id]; if (!e) return;
+  const root = outermost(w, e);
+  for (const c of childrenOf(w, id)) {
+    if (e.place.kind === "in") c.place = { ...e.place };
+    else if (root?.place.kind === "boat" && root !== e) c.place = { kind: "boat", pos: [...root.place.pos] };
+    else if (e.place.kind === "boat") c.place = { kind: "boat", pos: [e.place.pos[0] + (rand(w) - 0.5) * 0.4, e.place.pos[1], e.place.pos[2] + (rand(w) - 0.5) * 0.4] };
+    else c.place = boatSpot(w);
+  }
+  if (e.feature) (w.env.removed ||= {})[e.feature] = 1;
+  detach(w, e); delete w.entities[id];
+}
+// Where something is, in words
+export function whereText(w, e) {
+  const k = e.place.kind;
+  return k === "hand" ? `in your ${e.place.hand} hand` : k === "worn" ? `on you (${e.place.slot})` : k === "ocean" ? "in the water" : k === "in" ? (storageOf(w.entities[e.place.parent])?.label === "pocket" ? `in the ${slotName(w, e)}` : `inside the ${w.entities[e.place.parent]?.name || "?"}`) : DOWN(w);
+}
 
 function boatSpot(w) {
   const [px, , pz] = w.player.pos;
   if (DESERT(w)) return { kind: "boat", pos: [px + (rand(w) - 0.5) * 0.6, 0, pz - 0.5] };
   return { kind: "boat", pos: [clamp(px + (rand(w) - 0.5) * 0.4, -0.6, 0.6), 0.15, clamp(pz - 0.3, -1.9, 1.9)] };
 }
+// Can this go inside that? (pocket, bag, backpack, pot) -> null or the reason it can't
+export function roomFor(w, e, holder, idx) {
+  const st = storageOf(holder);
+  if (!holder || !st) return `The ${holder?.name || "that"} can't hold things.`;
+  if (holder.id === e.id || descendants(w, e.id).includes(holder.id)) return `The ${e.name} can't go inside itself.`;
+  const inside = childrenOf(w, holder.id).filter(c => c.id !== e.id);
+  if (inside.length >= st.slots) return `The ${holder.name} is full (${st.slots} ${st.label === "pocket" ? "pockets" : "spaces"}).`;
+  if (e.mass_g > st.item_g) return `The ${e.name} is too big to fit in the ${holder.name}${st.label === "pocket" ? "'s pockets" : ""}.`;
+  const total = inside.reduce((s, c) => s + c.mass_g + descendants(w, c.id).reduce((a, d) => a + (w.entities[d]?.mass_g || 0), 0), 0);
+  if (total + e.mass_g > st.total_g) return `There isn't enough room left in the ${holder.name}.`;
+  if (idx != null && inside.some(c => c.place.idx === idx)) return "That space is taken.";
+  return null;
+}
+function freeIdx(w, holder, want) {
+  const used = new Set(childrenOf(w, holder.id).map(c => c.place.idx)), n = storageOf(holder)?.slots || 1;
+  if (want != null && want >= 0 && want < n && !used.has(want)) return want;
+  for (let i = 0; i < n; i++) if (!used.has(i)) return i;
+  return 0;
+}
 
-function placeEntity(w, e, put, slot, problems) {
+function placeEntity(w, e, put, slot, problems, container) {
   detach(w, e);
   const [px, , pz] = w.player.pos;
+  if (put === "inside") {
+    const holder = w.entities[container] || w.entities[resolveId(w, container)];
+    const why = holder ? roomFor(w, e, holder) : `There's nothing called "${container}" to put it in.`;
+    if (!why) { e.place = { kind: "in", parent: holder.id, idx: freeIdx(w, holder, Number.isInteger(slot) ? slot : null) }; return; }
+    problems.push(`${why} The ${e.name} goes ${DOWN(w)} instead.`); put = "boat";
+  }
   // Too heavy to hold: it lands in the boat, or beside it in the water if it would sink the boat
   if ((put === "left_hand" || put === "right_hand" || put === "worn") && e.mass_g > 25000) {
     problems.push(`The ${e.name} (${(e.mass_g / 1000).toFixed(1)} kg) is far too heavy to hold.`);
@@ -142,9 +217,10 @@ function placeEntity(w, e, put, slot, problems) {
     put = "boat";
   }
   if (put === "worn") {
-    const wornMass = wornIds(w).filter(i => i !== e.id).reduce((s, i) => s + w.entities[i].mass_g, 0);
+    const wornMass = wornIds(w).filter(i => i !== e.id).reduce((s, i) => s + w.entities[i].mass_g + descendants(w, i).reduce((a, d) => a + (w.entities[d]?.mass_g || 0), 0), 0);
+    if (/backpack|rucksack|daypack|\bpack\b/i.test(e.name)) slot ||= "on your back";
     if (e.mass_g > 12000) { problems.push(`The ${e.name} (${(e.mass_g / 1000).toFixed(1)} kg) is far too heavy to carry on your body.`); put = "boat"; }
-    else if (wornMass + e.mass_g > 20000) { problems.push(`You can't carry any more on your body.`); put = "boat"; }
+    else if (wornMass + e.mass_g > 45000) { problems.push(`You can't carry any more on your body.`); put = "boat"; }
     else { e.place = { kind: "worn", slot: String(slot || "carried on body").slice(0, 60) }; return; }
   }
   if (put === "ocean") { e.place = { kind: "ocean", pos: [px + 1.2, 0, pz], drift: [0.05, 0.25] }; return; }
@@ -153,18 +229,47 @@ function placeEntity(w, e, put, slot, problems) {
 
 // The model often names things instead of using the exact id ("blood", "fishing_line", "the hook").
 // Map such names to a real reachable entity; anything that can't be matched stays and gets rejected.
-function resolveId(w, id) {
-  if (!id || id === "player_body" || w.entities[id]) return id;
-  const q = String(id).toLowerCase().replace(/^the[_ ]/, "").replace(/_/g, " ").trim();
-  const pool = [...heldIds(w), ...wornIds(w), ...reachableIds(w)].map(i => w.entities[i]).filter(Boolean);
-  const words = q.split(/\s+/).filter(x => x.length > 2);
-  return (
-    pool.find(e => e.name.toLowerCase() === q) ||
-    pool.find(e => e.name.toLowerCase().replace(/_/g, " ").includes(q)) ||
-    pool.find(e => e.tags?.includes(id)) ||
-    pool.find(e => words.length && words.every(wd => e.name.toLowerCase().includes(wd.replace(/s$/, "")))) ||
-    { id }
-  ).id;
+// Loose words: "the empty pot" finds the "dented aluminium pot", "my left hand item" finds what's in it.
+const FILLER = new Set(["the", "my", "your", "a", "an", "some", "that", "this", "those", "these", "empty", "full", "old", "little", "small", "big", "large", "item", "thing", "stuff", "piece", "of", "in", "on", "with", "from", "to", "and", "held", "holding"]);
+const stem = s => s.replace(/(ies)$/, "y").replace(/(ches|shes|xes)$/, s => s.slice(0, -2)).replace(/s$/, "");
+export function resolveId(w, id) {
+  if (!id || id === "player_body" || id === "ocean" || w.entities[id]) return id;
+  const q = String(id).toLowerCase().replace(/^(the|my|your)[_ ]/, "").replace(/[_-]/g, " ").replace(/\s+/g, " ").trim();
+  // "left hand", "item in my right hand", "held item", "it" -> what is in that hand
+  const hand = /\bleft\b/.test(q) && /hand|held|holding|item|thing/.test(q) ? "left" : /\bright\b/.test(q) && /hand|held|holding|item|thing/.test(q) ? "right" : null;
+  if (hand && w.player.hands[hand] && !/\b(arm|finger|leg)\b/.test(q)) return w.player.hands[hand];
+  const reach = reachableIds(w), held = new Set(heldIds(w));
+  const pool = [...reach].map(i => w.entities[i]).filter(Boolean);
+  const nameOf = e => e.name.toLowerCase().replace(/aluminium/g, "aluminum");
+  const exact = pool.find(e => nameOf(e) === q) || pool.find(e => nameOf(e).includes(q)) || pool.find(e => e.tags?.includes(id));
+  if (exact) return exact.id;
+  const words = q.replace(/aluminium/g, "aluminum").split(" ").filter(x => x.length > 1 && !FILLER.has(x)).map(stem);
+  if (!words.length) return id;
+  const head = words[words.length - 1];
+  let best = null, bestScore = 0;
+  for (const e of pool) {
+    const nw = nameOf(e).replace(/[^a-z0-9 ]/g, " ").split(/\s+/).map(stem);
+    const extra = `${(e.materials || []).join(" ")} ${e.desc || ""}`.toLowerCase();
+    let s = 0;
+    for (const wd of words) { if (nw.includes(wd)) s += 2; else if (nw.some(n => n.startsWith(wd) || wd.startsWith(n) && n.length > 2)) s += 1.2; else if (extra.includes(wd)) s += 0.4; }
+    if (nw.includes(head)) s += 1.5;
+    if (s < 2) continue;
+    s += held.has(e.id) ? 0.3 : 0; s -= distToPlayer(w, e) * 0.05;
+    if (s > bestScore) { bestScore = s; best = e; }
+  }
+  return best ? best.id : id;
+}
+// Materials that are really the same stuff for making things ("nails" from rubble with "rust" in it, "logs" from a "wood" tree)
+const MAT_GROUPS = [
+  ["iron", "steel", "rust", "metal", "nail", "wire", "tin", "scrap"], ["wood", "timber", "bark", "branch", "twig", "log", "stick", "fibre", "fiber", "plank", "board"],
+  ["stone", "rock", "granite", "brick", "gravel", "pebble", "flint", "boulder"], ["cotton", "cloth", "fabric", "denim", "canvas", "thread", "textile"],
+  ["plant", "leaf", "leaves", "fibre", "fiber", "cactus", "pulp", "resin", "sap"], ["ash", "charcoal", "coal", "soot", "ember", "carbon"],
+  ["aluminum", "aluminium", "metal"], ["plastic", "polyester", "nylon", "polymer"], ["water", "rainwater", "freshwater", "liquid"],
+  ["sand", "grit", "dirt", "soil", "dust", "clay"], ["oil", "crude oil", "tar", "bitumen", "asphalt", "petroleum"], ["quartz", "silver", "gold", "ore", "mineral", "hematite"],
+];
+function materialOK(allowed, m, extraText) {
+  const syn = new Set([m, ...MAT_GROUPS.filter(g => g.some(x => m.includes(x) || x.includes(m))).flat()]);
+  return allowed.some(a => [...syn].some(s => a.includes(s) || s.includes(a))) || [...syn].some(s => s.length > 2 && extraText.includes(s));
 }
 // Body parts are not items: "left leg", "my teeth" etc. mean the player's own body.
 function bodyPartOf(id) {
@@ -176,7 +281,11 @@ function bodyPartOf(id) {
 }
 function resolveProposal(w, p) {
   const r = id => resolveId(w, id);
-  for (const x of [...(p.move || []), ...(p.create || [])]) if (x.to === "ground") x.to = "boat"; // desert word for the same place
+  for (const x of [...(p.move || []), ...(p.create || [])]) {
+    if (x.to === "ground") x.to = "boat"; // desert word for the same place
+    if (x.container && !["left_hand", "right_hand", "worn"].includes(x.to)) { x.to = "inside"; x.container = resolveId(w, x.container); }
+    if (x.to === "inside" && !x.container) x.to = "boat";
+  }
   // References to something this same proposal creates ("move the severed leg to the floor") are not existing items
   const newNames = (p.create || []).map(c => String(c.name || "").toLowerCase());
   const isNew = id => !w.entities[id] && newNames.some(n => n && (n === String(id).toLowerCase().replace(/_/g, " ") || n.includes(String(id).toLowerCase().replace(/_/g, " "))));
@@ -213,7 +322,7 @@ function resolveIdHit(w, id) { return !!w.entities[resolveId(w, id)]; }
 export function applyProposal(w, p, playerText, opts = {}) {
   const cheat = !!opts.cheat;
   const out = { ok: false, lines: [], changes: [], flagged: null };
-  const where = e => e.place.kind === "hand" ? `in your ${e.place.hand} hand` : e.place.kind === "worn" ? `on you (${e.place.slot})` : e.place.kind === "ocean" ? "in the water" : "in the boat";
+  const where = e => whereText(w, e);
   const verdict = String(p.verdict || "impossible");
   const reason = String(p.reason || "").slice(0, 240);
   const minutes = cheat ? 0 : clamp(Math.round(Number(p.minutes) || 1), 1, 240);
@@ -234,7 +343,9 @@ export function applyProposal(w, p, playerText, opts = {}) {
   const fills = (p.fill || []).filter(f => f && f.id).slice(0, 3);
   // Drinking from a can must not destroy the can (small models often list it in consume too)
   // Fixed parts of the boat are never deleted (you can cut a board off the bench, not make the bench vanish)
-  const consume = (p.consume || []).filter(id => id && !ingests.some(i => i.id === id && w.entities[id]?.contents?.length) && (cheat || !w.entities[id]?.fixed || id === "bilge_water"));
+  // In the desert a whole tree / bush / cactus CAN go: chopped down, burnt, smashed apart (it leaves what the AI creates from it)
+  const consume = (p.consume || []).filter(id => id && !ingests.some(i => i.id === id && w.entities[id]?.contents?.length) && (cheat || !w.entities[id]?.fixed || id === "bilge_water" || (DESERT(w) && w.entities[id]?.feature)));
+  if (!cheat) noDuplicates(w, p, consume);
   // "count" lets the AI make several identical things at once (two laces from two shoes)
   const creates = (p.create || []).flatMap(c => Array(Math.max(1, Math.min(10, Math.round(Number(c?.count) || 1)))).fill(c)).filter(Boolean).slice(0, cheat ? 10 : 6);
   const modifies = (p.modify || []).slice(0, 6);
@@ -242,7 +353,9 @@ export function applyProposal(w, p, playerText, opts = {}) {
   // "move" is the new field; older proposals used modify[].put. Casting a line never throws the gear away.
   const gearIds = new Set([fishingGear(w)?.hook?.id, fishingGear(w)?.line?.id].filter(Boolean));
   const moves = [...(p.move || []), ...modifies.filter(m => m.put).map(m => ({ id: m.id, to: m.put, worn_slot: m.worn_slot }))]
-    .filter(m => m && m.id && m.to && !((activity === "fishing" || activity === "reel_in") && gearIds.has(m.id))).slice(0, 6);
+    .filter(m => m && m.id && m.to && !((activity === "fishing" || activity === "reel_in") && gearIds.has(m.id)))
+    // shuffling an item between hands just before it is used up / turned into something only clutters the log
+    .filter(m => !consume.includes(m.id) && !(/hand/.test(m.to) && creates.some(c => (c.from || []).includes(m.id)))).slice(0, 6);
   const refs = new Set([...consume, ...creates.flatMap(c => c.from || []), ...modifies.map(m => m.id), ...ingests.map(i => i.id).filter(id => id !== "ocean"), ...moves.map(m => m.id),
     ...fills.map(f => f.id), ...fills.map(f => f.from).filter(id => id && id !== "ocean")]);
 
@@ -263,7 +376,8 @@ export function applyProposal(w, p, playerText, opts = {}) {
       if (i.id === "ocean") continue;
       const e = w.entities[i.id]; if (!e) continue;
       const filledNow = fills.some(f => f.id === i.id);
-      if (!filledNow && !e.contents?.length && !e.tags.includes("food") && !e.materials.includes("flesh")) problems.push(`The ${e.name.replace(/^empty /i, "")} is empty - there's nothing in it to drink or eat.`);
+      const hurts = (p.body || []).some(b => Number(b.damage) > 0) || e.tags.some(t => t === "burning" || t === "embers" || t === "hot");
+      if (!filledNow && !e.contents?.length && !e.tags.includes("food") && !e.materials.includes("flesh") && !hurts) problems.push(`The ${e.name.replace(/^empty /i, "")} is empty - there's nothing in it to drink or eat.`);
     }
 
     // Conservation of matter: every new thing comes out of something that exists.
@@ -277,8 +391,11 @@ export function applyProposal(w, p, playerText, opts = {}) {
       const allowed = from.flatMap(id => id === "player_body" ? BODY_MATERIALS :
         [...w.entities[id].materials, ...(w.entities[id].contents || []).map(x => x.substance)]).map(norm);
       const mats = (c.materials || []).map(norm).filter(Boolean);
+      const extraText = from.map(id => id === "player_body" ? "" : `${w.entities[id].name} ${w.entities[id].desc || ""}`).join(" ").toLowerCase();
+      // burning things leave ash and charcoal; anything burnt can be smoke/soot
+      const burnt = from.some(id => w.entities[id]?.tags?.some(t => t === "burning" || t === "embers"));
       for (const m of mats) {
-        if (!allowed.some(a => a.includes(m) || m.includes(a))) problems.push(`There's no ${m} to make the ${c.name} from.`);
+        if (!materialOK(allowed, m, extraText) && !(burnt && /ash|charcoal|soot|ember|coal|smoke/.test(m))) problems.push(`There's no ${m} to make the ${c.name} from.`);
       }
       let need = Math.max(0.1, Number(c.mass_g) || 1);
       for (const id of from) {
@@ -305,7 +422,7 @@ export function applyProposal(w, p, playerText, opts = {}) {
   // Moves first, so "drop the can and pick up the lace" frees the hand before it's needed
   for (const m of moves) {
     const e = w.entities[m.id]; if (!e || (e.fixed && !cheat)) continue;
-    placeEntity(w, e, m.to, m.worn_slot, out.lines);
+    placeEntity(w, e, m.to, m.worn_slot, out.lines, m.container);
     out.changes.push(`${e.emoji} ${e.name} → ${where(e)}`);
     discover(w, e, "handled");
   }
@@ -333,7 +450,8 @@ export function applyProposal(w, p, playerText, opts = {}) {
       e.name = (frac >= 0.55 ? `remains of the ${base}` : `tattered ${base}`).slice(0, 50);
     }
     // Small models copy "consume" from examples: a shoe that only gave up a lace is NOT destroyed
-    if (frac < 0.5 && consume.includes(id) && !cheat) consume.splice(consume.indexOf(id), 1);
+    // (a desert tree / bush the player destroys outright is the exception: felled = gone, the logs are what is left)
+    if (frac < 0.5 && consume.includes(id) && !cheat && !(DESERT(w) && e.feature)) consume.splice(consume.indexOf(id), 1);
     e.condition = clamp(Math.round(e.condition - frac * 100), 1, 100);
     const list = [...names].join(", ");
     if (e.parts) e.parts = e.parts.filter(pt => ![...names].some(n => n.toLowerCase().split(" ").some(wd => wd.length > 2 && pt.toLowerCase().includes(wd))));
@@ -343,10 +461,15 @@ export function applyProposal(w, p, playerText, opts = {}) {
     }
     out.changes.push(`${e.emoji} ${e.name}: ${Math.round(frac * 100)}% of it used, condition ${e.condition}%`);
   }
+  // Feeding a fire: whatever burnable thing is used up alongside a fire in this action becomes its fuel
+  const fires = [...refs].map(id => w.entities[id]).filter(e => e && (e.tags.includes("burning") || e.tags.includes("embers")));
+  if (fires.length && !cheat) for (const id of consume) { const f = w.entities[id]; if (f && !fires.includes(f) && flammability(f) > 0.05) { feedFire(w, fires[0], f); out.changes.push(`🔥 ${fires[0].name}: +${Math.round(burnMinutes(f))} min of fuel`); } }
+  const gone = {}; // consumed things, remembered for where their leftovers land
   for (const id of consume) {
+    if (w.entities[id]) gone[id] = structuredClone(w.entities[id]);
     const e = w.entities[id]; if (!e) continue;
     out.changes.push(`${e.emoji} ${e.name} → used up`);
-    detach(w, e); delete w.entities[id];
+    removeEntity(w, id);
   }
   for (const m of modifies) {
     const e = w.entities[m.id]; if (!e) continue;
@@ -354,9 +477,11 @@ export function applyProposal(w, p, playerText, opts = {}) {
     if (m.name && m.name !== e.name) { e.name = String(m.name).slice(0, 50); out.changes.push(`${e.emoji} now: ${e.name}`); }
     if (m.desc) e.desc = String(m.desc).slice(0, DESC_MAX);
     if (Number.isFinite(m.condition) && m.condition >= 0) e.condition = clamp(Math.round(m.condition), 0, 100);
-    for (const t of (m.add_tags || [])) if (ALLOWED_TAGS.has(t) && !e.tags.includes(t)) e.tags.push(t);
+    for (const t of (m.add_tags || [])) if (ALLOWED_TAGS.has(t) && !e.tags.includes(t)) { if (t === "burning") ignite(w, e, out); else e.tags.push(t); }
+    if (/\b(extinguish|put out|smother|douse|stamp out)/i.test(playerText) && (e.tags.includes("burning") || e.tags.includes("embers"))) extinguish(w, e);
+    if (m.emoji && EMOJI_RE.test(m.emoji)) e.emoji = m.emoji.match(EMOJI_RE)[0];
     // (renaming keeps the emoji: "sneakers (no laces)" should stay 👟, not turn into a lace)
-    if (e.mass_g <= 0.05) { detach(w, e); delete w.entities[e.id]; }
+    if (e.mass_g <= 0.05) removeEntity(w, e.id);
     else discover(w, e, `changed: ${playerText}`);
   }
   // Injured hands make worse things
@@ -369,15 +494,21 @@ export function applyProposal(w, p, playerText, opts = {}) {
     const mats = (c.materials || []).map(norm).filter(Boolean);
     const e = {
       id, name: String(c.name || "thing").slice(0, 50),
-      emoji: emojiFor([c.name, ...(c.emoji_keywords || [])], "📦"),
+      emoji: EMOJI_RE.test(c.emoji || "") ? c.emoji.match(EMOJI_RE)[0] : emojiFor([c.name, ...(c.emoji_keywords || [])], "📦"),
       fixed: false, materials: mats.length ? mats : ["mixed"], mass_g: Math.max(0.1, Number(c.mass_g) || 1),
       condition: clamp(Math.round(Number(c.condition) || 100), 1, 100),
       quality: +clamp((Number(c.quality) || 0.3) * (cheat ? 1 : 0.5 + 0.5 * dex), 0, 1).toFixed(2),
       desc: String(c.desc || "").slice(0, DESC_MAX), tags, made_from: (c.from || []).map(f => w.entities[f]?.name || f), place: { kind: "boat" },
     };
     if (cheat && c.fill_substance && Number(c.fill_ml) > 0) { e.contents = [{ substance: String(c.fill_substance).toLowerCase().replace(/\s+/g, "_"), amount: Number(c.fill_ml), unit: "ml" }]; if (!e.tags.includes("container")) e.tags.push("container"); }
+    const burningNow = e.tags.includes("burning"); e.tags = e.tags.filter(t => t !== "burning");
+    if (Number(c.timer_min) > 0 && !burningNow) e.timer = { left: clamp(Math.round(Number(c.timer_min)), 1, 60 * 24 * 30), then: String(c.after_timer || "").slice(0, 50) };
     w.entities[id] = e;
-    placeEntity(w, e, c.to || c.put || "right_hand", c.worn_slot, out.lines);
+    placeEntity(w, e, c.to || c.put || "right_hand", c.worn_slot, out.lines, c.container);
+    // Made on the ground from something on the ground (logs from a felled tree, a fire on the sand): it's there, not at your feet
+    const src = (c.from || []).map(f => w.entities[f] || gone[f]).find(s => s?.place?.kind === "boat" && s.place.pos);
+    if (e.place.kind === "boat" && src) e.place.pos = [src.place.pos[0] + (rand(w) - 0.5) * 0.8, src.place.pos[1], src.place.pos[2] + (rand(w) - 0.5) * 0.8];
+    if (burningNow) ignite(w, e, out);
     out.changes.push(`${e.emoji} new: ${e.name} → ${where(e)}`);
     discover(w, e, `${cheat ? "spawned (dev)" : "made"}: ${playerText}`);
   }
@@ -445,7 +576,11 @@ function ingest(w, ing, out) {
   const v = w.player.vitals;
   let src = (e.contents || [])[0];
   if (!src && (e.tags.includes("food") || e.materials.includes("flesh"))) src = { substance: e.materials.includes("blood") ? "blood" : "raw_fish", amount: e.mass_g, unit: "g", whole: true };
-  if (!src) { out.lines.push(`There's nothing in the ${e.name} to eat or drink.`); return; }
+  if (e.tags.some(t => t === "burning" || t === "embers" || t === "hot")) { // you CAN try it. It goes badly.
+    for (const [part, d] of [["mouth", 30], ["throat", 18], ["teeth", 5]]) { w.player.body[part] = clamp(w.player.body[part] - d, 0, 100); w.player.injuries.push({ part, note: `burnt trying to swallow from the ${e.name}`, time_min: w.time_min }); }
+    out.lines.push("Searing heat fills your mouth. You spit and gag - your lips, tongue and throat are badly burnt."); return;
+  }
+  if (!src) return;
   const amt = clamp(Number(ing.amount) || src.amount, 0, src.amount);
   const s = SUBSTANCES[src.substance] || { hyd: 0, en: 0, nau: 0.02, intox: 0 };
   v.hydration = clamp(v.hydration + s.hyd * amt, 0, 100);
@@ -455,6 +590,183 @@ function ingest(w, ing, out) {
   if (src.whole) { e.mass_g -= amt; if (e.mass_g <= 1) { detach(w, e); delete w.entities[e.id]; } }
   else { src.amount -= amt; if (src.amount <= 0.5) { e.contents = e.contents.slice(1); if (!e.contents.length) markEmpty(e, src.substance, out); } }
   if (src.substance === "seawater" && amt > 50) out.lines.push("The salt water burns your throat. You feel thirstier.");
+}
+
+// ---------------------------------------------------------------------------
+// No duplication: "feed the fire" must not leave the old fire AND a new one. A created thing that is really
+// one of its sources in a new state (same words, source not used up) becomes a change to that source.
+const EMOJI_RE = /\p{Extended_Pictographic}(\uFE0F|\u200D\p{Extended_Pictographic})*/u;
+const sig = n => new Set(String(n || "").toLowerCase().replace(/aluminium/g, "aluminum").replace(/[^a-z ]/g, " ").split(/\s+/).filter(x => x.length > 2 && !FILLER.has(x) && !/^(into|inside|made|makeshift|crude)$/.test(x)).map(stem));
+const FIRE_WORDS = /\b(fire|flames?|blaze|campfire|bonfire|embers?|burning|smoldering|smouldering)\b/i;
+function noDuplicates(w, p, consume) {
+  const keep = [];
+  for (const c of p.create || []) {
+    const srcId = (Number(c?.count) || 1) > 1 ? null : (c?.from || []).find(id => {
+      const s = w.entities[id]; if (!s || consume.includes(id)) return false;
+      const a = sig(c.name), b = sig(s.name); if (!a.size || !b.size) return false;
+      let both = 0; for (const x of a) if (b.has(x)) both++;
+      const lit = s.tags.includes("burning") || s.tags.includes("embers");
+      return both / (a.size + b.size - both) >= 0.5 || (lit && FIRE_WORDS.test(c.name));
+    });
+    if (!srcId) { keep.push(c); continue; }
+    const src = w.entities[srcId], lit = src.tags.includes("burning") || src.tags.includes("embers");
+    (p.modify ||= []).push({ id: srcId, name: c.name, desc: c.desc || "", condition: -1, add_tags: (c.tags || []).filter(t => t !== "burning" || !lit), emoji: c.emoji });
+    // the other things went INTO it (fuel on a fire); tools used on it are not used up
+    if (lit) for (const id of c.from) if (id !== srcId && w.entities[id] && !consume.includes(id) && !w.entities[id].fixed && flammability(w.entities[id]) > 0.05) consume.push(id);
+  }
+  p.create = keep;
+}
+
+// ---------------------------------------------------------------------------
+// FIRE. The AI only says something is set alight (tag "burning"). How long it burns, what catches,
+// what explodes and what is left is decided here, from what the things are made of.
+const FLAM = [[/gasoline|petrol|kerosene|lighter fluid|alcohol|ethanol|lamp oil|diesel/, 1], [/paper|cardboard|tinder|dry grass|grass|straw|leaves|leaf|resin|creosote|pitch|wax/, 0.9],
+  [/crude oil|\boil\b|tar|bitumen|fat|grease/, 0.7], [/hair|fur|feather|cotton|cloth|fabric|denim|canvas|rag|thread|fibre|fiber|rope|twig|bark/, 0.7],
+  [/wood|branch|stick|log|timber|plank|charcoal|deadwood/, 0.55], [/foam|polyester|nylon/, 0.5], [/plastic|rubber/, 0.35], [/spines/, 0.3], [/\bcoal\b/, 0.2], [/cactus|pulp|flesh|bone|meat|skin/, 0.06]];
+const EXPLOSIVE = /gunpowder|black powder|propane|butane|aerosol|explosive|dynamite|ammunition|\bammo\b|bullet|cartridge|firework|gas canister|fuel can|gas can/;
+const flamOf = m => (FLAM.find(([re]) => re.test(m)) || [0, 0])[1];
+export function flammability(e) {
+  if (!e) return 0;
+  const mats = [...(e.materials || []), ...(e.contents || []).map(c => String(c.substance).replace(/_/g, " "))].map(norm);
+  if (!mats.length) return 0;
+  const hits = mats.map(flamOf), max = Math.max(...hits), avg = hits.reduce((a, b) => a + b, 0) / hits.length;
+  return +(max * 0.6 + avg * 0.4).toFixed(2);
+}
+const isExplosive = e => e.tags?.includes("explosive") || EXPLOSIVE.test(`${e.name} ${(e.materials || []).join(" ")} ${(e.contents || []).map(c => c.substance).join(" ")}`.toLowerCase());
+function fuelGrams(e) {
+  const mats = (e.materials || []).map(norm), burn = mats.filter(m => flamOf(m) > 0.1).length;
+  const liquid = (e.contents || []).filter(c => flamOf(norm(String(c.substance).replace(/_/g, " "))) > 0.1).reduce((s, c) => s + c.amount, 0);
+  return (mats.length ? e.mass_g * burn / mats.length : 0) + liquid;
+}
+// Real burn times: a handful of twigs flares out in a couple of minutes, a 1 kg armful of branches ~30 min,
+// a creosote bush flashes up in ~20 min, a Joshua tree smoulders for hours, a coal seam or a tar pit far longer.
+export function burnMinutes(e) {
+  const kg = fuelGrams(e) / 1000, mats = (e.materials || []).map(norm).join(" ") + " " + (e.contents || []).map(c => c.substance).join(" ");
+  const kind = /\bcoal\b/.test(mats) ? 3 : /crude oil|tar|bitumen/.test(mats) ? 2 : /rubber|plastic/.test(mats) ? 1.2 : /charcoal/.test(mats) ? 1.5
+    : /resin|creosote|leaves|leaf|grass|paper|tinder|twig|fibre|fiber|cotton|straw/.test(mats) && !/\b(wood|log|timber|branch)\b/.test(mats) ? 0.3 : /fibre|fiber|resin|leaves/.test(mats) ? 0.7 : 1;
+  // a standing tree or bush doesn't burn through its whole mass: the dead leaves and branches flare, the trunk chars
+  const eff = e.fixed && kg > 20 ? 20 + (kg - 20) * 0.08 : kg;
+  return clamp(40 * Math.pow(Math.max(0.005, eff), 0.7) * kind, 1, e.fixed ? 150 : 900);
+}
+const near = (w, e) => distToPlayer(w, e) < 45;
+export function ignite(w, e, out) {
+  if (!e || e.tags.includes("burning")) return;
+  if (isExplosive(e)) return explode(w, e, out);
+  if (flammability(e) < 0.05) { if (near(w, e)) (out.events ||= []).push(`The ${e.name} chars and blackens but won't burn.`); return; }
+  e.tags = e.tags.filter(t => t !== "embers"); e.tags.push("burning"); delete e.spent;
+  const m = Math.round(burnMinutes(e)); e.burn = { left: m, total: m };
+}
+export function feedFire(w, fire, fuel) {
+  const add = burnMinutes(fuel);
+  fire.burn ||= { left: 0, total: 0 };
+  fire.burn.left += add; fire.burn.total += add; fire.mass_g = +(fire.mass_g + fuelGrams(fuel)).toFixed(1);
+  fire.materials = [...new Set([...(fire.materials || []), ...(fuel.materials || []).slice(0, 3)])].slice(0, 8);
+  if (fire.tags.includes("embers")) { fire.tags = fire.tags.filter(t => t !== "embers"); fire.tags.push("burning"); fire.name = fire.name.replace(/\b(glowing )?embers\b/i, "fire"); }
+}
+export function extinguish(w, e) { e.tags = e.tags.filter(t => t !== "burning" && t !== "embers"); delete e.burn; }
+function explode(w, e, out) {
+  const root = outermost(w, e), pos = root.place.pos || [...w.player.pos], d = root.place.pos ? distToPlayer(w, root) : 0;
+  (out.events ||= []).push(`💥 The ${e.name} explodes!`);
+  const dmg = d < 1 ? 45 : d < 3 ? 18 : d < 6 ? 5 : 0;
+  if (dmg) for (const [part, k] of [["skin", 1], ["torso", 0.6], ["eyes", 0.5], [root.place.kind === "hand" ? `${root.place.hand}_hand` : "head", 0.8]]) {
+    w.player.body[part] = clamp(w.player.body[part] - dmg * k, 0, 100); w.player.injuries.push({ part, note: `blast and burns from the exploding ${e.name}`, time_min: w.time_min });
+  }
+  removeEntity(w, e.id);
+  for (const o of Object.values(w.entities)) { const r = outermost(w, o); if (r?.place.pos && Math.hypot(r.place.pos[0] - pos[0], r.place.pos[2] - pos[2]) < 3 && rand(w) < flammability(o)) ignite(w, o, out); }
+}
+// What is left once the flames are out: hot embers first, then cold ash. A burnt tree or bush is gone, leaving its remains.
+function flamesOut(w, e, out) {
+  const fuel = fuelGrams(e), solid = Math.max(0, e.mass_g - fuel);
+  if (e.feature && e.fixed) { // a desert plant burnt to the ground
+    const p = e.place.pos, big = e.mass_g > 100000;
+    removeEntity(w, e.id);
+    const id = `item_${w.next_id++}`;
+    w.entities[id] = { id, name: big ? `charred stump of the ${e.name}` : `smoldering ash where the ${e.name} was`, emoji: big ? "🪵" : "🔥", fixed: big, materials: ["ash", "charcoal", ...(big ? ["wood"] : [])],
+      mass_g: Math.round(e.mass_g * (big ? 0.12 : 0.03)), condition: 30, quality: 0.5, tags: ["embers", "fire_tool"], desc: big ? `The blackened trunk of the ${e.name}, still smouldering. Chunks of charcoal break off it.` : "A ring of grey ash and glowing twig ends on the scorched sand.",
+      place: { kind: "boat", pos: [...p] }, burn: { left: Math.round(burnMinutes(e) * 0.4), total: Math.round(burnMinutes(e) * 0.4) } };
+    if (near(w, e)) (out.events ||= []).push(`The ${e.name} has burnt down.`);
+    return;
+  }
+  e.tags = e.tags.filter(t => t !== "burning"); e.tags.push("embers");
+  e.burn = { left: Math.max(3, Math.round(e.burn.total * 0.3)), total: Math.max(3, Math.round(e.burn.total * 0.3)) };
+  e.mass_g = +(solid + fuel * 0.12).toFixed(1);
+  const inPart = (e.name.match(/\b(?:in|inside) (?:the |a |an )?([a-z' -]+)$/i) || [])[1];
+  e.name = FIRE_WORDS.test(e.name) ? `glowing embers${inPart ? ` in the ${inPart}` : ""}` : `smoldering ${e.name.replace(/^(burning|smoldering|smouldering)\s+/i, "")}`;
+  e.name = e.name.slice(0, 50);
+  if (near(w, e)) (out.events ||= []).push(`🔥 The flames die down. ${e.name[0].toUpperCase() + e.name.slice(1)} remain.`.replace(/remain\.$/, /s$|embers/.test(e.name) ? "remain." : "remains."));
+}
+function embersOut(w, e, out) {
+  e.tags = e.tags.filter(t => t !== "embers"); delete e.burn;
+  const solidMats = (e.materials || []).filter(m => flamOf(norm(m)) <= 0.1 && !/ash|charcoal/.test(m));
+  const container = e.place.kind === "in" ? null : (e.name.match(/\b(pot|pan|can|tin|bottle|bucket|bowl|cup|jar|kettle)\b/i) || [])[1];
+  e.materials = [...new Set([...solidMats, "ash", "charcoal"])];
+  e.mass_g = +Math.max(1, e.mass_g * 0.7).toFixed(1);
+  const wasFire = /embers/i.test(e.name), base = e.name.replace(/^(smoldering|smouldering|glowing|burning)\s+/i, "");
+  e.name = (container ? `${container} full of cold ash` : wasFire || /ash|charcoal/i.test(base) ? "cold ash and charcoal" : `burnt remains of the ${base}`).slice(0, 50);
+  e.spent = true; // burnt out: it won't catch again by itself (lighting charcoal on purpose still works)
+  e.emoji = container ? e.emoji : "⚫";
+  if (!e.tags.includes("fire_tool")) e.tags.push("fire_tool");
+  e.desc = `${container ? `A fire-blackened ${container} holding` : "A heap of"} grey ash and black lumps of charcoal, cold now. The charcoal would light again easily.`;
+  if (near(w, e)) (out.events ||= []).push(`The embers have gone cold: ${e.name}.`);
+}
+const TORCHY = /torch|stick|branch|twig|candle|match|lighter|lantern|lamp|brand|log/i;
+const CONTAINERY = /\b(pot|pan|can|tin|bottle|bucket|bowl|cup|jar|kettle)\b/i;
+// Every game minute: fires burn down, spread to what is close and flammable, hurt you if you hold or wear them
+function fireTick(w, out) {
+  const lit = Object.values(w.entities).filter(e => e.burn && (e.tags.includes("burning") || e.tags.includes("embers")));
+  if (!lit.length) return;
+  const wet = w.env.weather === "storm" ? 6 : w.env.weather === "rain" ? 3 : 1;
+  for (const e of lit) {
+    if (!w.entities[e.id]) continue;
+    const flames = e.tags.includes("burning");
+    e.burn.left -= wet;
+    if (e.burn.left <= 0) { flames ? flamesOut(w, e, out) : embersOut(w, e, out); continue; }
+    const root = outermost(w, e), kg = fuelGrams(e) / 1000, heat = flames ? 1 : 0.25;
+    // what it is touching: things inside it, the thing it is inside
+    for (const c of childrenOf(w, e.id)) if (!c.burn && !c.spent && rand(w) < flammability(c) * 0.3 * heat) { ignite(w, c, out); if (near(w, c)) (out.events ||= []).push(`🔥 The ${c.name} catches fire.`); }
+    if (e.place.kind === "in") { const par = w.entities[e.place.parent]; if (par && !par.burn && !CONTAINERY.test(par.name) && rand(w) < flammability(par) * 0.2 * heat) { ignite(w, par, out); (out.events ||= []).push(`🔥 The ${par.name} catches fire!`); } }
+    if (root.place.kind === "boat" && root.place.pos) {
+      const [x, , z] = root.place.pos, r = 0.7 + Math.min(2.5, Math.cbrt(kg) * 0.9);
+      if (DESERT(w)) materializeAt(w, x, z, r + 2.5);
+      for (const o of Object.values(w.entities)) {
+        if (o === e || o.burn || o.spent || o.place.kind !== "boat" || !o.place.pos) continue;
+        const big = o.fixed && o.mass_g > 20000, d = Math.hypot(o.place.pos[0] - x, o.place.pos[2] - z) - (big ? 1.2 : 0);
+        if (d > r) continue;
+        if (rand(w) < flammability(o) * 0.12 * heat * (d < 0.5 ? 2 : 1) / wet) { if (near(w, o) && !isExplosive(o)) (out.events ||= []).push(`🔥 The fire spreads to the ${o.name}!`); ignite(w, o, out); }
+      }
+      const dp = Math.hypot(w.player.pos[0] - x, w.player.pos[2] - z);
+      if (flames && kg > 1.5 && dp < 0.4 + r * 0.45) { hurt(w, "skin", 0.6); warnOnce(w, out, "heat_" + e.id, `The heat from the ${e.name} scorches your skin - step back.`); }
+    } else if (root.place.kind === "hand" || root.place.kind === "worn") {
+      if (e.place.kind === "hand" && flames && !TORCHY.test(e.name) && !CONTAINERY.test(e.name)) {
+        const hand = e.place.hand; hurt(w, `${hand}_hand`, 6); w.player.injuries.push({ part: `${hand}_hand`, note: `burnt holding the ${e.name}`, time_min: w.time_min });
+        e.place = boatSpot(w); w.player.hands[hand] = null;
+        (out.events ||= []).push(`🔥 The ${e.name} burns your ${hand} hand - you drop it.`);
+      } else if (e.place.kind === "hand" && flames && CONTAINERY.test(e.name)) { hurt(w, `${e.place.hand}_hand`, 0.4); warnOnce(w, out, "hotpot_" + e.id, `The ${e.name} is getting too hot to hold.`); }
+      else if (e.place.kind === "worn" || (e.place.kind === "in" && root.place.kind === "worn")) {
+        hurt(w, "skin", flames ? 3 : 1); hurt(w, "torso", flames ? 1 : 0.3);
+        warnOnce(w, out, "onfire_" + e.id, `🔥 Your ${e.name} is on fire! It's burning you!`);
+      }
+    }
+  }
+}
+// Things with a clock the AI gave them (ice melting, meat spoiling, glue setting): when it runs out they change or go
+function timerTick(w, out) {
+  for (const e of Object.values(w.entities)) {
+    if (!e.timer || --e.timer.left > 0) continue;
+    const then = e.timer.then; delete e.timer;
+    if (then) { const old = e.name; e.name = then; e.emoji = emojiFor([then], e.emoji); e.desc = `${e.desc || ""} (It used to be: ${old}.)`.slice(-DESC_MAX); if (near(w, e)) (out.events ||= []).push(`${e.emoji} The ${old} is now ${then}.`); }
+    else { if (near(w, e)) (out.events ||= []).push(`The ${e.name} is gone.`); removeEntity(w, e.id); }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Weight. Light loads barely matter; past ~8 kg each extra kilo costs more (a power curve, not a straight line):
+// 15 kg ≈ 95% speed, 20 kg ≈ 87%, 30 kg ≈ 66%, 40 kg ≈ 39%, 50 kg+ you can barely shuffle.
+// Water, food and stamina drain faster the more you carry: ×1.25 at 10 kg, ×1.7 at 20 kg, ×3 at 40 kg.
+export function loadInfo(w) {
+  const kg = carriedMass(w) / 1000;
+  const speed = kg <= 8 ? 1 : clamp(1 - 0.55 * Math.pow((kg - 8) / 30, 1.6), 0.08, 1);
+  return { kg: +kg.toFixed(1), speed: +speed.toFixed(2), drain: +(1 + Math.pow(kg / 25, 1.5)).toFixed(2) };
 }
 
 // ---------------------------------------------------------------------------
@@ -512,14 +824,16 @@ export function advanceTime(w, minutes, out = { lines: [] }, activity = "none") 
     const shaded = wornIds(w).some(id => w.entities[id].tags.includes("shade")) || (DESERT(w) && inShade(w));
     const resting = activity === "rest";
 
-    if (DESERT(w)) { // desert heat: ~6%/h in the sun (less in shade), more while walking; cold nights cost little water
+    const load = loadInfo(w);
+    if (DESERT(w)) { // desert heat: ~6%/h in the sun (less in shade), more while walking; cold nights cost little water. Carrying more costs more.
       const walkedKm = (w.player.walk_m || 0) / 1000; w.player.walk_m = 0;
-      v.hydration = clamp(v.hydration - (sunny ? (shaded ? 0.06 : 0.1) : day ? 0.06 : 0.025) * (resting ? 0.8 : 1) - walkedKm * (sunny ? 2.2 : 1.2), 0, 100);
-      v.energy = clamp(v.energy - walkedKm * 1.5, 0, 100);
+      v.hydration = clamp(v.hydration - (sunny ? (shaded ? 0.06 : 0.1) : day ? 0.06 : 0.025) * (resting ? 0.8 : 1) * (1 + (load.drain - 1) * 0.3) - walkedKm * (sunny ? 2.2 : 1.2) * load.drain, 0, 100);
+      v.energy = clamp(v.energy - walkedKm * 1.5 * load.drain, 0, 100);
+      v.fatigue = clamp(v.fatigue + walkedKm * 6 * load.drain, 0, 100);
     } else
     v.hydration = clamp(v.hydration - (sunny ? 0.065 : 0.035) * (resting ? 0.8 : 1), 0, 100);
     v.energy = clamp(v.energy - 0.025, 0, 100);
-    v.fatigue = clamp(v.fatigue + (resting ? -0.15 : day ? 0.02 : 0.04), 0, 100);
+    v.fatigue = clamp(v.fatigue + (resting ? -0.15 : (day ? 0.02 : 0.04) * (1 + (load.drain - 1) * 0.5)), 0, 100);
     v.nausea = clamp(v.nausea - 0.03, 0, 100);
     v.intoxication = clamp(v.intoxication - 0.05, 0, 100);
     if (sunny && !shaded) v.sunburn = clamp(v.sunburn + (shirt ? 0.015 : 0.06), 0, 100);
@@ -534,6 +848,7 @@ export function advanceTime(w, minutes, out = { lines: [] }, activity = "none") 
     if (activity === "collect_rain" && (w.env.weather === "rain" || w.env.weather === "storm")) collectRain(w, out);
     if (activity === "signal" && i % 5 === 4) trySignal(w, out);
 
+    fireTick(w, out); timerTick(w, out);
     worldTick(w, out);
   }
   if (activity === "collect_rain" && !(w.env.weather === "rain" || w.env.weather === "storm")) out.lines.push("It isn't raining.");
@@ -711,6 +1026,12 @@ export function aiContext(w, lookingAt) {
     if (e.quality != null) o.quality = e.quality;
     if (e.place.kind === "worn") o.worn_slot = e.place.slot;
     if (e.place.kind === "ocean") o.note = `floating in the water ${distToPlayer(w, e).toFixed(1)} m away`;
+    if (e.place.kind === "boat" && DESERT(w)) o.distance_m = +distToPlayer(w, e).toFixed(1);
+    if (e.burn) o.fire = e.tags.includes("embers") ? `glowing embers, about ${Math.round(e.burn.left)} min until cold` : `ON FIRE, about ${Math.round(e.burn.left)} min of fuel left`;
+    if (e.timer) o.timer = `${e.timer.left} min until it ${e.timer.then ? "becomes " + e.timer.then : "is gone"}`;
+    const kids = childrenOf(w, e.id), st = storageOf(e);
+    if (st) o.can_hold = `${st.slots} ${st.label === "pocket" ? "pockets" : "spaces"} (${st.slots - kids.length} free), things up to ${st.item_g} g each`;
+    if (kids.length) o.inside = kids.map(k => ent(k.id));
     return o;
   };
   const reach = reachableIds(w);
@@ -734,6 +1055,7 @@ export function aiContext(w, lookingAt) {
       left_hand: w.player.hands.left ? ent(w.player.hands.left) : "empty",
       right_hand: w.player.hands.right ? ent(w.player.hands.right) : "empty",
       worn_or_carried_on_body: wornIds(w).map(ent),
+      carrying_total_kg: loadInfo(w).kg,
       body_part_health: Object.fromEntries(Object.entries(w.player.body).map(([k, x]) => [k, Math.round(x)])),
       physical_limits: limits,
       injuries: w.player.injuries.slice(-6).map(i => `${i.part}: ${i.note}`),
@@ -741,7 +1063,7 @@ export function aiContext(w, lookingAt) {
       posture: DESERT(w) ? (w.player.posture && w.player.posture !== "standing" ? "sitting on the ground" : "standing") : { sitting: "sitting on the bench", floor: "sitting on the floor of the boat" }[w.player.posture] || "standing",
       fishing: f ? (f.hooked_at != null ? "line in the water - SOMETHING IS ON THE LINE" : `line in the water for ${w.time_min - f.since} min`) : "not fishing",
     },
-    within_reach: [...reach].filter(id => !heldIds(w).includes(id) && !wornIds(w).includes(id) && w.entities[id]).map(ent),
+    within_reach: [...reach].filter(id => !heldIds(w).includes(id) && !wornIds(w).includes(id) && w.entities[id] && w.entities[id].place.kind !== "in").map(ent),
     looking_at: lookingAt && w.entities[lookingAt] ? lookingAt : null,
     recent: w.log.slice(-8).map(l => `${l.who}: ${l.text}`),
   };

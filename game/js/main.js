@@ -1,7 +1,7 @@
 import * as THREE from "three";
-import { newWorld, timeLabel, isDaylight, reachableIds, addLog, wornIds } from "./world.js";
-import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld, quickAction } from "./sim.js";
-import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall } from "./ai.js";
+import { newWorld, timeLabel, isDaylight, reachableIds, addLog, wornIds, childrenOf, storageOf, outermost, distToPlayer } from "./world.js";
+import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld, quickAction, directMove, loadInfo, whereText, wearSlotFor } from "./sim.js";
+import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall, aiAbort } from "./ai.js";
 import { loadEmojiIndex } from "./emoji.js";
 import { iconFor, imageStatus } from "./imagegen.js";
 import { audio, ambience, music, sfx } from "./sound.js";
@@ -124,6 +124,7 @@ function syncScene() {
     pickables.push(s);
   }
   for (const [id, s] of sprites) if (!seen.has(id)) { s.removeFromParent(); sprites.delete(id); }
+  syncFires();
 
   // horizon sightings (sim-spawned only)
   const names = new Set(world.env.sightings.map(x => x.name));
@@ -149,6 +150,35 @@ function syncScene() {
   updateHud();
 }
 
+// ------------------------------------------------------------------ fire: flames on anything burning, glow at night
+const fireSprites = new Map(); // entity id -> sprite
+const fireLights = [0, 1, 2].map(() => { const l = new THREE.PointLight(0xff8a30, 0, 14, 1.6); (DESERT ? scene : boat).add(l); return l; });
+function syncFires() {
+  const lit = new Set();
+  for (const e of Object.values(world.entities)) {
+    if (!e.burn || !(e.tags.includes("burning") || e.tags.includes("embers"))) continue;
+    const root = outermost(world, e); if (!root || root.place.kind !== "boat" || !root.place.pos) continue;
+    lit.add(e.id);
+    let s = fireSprites.get(e.id);
+    if (!s) { s = makeSprite("🔥", 1); s.material.depthWrite = false; fireSprites.set(e.id, s); (DESERT ? scene : boat).add(s); }
+    const [x, y, z] = root.place.pos, embers = e.tags.includes("embers");
+    const size = embers ? 0.3 : Math.min(3.8, 0.35 + Math.cbrt(e.mass_g / 1000) * 0.55);
+    s.userData = { base: size, embers, x, z, y: DESERT ? heightAt(world.seed, x, z) : y };
+    s.material.color.set(embers ? 0xff6030 : 0xffffff); s.material.opacity = embers ? 0.75 : 1;
+  }
+  for (const [id, s] of fireSprites) if (!lit.has(id)) { s.removeFromParent(); fireSprites.delete(id); }
+}
+function animateFires(t) {
+  const list = [...fireSprites.values()];
+  for (const [i, s] of list.entries()) {
+    const u = s.userData, f = 1 + Math.sin(t * 9 + i) * 0.06 + Math.sin(t * 23 + i * 3) * 0.04;
+    s.scale.set(u.base * (2 - f), u.base * f, 1); s.position.set(u.x, u.y + u.base * f * 0.45, u.z);
+  }
+  // the three nearest fires light the scene (orange, flickering)
+  const me = rig.position, near = list.filter(s => !s.userData.embers).sort((a, b) => a.position.distanceToSquared(me) - b.position.distanceToSquared(me));
+  fireLights.forEach((l, i) => { const s = near[i]; l.intensity = s ? (4 + Math.sin(t * 13 + i) * 0.8) * Math.min(2.5, s.userData.base) : 0; if (s) l.position.set(s.userData.x, s.userData.y + 0.8, s.userData.z); });
+}
+
 // ------------------------------------------------------------------ controls
 let yaw = 0, pitch = 0;
 const keys = {};
@@ -166,10 +196,12 @@ addEventListener("keydown", ev => {
   if (ev.code === "Backquote") { ev.preventDefault(); toggleDev(); return; }
   if (ev.code === "F3") { ev.preventDefault(); toggleDebug(); return; }
   if (DESERT && ev.key === "Escape" && desertMapOpen()) { closeDesertMap(); return; }
+  if (invOpen()) { if (["Escape", "KeyE", "KeyI", "Tab"].includes(ev.code)) { ev.preventDefault(); closeInv(); } return; }
   if (typing() || devOpen()) { if (ev.key === "Escape") { $("cmdInput").blur(); if (devOpen()) toggleDev(); } return; }
   keys[ev.code] = true;
   if (ev.code === "KeyT" || ev.code === "Enter") { ev.preventDefault(); document.exitPointerLock(); $("cmdInput").focus(); }
-  if (ev.code === "KeyE" && target) say("sys", pickUp(world, target), true);
+  if (ev.code === "KeyE") { const t = target && world.entities[target]; if (t && !t.fixed) say("sys", pickUp(world, target), true); else openInv(); }
+  if (ev.code === "KeyI" || ev.code === "Tab") { ev.preventDefault(); openInv(); }
   if (ev.code === "KeyG") say("sys", drop(world, "right"), true);
   if (ev.code === "KeyH") say("sys", drop(world, "left"), true);
   if (ev.code === "KeyV" && !ev.repeat) startVoice();
@@ -247,6 +279,7 @@ function updateHud() {
     $(el).title = e ? `${e.name}\n${describe(e)}` : "";
   }
   if (!$("menu").classList.contains("hidden")) renderMenu();
+  renderInv();
 }
 
 // ------------------------------------------------------------------ actions
@@ -258,7 +291,11 @@ async function submit(text) {
   $("cmdInput").value = "";
   $("cmdInput").blur();
   say("you", text);
+  // "combine them" / "put these together": say which two things, so the AI never has to guess
+  const hl = world.entities[world.player.hands.left], hr = world.entities[world.player.hands.right];
+  if (/\b(combine|merge|join|attach|put together|tie together|stick together|mix)\b/i.test(text) && hl && hr && !/\b(with|to|and|into)\b.*\w{3}/i.test(text.replace(/\b(them|these|both|together|items|things)\b/gi, ""))) text = `${text} (the ${hr.name} in my right hand and the ${hl.name} in my left hand)`;
   busy = true; renderLog();
+  currentAbort = new AbortController(); aiAbort.signal = currentAbort.signal; setBusyUI();
   const tr = { text, time: timeLabel(world.time_min), steps: [], t0: performance.now() };
   traces.unshift(tr); if (traces.length > 15) traces.pop();
   const step = (kind, data) => { tr.steps.push({ kind, ...(lastCall && kind !== "audit" && kind !== "final" ? { ms: lastCall.ms, thinking: lastCall.thinking } : {}), data }); renderDebug(); };
@@ -278,6 +315,7 @@ async function submit(text) {
         proposal = fixed; complaint = audit(fixed, text);
       } catch { break; }
     }
+    if (currentAbort?.signal.aborted) throw new DOMException("cancelled", "AbortError");
     if (complaint && !looksEmpty(proposal)) {
       step("audit", "still inconsistent - rejected: " + complaint);
       proposal = { verdict: "need_more", reason: "I couldn't work out exactly what that changes. Try one step at a time, e.g. \"pull the lace out of my left sneaker\".", minutes: 1 };
@@ -297,11 +335,12 @@ async function submit(text) {
     if (noChange && res.ok) addLog(world, "sys", "(Nothing in the world changed. Try saying it more directly, e.g. \"hold the X in my right hand\".)");
   } catch (err) {
     step("error", err.message);
+    if (err.name === "AbortError") { addLog(world, "sys", "(Cancelled - nothing happened.)"); } else
     addLog(world, "sys", `AI error: ${err.message}. Is Ollama running and the model downloaded? (see the launcher window)`);
   }
   tr.total_ms = Math.round(performance.now() - tr.t0);
   renderDebug();
-  busy = false;
+  busy = false; currentAbort = null; aiAbort.signal = null; setBusyUI();
   world.version++;
   renderLog(); persist(); checkEnd();
 }
@@ -336,7 +375,7 @@ const ITEM_NOUNS = { lace: ["lace"], shoelace: ["lace"], hook: ["hook"], tab: ["
 function repair(p, text) {
   if (!p || !Array.isArray(p.move)) return p;
   // Tools used AS tools survive: only consume things that became something (a "from" source), were eaten, or the player destroyed
-  if (Array.isArray(p.consume) && !/\b(destroy|break|smash|burn|throw|toss|eat|use up|dump|sink|crush|wreck|ruin|discard)\b/i.test(text)) {
+  if (Array.isArray(p.consume) && !/\b(destroy|break|smash|burn|throw|toss|eat|use up|dump|sink|crush|wreck|ruin|discard|feed|fuel|add|chop|fell|cut down|hack|uproot|pull up|melt|cook|light|ignite)\b/i.test(text)) {
     const fromIds = new Set((p.create || []).flatMap(c => c.from || []));
     const ingested = new Set((p.ingest || []).map(i => i.id));
     p.consume = p.consume.filter(id => fromIds.has(id) || ingested.has(id) || !world.entities[id] || world.entities[id].tags?.includes("food"));
@@ -380,7 +419,8 @@ function audit(p, text) {
   const res = applyProposal(copy, structuredClone(p), text);
   if (!res.ok) return null; // the referee rejects it anyway; the player sees the real reason
   // "sneakers (no laces)" must not count as laces existing
-  const names = Object.values(copy.entities).map(e => e.name.toLowerCase().replace(/\b(no|without|minus)\s+[a-z]+/g, "")).join(" | ");
+  const names = Object.values(copy.entities).map(e => e.name.toLowerCase().replace(/\b(no|without|minus)\s+[a-z]+/g, "")).join(" | ")
+    + " | " + (p.create || []).map(c => `${c.desc || ""} ${(c.materials || []).join(" ")}`.toLowerCase()).join(" | "); // "the stick" now part of a new tool is fine
   const words = String(p.narration || "").toLowerCase().replace(/[^a-z\s]/g, " ").split(/\s+/);
   for (let i = 0; i < words.length; i++) {
     const word = [words[i], words[i].replace(/s$/, ""), words[i].replace(/es$/, "")].find(c => c in ITEM_NOUNS);
@@ -435,7 +475,7 @@ let whisperAvailable = false;
 const local = { ctx: null, stream: null, node: null, chunks: [], rate: 48000, on: false };
 async function startLocalVoice() {
   if (local.on || busy) return;
-  local.on = true; local.chunks = [];
+  local.on = true; local.chunks = []; cancelVoice = false; setBusyUI();
   $("mic").classList.add("on"); $("cmdInput").value = ""; $("cmdInput").placeholder = "🎤 listening… release V to send";
   try {
     local.stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
@@ -459,19 +499,22 @@ async function stopLocalVoice() {
   local.node?.disconnect(); local.stream?.getTracks().forEach(t => t.stop());
   const rate = local.rate; await local.ctx?.close(); local.ctx = null;
   const total = local.chunks.reduce((s, c) => s + c.length, 0);
-  if (total < rate * 0.3) { resetPlaceholder(); return; } // too short
+  setBusyUI();
+  if (total < rate * 0.3 || cancelVoice) { cancelVoice = false; resetPlaceholder(); return; } // too short, or cancelled
   const pcm = new Float32Array(total); let o = 0; for (const c of local.chunks) { pcm.set(c, o); o += c.length; }
   $("cmdInput").placeholder = "📝 transcribing…";
   try {
     const fd = new FormData();
     fd.append("file", new Blob([wav16k(pcm, rate)], { type: "audio/wav" }), "speech.wav");
     fd.append("response_format", "json"); fd.append("temperature", "0");
-    const r = await fetch("/whisper/inference", { method: "POST", body: fd });
+    transcribing = true; transcribeAbort = new AbortController(); setBusyUI();
+    const r = await fetch("/whisper/inference", { method: "POST", body: fd, signal: transcribeAbort.signal });
     const j = await r.json();
     const text = String(j.text || "").replace(/\[[^\]]*\]|\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
     resetPlaceholder();
     if (text) submit(text); else say("sys", "Didn't catch that.");
-  } catch (err) { resetPlaceholder(); say("sys", `Voice transcription failed: ${err.message}`); }
+  } catch (err) { resetPlaceholder(); if (err.name !== "AbortError") say("sys", `Voice transcription failed: ${err.message}`); else say("sys", "(Cancelled.)"); }
+  finally { transcribing = false; transcribeAbort = null; setBusyUI(); }
 }
 function wav16k(pcm, rate) {
   const ratio = rate / 16000, n = Math.floor(pcm.length / ratio), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
@@ -492,7 +535,7 @@ function startVoice() {
   if (whisperAvailable) return startLocalVoice();
   if (!SR) { say("sys", "Voice input needs Chrome or Edge."); return; }
   if (voiceOn || busy) return;
-  voiceOn = true; voiceText = "";
+  voiceOn = true; voiceText = ""; cancelVoice = false; setBusyUI();
   $("cmdInput").value = ""; $("mic").classList.add("on");
   beginRecognition();
 }
@@ -531,11 +574,106 @@ function stopVoice() {
 }
 function finishVoice() {
   $("mic").classList.remove("on");
-  const text = voiceText.trim();
+  const text = cancelVoice ? "" : voiceText.trim(); cancelVoice = false; setBusyUI();
   voiceText = "";
   if (text) submit(text);
 }
 $("mic").addEventListener("click", () => (voiceOn || local.on) ? stopVoice() : startVoice());
+
+// ------------------------------------------------------------------ inventory (E with nothing to pick up, I, or Tab)
+// Like a block game's inventory, but only what you'd really have: two hands, the pockets of what you wear, a pack if
+// you find one, the things you wear, and the ground around you. Click an item to lift it, click a slot to put it there.
+// Right-click anything that holds things to look inside it.
+const inv = { held: null, open: new Set() };
+document.body.insertAdjacentHTML("beforeend", `<div id="inv" class="hidden"><div class="invhead"><b>🎒 Inventory</b>
+  <span class="dim">click an item to lift it · click a slot to put it there · right-click a bag / pot to look inside · E, I or Esc closes</span><button id="invClose">✕</button></div>
+  <div id="invBody"></div><div id="invMsg"></div></div><div id="invCursor"></div><div id="invTip" class="hidden"></div>`);
+const invOpen = () => !$("inv").classList.contains("hidden");
+function openInv() { inv.held = null; inv.open.clear(); $("inv").classList.remove("hidden"); $("invMsg").textContent = ""; document.exitPointerLock(); renderInv(); }
+function closeInv() { inv.held = null; $("inv").classList.add("hidden"); $("invCursor").innerHTML = ""; $("invTip").classList.add("hidden"); }
+$("invClose").onclick = closeInv;
+function slotHtml(e, dest, label = "") {
+  const d = Object.entries(dest).map(([k, v]) => `data-${k}="${escapeHtml(String(v))}"`).join(" ");
+  if (!e) return `<div class="slot empty" ${d}>${label ? `<span class="lbl">${escapeHtml(label)}</span>` : ""}</div>`;
+  wantIcon(e);
+  const kids = childrenOf(world, e.id).length, lit = e.tags?.includes("burning") || e.tags?.includes("embers");
+  return `<div class="slot${lit ? " fire" : ""}${inv.open.has(e.id) ? " open" : ""}${inv.held === e.id ? " empty" : ""}" data-id="${e.id}" ${d}>${inv.held === e.id ? "" : iconHtml(e)}${kids ? `<span class="cnt">${kids}</span>` : ""}<span class="lbl">${escapeHtml(label || e.name)}</span></div>`;
+}
+function renderInv() {
+  if (!invOpen()) return;
+  const W = world, E = id => W.entities[id], html = [];
+  html.push(`<h5>✋ Hands</h5><div class="row">${["left", "right"].map(h => slotHtml(E(W.player.hands[h]), { to: `${h}_hand` }, `${h} hand`)).join("")}</div>`);
+  // everything that holds things and is on you (pockets, packs, a pot in your hand), plus anything you opened
+  const holders = [...wornIds(W), W.player.hands.left, W.player.hands.right].map(E).filter(e => e && storageOf(e));
+  for (const id of inv.open) if (E(id) && storageOf(E(id)) && !holders.includes(E(id)) && reachableIds(W).has(id)) holders.push(E(id));
+  for (const h of holders) {
+    const st = storageOf(h), kids = childrenOf(W, h.id), cells = [];
+    for (let i = 0; i < st.slots; i++) cells.push(slotHtml(kids.find(k => k.place.idx === i) || (kids.every(k => k.place.idx == null) ? kids[i] : null), { to: "inside", container: h.id, idx: i }, st.names?.[i] || ""));
+    html.push(`<h5>${h.emoji} ${escapeHtml(h.name)} · ${st.label === "pocket" ? "pockets" : "inside"} <span class="dim">(up to ${st.item_g >= 1000 ? st.item_g / 1000 + " kg" : st.item_g + " g"} each)</span></h5><div class="row">${cells.join("")}</div>`);
+  }
+  const worn = wornIds(W).map(E);
+  html.push(`<h5>👕 Wearing</h5><div class="row">${worn.map(e => slotHtml(e, { to: "worn" }, e.place.slot)).join("")}${slotHtml(null, { to: "worn" }, "wear")}</div>`);
+  const ground = [...reachableIds(W)].map(E).filter(e => e && e.place.kind === "boat" && !e.fixed).sort((a, b) => distToPlayer(W, a) - distToPlayer(W, b)).slice(0, 26);
+  html.push(`<h5>⬇️ ${DESERT ? "On the ground around you" : "In the boat"}</h5><div class="row">${ground.map(e => slotHtml(e, { to: "boat" })).join("")}${slotHtml(null, { to: "boat" }, DESERT ? "drop" : "put down")}</div>`);
+  const ld = loadInfo(W);
+  html.push(`<p class="dim">Carrying ${ld.kg} kg${ld.speed < 1 ? ` · walking at ${Math.round(ld.speed * 100)}% speed` : ""}${ld.drain > 1.3 ? ` · tiring ${Math.round((ld.drain - 1) * 100)}% faster` : ""}</p>`);
+  $("invBody").innerHTML = html.join("");
+  const held = E(inv.held);
+  $("invCursor").innerHTML = held ? iconHtml(held) : "";
+}
+function invMove(id, dest) {
+  const msg = directMove(world, id, dest);
+  $("invMsg").textContent = msg;
+  persist(); syncScene(); renderInv();
+  return !msg || !/can't|full|too |taken|isn't|out of reach|already/i.test(msg);
+}
+$("inv").addEventListener("click", ev => {
+  const s = ev.target.closest(".slot"); if (!s) return;
+  const id = s.dataset.id, dest = { to: s.dataset.to, container: s.dataset.container, idx: s.dataset.idx != null ? Number(s.dataset.idx) : undefined };
+  if (!inv.held) { if (id) { inv.held = id; $("invMsg").textContent = ""; renderInv(); } return; }
+  if (id === inv.held) { inv.held = null; renderInv(); return; }
+  // dropping onto something that holds things puts it inside; onto anything else, the slot's own place
+  const target = id && world.entities[id];
+  const to = target && storageOf(target) && dest.to !== "inside" ? { to: "inside", container: target.id } : id && dest.to === "inside" ? { to: "inside", container: dest.container } : dest;
+  if (id && dest.to !== "boat" && dest.to !== "worn" && !(target && storageOf(target))) { $("invMsg").textContent = "That space is taken."; return; }
+  if (invMove(inv.held, to)) inv.held = null;
+  renderInv();
+});
+$("inv").addEventListener("contextmenu", ev => {
+  ev.preventDefault();
+  const s = ev.target.closest(".slot"), e = s && world.entities[s.dataset.id]; if (!e) return;
+  if (!storageOf(e)) { $("invMsg").textContent = `The ${e.name} can't hold anything.`; return; }
+  inv.open.has(e.id) ? inv.open.delete(e.id) : inv.open.add(e.id); renderInv();
+});
+addEventListener("mousemove", ev => {
+  if (!invOpen()) return;
+  const c = $("invCursor"); c.style.left = ev.clientX + "px"; c.style.top = ev.clientY + "px";
+  const s = ev.target.closest?.(".slot"), e = s && world.entities[s.dataset.id], tip = $("invTip");
+  if (e && !inv.held) { tip.innerHTML = `<b>${e.emoji} ${escapeHtml(e.name)}</b><br><span class="d">${escapeHtml(whereText(world, e))} · ${escapeHtml(describe(e))}</span>`; tip.classList.remove("hidden"); tip.style.left = Math.min(innerWidth - 310, ev.clientX + 16) + "px"; tip.style.top = ev.clientY + 16 + "px"; }
+  else tip.classList.add("hidden");
+});
+
+// ------------------------------------------------------------------ chat log: collapse with the button top-left
+document.body.insertAdjacentHTML("beforeend", `<button id="logBtn" title="Show / hide the log">☰<span class="badge hidden">0</span></button>`);
+let logUnread = 0;
+function setLogHidden(h) { $("log").classList.toggle("hidden", h); localStorage.setItem("adrift_log_hidden", h ? "1" : "0"); if (!h) { logUnread = 0; $("logBtn").querySelector(".badge").classList.add("hidden"); } }
+$("logBtn").onclick = () => setLogHidden(!$("log").classList.contains("hidden"));
+setLogHidden(localStorage.getItem("adrift_log_hidden") === "1");
+
+// ------------------------------------------------------------------ cancel what you just said / typed
+let currentAbort = null;
+function setBusyUI() {
+  const btn = $("cmd").querySelector("button:last-of-type"); // the Try button (doubles as Cancel)
+  const working = busy || local.on || voiceOn || transcribing;
+  btn.textContent = working ? "✕ Cancel" : "Try"; btn.id = working ? "cancelBtn" : ""; btn.type = working ? "button" : "submit";
+}
+$("cmd").addEventListener("click", ev => { if (ev.target.id === "cancelBtn") { ev.preventDefault(); cancelAll(); } });
+function cancelAll() {
+  if (local.on || voiceOn) { cancelVoice = true; stopVoice(); }
+  if (transcribeAbort) transcribeAbort.abort();
+  if (currentAbort) currentAbort.abort();
+}
+let cancelVoice = false, transcribing = false, transcribeAbort = null;
 
 // ------------------------------------------------------------------ menu
 let tab = "status";
@@ -558,8 +696,11 @@ function renderMenu() {
   }
   if (tab === "carrying") {
     const rows = [];
-    for (const h of ["left", "right"]) { const e = world.entities[world.player.hands[h]]; if (e) rows.push(itemRow(iconHtml(e), e.name, `in ${h} hand · ${describe(e)}`)); }
-    for (const id of wornIds(world)) { const e = world.entities[id]; wantIcon(e); rows.push(itemRow(iconHtml(e), e.name, `${e.place.slot} · ${describe(e)}`)); }
+    const tree = e => { wantIcon(e); const kids = childrenOf(world, e.id), row = itemRow(iconHtml(e), e.name, `${whereText(world, e)} · ${describe(e)}`);
+      return kids.length ? `<details class="nest"><summary>${row}</summary>${kids.map(tree).join("")}</details>` : row; };
+    for (const h of ["left", "right"]) { const e = world.entities[world.player.hands[h]]; if (e) rows.push(tree(e)); }
+    for (const id of wornIds(world)) rows.push(tree(world.entities[id]));
+    const ld = loadInfo(world); rows.push(`<p class="dim">Total carried: ${ld.kg} kg${ld.speed < 1 ? ` · walking at ${Math.round(ld.speed * 100)}% speed` : ""}. Press E (looking at nothing), I or Tab for the inventory.</p>`);
     $("tab-carrying").innerHTML = rows.join("") || `<p class="dim">Nothing.</p>`;
   }
   if (tab === "status") $("tab-status").innerHTML = renderStatus();
@@ -601,6 +742,7 @@ function newGame() {
 
 // ------------------------------------------------------------------ loop
 const clock = new THREE.Clock();
+const loadCache = {};
 let idleAcc = 0;
 const REAL_SECONDS_PER_GAME_MINUTE = 4;
 const skyDay = new THREE.Color(DESERT ? 0xc9dbe8 : 0x9cc6e6), skyNight = new THREE.Color(0x05080f), skyStorm = new THREE.Color(0x4a5560);
@@ -610,13 +752,15 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
   if (!world) return;
 
+  if (!(t - (loadCache.t ?? -9) < 0.5)) { loadCache.t = t; loadCache.v = loadInfo(world); } // carried weight slows you (checked twice a second)
   // walk inside the boat
-  const speed = 1.4 * dt * abilities(world).move_speed, fwd = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), side = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  const speed = 1.4 * dt * abilities(world).move_speed * (loadCache.v?.speed ?? 1), fwd = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), side = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   if (!typing() && (fwd || side) && world.player.posture && world.player.posture !== "standing") { world.player.posture = "standing"; say("sys", "You stand up."); }
-  if (!typing() && (fwd || side) && !(DESERT && desertMapOpen())) {
+  if (!typing() && !invOpen() && (fwd || side) && !(DESERT && desertMapOpen())) {
     const p = world.player.pos;
     if (DESERT) { // walk the desert: no edge. Shift = hurry (costs more water)
-      const len = Math.hypot(fwd, side) || 1, sp = (keys.ShiftLeft ? 3.2 : 1.5) * dt * abilities(world).move_speed;
+
+      const len = Math.hypot(fwd, side) || 1, sp = (keys.ShiftLeft ? 3.2 : 1.5) * dt * abilities(world).move_speed * loadCache.v.speed;
       const dx = (Math.cos(yaw) * side - Math.sin(yaw) * fwd) / len * sp, dz = (-Math.sin(yaw) * side - Math.cos(yaw) * fwd) / len * sp;
       p[0] += dx; p[2] += dz; world.player.walk_m = (world.player.walk_m || 0) + Math.hypot(dx, dz) * (keys.ShiftLeft ? 1.8 : 1);
     } else {
@@ -639,7 +783,7 @@ function frame() {
   rig.position.set(world.player.pos[0], 0.1, world.player.pos[2]);
   const eyeY = { sitting: 1.0, floor: 0.75 }[world.player.posture] ?? 1.55;
   camera.position.y += (eyeY - camera.position.y) * Math.min(1, dt * 8);
-  animateUse(dt);
+  animateUse(dt); animateFires(t);
   camera.rotation.set(pitch, yaw, 0, "YXZ");
 
   // waves and bobbing
@@ -656,6 +800,7 @@ function frame() {
   scene.background = sky; scene.fog.color.copy(sky); oceanMat.uniforms.uFog.value.copy(sky);
   scene.fog.far = (DESERT ? 230 : 900) * abilities(world).sight; scene.fog.near = (DESERT ? 40 : 60) * abilities(world).sight;
   sun.intensity = 0.1 + 1.5 * dayAmt; hemi.intensity = 0.15 + 0.85 * dayAmt;
+  desertView?.setLight(dayAmt);
 
   // time passes while you sit there
   if (!busy && world.player.alive && !world.player.rescued) {
@@ -710,6 +855,7 @@ function renderStatus() {
     ${bar("☀️ Sunburn", v.sunburn, true)}
     ${v.nausea > 5 ? bar("🤢 Nausea", v.nausea, true) : ""}
     ${v.intoxication > 5 ? bar("🍺 Drunk", v.intoxication, true) : ""}
+    <p class="dim">🎒 Carrying ${loadInfo(world).kg} kg${loadInfo(world).speed < 1 ? ` (walking at ${Math.round(loadInfo(world).speed * 100)}% speed)` : ""}</p>
     <p class="dim">Body temp ${v.body_temp_c} °C${f ? ` · 🎣 line in the water${f.hooked_at != null ? " - SOMETHING'S ON IT" : ""}` : ""}</p>
     ${limits.length ? `<p class="warn">⚠️ ${limits.join(" · ")}</p>` : ""}
     <h4>Body</h4>
