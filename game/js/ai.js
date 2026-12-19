@@ -50,6 +50,7 @@ HARD RULES
 - Fixed parts of the boat (bench, hull) can have pieces cut or broken off if they have a suitable tool: create the piece with "from" = that part. Never put them in "consume".
 - Chance: rolling dice = activity "roll_die", flipping a coin = "flip_coin" (only if they have one). Never say the result - the game rolls it.
 - "minutes": realistic duration of the attempt (1-240).
+- "tool_wear": how many condition points (0-100) the tool in the player's hand loses from this one use - it wears out with use: a rock knocking leaves off a bush 1, a rock on granite 4, a soft can lid sawing at wood 15, an axe on a tree 1. 0 when no tool is used.
 - "action_seconds": how long the physical motion itself takes the player, in real seconds (1-10): one swing or throw ~1, a few hard blows ~3, scraping or sawing a bit ~5. Used when the player repeats it.
 - "can_pick_up": false for things that are part of the ground or too big to lift: a hole, pit, trench, fire pit, shelter, a pile of 100+ kg. true for normal objects.
 - Units in words (narration, reason, desc): the player uses US units - inches, feet, yards, miles, ounces, pounds, fluid ounces, °F. The JSON numbers stay metric (mass_g in grams, ml).
@@ -144,10 +145,10 @@ export const PROPOSAL_SCHEMA = {
     fill: { type: "array", items: { type: "object", properties: { id: { type: "string" }, from: { type: "string" }, ml: { type: "number" } }, required: ["id", "from", "ml"] } },
     body: { type: "array", items: { type: "object", properties: { part: { type: "string" }, damage: { type: "integer" }, note: { type: "string" } }, required: ["part", "damage", "note"] } },
     activity: { type: "string", enum: ["none", "fishing", "reel_in", "collect_rain", "signal", "rest", "roll_die", "flip_coin", "urinate"] },
-    minutes: { type: "integer" }, action_seconds: { type: "number" },
+    minutes: { type: "integer" }, action_seconds: { type: "number" }, tool_wear: { type: "number" },
     narration: { type: "string" },
   },
-  required: ["verdict", "reason", "move", "create", "consume", "modify", "ingest", "fill", "body", "activity", "minutes", "action_seconds", "narration"],
+  required: ["verdict", "reason", "move", "create", "consume", "modify", "ingest", "fill", "body", "activity", "minutes", "action_seconds", "tool_wear", "narration"],
 };
 
 const TAG_HELP = `Allowed tags for created items / add_tags: fishing_hook, fishing_line, bait, container, cutting_tool, cordage, shade, signal, reflective, water_source, food, bandage, lever, fire_tool, weapon, float, clothing. quality 0-1 = how well it would really work.`;

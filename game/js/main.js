@@ -3,10 +3,10 @@ import { newWorld, discover, timeLabel, isDaylight, reachableIds, addLog, wornId
 import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld, quickAction, directMove, swapItems, loadInfo, whereText, wearSlotFor } from "./sim.js";
 import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall, aiAbort, kevJudge, kevState, setKev, warmUp } from "./ai.js";
 import { loadEmojiIndex } from "./emoji.js";
-import { iconFor, imageStatus, imagePause, regenIcon, undoIcon } from "./imagegen.js";
+import { iconFor, imageStatus, imagePause, regenIcon, undoIcon, resetImages, bgModel } from "./imagegen.js";
 import { audio, ambience, music, sfx } from "./sound.js";
 import { speak as sayLine, setVoiceEngine, voiceEngine, onVoiceStatus, configureVoice } from "./voice.js";
-import { newDesertWorld, DesertView, desertStep, heightAt, initDesertMap, openDesertMap, closeDesertMap, desertMapOpen, drawDesertMap, roadDistance } from "./desert.js";
+import { newDesertWorld, DesertView, desertStep, heightAt, initDesertMap, openDesertMap, closeDesertMap, desertMapOpen, drawDesertMap, roadDistance, spriteKeysFor } from "./desert.js";
 import { units, setUnits, mass as fmtMass, kg as fmtKg, dist as fmtDist, temp as fmtTemp, tempDelta, imperialText as U } from "./units.js";
 // Which situation this page is: the sea (index.html) or the desert (desert.html). Same rules, same referee.
 const DESERT = document.body.dataset.scenario === "desert";
@@ -201,7 +201,8 @@ canvas.addEventListener("mousedown", ev => {
   if (ev.button === 0) interact(false);
   if (ev.button === 2 && !useHold && !busy) {
     // like a block game: the eating / drinking plays while you hold; let go early and nothing is eaten
-    const use = consumeUse(); if (!use) return;
+    const use = consumeUse();
+    if (!use) { const t = target && world.entities[target]; if (t) cycleLearned(t); return; } // nothing to eat: right click picks the next thing this tool knows how to do to it
     const kind = use.a.kind === "drink" ? "drink" : "eat", dur = kind === "drink" ? 1.6 : 1.3;
     playUseAnim(use.hand || "right", kind);
     useHold = setTimeout(() => { useHold = null; interact(true, use); }, dur * 1000);
@@ -252,11 +253,12 @@ addEventListener("keyup", ev => { keys[ev.code] = false; if (ev.code === "KeyW")
 
 let target = null;
 const ray = new THREE.Raycaster();
+let targetPoint = null; // where the crosshair meets the thing you look at (the cracks go there)
 function updateTarget() {
   ray.setFromCamera({ x: 0, y: 0 }, camera);
   ray.far = 3;
   const hit = ray.intersectObjects(pickables, false)[0];
-  target = hit ? hit.object.userData.id : null;
+  target = hit ? hit.object.userData.id : null; targetPoint = hit ? hit.point.clone() : null;
   const e = target && world.entities[target];
   if (!e) { const u = heldAction(); $("target").textContent = u ? `${u.a.kind === "fill" ? "Left click" : "Hold right click"}: ${u.a.label}` : ""; $("targetDesc").textContent = ""; return; }
   // having it in your crosshair (and reading its name) is how you get to know a thing: map label + discovered list
@@ -265,8 +267,8 @@ function updateTarget() {
   const can = reachableIds(world).has(e.id);
   const qa = can && quickAction(world, e), u = heldAction();
   const known = can && learnedFor(e), hints = [];
-  const held = world.entities[world.player.hands.right], swingable = can && held && (e.fixed || e.immovable) && e.id !== "ground_sand";
-  if (can && known) hints.push(`Hold left click: ${known.label} (known, ${known.seconds}s)`);
+  const held = toolItem(), swingable = can && held && (e.fixed || e.immovable) && e.id !== "ground_sand";
+  if (can && known) hints.push(`Hold left click: ${known.label} (known, ${known.seconds}s${known.wear ? `, wears it ${known.wear}%` : ""})${known.count > 1 ? ` · Right click: next (${known.idx + 1}/${known.count})` : ""}`);
   else if (swingable) hints.push(`Left click: swing the ${held.name} at the ${e.name}`);
   else if (can && !e.fixed && !e.immovable) hints.push("Left click: pick up");
   const use = u || (qa && { a: qa });
@@ -290,17 +292,19 @@ function strike() {
   const t = target && world.entities[target];
   if (!t) { say("sys", "Look at something to hit it."); return; }
   if (!reachableIds(world).has(t.id)) { say("sys", `The ${t.name} is out of reach.`); return; }
-  const r = world.entities[world.player.hands.right];
+  const r = toolItem();
   submit(useText("hit", r, t));
 }
 // A known swing plays out while you hold the left button (like eating); let go early and nothing happens
 let swingHold = null;
 function startSwing(k) {
   if (swingHold || busy) return;
-  playUseAnim("right", k.verb === "throw" ? "throw" : "swing", k.seconds);
-  swingHold = setTimeout(() => { swingHold = null; submit(k.text); }, k.seconds * 1000);
+  const t = world.entities[target], tool = toolItem(), preset = t && replayFor(k, t);
+  if (!preset) { submit(k.text); return; } // something it needs isn't here any more: ask the AI
+  playUseAnim(toolHand(), k.verb === "throw" ? "throw" : "swing", k.seconds); startCracks(k.seconds);
+  swingHold = setTimeout(async () => { swingHold = null; stopCracks(); await submit(k.text, preset); if (lastSubmitOk && tool) wearTool(tool.id, k.wear); }, k.seconds * 1000);
 }
-function endSwingHold() { if (!swingHold) return; clearTimeout(swingHold); swingHold = null; if (useAnim) useAnim.dur = Math.min(useAnim.dur, useAnim.t + 0.2); }
+function endSwingHold() { if (!swingHold) return; clearTimeout(swingHold); swingHold = null; stopCracks(); if (useAnim) useAnim.dur = Math.min(useAnim.dur, useAnim.t + 0.2); }
 addEventListener("mouseup", ev => { if (ev.button === 0) endSwingHold(); });
 // F: swap what is in your left and right hands
 function swapHands() {
@@ -324,7 +328,7 @@ function interact(consume, held = null) {
     const fill = heldAction();
     if (fill?.a.kind === "fill") use = fill;
     else if (t && reachableIds(world).has(t.id) && learnedFor(t)) { startSwing(learnedFor(t)); return; } // a known swing: hold for its time, then it happens
-    else if (t && reachableIds(world).has(t.id) && (t.fixed || t.immovable) && t.id !== "ground_sand" && world.player.hands.right) { const r = world.entities[world.player.hands.right]; playUseAnim("right", "swing", 0.7); submit(useText("hit", r, t)); return; } // first time: the AI works out what happens
+    else if (t && reachableIds(world).has(t.id) && (t.fixed || t.immovable) && t.id !== "ground_sand" && toolItem()) { playUseAnim(toolHand(), "swing", 0.7); submit(useText("hit", toolItem(), t)); return; } // first time: the AI works out what happens
     else if (t && reachableIds(world).has(t.id) && !t.fixed) { if (world.player.hands.left && world.player.hands.right && !t.fixed) { const before = placesOf([t.id]), m = stowAway(t.id); say("sys", m || "Both hands are full and your pockets have no room for it.", true); if (m) { logHandMove([t.id], before); syncScene(); } return; } // hands full: next pocket with room
       say("sys", pickUp(world, t.id), true); return; }
   }
@@ -419,12 +423,15 @@ function cacheStore(text, proposal) {
   const keys = Object.keys(aiCache); if (keys.length > 300) for (const k of keys.sort((a, b) => aiCache[a].at - aiCache[b].at).slice(0, keys.length - 300)) delete aiCache[k];
   try { localStorage.setItem(AI_CACHE_KEY, JSON.stringify(aiCache)); } catch {}
 }
-function cacheLookup(text) {
-  const hit = aiCache[cacheKey(text)]; if (!hit) return null;
+function cacheLookup(text) { const hit = aiCache[cacheKey(text)]; return hit ? remapHit(hit) : null; }
+// rewrite a stored answer's ids for what is here now; "forced" pins some (the tool, the target)
+function remapHit(hit, forced = {}) {
+  const map = { ...forced }, used = new Set(Object.values(forced));
   const reach = reachableIds(world), here = [world.player.hands.right, world.player.hands.left, target, ...reach].filter(Boolean);
   const p0 = world.player.pos, dist = id => { const e = world.entities[id], q = e?.place?.pos; return q ? Math.hypot(q[0] - p0[0], q[2] - p0[2]) : 0; };
-  const map = {}, used = new Set();
+
   for (const [oldId, name] of Object.entries(hit.names)) {
+    if (map[oldId]) continue;
     if (oldId === "ground_sand" || oldId === "ocean") { map[oldId] = oldId; continue; }
     const cand = [...new Set(here)].filter(id => !used.has(id) && world.entities[id] && norm(world.entities[id].name) === norm(name));
     const best = cand.find(id => id === world.player.hands.right || id === world.player.hands.left) || cand.find(id => id === target) || cand.sort((a, b) => dist(a) - dist(b))[0];
@@ -434,24 +441,38 @@ function cacheLookup(text) {
   return swapIds(structuredClone(hit.proposal), map);
 }
 // ------------------------------------------------------------------ learned tool uses
-// The first time you hit or throw something at something (R, or typed: "smash the boulder with my rock", "throw the
-// rock at the cactus"), the AI decides what happens. If it worked, the game remembers it for that tool + that kind of
-// target: the tool gets a "known use" and from then on looking at that target with that tool in your right hand offers
-// "Left click: ..." which replays the result instantly, with no AI call.
-const HIT_WORDS = /\b(swing|hit|strike|smash|bash|whack|hammer|chop|hack|swing|punch|pound|break|crack|chip|split|knock)\b/i, THROW_WORDS = /\b(throw|toss|hurl|lob|chuck|pitch)\b/i;
-const useText = (verb, tool, t) => verb === "throw" ? `throw the ${tool.name} in my right hand at the ${t.name} I'm looking at`
-  : tool ? `swing the ${tool.name} in my right hand hard at the ${t.name} I'm looking at` : `punch the ${t.name} I'm looking at with my right fist`;
+// Whatever you do to a thing with the tool in your hand ("swing the rock at the bush", "carve twigs off the bush with
+// the rock") goes to the AI the first time. If it worked, that tool learns it for that kind of target - every item of
+// the same name knows it. Then looking at that target with that tool offers "Hold left click: ..." (right click
+// cycles through what it knows), which plays out for the time the AI gave and happens with no AI call. Each use
+// wears the tool down; it breaks at 0. Your other hand never matters for a learned use.
+const HIT_WORDS = /\b(swing|hit|strike|smash|bash|whack|hammer|chop|hack|punch|pound|break|crack|chip|split|knock)\b/i, THROW_WORDS = /\b(throw|toss|hurl|lob|chuck|pitch)\b/i;
+// the hand you use tools with: the right, or the left when the right is too hurt to grip
+const toolHand = () => { const a = abilities(world); return !a.right_grip && a.left_grip ? "left" : "right"; };
+const toolItem = () => world.entities[world.player.hands[toolHand()]];
+const useText = (verb, tool, t) => { const h = toolHand();
+  return verb === "throw" ? `throw the ${tool.name} in my ${h} hand at the ${t.name} I'm looking at (only the ${tool.name} is used)`
+    : tool ? `swing the ${tool.name} in my ${h} hand hard at the ${t.name} I'm looking at (only the ${tool.name} is used - my other hand plays no part)` : `punch the ${t.name} I'm looking at with my ${h} fist`; };
 const isUseText = text => /I'm looking at/.test(text) && /^(hit|throw|punch|swing) the /.test(text);
+const nounOf = s => norm(s).split(" ").pop();
+function learnedList(t) {
+  const tool = toolItem();
+  if (!t || !tool || !(t.fixed || t.immovable) || t.id === "ground_sand") return [];
+  return (world.toolUses?.[tool.name] || []).filter(u => u.target === t.name && u.proposal);
+}
 function learnedFor(t) {
-  const r = world.entities[world.player.hands.right];
-  if (!t || !(t.fixed || t.immovable)) return null; // loose things: left click still picks them up
-  for (const verb of ["hit", "throw"]) {
-    if (verb === "throw" && !r) continue;
-    const text = useText(verb, r, t);
-    const hit = aiCache[cacheKey(text)];
-    if (hit) return { verb, text, seconds: Math.max(0.6, Math.min(10, Number(hit.proposal.action_seconds) || 1.2)), label: verb === "throw" ? `throw the ${r.name} at the ${t.name}` : r ? `swing the ${r.name} at the ${t.name}` : `punch the ${t.name}` };
-  }
-  return null;
+  const L = learnedList(t); if (!L.length) return null;
+  const key = `${toolItem().name}|${t.name}`, idx = Math.min(L.length - 1, world.toolDefault?.[key] ?? L.length - 1);
+  return { ...L[idx], idx, count: L.length, key };
+}
+function cycleLearned(t) {
+  const k = learnedFor(t); if (!k || k.count < 2) return false;
+  (world.toolDefault ||= {})[k.key] = (k.idx + 1) % k.count; persist(); updateTarget(); return true;
+}
+// a learned use, rewritten for the tool and target you have now (and anything else it needs, by name)
+function replayFor(k, t) {
+  const tool = toolItem(); if (!tool) return null;
+  return remapHit({ proposal: k.proposal, names: k.names }, { [k.toolId]: tool.id, [k.targetId]: t.id });
 }
 // what kind of tool it handles like, from its name and weight (shown once it has a known use)
 function toolClass(e) {
@@ -466,23 +487,45 @@ function toolClass(e) {
   if (/branch|stick|club|bat|bone|pipe|bar|limb/.test(n)) return "club";
   return g < 400 ? "light thing to throw" : "improvised club";
 }
-function learnUse(text, proposal, res, tgtId) {
-  const t = world.entities[tgtId], r = world.entities[world.player.hands.right];
-  if (!t || !res.ok || !safeToRepeat(text, proposal)) return;
-  const verb = THROW_WORDS.test(text) ? "throw" : HIT_WORDS.test(text) ? "hit" : null;
-  if (!verb || verb === "throw" && !r) return;
-  const ids = idsIn(proposal); if (!ids.has(t.id) && !(proposal.create || []).some(c => (c.from || []).includes(t.id))) return;
-  const canon = useText(verb, r, t);
-  if (canon !== text) cacheStore(canon, proposal);
-  if (r) {
-    const made = (proposal.create || []).map(c => c.name);
-    // known uses belong to the KIND of item (every "basalt hammerstone" - in your hands, pockets or on the ground - knows it)
-    const reg = (world.toolUses ||= {}), list = reg[r.name] || [];
-    reg[r.name] = list.filter(u => !(u.verb === verb && u.target === t.name)).concat([{ verb, target: t.name, result: made.length ? made.join(", ") : (proposal.reason || "").slice(0, 60), seconds: Math.max(0.6, Math.min(10, Number(proposal.action_seconds) || 1.2)) }]).slice(-8);
-    for (const e of Object.values(world.entities)) if (e.name === r.name) { delete e.uses; delete e.handles_like; }
-  }
+function learnUse(text, proposal, res, tgtId, toolId) {
+  const t = world.entities[tgtId], tool = world.entities[toolId];
+  if (!t || !tool || !(t.fixed || t.immovable) || !res.ok || !safeToRepeat(text, proposal)) return;
+  // only things done WITH the tool TO the thing you look at
+  if (!isUseText(text) && !norm(text).includes(nounOf(tool.name))) return;
+  if (!idsIn(proposal).has(t.id) && !(proposal.create || []).some(c => (c.from || []).includes(t.id))) return;
+  // keep only what concerns the tool, the target and the ground; the tool stays in hand, its wear is handled below
+  const keep = id => id === t.id || id === "ground_sand";
+  const p = structuredClone(proposal);
+  p.move = (p.move || []).filter(m => keep(m.id)); p.consume = (p.consume || []).filter(keep);
+  p.modify = (p.modify || []).filter(m => keep(m.id)); p.ingest = []; p.fill = []; p.body = []; // a scratch the first time is not repeated every swing
+  p.create = (p.create || []).map(c => ({ ...c, from: (c.from || []).filter(id => keep(id) || id === tool.id) })).filter(c => c.from.length);
+  if (!p.create.length && !p.modify.length && !p.move.length && !p.consume.length) return;
+  const names = {}; for (const id of idsIn(p)) names[id] = world.entities[id]?.name;
+  const verb = THROW_WORDS.test(text) ? "throw" : HIT_WORDS.test(text) ? "hit" : "use";
+  const label = isUseText(text) ? (verb === "throw" ? `throw the ${tool.name} at the ${t.name}` : `swing the ${tool.name} at the ${t.name}`) : text.replace(/\s+/g, " ").replace(/ (in|with|using) (my|the) (left|right) hand\b/i, "").replace(/ in my (left|right) hand\b/i, "").trim().slice(0, 80);
+  const made = (p.create || []).map(c => c.name);
+  const entry = { verb, label, text: isUseText(text) ? text : text, target: t.name, toolId: tool.id, targetId: t.id, proposal: p, names,
+    result: made.length ? made.join(", ") : (p.reason || "").slice(0, 60),
+    seconds: Math.max(0.6, Math.min(10, Number(proposal.action_seconds) || 1.2)),
+    wear: Math.max(0, Math.min(50, Number(proposal.tool_wear) || 0)) };
+  const reg = (world.toolUses ||= {}), list = reg[tool.name] || [];
+  reg[tool.name] = list.filter(u => !(u.target === t.name && norm(u.label) === norm(label))).concat([entry]).slice(-24);
+  (world.toolDefault ||= {})[`${tool.name}|${t.name}`] = reg[tool.name].filter(u => u.target === t.name && u.proposal).length - 1; // the new one becomes the default
+  for (const e of Object.values(world.entities)) if (e.name === tool.name) { delete e.uses; delete e.handles_like; }
+  // the first use wears the tool too (unless the AI already changed its condition)
+  if (!(proposal.modify || []).some(m => m.id === tool.id && Number(m.condition) >= 0)) wearTool(tool.id, entry.wear);
 }
-async function submit(text) {
+// a tool loses condition with each use; at 0 it breaks
+function wearTool(id, wear) {
+  const e = world.entities[id]; if (!e || !(wear > 0)) return;
+  e.condition = Math.max(0, Math.round((e.condition ?? 100) - wear));
+  if (e.condition > 0) return;
+  const r = applyProposal(world, { verdict: "success", reason: "", move: [], create: [], consume: [id], modify: [], ingest: [], fill: [], body: [], activity: "none", minutes: 0, narration: `The ${e.name} is worn out and breaks apart.` }, "tool breaks");
+  for (const l of r.lines) addLog(world, "world", l);
+  world.version++; renderLog(); persist();
+}
+let lastSubmitOk = false;
+async function submit(text, preset = null) { // preset: a learned answer to apply without asking the AI
   text = text.trim();
   if (!text || busy || !world.player.alive || world.player.rescued) return;
   $("cmdInput").value = "";
@@ -502,10 +545,10 @@ async function submit(text) {
     tr.context = ctx;
     let vetoed = false;
     const kevP = kevState.on && kevState.available && !cacheLookup(text) ? kevJudge(ctx, text).catch(err => ({ error: err.message })) : Promise.resolve(null); // Kev's second opinion, in parallel
-    const tgt0 = target;
+    const tgt0 = target, tool0 = world.player.hands[toolHand()];
     // searching a place you already went through: answered at once, no AI call
     const already = SEARCH_WORDS.test(text) ? repair({ move: [], create: [] }, text) : null;
-    const cached = cacheLookup(text) || (already?.verdict === "impossible" ? already : null);
+    const cached = preset || cacheLookup(text) || (already?.verdict === "impossible" ? already : null);
     let proposal = cached || repair(await propose(ctx, text), text);
     step(cached ? "cached answer (no AI call)" : "proposal", proposal);
     // Dry-run on a copy: does the result match what the AI says happened? Up to two correction rounds.
@@ -538,7 +581,8 @@ async function submit(text) {
     const res = applyProposal(world, structuredClone(proposal), text);
     if (res.ok && SEARCH_WORDS.test(text)) for (const c of proposal.create || []) for (const id of c.from || []) { const s = world.entities[id]; if (s?.fixed && !s.searched) { s.searched = true; s.desc = (s.desc || "") + " (Already searched: whatever was loose inside has been taken.)"; } }
     if (!cached && !complaint && !vetoed && res.ok && !noChange && safeToRepeat(text, proposal)) cacheStore(text, proposal);
-    if (!cached && !complaint && !vetoed) learnUse(text, proposal, res, tgt0);
+    if (!cached && !complaint && !vetoed) learnUse(text, proposal, res, tgt0, tool0);
+    lastSubmitOk = res.ok && !noChange;
     step("final", { applied: res.ok, lines: res.lines, changes: res.changes, events: res.events || [] });
     if (res.ok && (proposal.ingest || []).length) {
       const id = proposal.ingest[0].id, hand = Object.keys(heldBefore).find(h => heldBefore[h] === id || world.player.hands[h] === id);
@@ -1095,7 +1139,11 @@ $("menu").addEventListener("click", async ev => {
   if (regen.busy.has(n)) return;
   if (regen.asking !== n) { regen.asking = n; renderMenu(); return; }
   regen.asking = null; regen.busy.add(n); renderMenu();
-  try { const url = await regenIcon(n, world.discovered[n]?.desc || ""); iconUrls.set(n, url); regen.undo.add(n); lastVersion = -1; }
+  try {
+    const keys = DESERT && desertView ? spriteKeysFor(n) : [];
+    if (keys.length) await desertView.regenSprites(keys); // the trees / bushes standing in the world change too
+    const url = await regenIcon(n, world.discovered[n]?.desc || ""); iconUrls.set(n, url); regen.undo.add(n); lastVersion = -1;
+  }
   catch (e) { regen.err[n] = e.message; }
   regen.busy.delete(n); renderMenu();
 }, true);
@@ -1271,7 +1319,7 @@ function describe(e) {
   bits.push(`Condition: ${cond} (${e.condition}%) · ${fmtMass(e.mass_g)}` +
     (e.quality != null && e.made_from ? ` · works ${e.quality >= 0.7 ? "well" : e.quality >= 0.4 ? "okay" : "poorly"}` : ""));
   const uses = world.toolUses?.[e.name] || e.uses;
-  if (uses?.length) bits.push(`Handles like: ${toolClass(e)}. Known uses: ${uses.map(u => `${u.verb === "throw" ? "thrown at" : "swung at"} ${u.target} → ${u.result} (${u.seconds ?? 1}s)`).join("; ")}.`);
+  if (uses?.length) bits.push(`Handles like: ${toolClass(e)}. Known uses: ${uses.map(u => `${u.label || `${u.verb === "throw" ? "thrown at" : "swung at"} ${u.target}`} → ${u.result} (${u.seconds ?? 1}s${u.wear ? `, -${u.wear}% condition` : ""})`).join("; ")}.`);
   return bits.join(" ");
 }
 
@@ -1567,3 +1615,46 @@ history.pushState({ adrift: 1 }, ""); addEventListener("popstate", () => history
 addEventListener("contextmenu", ev => { if (!ev.target.closest("#log, #tab-history, input, textarea")) ev.preventDefault(); });
 // with the keyboard locked the browser no longer frees the mouse on Esc - do it ourselves
 addEventListener("keydown", ev => { if (ev.key === "Escape" && document.fullscreenElement && document.pointerLockElement) document.exitPointerLock(); });
+
+// ------------------------------------------------------------------ cracks on what you're working on (like a block game)
+// Ten stages of cracks drawn once; while a known tool use plays out they spread over the spot you're hitting.
+const CRACKS = (() => {
+  const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7), paths = [];
+  for (let i = 0; i < 16; i++) { const p = [[64, 64]]; let a = rnd() * 6.28, x = 64, y = 64; for (let j = 0; j < 7; j++) { a += (rnd() - 0.5) * 1.3; const l = 5 + rnd() * 7; x += Math.cos(a) * l; y += Math.sin(a) * l; p.push([x, y]); } paths.push(p); }
+  return Array.from({ length: 10 }, (_, stage) => {
+    const c = document.createElement("canvas"); c.width = c.height = 128; const g = c.getContext("2d");
+    g.lineCap = "round"; g.lineJoin = "round";
+    for (const [n, p] of paths.entries()) {
+      if (n > (stage + 1) * 1.6) break;
+      const len = Math.max(2, Math.round(p.length * Math.min(1, (stage + 1) / 7)));
+      for (const [w, col] of [[4, "#0007"], [1.6, "#000d"]]) { g.lineWidth = w; g.strokeStyle = col; g.beginPath(); g.moveTo(...p[0]); for (let k = 1; k < len; k++) g.lineTo(...p[k]); g.stroke(); }
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  });
+})();
+const crackSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: CRACKS[0], transparent: true, depthTest: false, depthWrite: false }));
+crackSprite.renderOrder = 999; crackSprite.visible = false; scene.add(crackSprite);
+let crack = null;
+function startCracks(seconds) {
+  if (!targetPoint) return;
+  const toCam = camera.getWorldPosition(new THREE.Vector3()).sub(targetPoint).normalize();
+  crackSprite.position.copy(targetPoint).addScaledVector(toCam, 0.04);
+  crackSprite.scale.setScalar(0.55); crackSprite.material.rotation = Math.random() * 6.28;
+  crack = { t0: performance.now(), ms: seconds * 1000 }; crackSprite.visible = true;
+}
+function stopCracks() { crack = null; crackSprite.visible = false; }
+(function crackLoop() {
+  if (crack) { const k = Math.min(9, Math.floor((performance.now() - crack.t0) / crack.ms * 10)); crackSprite.material.map = CRACKS[k]; }
+  requestAnimationFrame(crackLoop);
+})();
+
+// ------------------------------------------------------------------ Settings: pictures
+{
+  const tg = $("bgModelToggle"), msg = $("imgMsg");
+  if (tg) { tg.checked = bgModel.on; tg.addEventListener("change", () => bgModel.set(tg.checked)); }
+  $("resetImages")?.addEventListener("click", async () => {
+    if (!confirm("Forget every generated picture (items, trees, rocks)? New ones are made as you come across things.")) return;
+    try { await resetImages(); msg.textContent = "Done - reloading…"; persist(); setTimeout(() => location.reload(), 400); }
+    catch (e) { msg.textContent = e.message; }
+  });
+}

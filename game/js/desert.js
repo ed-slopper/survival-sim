@@ -4,7 +4,7 @@
 // Also: the explored-area map (📜 / M) - the desert stays clouded until you have been near it.
 import * as THREE from "three";
 import { newWorld } from "./world.js";
-import { spriteImage, cachedScene } from "./imagegen.js";
+import { spriteImage, cachedScene, regenSprite } from "./imagegen.js";
 import { dist as fmtDist, units } from "./units.js";
 
 export const CELL = 16;      // feature cell size (m)
@@ -314,6 +314,11 @@ const SPRITES = {
   "monument:3": { h: 1.7, n: 1, p: "a rusted-out abandoned 1950s sedan car with no wheels" },
 };
 const spriteKey = f => f.kind === "monument" ? `monument:${f.v % 4}` : f.kind;
+// the world-sprite keys that show a thing of this name (the Joshua tree item -> the "joshua" sprites)
+export function spriteKeysFor(name) {
+  const n = String(name).toLowerCase().trim();
+  return Object.keys(SPRITES).filter(k => (k.startsWith("monument:") ? MONUMENTS[Number(k.slice(9))]?.name : FEATURES[k]?.name)?.toLowerCase() === n);
+}
 
 
 
@@ -341,6 +346,23 @@ export class DesertView {
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, this.ground); mesh.position.set((cx + 0.5) * CHUNK, 0, (cz + 0.5) * CHUNK);
     return mesh;
+  }
+  // make new pictures for every variant of these sprites and swap them in on the spot (trees already standing included)
+  async regenSprites(keys) {
+    let done = 0;
+    for (const key of keys) for (let i = 0; i < SPRITES[key].n; i++) {
+      const vkey = `${key}#${i}`, url = await regenSprite(`desert-${vkey}`, SPRITES[key].p);
+      await new Promise(res => new THREE.TextureLoader().load(url, t => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        const old = this.spriteMats.get(vkey);
+        if (old) { old.mat.map?.dispose(); old.mat.map = t; old.mat.needsUpdate = true; old.aspect = t.image.width / t.image.height; }
+        else { const mat = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.35, depthWrite: true, side: THREE.DoubleSide }); mat.color.setScalar(this.light); this.spriteMats.set(vkey, { mat, aspect: t.image.width / t.image.height, h: SPRITES[key].h }); this.asked.add(vkey); }
+        // the billboards keep their height; their width follows the new picture's shape
+        for (const b of this.bills) if (b.material === this.spriteMats.get(vkey).mat) b.scale.x = b.scale.y * this.spriteMats.get(vkey).aspect;
+        done++; res();
+      }, undefined, res));
+    }
+    return done;
   }
   // the picture for a feature, if it exists yet (asks for it the first time)
   spriteFor(f) {
@@ -490,8 +512,7 @@ export function drawDesertMap(yaw = mapUI?.yaw || 0) {
     const d = FEATURES[f.kind], important = d.ore || ["oil", "tinaja", "monument", "rubble", "joshua", "boulder", "pack"].includes(f.kind);
     if (!big && !important) continue;
     if (big || important && v.ppm > 0.5) { g.font = `${Math.max(10, Math.min(22, (important ? 9 : 6) * v.ppm))}px 'Segoe UI Emoji',sans-serif`; g.globalAlpha = w.env.spawned[f.id] && (d.loose || f.kind === "trash") ? 0.25 : 1;
-      g.fillText(featureEmoji(f), X(f.x), Z(f.z)); // the icon always shows; what it is (the description) only once you've looked at it
-      if (!w.env.identified?.[f.id]) { const r = Math.max(4, Math.min(7, 2.5 * v.ppm)), qx = X(f.x) + r * 1.6, qz = Z(f.z) - r * 1.6; g.fillStyle = "#000a"; g.beginPath(); g.arc(qx, qz, r, 0, 7); g.fill(); g.fillStyle = "#fff"; g.font = `bold ${Math.round(r * 1.5)}px system-ui`; g.fillText("?", qx, qz + 0.5); }
+      g.fillText(featureEmoji(f), X(f.x), Z(f.z)); // the icon always shows; its name and description only once you have looked at it (see the hover tip)
       g.globalAlpha = 1; }
     else { g.fillStyle = d.color; g.beginPath(); g.arc(X(f.x), Z(f.z), 2.5, 0, 7); g.fill(); }
   }
