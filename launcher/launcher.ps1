@@ -8,6 +8,7 @@
 #     - /api/status        hardware + model + ollama info
 #     - /api/save  (POST)  writes saves/save.json (human/AI readable)
 #     - /api/load          reads saves/save.json
+#     - /api/backup (POST) writes a dated copy to saves/backups; /api/reveal opens that folder in Explorer
 #     - /ollama/*          proxy to the local Ollama API (avoids CORS issues)
 param(
   [int]$Port = 8765,
@@ -371,6 +372,21 @@ while ($listener.IsListening) {
     elseif ($path -eq "/api/save" -and $ctx.Request.HttpMethod -eq "POST") {
       [System.IO.File]::WriteAllBytes((Join-Path $SaveDir "save.json"), (Read-Body $ctx))
       Send-Text $ctx '{"ok":true}'
+    }
+    elseif ($path -eq "/api/backup" -and $ctx.Request.HttpMethod -eq "POST") {
+      # a dated copy of the save in saves\backups (the game also offers a Save As window)
+      $sc = ($ctx.Request.QueryString["scenario"] -replace "[^a-zA-Z0-9_-]", ""); if (-not $sc) { $sc = "game" }
+      $dir = Join-Path $SaveDir "backups"; if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+      $f = Join-Path $dir ("{0}-{1}.json" -f $sc, (Get-Date -Format "yyyy-MM-dd_HH-mm-ss"))
+      [System.IO.File]::WriteAllBytes($f, (Read-Body $ctx))
+      Send-Text $ctx (@{ ok = $true; path = $f } | ConvertTo-Json -Compress)
+    }
+    elseif ($path -eq "/api/reveal") {
+      # open the save folder in Explorer (with the newest backup selected); only ever inside the saves folder
+      $dir = Join-Path $SaveDir "backups"; if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+      $newest = Get-ChildItem $dir -File -Filter *.json -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+      if ($newest) { Start-Process explorer.exe -ArgumentList "/select,`"$($newest.FullName)`"" } else { Start-Process explorer.exe -ArgumentList "`"$dir`"" }
+      Send-Text $ctx (@{ ok = $true; path = $dir } | ConvertTo-Json -Compress)
     }
     elseif ($path -eq "/api/music") {
       # lists your own music files in game/music/<scenario>/ (mp3, ogg, wav)

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { newWorld, timeLabel, isDaylight, reachableIds, addLog, wornIds, childrenOf, storageOf, outermost, distToPlayer } from "./world.js";
+import { newWorld, discover, timeLabel, isDaylight, reachableIds, addLog, wornIds, childrenOf, storageOf, outermost, distToPlayer } from "./world.js";
 import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld, quickAction, directMove, swapItems, loadInfo, whereText, wearSlotFor } from "./sim.js";
 import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall, aiAbort, kevJudge, kevState, setKev, warmUp } from "./ai.js";
 import { loadEmojiIndex } from "./emoji.js";
@@ -184,7 +184,7 @@ function animateFires(t) {
 let yaw = 0, pitch = 0;
 const keys = {};
 const canvas = $("view");
-canvas.addEventListener("click", () => { if (!typing() && document.pointerLockElement !== canvas) canvas.requestPointerLock(); startSound(); });
+canvas.addEventListener("click", () => { if (!typing() && document.pointerLockElement !== canvas) { goFullscreen(); canvas.requestPointerLock(); } startSound(); });
 // Like Minecraft: left click picks up (or scoops); HOLD right click to eat / drink, so a stray click never eats anything
 const jump = { y: 0, v: 0 }, run = { on: false, lastW: 0 };
 let useHold = null;
@@ -211,7 +211,7 @@ function endUseHold() { if (!useHold) return; clearTimeout(useHold); useHold = n
 addEventListener("mouseup", ev => { if (ev.button === 2) endUseHold(); });
 canvas.addEventListener("contextmenu", ev => ev.preventDefault());
 // tabbing out / losing the mouse must not leave a key "held" (walking forever)
-const releaseKeys = () => { for (const k in keys) keys[k] = false; endUseHold(); };
+const releaseKeys = () => { for (const k in keys) keys[k] = false; run.latched = false; endUseHold(); };
 addEventListener("blur", releaseKeys);
 document.addEventListener("visibilitychange", releaseKeys);
 document.addEventListener("pointerlockchange", () => { if (document.pointerLockElement !== canvas) releaseKeys(); });
@@ -234,6 +234,9 @@ addEventListener("keydown", ev => {
   if (ev.code === "Slash") { ev.preventDefault(); openChat(); }
   if (ev.code === "KeyE") openInv(); // like Minecraft: E is the inventory, left click picks up
   if (ev.code === "KeyW" && !ev.repeat) { const now = performance.now(); run.on = now - run.lastW < 300; run.lastW = now; }
+  // Ctrl: start sprinting forward (like a block game); it keeps going until you let go of W (or press S / Ctrl again)
+  if ((ev.code === "ControlLeft" || ev.code === "ControlRight") && !ev.repeat && !invOpen() && !(DESERT && desertMapOpen())) run.latched = !run.latched;
+  if (ev.code === "KeyS") run.latched = false;
   if (ev.code === "KeyF") swapHands();
   if (ev.code === "Space" && !ev.repeat) { ev.preventDefault(); if (jump.y === 0 && !world.player.posture?.match(/sitting|floor/)) jump.v = 3.6 * Math.max(0.4, loadCache.v?.speed ?? 1); }
   if (ev.code === "KeyR") strike();
@@ -245,7 +248,7 @@ addEventListener("keydown", ev => {
   if (ev.code === "KeyC") toggleSit();
   if (ev.code === "KeyM" && DESERT) { desertMapOpen() ? closeDesertMap() : openDesertMap(); }
 });
-addEventListener("keyup", ev => { keys[ev.code] = false; if (ev.code === "KeyV") stopVoice(); });
+addEventListener("keyup", ev => { keys[ev.code] = false; if (ev.code === "KeyW") run.latched = false; /* letting go of W ends the sprint */ if (ev.code === "KeyV") stopVoice(); });
 
 let target = null;
 const ray = new THREE.Raycaster();
@@ -256,10 +259,15 @@ function updateTarget() {
   target = hit ? hit.object.userData.id : null;
   const e = target && world.entities[target];
   if (!e) { const u = heldAction(); $("target").textContent = u ? `${u.a.kind === "fill" ? "Left click" : "Hold right click"}: ${u.a.label}` : ""; $("targetDesc").textContent = ""; return; }
+  // having it in your crosshair (and reading its name) is how you get to know a thing: map label + discovered list
+  if (e.feature && !world.env.identified?.[e.feature]) { (world.env.identified ||= {})[e.feature] = 1; persist(); }
+  if (!world.discovered[e.name] && e.id !== "ground_sand") { discover(world, e, "seen"); wantIcon(e); persist(); }
   const can = reachableIds(world).has(e.id);
   const qa = can && quickAction(world, e), u = heldAction();
   const known = can && learnedFor(e), hints = [];
-  if (can && known) hints.push(`Left click: ${known.label} (known)`);
+  const held = world.entities[world.player.hands.right], swingable = can && held && (e.fixed || e.immovable) && e.id !== "ground_sand";
+  if (can && known) hints.push(`Hold left click: ${known.label} (known, ${known.seconds}s)`);
+  else if (swingable) hints.push(`Left click: swing the ${held.name} at the ${e.name}`);
   else if (can && !e.fixed && !e.immovable) hints.push("Left click: pick up");
   const use = u || (qa && { a: qa });
   if (can && use) hints.push(`${use.a.kind === "fill" ? "Left click" : "Hold right click"}: ${use.a.label}`);
@@ -285,6 +293,15 @@ function strike() {
   const r = world.entities[world.player.hands.right];
   submit(useText("hit", r, t));
 }
+// A known swing plays out while you hold the left button (like eating); let go early and nothing happens
+let swingHold = null;
+function startSwing(k) {
+  if (swingHold || busy) return;
+  playUseAnim("right", k.verb === "throw" ? "throw" : "swing", k.seconds);
+  swingHold = setTimeout(() => { swingHold = null; submit(k.text); }, k.seconds * 1000);
+}
+function endSwingHold() { if (!swingHold) return; clearTimeout(swingHold); swingHold = null; if (useAnim) useAnim.dur = Math.min(useAnim.dur, useAnim.t + 0.2); }
+addEventListener("mouseup", ev => { if (ev.button === 0) endSwingHold(); });
 // F: swap what is in your left and right hands
 function swapHands() {
   const h = world.player.hands, L = h.left, R = h.right;
@@ -306,8 +323,10 @@ function interact(consume, held = null) {
   } else {
     const fill = heldAction();
     if (fill?.a.kind === "fill") use = fill;
-    else if (t && reachableIds(world).has(t.id) && learnedFor(t)) { submit(learnedFor(t).text); return; } // a known hit / throw: replayed instantly
-    else if (t && reachableIds(world).has(t.id) && !t.fixed) { say("sys", pickUp(world, t.id), true); return; }
+    else if (t && reachableIds(world).has(t.id) && learnedFor(t)) { startSwing(learnedFor(t)); return; } // a known swing: hold for its time, then it happens
+    else if (t && reachableIds(world).has(t.id) && (t.fixed || t.immovable) && t.id !== "ground_sand" && world.player.hands.right) { const r = world.entities[world.player.hands.right]; playUseAnim("right", "swing", 0.7); submit(useText("hit", r, t)); return; } // first time: the AI works out what happens
+    else if (t && reachableIds(world).has(t.id) && !t.fixed) { if (world.player.hands.left && world.player.hands.right && !t.fixed) { const before = placesOf([t.id]), m = stowAway(t.id); say("sys", m || "Both hands are full and your pockets have no room for it.", true); if (m) { logHandMove([t.id], before); syncScene(); } return; } // hands full: next pocket with room
+      say("sys", pickUp(world, t.id), true); return; }
   }
   if (!use) return;
   const res = applyProposal(world, structuredClone(use.a.proposal), use.a.label);
@@ -419,17 +438,18 @@ function cacheLookup(text) {
 // rock at the cactus"), the AI decides what happens. If it worked, the game remembers it for that tool + that kind of
 // target: the tool gets a "known use" and from then on looking at that target with that tool in your right hand offers
 // "Left click: ..." which replays the result instantly, with no AI call.
-const HIT_WORDS = /\b(hit|strike|smash|bash|whack|hammer|chop|hack|swing|punch|pound|break|crack|chip|split|knock)\b/i, THROW_WORDS = /\b(throw|toss|hurl|lob|chuck|pitch)\b/i;
+const HIT_WORDS = /\b(swing|hit|strike|smash|bash|whack|hammer|chop|hack|swing|punch|pound|break|crack|chip|split|knock)\b/i, THROW_WORDS = /\b(throw|toss|hurl|lob|chuck|pitch)\b/i;
 const useText = (verb, tool, t) => verb === "throw" ? `throw the ${tool.name} in my right hand at the ${t.name} I'm looking at`
-  : tool ? `hit the ${t.name} I'm looking at hard with the ${tool.name} in my right hand` : `punch the ${t.name} I'm looking at with my right fist`;
-const isUseText = text => /I'm looking at/.test(text) && /^(hit|throw|punch) the /.test(text);
+  : tool ? `swing the ${tool.name} in my right hand hard at the ${t.name} I'm looking at` : `punch the ${t.name} I'm looking at with my right fist`;
+const isUseText = text => /I'm looking at/.test(text) && /^(hit|throw|punch|swing) the /.test(text);
 function learnedFor(t) {
   const r = world.entities[world.player.hands.right];
   if (!t || !(t.fixed || t.immovable)) return null; // loose things: left click still picks them up
   for (const verb of ["hit", "throw"]) {
     if (verb === "throw" && !r) continue;
     const text = useText(verb, r, t);
-    if (aiCache[cacheKey(text)]) return { verb, text, label: verb === "throw" ? `throw the ${r.name}` : r ? `hit it with the ${r.name}` : "punch it" };
+    const hit = aiCache[cacheKey(text)];
+    if (hit) return { verb, text, seconds: Math.max(0.6, Math.min(10, Number(hit.proposal.action_seconds) || 1.2)), label: verb === "throw" ? `throw the ${r.name} at the ${t.name}` : r ? `swing the ${r.name} at the ${t.name}` : `punch the ${t.name}` };
   }
   return null;
 }
@@ -456,8 +476,10 @@ function learnUse(text, proposal, res, tgtId) {
   if (canon !== text) cacheStore(canon, proposal);
   if (r) {
     const made = (proposal.create || []).map(c => c.name);
-    r.uses = (r.uses || []).filter(u => !(u.verb === verb && u.target === t.name)).concat([{ verb, target: t.name, result: made.length ? made.join(", ") : (proposal.reason || "").slice(0, 60) }]).slice(-6);
-    r.handles_like = toolClass(r);
+    // known uses belong to the KIND of item (every "basalt hammerstone" - in your hands, pockets or on the ground - knows it)
+    const reg = (world.toolUses ||= {}), list = reg[r.name] || [];
+    reg[r.name] = list.filter(u => !(u.verb === verb && u.target === t.name)).concat([{ verb, target: t.name, result: made.length ? made.join(", ") : (proposal.reason || "").slice(0, 60), seconds: Math.max(0.6, Math.min(10, Number(proposal.action_seconds) || 1.2)) }]).slice(-8);
+    for (const e of Object.values(world.entities)) if (e.name === r.name) { delete e.uses; delete e.handles_like; }
   }
 }
 async function submit(text) {
@@ -586,7 +608,7 @@ function repair(p, text) {
   }
   // hitting / using something doesn't mean letting go of it: a held item only goes to the ground if the player said so
   if (!/\b(drop|put|place|set|lay|leave|throw|toss|let go|down|ground|floor)\b/i.test(text))
-    p.move = p.move.filter(m => !(m.to === "boat" && Object.values(world.player.hands).includes(m.id)));
+    p.move = p.move.filter(m => !((m.to === "boat" || m.to === "ground") && Object.values(world.player.hands).includes(m.id)));
   // "smash the boulder with my rock" answered as: the rock is used up and a rock comes back (made from rock + boulder).
   // The striking rock is still there - keep it, and the new piece comes only out of the big thing.
   for (const c of p.create || []) {
@@ -597,6 +619,19 @@ function repair(p, text) {
     c.mass_g = Math.max(50, Math.round((c.mass_g || 0) - (norm(c.name) === norm(tool.name) || c.mass_g > tool.mass_g ? tool.mass_g : 0)) || 300);
     if (norm(c.name) === norm(tool.name)) c.name = `${tool.name.replace(/^(fist-sized|small|large|big)\s+/i, "")} chip of ${big.name}`.replace(/^rock chip/, "chunk");
     if (c.to === "right_hand" || c.to === "left_hand") { const free = ["right", "left"].find(h => !world.player.hands[h]); c.to = free ? `${free}_hand` : "boat"; }
+  }
+  // "hit the tree with my rock" answered with a new rock: the rock is still in your hand, a tree doesn't turn into
+  // rock. When you strike something, new things may only come out of what you struck, made of what it is made of.
+  if (HIT_WORDS.test(text) && !THROW_WORDS.test(text)) {
+    const tools = Object.values(world.player.hands).filter(Boolean);
+    p.create = (p.create || []).filter(c => {
+      const from = (c.from || []).filter(id => !tools.includes(id)), srcs = from.map(id => world.entities[id]).filter(Boolean);
+      if (!srcs.length) return false;
+      const mats = new Set(srcs.flatMap(s => (s.materials || []).map(norm)));
+      if ((c.materials || []).length && !(c.materials || []).map(norm).some(m => mats.has(m) || [...mats].some(s => s.includes(m) || m.includes(s)))) return false;
+      c.from = from; return true;
+    });
+    p.consume = (p.consume || []).filter(id => !tools.includes(id)); // striking with it doesn't use it up (wear shows as condition)
   }
   // "grab a brick from the rubble" proposed as moving the whole (fixed) pile: take one piece of it instead,
   // named from the narration ("a brick from the rubble" -> brick)
@@ -891,13 +926,24 @@ function invSwap(a, b) {
   return !invFailed(msg);
 }
 // Shift-click: from anywhere into a free hand (right first); from a hand into the first pocket / pack with room.
+// where a thing can go when your hands are full: containers you have open in the inventory first, then pockets,
+// then a worn pack, then anything you hold that has room
+function storageSpots(id) {
+  const E = i => world.entities[i], ok = c => c && c.id !== id && storageOf(c);
+  const worn = wornIds(world).map(E).filter(ok).sort((x, y) => (storageOf(x).label === "pocket" ? 0 : 1) - (storageOf(y).label === "pocket" ? 0 : 1));
+  return [...new Set([...[...inv.open].map(E).filter(ok), ...worn, ...Object.values(world.player.hands).map(E).filter(ok)])];
+}
+function stowAway(id) { // -> message, or null if nothing had room
+  for (const c of storageSpots(id)) { const m = directMove(world, id, { to: "inside", container: c.id }); if (!invFailed(m)) return m || `You put it in the ${c.name}.`; }
+  return null;
+}
 function invQuick(id) {
   const e = world.entities[id]; if (!e) return;
   if (e.place.kind !== "hand") {
     const h = ["right", "left"].find(h => !world.player.hands[h]);
     if (!h && e.place.kind === "boat") { // from the ground: hands are full, so a pocket or the pack
       const before = placesOf([id]); let msg = "Both hands are full and nothing you wear has room.";
-      for (const c of wornIds(world).map(i => world.entities[i]).filter(c => c && storageOf(c)).sort((x, y) => (storageOf(x).label === "pocket" ? 0 : 1) - (storageOf(y).label === "pocket" ? 0 : 1))) { const m = directMove(world, id, { to: "inside", container: c.id }); if (!invFailed(m)) { msg = m; break; } }
+      { const m = stowAway(id); if (m) msg = m; }
       $("invMsg").textContent = msg; logHandMove([id], before); persist(); syncScene(); renderInv(); return;
     }
     if (!h) { invMove(id, { to: "boat" }); if (!$("invMsg").textContent) $("invMsg").textContent = DESERT ? "Hands full - you set it on the ground." : "Hands full - you put it down."; return; }
@@ -1030,7 +1076,7 @@ document.querySelectorAll("#menu .tabs button[data-tab]").forEach(b => b.onclick
 const regen = { asking: null, busy: new Set(), undo: new Set(), err: {} };
 function regenCell(d) {
   const n = d.name, img = iconUrls.get(n) ? `<img src="${iconUrls.get(n)}" alt="">` : d.emoji;
-  const state = regen.busy.has(n) ? `<span class="ov on">making…</span>` : regen.asking === n ? `<span class="ov on">regen image?</span>` : `<span class="ov">regen image?</span>`;
+  const state = regen.busy.has(n) ? `<span class="ov on" title="Making a new picture…"><i class="spin"></i></span>` : regen.asking === n ? `<span class="ov on">regen image?</span>` : `<span class="ov">regen image?</span>`;
   return `<div class="regen${regen.asking === n || regen.busy.has(n) ? " faded" : ""}" data-regen="${escapeHtml(n)}">${img}${state}</div>`
     + (regen.undo.has(n) && !regen.busy.has(n) ? `<button class="undoImg" data-undo="${escapeHtml(n)}">undo image</button>` : "")
     + (regen.err[n] ? `<div class="regenErr">${escapeHtml(regen.err[n])}</div>` : "");
@@ -1131,14 +1177,14 @@ function frame() {
 
   if (!(t - (loadCache.t ?? -9) < 0.5)) { loadCache.t = t; loadCache.v = loadInfo(world); } // carried weight slows you (checked twice a second)
   // walk inside the boat
-  const speed = 1.4 * dt * abilities(world).move_speed * (loadCache.v?.speed ?? 1), fwd = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), side = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  const speed = 1.4 * dt * abilities(world).move_speed * (loadCache.v?.speed ?? 1), fwd = (keys.KeyW || run.latched ? 1 : 0) - (keys.KeyS ? 1 : 0), side = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   if (!typing() && (fwd || side) && world.player.posture && world.player.posture !== "standing") { world.player.posture = "standing"; say("sys", "You stand up."); }
   if (!typing() && !invOpen() && (fwd || side) && !(DESERT && desertMapOpen())) {
     const p = world.player.pos;
     if (DESERT) { // walk the desert: no edge. Shift = hurry (costs more water)
 
       // like a block game: hold Ctrl (or double-tap W) = hurry (costs more water), Shift = crouch (slow and low)
-      const sprint = (run.on || keys.ControlLeft || keys.ControlRight) && keys.KeyW, crouch = keys.ShiftLeft || keys.ShiftRight;
+      const sprint = run.latched || run.on && keys.KeyW, crouch = keys.ShiftLeft || keys.ShiftRight;
       const len = Math.hypot(fwd, side) || 1, sp = (crouch ? 0.6 : sprint ? 3.2 : 1.5) * dt * abilities(world).move_speed * loadCache.v.speed;
       const dx = (Math.cos(yaw) * side - Math.sin(yaw) * fwd) / len * sp, dz = (-Math.sin(yaw) * side - Math.cos(yaw) * fwd) / len * sp;
       p[0] += dx; p[2] += dz; world.player.walk_m = (world.player.walk_m || 0) + Math.hypot(dx, dz) * (sprint ? 1.8 : 1);
@@ -1219,7 +1265,8 @@ function describe(e) {
   const cond = e.condition >= 90 ? "good" : e.condition >= 60 ? "worn" : e.condition >= 30 ? "damaged" : "badly damaged";
   bits.push(`Condition: ${cond} (${e.condition}%) · ${fmtMass(e.mass_g)}` +
     (e.quality != null && e.made_from ? ` · works ${e.quality >= 0.7 ? "well" : e.quality >= 0.4 ? "okay" : "poorly"}` : ""));
-  if (e.uses?.length) bits.push(`Handles like: ${e.handles_like || toolClass(e)}. Known uses: ${e.uses.map(u => `${u.verb === "throw" ? "thrown at" : "hitting"} ${u.target} → ${u.result}`).join("; ")}.`);
+  const uses = world.toolUses?.[e.name] || e.uses;
+  if (uses?.length) bits.push(`Handles like: ${toolClass(e)}. Known uses: ${uses.map(u => `${u.verb === "throw" ? "thrown at" : "swung at"} ${u.target} → ${u.result} (${u.seconds ?? 1}s)`).join("; ")}.`);
   return bits.join(" ");
 }
 
@@ -1310,7 +1357,7 @@ function toggleSit() {
 
 // ------------------------------------------------------------------ eat / drink animation (Minecraft-style: item to mouth, bob)
 let useAnim = null;
-function playUseAnim(hand, kind) { useAnim = { hand, kind, t: 0, dur: kind === "drink" ? 1.6 : 1.3 }; sfx(kind === "drink" ? "gulp" : "crunch"); }
+function playUseAnim(hand, kind, dur) { useAnim = { hand, kind, t: 0, dur: dur || (kind === "drink" ? 1.6 : 1.3) }; if (kind === "eat" || kind === "drink") sfx(kind === "drink" ? "gulp" : "crunch"); }
 function animateUse(dt) {
   for (const hand of ["left", "right"]) {
     const s = handSprites[hand]; if (!s) continue;
@@ -1318,6 +1365,12 @@ function animateUse(dt) {
     if (useAnim && useAnim.hand === hand) {
       useAnim.t += dt;
       const k = Math.min(1, useAnim.t / 0.25) * Math.min(1, Math.max(0, (useAnim.dur - useAnim.t) / 0.25));
+      if (useAnim.kind === "swing" || useAnim.kind === "throw") { // wind up and strike, over and over for longer actions
+        const ph = (useAnim.t % 0.7) / 0.7, arc = ph < 0.55 ? -Math.sin(ph / 0.55 * Math.PI / 2) : -1 + Math.sin((ph - 0.55) / 0.45 * Math.PI / 2) * 2.2;
+        s.position.set(home[0] + 0.05 * arc * k, home[1] - 0.12 * arc * k, home[2] - 0.12 * Math.max(0, arc) * k); s.material.rotation = -0.9 * arc * k;
+        if (useAnim.t >= useAnim.dur) { useAnim = null; s.position.set(...home); s.material.rotation = 0; }
+        continue;
+      }
       const bob = useAnim.kind === "eat" ? Math.abs(Math.sin(useAnim.t * 18)) * 0.03 : Math.sin(useAnim.t * 6) * 0.01;
       s.position.set(home[0] * (1 - k) + 0.0 * k, home[1] * (1 - k) + (-0.16 + bob) * k, home[2] * (1 - k) + (-0.32) * k);
       s.material.rotation = useAnim.kind === "drink" ? -0.9 * k : Math.sin(useAnim.t * 18) * 0.15 * k;
@@ -1432,8 +1485,6 @@ setInterval(watchStats, 250);
 // Ctrl = sprint, but Ctrl+W closes a browser tab: ask before leaving while you play (the game is saved either way)
 addEventListener("beforeunload", ev => { if (world.player?.alive && !world.player.rescued && run.lastCtrl && performance.now() - run.lastCtrl < 5000) { ev.preventDefault(); ev.returnValue = ""; } });
 addEventListener("keydown", ev => { if (ev.ctrlKey) run.lastCtrl = performance.now(); }, true);
-// in fullscreen, Chrome lets the game keep Ctrl+W (only allowed there)
-addEventListener("fullscreenchange", () => { try { document.fullscreenElement ? navigator.keyboard?.lock?.(["KeyW"])?.catch(() => {}) : navigator.keyboard?.unlock?.(); } catch {} });
 
 // holding an item on the cursor and clicking outside the inventory window: drop it on the ground
 addEventListener("mousedown", ev => {
@@ -1445,3 +1496,69 @@ addEventListener("mousedown", ev => {
 // Settings: US / metric units
 $("unitsToggle").checked = units.imperial;
 $("unitsToggle").onchange = ev => { setUnits(ev.target.checked); renderLog(); renderMenu(); world.version++; if (DESERT) drawDesertMap(yaw || 0.0001); };
+
+// ------------------------------------------------------------------ save backups (Settings)
+// Save As window (pick where it goes), a dated copy in saves\backups, load from a file, open the folder in Explorer.
+const saveName = () => `adrift-${DESERT ? "desert" : "sea"}-day${Math.floor(world.time_min / 1440) + 1}-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-")}.json`;
+$("saveBackup").onclick = async () => {
+  const text = JSON.stringify(world, null, 2), msg = $("saveMsg");
+  let folderCopy = null;
+  try { folderCopy = await (await fetch(`/api/backup?scenario=${DESERT ? "desert" : "sea"}`, { method: "POST", body: text })).json(); } catch {}
+  try {
+    if (window.showSaveFilePicker) {
+      const h = await showSaveFilePicker({ suggestedName: saveName(), types: [{ description: "Adrift save", accept: { "application/json": [".json"] } }] });
+      const s = await h.createWritable(); await s.write(text); await s.close();
+      msg.textContent = `Saved as ${h.name}${folderCopy?.path ? " (a copy is also in the save folder)" : ""}.`;
+    } else {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = saveName(); a.click();
+      msg.textContent = folderCopy?.path ? `Saved to ${folderCopy.path}` : "Saved.";
+    }
+  } catch (e) { msg.textContent = e.name === "AbortError" ? (folderCopy?.path ? `Copy saved to ${folderCopy.path}` : "Cancelled.") : "Couldn't save: " + e.message; }
+};
+async function readSaveFile() {
+  if (window.showOpenFilePicker) { const [h] = await showOpenFilePicker({ types: [{ description: "Adrift save", accept: { "application/json": [".json"] } }] }); return (await h.getFile()).text(); }
+  return new Promise((res, rej) => { const i = document.createElement("input"); i.type = "file"; i.accept = ".json,application/json"; i.onchange = () => i.files[0] ? i.files[0].text().then(res) : rej(new Error("no file")); i.click(); });
+}
+$("loadBackup").onclick = async () => {
+  const msg = $("saveMsg");
+  try {
+    const w = JSON.parse(await readSaveFile());
+    if (w?.save_format !== 1) throw new Error("that isn't an Adrift save");
+    if ((w.scenario === "desert") !== DESERT) throw new Error(`that save is from the ${w.scenario === "desert" ? "desert" : "sea"} game - open that one first`);
+    if (!confirm("Load this save? Your current game will be replaced (save a backup first if you want to keep it).")) return;
+    localStorage.setItem(SAVE_KEY, JSON.stringify(w));
+    if (!DESERT) await fetch("/api/save", { method: "POST", body: JSON.stringify(w, null, 2) }).catch(() => {});
+    location.reload();
+  } catch (e) { if (e.name !== "AbortError") msg.textContent = "Couldn't load: " + e.message; }
+};
+$("showSaves").onclick = async () => {
+  try { const r = await (await fetch("/api/reveal")).json(); $("saveMsg").textContent = `Opened ${r.path}`; }
+  catch { $("saveMsg").textContent = "Start the game with the launcher (start.bat) to open the folder."; }
+};
+
+// ------------------------------------------------------------------ keep the browser out of the way
+// Browsers only let a page keep Ctrl+W / Ctrl+T / Ctrl+N in fullscreen with "keyboard lock", so clicking into the
+// game goes fullscreen (Settings can turn that off). The browser's own "hold Esc to exit" notice can't be hidden.
+const fsOn = () => localStorage.getItem("adrift_fullscreen") !== "0";
+function goFullscreen() {
+  if (!fsOn() || document.fullscreenElement) return;
+  document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => {});
+}
+addEventListener("fullscreenchange", () => {
+  try { if (document.fullscreenElement) navigator.keyboard?.lock?.()?.catch(() => {}); else navigator.keyboard?.unlock?.(); } catch {}
+});
+if ($("fsToggle")) { $("fsToggle").checked = fsOn(); $("fsToggle").onchange = ev => { localStorage.setItem("adrift_fullscreen", ev.target.checked ? "1" : "0"); if (!ev.target.checked && document.fullscreenElement) document.exitFullscreen(); }; }
+// browser shortcuts (bookmark, save page, print, find, history, reload...) do nothing while you play
+const editable = el => el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+addEventListener("keydown", ev => {
+  const k = ev.key.toLowerCase();
+  if ((ev.ctrlKey || ev.metaKey) && !(editable(document.activeElement) && ["a", "c", "v", "x", "z", "y"].includes(k))) ev.preventDefault();
+  if (["F1", "F5", "F6", "F7", "F10", "F12"].includes(ev.key) && !ev.ctrlKey && ev.key !== "F12") ev.preventDefault();
+  if (ev.altKey && ["ArrowLeft", "ArrowRight", "Home"].includes(ev.key)) ev.preventDefault();
+}, true);
+// mouse back / forward buttons don't leave the game; right-click menu only where there is text to copy
+for (const t of ["mouseup", "mousedown", "auxclick"]) addEventListener(t, ev => { if (ev.button === 3 || ev.button === 4) ev.preventDefault(); }, true);
+history.pushState({ adrift: 1 }, ""); addEventListener("popstate", () => history.pushState({ adrift: 1 }, ""));
+addEventListener("contextmenu", ev => { if (!ev.target.closest("#log, #tab-history, input, textarea")) ev.preventDefault(); });
+// with the keyboard locked the browser no longer frees the mouse on Esc - do it ourselves
+addEventListener("keydown", ev => { if (ev.key === "Escape" && document.fullscreenElement && document.pointerLockElement) document.exitPointerLock(); });
