@@ -201,8 +201,10 @@ canvas.addEventListener("mousedown", ev => {
   if (ev.button === 0) interact(false);
   if (ev.button === 2 && !useHold && !busy) {
     // like a block game: the eating / drinking plays while you hold; let go early and nothing is eaten
+    const lt = target && world.entities[target];
+    if (lt && reachableIds(world).has(lt.id) && learnedList(lt).length) { cycleLearned(lt); return; } // things you know how to do to it: right click picks the next one
     const use = consumeUse();
-    if (!use) { const t = target && world.entities[target]; if (t) cycleLearned(t); return; } // nothing to eat: right click picks the next thing this tool knows how to do to it
+    if (!use) return;
     const kind = use.a.kind === "drink" ? "drink" : "eat", dur = kind === "drink" ? 1.6 : 1.3;
     playUseAnim(use.hand || "right", kind);
     useHold = setTimeout(() => { useHold = null; interact(true, use); }, dur * 1000);
@@ -272,7 +274,7 @@ function updateTarget() {
   else if (swingable) hints.push(`Left click: swing the ${held.name} at the ${e.name}`);
   else if (can && !e.fixed && !e.immovable) hints.push("Left click: pick up");
   const use = u || (qa && { a: qa });
-  if (can && use) hints.push(`${use.a.kind === "fill" ? "Left click" : "Hold right click"}: ${use.a.label}`);
+  if (can && use && !(known && use.a.kind !== "fill")) hints.push(`${use.a.kind === "fill" ? "Left click" : "Hold right click"}: ${use.a.label}`);
   $("target").textContent = `${e.emoji} ${e.name}${!can ? "  ·  out of reach" : hints.map(h => "  ·  " + h).join("")}`;
   $("targetDesc").textContent = describe(e);
 }
@@ -299,9 +301,9 @@ function strike() {
 let swingHold = null;
 function startSwing(k) {
   if (swingHold || busy) return;
-  const t = world.entities[target], tool = toolItem(), preset = t && replayFor(k, t);
+  const t = world.entities[target], tool = k.heldId && world.entities[k.heldId], preset = t && replayFor(k, t);
   if (!preset) { submit(k.text); return; } // something it needs isn't here any more: ask the AI
-  playUseAnim(toolHand(), k.verb === "throw" ? "throw" : "swing", k.seconds); startCracks(k.seconds);
+  playUseAnim(k.hand || toolHand(), k.verb === "throw" ? "throw" : "swing", k.seconds); startCracks(k.seconds);
   swingHold = setTimeout(async () => { swingHold = null; stopCracks(); await submit(k.text, preset); if (lastSubmitOk && tool) wearTool(tool.id, k.wear); }, k.seconds * 1000);
 }
 function endSwingHold() { if (!swingHold) return; clearTimeout(swingHold); swingHold = null; stopCracks(); if (useAnim) useAnim.dur = Math.min(useAnim.dur, useAnim.t + 0.2); }
@@ -456,24 +458,35 @@ const useText = (verb, tool, t) => { const h = toolHand();
     : tool ? `swing the ${tool.name} in my ${h} hand hard at the ${t.name} I'm looking at (only the ${tool.name} is used - my other hand plays no part)` : `punch the ${t.name} I'm looking at with my ${h} fist`; };
 const isUseText = text => /I'm looking at/.test(text) && /^(hit|throw|punch|swing) the /.test(text);
 const nounOf = s => norm(s).split(" ").pop();
+// Everything you know how to do to this thing with what you hold now: uses of the item in either hand (tool hand
+// first) and bare-hand uses ("(hands)"). Each entry carries the held item it uses (heldId).
+const HANDS = "(hands)";
 function learnedList(t) {
-  const tool = toolItem();
-  if (!t || !tool || !(t.fixed || t.immovable) || t.id === "ground_sand") return [];
-  return (world.toolUses?.[tool.name] || []).filter(u => u.target === t.name && u.proposal);
+  if (!t || !(t.fixed || t.immovable) || t.id === "ground_sand") return [];
+  const a = abilities(world), hands = [toolHand(), toolHand() === "right" ? "left" : "right"].filter(h => a[h + "_grip"]);
+  const out = [], seenTool = new Set();
+  for (const h of hands) {
+    const e = world.entities[world.player.hands[h]]; if (!e || seenTool.has(e.name)) continue; seenTool.add(e.name);
+    for (const u of world.toolUses?.[e.name] || []) if (u.target === t.name && u.proposal) out.push({ ...u, heldId: e.id, hand: h });
+  }
+  for (const u of world.toolUses?.[HANDS] || []) if (u.target === t.name && u.proposal) out.push({ ...u, heldId: null, hand: toolHand() });
+  return out;
 }
 function learnedFor(t) {
   const L = learnedList(t); if (!L.length) return null;
-  const key = `${toolItem().name}|${t.name}`, idx = Math.min(L.length - 1, world.toolDefault?.[key] ?? L.length - 1);
+  const key = `${t.name}`, want = world.toolDefault?.[key];
+  let idx = L.findIndex(u => u.label === want); if (idx < 0) idx = L.length - 1;
   return { ...L[idx], idx, count: L.length, key };
 }
 function cycleLearned(t) {
-  const k = learnedFor(t); if (!k || k.count < 2) return false;
-  (world.toolDefault ||= {})[k.key] = (k.idx + 1) % k.count; persist(); updateTarget(); return true;
+  const k = learnedFor(t); if (!k) return false;
+  if (k.count > 1) { const L = learnedList(t); (world.toolDefault ||= {})[k.key] = L[(k.idx + 1) % L.length].label; persist(); }
+  updateTarget(); return true;
 }
-// a learned use, rewritten for the tool and target you have now (and anything else it needs, by name)
+// a learned use, rewritten for the held item and target you have now (and anything else it needs, by name)
 function replayFor(k, t) {
-  const tool = toolItem(); if (!tool) return null;
-  return remapHit({ proposal: k.proposal, names: k.names }, { [k.toolId]: tool.id, [k.targetId]: t.id });
+  const forced = { [k.targetId]: t.id }; if (k.toolId) { if (!k.heldId) return null; forced[k.toolId] = k.heldId; }
+  return remapHit({ proposal: k.proposal, names: k.names }, forced);
 }
 // what kind of tool it handles like, from its name and weight (shown once it has a known use)
 function toolClass(e) {
@@ -488,39 +501,48 @@ function toolClass(e) {
   if (/branch|stick|club|bat|bone|pipe|bar|limb/.test(n)) return "club";
   return g < 400 ? "light thing to throw" : "improvised club";
 }
-// Returns null when learned, or why not (shown for "learn tool: ..."). tSnap: the target as it was before (it may be used up now).
+// Any command that does something to a fixed thing (a bush, a cactus, a boulder) is learned: with the held item it
+// used (named in what you said, or used in the answer), or as a bare-hand use. Returns null when learned, or why not.
+// tSnap: the target as it was before (it may be used up now).
+let lastLearned = null;
 function learnUse(text, proposal, res, tgtId, toolId, tSnap = null, forced = false) {
-  const acted = [...(proposal.modify || []).map(m => m.id), ...(proposal.create || []).flatMap(c => c.from || [])].map(id => world.entities[id]).filter(e => e && (e.fixed || e.immovable) && e.id !== "ground_sand");
-  const t = world.entities[tgtId] || tSnap || (forced ? acted[0] : null), tool = world.entities[toolId];
-  if (!tool) return "you need the tool in your hand";
+  const acted = [...(proposal.modify || []).map(m => m.id), ...(proposal.create || []).flatMap(c => c.from || []), ...(proposal.consume || [])].map(id => world.entities[id] || (tSnap?.id === id ? tSnap : null)).filter(e => e && (e.fixed || e.immovable) && e.id !== "ground_sand");
+  const looked = world.entities[tgtId] || tSnap;
+  const t = looked && acted.some(e => e.id === looked.id) ? looked : acted[0] || looked;
   if (!t) return "look at the thing you want to use it on";
-  if (!(t.fixed || t.immovable)) return `the ${t.name} is something you can pick up - learned uses are for things fixed in place`;
+  if (!(t.fixed || t.immovable)) return `the ${t.name} is something you can pick up - learned uses are for things fixed in place (use the crafting grid for those)`;
   if (!res.ok) return "it didn't work";
   if (!forced && !safeToRepeat(text, proposal)) return "that depends on luck or other things";
-  // only things done WITH the tool TO the thing you look at
-  if (!forced && !isUseText(text) && !norm(text).includes(nounOf(tool.name))) return "the tool wasn't mentioned";
   if (!idsIn(proposal).has(t.id) && !(proposal.create || []).some(c => (c.from || []).includes(t.id))) return `nothing happened to the ${t.name}`;
+  // the held item it used: named in the text, or used in the answer; otherwise it's done by hand
+  let tool = world.entities[toolId];
+  if (tool && !(isUseText(text) || norm(text).includes(nounOf(tool.name)) || idsIn(proposal).has(tool.id))) tool = null;
   // keep only what concerns the tool, the target and the ground; the tool stays in hand, its wear is handled below
   const keep = id => id === t.id || id === "ground_sand";
   const p = structuredClone(proposal);
   p.move = (p.move || []).filter(m => keep(m.id)); p.consume = (p.consume || []).filter(keep);
   p.modify = (p.modify || []).filter(m => keep(m.id)); p.ingest = []; p.fill = []; p.body = []; // a scratch the first time is not repeated every swing
-  p.create = (p.create || []).map(c => ({ ...c, from: (c.from || []).filter(id => keep(id) || id === tool.id) })).filter(c => c.from.length);
+  p.create = (p.create || []).map(c => ({ ...c, from: (c.from || []).filter(id => keep(id) || id === tool?.id) })).filter(c => c.from.length);
   if (!p.create.length && !p.modify.length && !p.move.length && !p.consume.length) return `nothing came off or changed on the ${t.name}`;
   const names = {}; for (const id of idsIn(p)) names[id] = id === t.id ? t.name : world.entities[id]?.name;
+  if (tool) delete names[tool.id];
   const verb = THROW_WORDS.test(text) ? "throw" : HIT_WORDS.test(text) ? "hit" : "use";
-  const label = isUseText(text) ? (verb === "throw" ? `throw the ${tool.name} at the ${t.name}` : `swing the ${tool.name} at the ${t.name}`) : text.replace(/\s+/g, " ").replace(/ (in|with|using) (my|the) (left|right) hand\b/i, "").replace(/ in my (left|right) hand\b/i, "").trim().slice(0, 80);
+  const label = isUseText(text) && tool ? (verb === "throw" ? `throw the ${tool.name} at the ${t.name}` : `swing the ${tool.name} at the ${t.name}`)
+    : text.replace(/\s+/g, " ").replace(/ (in|with|using) (my|the) (left|right) hand\b/i, "").replace(/ in my (left|right) hand\b/i, "").replace(/ I'm looking at/i, "").trim().slice(0, 80);
   const made = (p.create || []).map(c => c.name);
-  const entry = { verb, label, text: isUseText(text) ? text : text, target: t.name, toolId: tool.id, targetId: t.id, proposal: p, names,
+  const entry = { verb, label, text, target: t.name, toolId: tool?.id || null, targetId: t.id, proposal: p, names,
     result: made.length ? made.join(", ") : (p.reason || "").slice(0, 60),
     seconds: Math.max(0.6, Math.min(10, Number(proposal.action_seconds) || 1.2)),
-    wear: Math.max(0, Math.min(50, Number(proposal.tool_wear) || 0)) };
-  const reg = (world.toolUses ||= {}), list = reg[tool.name] || [];
-  reg[tool.name] = list.filter(u => !(u.target === t.name && norm(u.label) === norm(label))).concat([entry]).slice(-24);
-  (world.toolDefault ||= {})[`${tool.name}|${t.name}`] = reg[tool.name].filter(u => u.target === t.name && u.proposal).length - 1; // the new one becomes the default
-  for (const e of Object.values(world.entities)) if (e.name === tool.name) { delete e.uses; delete e.handles_like; }
-  // the first use wears the tool too (unless the AI already changed its condition)
-  if (!(proposal.modify || []).some(m => m.id === tool.id && Number(m.condition) >= 0)) wearTool(tool.id, entry.wear);
+    wear: tool ? Math.max(0, Math.min(50, Number(proposal.tool_wear) || 0)) : 0 };
+  const key = tool ? tool.name : HANDS, reg = (world.toolUses ||= {}), list = reg[key] || [];
+  reg[key] = list.filter(u => !(u.target === t.name && norm(u.label) === norm(label))).concat([entry]).slice(-24);
+  (world.toolDefault ||= {})[t.name] = label; lastLearned = entry; // the new one becomes the default
+  if (tool) {
+    for (const e of Object.values(world.entities)) if (e.name === tool.name) { delete e.uses; delete e.handles_like; }
+    // the first use wears the tool too (unless the AI already changed its condition)
+    if (!(proposal.modify || []).some(m => m.id === tool.id && Number(m.condition) >= 0)) wearTool(tool.id, entry.wear);
+  }
+  return null;
 }
 // a tool loses condition with each use; at 0 it breaks
 function wearTool(id, wear) {
@@ -592,9 +614,11 @@ async function submit(text, preset = null) {
     const res = applyProposal(world, structuredClone(proposal), text);
     if (res.ok && SEARCH_WORDS.test(text)) for (const c of proposal.create || []) for (const id of c.from || []) { const s = world.entities[id]; if (s?.fixed && !s.searched) { s.searched = true; s.desc = (s.desc || "") + " (Already searched: whatever was loose inside has been taken.)"; } }
     if (!cached && !complaint && !vetoed && res.ok && !noChange && safeToRepeat(text, proposal)) cacheStore(text, proposal);
-    if ((!cached || forceLearn) && !complaint && !vetoed) {
+    if (craftNow && !cached && !complaint && !vetoed) learnMsg = learnRecipe(craftNow, text, proposal, res);
+    else     if ((!cached || forceLearn) && !complaint && !vetoed) { lastLearned = null;
       const why = learnUse(text, proposal, res, tgt0, tool0, tSnap, forceLearn);
-      if (forceLearn) learnMsg = (why ? `(Couldn't learn that as a tool use: ${why}.)` : `🧠 Learned: the ${world.entities[tool0]?.name} knows "${text}" on the ${world.toolUses?.[world.entities[tool0]?.name]?.at(-1)?.target || tSnap?.name}. Look at one with it in your hand and hold left click (right click to pick between uses).`);
+      if (forceLearn && why) learnMsg = `(Couldn't learn that as a use: ${why}.)`;
+      else if (!why && lastLearned) learnMsg = `🧠 Learned: "${lastLearned.label}" on the ${lastLearned.target}${lastLearned.toolId ? ` with the ${world.entities[lastLearned.toolId]?.name || "tool"}` : " by hand"}. Look at one and hold left click to do it again; right click switches between what you know.`;
     } else if (forceLearn) learnMsg = "(Couldn't learn that as a tool use: it didn't work.)";
     lastSubmitOk = res.ok && !noChange;
     step("final", { applied: res.ok, lines: res.lines, changes: res.changes, events: res.events || [] });
@@ -929,7 +953,7 @@ $("mic").addEventListener("click", () => (voiceOn || local.on) ? stopVoice() : s
 // Like a block game's inventory, but only what you'd really have: two hands, the pockets of what you wear, a pack if
 // you find one, the things you wear, and the ground around you. Click an item to lift it, click a slot to put it there.
 // Right-click anything that holds things to look inside it.
-const inv = { held: null, open: new Set() };
+const inv = { held: null, open: new Set(), craft: [null, null, null, null], book: false };
 document.body.insertAdjacentHTML("beforeend", `<div id="inv" class="hidden"><div class="invhead"><b>🎒 Inventory</b>
   <span class="dim">click to lift · click a slot to put it there · click another item to swap · shift-click to hands / pockets · shift+right-click drops · right-click a bag / pot to look inside · E, I or Esc closes</span><button id="invClose">✕</button></div>
   <div id="invBody"></div><div id="invMsg"></div></div><div id="invCursor"></div><div id="invTip" class="hidden"></div>`);
@@ -956,6 +980,14 @@ function renderInv() {
     for (let i = 0; i < st.slots; i++) cells.push(slotHtml(kids.find(k => k.place.idx === i) || (kids.every(k => k.place.idx == null) ? kids[i] : null), { to: "inside", container: h.id, idx: i }, st.names?.[i] || ""));
     html.push(`<h5>${h.emoji} ${escapeHtml(h.name)} · ${st.label === "pocket" ? "pockets" : "inside"} <span class="dim">(up to ${fmtMass(st.item_g)} each)</span></h5><div class="row">${cells.join("")}</div>`);
   }
+  // ---- crafting: a 2x2 grid of things you have (they stay where they are until crafted), and the book of learned crafts
+  const reach = reachableIds(W);
+  inv.craft = inv.craft.map(id => id && E(id) && reach.has(id) && !E(id).fixed ? id : null);
+  const cells = inv.craft.map((id, i) => { const e = E(id); return `<div class="slot craftCell" data-craft="${i}" title="${e ? escapeHtml(e.name) + " - click to take it out of the grid" : "Pick something up, then click here"}">${e ? iconHtml(e) + `<span class="lbl">${escapeHtml(e.name)}</span>` : ""}</div>`; }).join("");
+  const book = (W.recipes || []).map((r, i) => { const ok = recipeReady(r); return `<div class="recipe${ok ? " ok" : ""}"><span>${r.inputs.map(escapeHtml).join(" + ")} → <b>${r.outputs.map(escapeHtml).join(", ")}</b> <span class="dim">(${r.seconds}s)</span></span> <button data-recipe="${i}" ${ok ? "" : "disabled"}>${ok ? "Craft" : "missing things"}</button></div>`; }).join("");
+  html.push(`<h5>🔨 Crafting <span class="dim">(put things in the grid, then Craft - the AI decides what they make, and it's learned for next time)</span></h5>
+    <div class="craftRow"><div class="craftGrid">${cells}</div><div><button id="craftBtn">🔨 Craft</button> <button id="craftClear">Clear</button> <button id="bookBtn">📖 Crafting book (${(W.recipes || []).length})</button></div></div>
+    ${inv.book ? `<div class="book">${book || `<p class="dim">Nothing learned yet. Craft something first.</p>`}</div>` : ""}`);
   const worn = wornIds(W).map(E);
   html.push(`<h5>👕 Wearing</h5><div class="row">${worn.map(e => slotHtml(e, { to: "worn" }, e.place.slot)).join("")}${slotHtml(null, { to: "worn" }, "wear")}</div>`);
   const ground = [...reachableIds(W)].map(E).filter(e => e && e.place.kind === "boat" && !e.fixed).sort((a, b) => distToPlayer(W, a) - distToPlayer(W, b)).slice(0, 26);
@@ -1675,3 +1707,74 @@ function stopCracks() { crack = null; crackSprite.visible = false; }
     catch (e) { msg.textContent = e.message; }
   });
 }
+
+// ------------------------------------------------------------------ crafting (2x2 grid + crafting book)
+// Put things in the grid and press Craft: the AI decides what (if anything) they make. A craft that worked is learned
+// as a recipe (by the names of what went in), and the book lists every recipe; the ones you have everything for can
+// be made at once, with no AI call.
+const craftKey = names => names.map(norm).sort().join(" + ");
+function recipeHave(r) { // ids of things you have now for each input, or null
+  const reach = [...reachableIds(world)].map(id => world.entities[id]).filter(e => e && !e.fixed), used = new Set(), out = [];
+  for (const n of r.inputs) { const e = reach.find(x => !used.has(x.id) && norm(x.name) === norm(n)); if (!e) return null; used.add(e.id); out.push(e.id); }
+  return out;
+}
+const recipeReady = r => !!recipeHave(r);
+let craftNow = null; // the ids in the grid while their craft is with the AI
+function learnRecipe(ids, text, proposal, res) {
+  if (!res.ok) return "(That didn't make anything.)";
+  const made = (proposal.create || []).filter(c => (c.from || []).some(id => ids.includes(id)) || !(c.from || []).length);
+  if (!made.length) return "(Nothing was made from those, so there's nothing to learn.)";
+  const inside = id => ids.includes(id) || id === "ground_sand";
+  const p = structuredClone(proposal);
+  p.move = (p.move || []).filter(m => inside(m.id) || made.some(c => c.name === m.id)); p.consume = (p.consume || []).filter(inside);
+  p.modify = (p.modify || []).filter(m => inside(m.id)); p.ingest = []; p.fill = []; p.body = [];
+  p.create = made.map(c => ({ ...c, from: (c.from || []).filter(inside) }));
+  const inputs = ids.map(id => world.entities[id]?.name || namesBefore[id]).filter(Boolean);
+  const names = {}; for (const id of idsIn(p)) names[id] = world.entities[id]?.name || namesBefore[id];
+  for (const id of ids) names[id] ||= namesBefore[id];
+  const r = { key: craftKey(inputs), inputs, outputs: made.map(c => c.name), proposal: p, names, text,
+    seconds: Math.max(0.6, Math.min(30, Number(proposal.action_seconds) || 3)) };
+  world.recipes = (world.recipes || []).filter(x => x.key !== r.key).concat([r]);
+  return `📖 Learned a craft: ${inputs.join(" + ")} → ${r.outputs.join(", ")}. It's in the crafting book now.`;
+}
+let namesBefore = {};
+async function craftFromGrid() {
+  const ids = [...new Set(inv.craft.filter(Boolean))];
+  if (!ids.length) { $("invMsg").textContent = "Put something in the crafting grid first (pick it up, click a grid square)."; return; }
+  const names = ids.map(id => world.entities[id].name);
+  const known = (world.recipes || []).find(r => r.key === craftKey(names));
+  if (known) { await craftRecipe(known); return; }
+  const list = names.map(n => `the ${n}`), text = `craft: combine ${list.length > 1 ? list.slice(0, -1).join(", ") + " and " + list.at(-1) : list[0]} into something useful (crafting with my hands - only these things are used, they are right here)`;
+  namesBefore = Object.fromEntries(ids.map(id => [id, world.entities[id].name]));
+  craftNow = ids; $("invMsg").textContent = "Working out what those make…";
+  try { await submit(text); } finally { craftNow = null; }
+  inv.craft = [null, null, null, null]; renderInv();
+}
+async function craftRecipe(r) {
+  const have = recipeHave(r); if (!have) { $("invMsg").textContent = "You don't have everything for that here."; return; }
+  const map = {};
+  // the old input ids -> what you have now, by name, one each
+  const oldIds = Object.keys(r.names).filter(id => r.inputs.map(norm).includes(norm(r.names[id]))), used = new Set();
+  for (const id of oldIds) { const i = have.findIndex((h, k) => !used.has(k) && norm(world.entities[h].name) === norm(r.names[id])); if (i >= 0) { used.add(i); map[id] = have[i]; } }
+  const preset = remapHit({ proposal: r.proposal, names: r.names }, map);
+  if (!preset) { $("invMsg").textContent = "You don't have everything for that here."; return; }
+  $("invMsg").textContent = `Crafting… (${r.seconds}s)`;
+  await new Promise(res => setTimeout(res, r.seconds * 1000));
+  await submit(r.text, preset);
+  $("invMsg").textContent = lastSubmitOk ? `Made: ${r.outputs.join(", ")}.` : "That didn't work this time.";
+  inv.craft = [null, null, null, null]; renderInv();
+}
+$("inv").addEventListener("click", ev => {
+  const cell = ev.target.closest("[data-craft]"), btn = ev.target.closest("button");
+  if (cell) {
+    ev.stopImmediatePropagation(); const i = Number(cell.dataset.craft);
+    if (inv.held) { const e = world.entities[inv.held]; if (e && !e.fixed) { inv.craft = inv.craft.map(x => x === inv.held ? null : x); inv.craft[i] = inv.held; inv.held = null; } }
+    else inv.craft[i] = null;
+    renderInv(); return;
+  }
+  if (!btn) return;
+  if (btn.id === "craftBtn") { ev.stopImmediatePropagation(); if (!busy) craftFromGrid(); }
+  else if (btn.id === "craftClear") { ev.stopImmediatePropagation(); inv.craft = [null, null, null, null]; renderInv(); }
+  else if (btn.id === "bookBtn") { ev.stopImmediatePropagation(); inv.book = !inv.book; renderInv(); }
+  else if (btn.dataset.recipe != null) { ev.stopImmediatePropagation(); const r = world.recipes?.[Number(btn.dataset.recipe)]; if (r && !busy) craftRecipe(r); }
+}, true);

@@ -158,3 +158,10 @@ body { user-select: none; -webkit-user-select: none; }
 #log, #log *, #tab-history, #tab-history *, input, textarea, #debugBody, #bodyDump { user-select: text; -webkit-user-select: text; }
 #menu .regen .spin { width: 22px; height: 22px; border: 3px solid #fff4; border-top-color: #fff; border-radius: 50%; animation: spin .8s linear infinite; display: block; }
 @keyframes spin { to { transform: rotate(360deg) } }
+/* crafting */
+.craftRow { display: flex; gap: 12px; align-items: center; }
+.craftGrid { display: grid; grid-template-columns: 58px 58px; gap: 4px; }
+.craftCell { cursor: pointer; }
+.book { margin-top: 6px; max-height: 220px; overflow-y: auto; }
+.recipe { display: flex; justify-content: space-between; gap: 8px; padding: 3px 4px; opacity: .55; }
+.recipe.ok { opacity: 1; background: #ffffff14; }

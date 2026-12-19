@@ -553,6 +553,10 @@ export function applyProposal(w, p, playerText, opts = {}) {
     // Made on the ground from something on the ground (logs from a felled tree, a fire on the sand): it's there, not at your feet
     const src = (c.from || []).map(f => w.entities[f] || gone[f]).find(s => s?.place?.kind === "boat" && s.place.pos);
     if (e.place.kind === "boat" && src) e.place.pos = [src.place.pos[0] + (rand(w) - 0.5) * 0.8, src.place.pos[1], src.place.pos[2] + (rand(w) - 0.5) * 0.8];
+    if (e.place.kind === "boat" && src && DESERT(w)) { // ...but never out of your reach: it falls on your side of the thing
+      const [px, , pz] = w.player.pos, dx = e.place.pos[0] - px, dz = e.place.pos[2] - pz, d = Math.hypot(dx, dz), max = 2.2;
+      if (d > max) { e.place.pos[0] = px + dx / d * max; e.place.pos[2] = pz + dz / d * max; }
+    }
     if (burningNow) ignite(w, e, out);
     out.changes.push(`${e.emoji} new: ${e.name} → ${where(e)}`);
     discover(w, e, `${cheat ? "spawned (dev)" : "made"}: ${playerText}`);
