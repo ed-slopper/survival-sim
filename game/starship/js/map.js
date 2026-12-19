@@ -21,7 +21,7 @@ const fogTiles = [0, 1, 2, 3].map(v => {
 
 // where each planet sits around its star when zoomed in (sector units; fixed per system so clicks line up)
 export function planetSpots(st, sys) {
-  return (sys?.planets || []).map((p, i) => { const r = 0.1 + i * 0.065, a = hsh(st.x, st.y, i) * 6.283; return { p, i, x: st.pos[0] + Math.cos(a) * r, y: st.pos[1] + Math.sin(a) * r, r }; });
+  return (sys?.planets || []).map((p, i) => { const r = Math.min(0.47, 0.035 * Math.pow(1.68, i) * (0.9 + hsh(st.x, st.y, i + 50) * 0.2)), a = hsh(st.x, st.y, i) * 6.283; /* roughly geometric spacing, like real systems */ return { p, i, x: st.pos[0] + Math.cos(a) * r, y: st.pos[1] + Math.sin(a) * r, r }; });
 }
 const planetPx = (cs, p) => Math.max(2.5, cs * (p.type === "gas" ? 0.03 : 0.018));
 const PCOL = { barren: "#8a857c", gas: "#d9b38c", ice: "#dfeefa", desert: "#d8a05a", lava: "#ff6a2a", toxic: "#e8d79a", ocean: "#2b66b8", garden: "#4f9f5a" };
@@ -31,11 +31,11 @@ export function fitView(W, H) { const cs = Math.min(W / GRID.w, H / GRID.h); ret
 export function drawMap(cv, S, { small = false, hover = null, selected = null, t = 0, view = null, plotting = false } = {}) {
   const g = cv.getContext("2d"), W = cv.width, H = cv.height, nav = S.nav;
   const v = view || fitView(W, H), cs = v.cs, ox = W / 2 - v.cx * cs, oy = H / 2 - v.cy * cs;
-  const x0 = Math.max(0, Math.floor(-ox / cs) - 1), x1 = Math.min(GRID.w - 1, Math.ceil((W - ox) / cs) + 1);
-  const y0 = Math.max(0, Math.floor(-oy / cs) - 1), y1 = Math.min(GRID.h - 1, Math.ceil((H - oy) / cs) + 1);
+  const x0 = Math.floor(-ox / cs) - 1, x1 = Math.ceil((W - ox) / cs) + 1;
+  const y0 = Math.floor(-oy / cs) - 1, y1 = Math.ceil((H - oy) / cs) + 1;
   g.save(); g.fillStyle = "#02040a"; g.fillRect(0, 0, W, H); g.translate(ox, oy);
   // the edge of charted space
-  g.fillStyle = "#03060d"; g.fillRect(0, 0, GRID.w * cs, GRID.h * cs);
+  g.fillStyle = "#03060d"; g.fillRect(x0 * cs, y0 * cs, (x1 - x0 + 1) * cs, (y1 - y0 + 1) * cs);
   // grid (finer lines when zoomed in)
   g.strokeStyle = "rgba(90,140,200,.12)"; g.lineWidth = 1;
   for (let x = x0; x <= x1 + 1; x++) { g.beginPath(); g.moveTo(x * cs, y0 * cs); g.lineTo(x * cs, (y1 + 1) * cs); g.stroke(); }
@@ -125,7 +125,7 @@ export function hitTest(S, mx, my, geo) {
     for (const sp of planetSpots(st, sys)) if (Math.hypot(sp.x - x, sp.y - y) * cs < planetPx(cs, sp.p) + 6) return { kind: "planet", id: `${st.key}#${sp.i}`, st, sys, p: sp.p };
   }
   const cx = Math.floor(x), cy = Math.floor(y);
-  if (cx < 0 || cy < 0 || cx >= GRID.w || cy >= GRID.h) return null;
+
   if (!isRevealed(nav, cx, cy)) return { kind: "fog", id: keyOf(cx, cy), at: [x, y] };
   const st = starAt(S.seed, cx, cy);
   if (st && (cs < 110 || Math.hypot(st.pos[0] - x, st.pos[1] - y) < 0.55)) return { kind: "star", id: st.key, st };
@@ -163,7 +163,7 @@ export function initMap(opts) {
     const [mx, my] = mouseAt(e), S = ui.getS();
     if (ui.plotting) { // lay a waypoint
       const x = (mx - ui.geo.ox) / ui.geo.cs, y = (my - ui.geo.oy) / ui.geo.cs;
-      if (x < 0 || y < 0 || x > GRID.w || y > GRID.h) return;
+
       const h = hitTest(S, mx, my, ui.geo); // snap to a star or ship you clicked on
       const p = h?.kind === "star" ? [...h.st.pos] : h?.kind === "planet" ? [...h.st.pos] : h?.kind === "contact" ? [...h.c.pos] : [x, y];
       (S.nav.plan ||= []).push(p); planTools(); return;
@@ -204,17 +204,18 @@ export function initMap(opts) {
   });
 }
 function zoomAt(mx, my, f) {
-  const v = ui.view, cv = cvEl(), min = fitView(cv.width, cv.height).cs * 0.8;
+  const v = ui.view, cv = cvEl(), min = 14;
   const wx = v.cx + (mx - cv.width / 2) / v.cs, wy = v.cy + (my - cv.height / 2) / v.cs;
   v.cs = Math.max(min, Math.min(2400, v.cs * f));
   v.cx = wx - (mx - cv.width / 2) / v.cs; v.cy = wy - (my - cv.height / 2) / v.cs;
+  keepSpan();
 }
 // zoom the map right in on the selected planet (that's when its picture gets made)
 function focusPlanet() {
   const S = ui.getS(); if (ui.planet == null) return;
   const [x, y] = ui.selected.split(",").map(Number), st = starAt(S.seed, x, y), sys = S.nav.systems[ui.selected]; if (!st || !sys) return;
   const sp = planetSpots(st, sys)[ui.planet]; if (!sp) return;
-  ui.view.cx = sp.x; ui.view.cy = sp.y; ui.view.cs = Math.max(ui.view.cs, sp.p.type === "gas" ? 900 : 1500);
+  ui.view.cx = sp.x; ui.view.cy = sp.y; ui.view.cs = Math.max(ui.view.cs, sp.p.type === "gas" ? 900 : 1500); keepSpan();
 }
 function planTools() {
   const S = ui.getS(), n = S.nav.plan?.length || 0, $ = id => document.getElementById(id);
@@ -229,8 +230,8 @@ export function openMap() {
   const S = ui.getS(); document.exitPointerLock();
   document.getElementById("mapPanel").classList.remove("hidden");
   const cv = cvEl(), r = cv.getBoundingClientRect(); cv.width = Math.round(r.width) || 800; cv.height = Math.round(r.height) || 600;
-  if (!ui.view) ui.view = { cx: S.nav.pos[0], cy: S.nav.pos[1], cs: Math.max(fitView(cv.width, cv.height).cs * 2.2, 60) };
-  else { ui.view.cx = S.nav.pos[0]; ui.view.cy = S.nav.pos[1]; }
+  ui.view = { cx: S.nav.pos[0], cy: S.nav.pos[1], cs: cv.width / (S.nav.span || DEFAULT_SPAN) };
+
   ui.selected = S.nav.at || null; ui.selKind = S.nav.at ? "star" : null; ui.planet = S.nav.at ? S.nav.orbit : null;
   planTools(); renderInfo();
 }
@@ -302,4 +303,14 @@ async function loadPics(sys, p) {
   if (!pics.get(pk(sys, p))) want.push(cachedScene(`planet:${sys.name}:${p.i}`, planetPrompt(p), 768, 384).then(u => { if (u) { pics.set(pk(sys, p), u); const el = document.getElementById("pimg"); if (el) el.innerHTML = `<img src="${u}">`; } }));
   if (p.species && !pics.get("s" + pk(sys, p))) want.push(cachedScene(`species:${sys.name}:${p.i}`, `portrait photograph of an alien being, ${p.species_look}, wearing clothing of their culture, realistic, detailed, natural light`, 512, 512).then(u => { if (u) { pics.set("s" + pk(sys, p), u); const el = document.getElementById("simg"); if (el) el.innerHTML = `<img src="${u}">`; } }));
   await Promise.all(want);
+}
+
+// One zoom level for every map on the ship: stored as how many sectors fit across, so the big map, the bridge table
+// and the viewscreen all show the same area even though their canvases differ in size.
+export const DEFAULT_SPAN = 9;
+function keepSpan() { const S = ui?.getS(); if (S?.nav && ui.view) S.nav.span = Math.max(0.15, Math.min(150, cvEl().width / ui.view.cs)); }
+export const mapSpan = S => S?.nav?.span || DEFAULT_SPAN;
+export function zoomShared(S, f) { // the desk buttons: zoom every map at once
+  S.nav.span = Math.max(0.15, Math.min(150, mapSpan(S) / f));
+  if (ui?.view && mapOpen()) ui.view.cs = cvEl().width / S.nav.span;
 }

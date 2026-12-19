@@ -6,6 +6,11 @@ import { loadEmojiIndex } from "./emoji.js";
 import { iconFor, imageStatus } from "./imagegen.js";
 import { audio, ambience, music, sfx } from "./sound.js";
 import { speak as sayLine, setVoiceEngine, voiceEngine, onVoiceStatus, configureVoice } from "./voice.js";
+import { newDesertWorld, DesertView, desertStep, heightAt, initDesertMap, openDesertMap, closeDesertMap, desertMapOpen, drawDesertMap, roadDistance } from "./desert.js";
+// Which situation this page is: the sea (index.html) or the desert (desert.html). Same rules, same referee.
+const DESERT = document.body.dataset.scenario === "desert";
+const SAVE_KEY = DESERT ? "desert_save" : "adrift_save";
+let desertView = null, desertT = 9;
 
 const $ = id => document.getElementById(id);
 let world = null;
@@ -41,11 +46,11 @@ const oceanMat = new THREE.ShaderMaterial({
 });
 const ocean = new THREE.Mesh(new THREE.PlaneGeometry(2000, 2000, 200, 200), oceanMat);
 ocean.rotation.x = -Math.PI / 2;
-scene.add(ocean);
+if (!DESERT) scene.add(ocean);
 
 // Boat: a few boxes. Boat-local coordinates: x across (-0.75..0.75), z along (-2.2 bow .. 2.2 stern), floor y=0.1
 const boat = new THREE.Group();
-scene.add(boat);
+if (!DESERT) scene.add(boat);
 const hullMat = new THREE.MeshLambertMaterial({ color: 0xf2f2ee });
 const woodMat = new THREE.MeshLambertMaterial({ color: 0x8a5a33 });
 const box = (w, h, d, x, y, z, mat = hullMat, ry = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.rotation.y = ry; boat.add(m); return m; };
@@ -59,7 +64,7 @@ box(1.5, 0.06, 0.35, 0, 0.45, 0.3, woodMat);                    // bench
 box(1.66, 0.06, 3.9, 0, -0.1, 0.3, new THREE.MeshLambertMaterial({ color: 0x1d4f73 })); // waterline stripe
 
 const rig = new THREE.Object3D();   // player position (boat-local)
-boat.add(rig);
+(DESERT ? scene : boat).add(rig);
 rig.add(camera);
 camera.position.y = 1.55;
 
@@ -111,17 +116,18 @@ function syncScene() {
       if (s) s.removeFromParent();
       s = spriteFor(e, sizeFor(e)); s.userData = { id: e.id, emoji: look(e) }; sprites.set(e.id, s);
     }
-    const parent = e.place.kind === "boat" ? boat : scene;
+    const parent = e.place.kind === "boat" && !DESERT ? boat : scene;
     if (s.parent !== parent) parent.add(s);
     const [x, y, z] = e.place.pos;
-    s.position.set(x, e.place.kind === "ocean" ? 0.15 : y + sizeFor(e) / 2, z);
+    if (DESERT && e.feature && e.fixed) { s.material.opacity = 0; s.scale.setScalar(1.6); s.position.set(x, heightAt(world.seed, x, z) + 0.9, z); } // the 3D model shows it; this just makes it pointable
+    else s.position.set(x, e.place.kind === "ocean" ? 0.15 : DESERT ? heightAt(world.seed, x, z) + sizeFor(e) / 2 : y + sizeFor(e) / 2, z);
     pickables.push(s);
   }
   for (const [id, s] of sprites) if (!seen.has(id)) { s.removeFromParent(); sprites.delete(id); }
 
   // horizon sightings (sim-spawned only)
   const names = new Set(world.env.sightings.map(x => x.name));
-  for (const sg of world.env.sightings) {
+  for (const sg of DESERT ? [] : world.env.sightings) {
     if (sightingSprites.has(sg.name)) continue;
     const s = makeSprite(sg.emoji, sg.kind === "land" ? 60 : 25);
     const a = THREE.MathUtils.degToRad(sg.bearing), d = 700;
@@ -159,6 +165,7 @@ const typing = () => ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeEle
 addEventListener("keydown", ev => {
   if (ev.code === "Backquote") { ev.preventDefault(); toggleDev(); return; }
   if (ev.code === "F3") { ev.preventDefault(); toggleDebug(); return; }
+  if (DESERT && ev.key === "Escape" && desertMapOpen()) { closeDesertMap(); return; }
   if (typing() || devOpen()) { if (ev.key === "Escape") { $("cmdInput").blur(); if (devOpen()) toggleDev(); } return; }
   keys[ev.code] = true;
   if (ev.code === "KeyT" || ev.code === "Enter") { ev.preventDefault(); document.exitPointerLock(); $("cmdInput").focus(); }
@@ -167,6 +174,7 @@ addEventListener("keydown", ev => {
   if (ev.code === "KeyH") say("sys", drop(world, "left"), true);
   if (ev.code === "KeyV" && !ev.repeat) startVoice();
   if (ev.code === "KeyC") toggleSit();
+  if (ev.code === "KeyM" && DESERT) { desertMapOpen() ? closeDesertMap() : openDesertMap(); }
 });
 addEventListener("keyup", ev => { keys[ev.code] = false; if (ev.code === "KeyV") stopVoice(); });
 
@@ -572,19 +580,22 @@ $("modelSel").onchange = ev => setModel(ev.target.value);
 // ------------------------------------------------------------------ save / load
 let saveTimer = 0;
 function persist() {
-  localStorage.setItem("adrift_save", JSON.stringify(world));
+  localStorage.setItem(SAVE_KEY, JSON.stringify(world));
+  if (DESERT) return; // the desert keeps its save in the browser; saves/save.json is the sea game's
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => fetch("/api/save", { method: "POST", body: JSON.stringify(world, null, 2) }).catch(() => {}), 500);
 }
 async function loadSave() {
-  try { const r = await fetch("/api/load"); if (r.ok) { const w = await r.json(); if (w.save_format === 1) return w; } } catch {}
-  try { const w = JSON.parse(localStorage.getItem("adrift_save")); if (w?.save_format === 1) return w; } catch {}
+  if (!DESERT) try { const r = await fetch("/api/load"); if (r.ok) { const w = await r.json(); if (w.save_format === 1) return w; } } catch {}
+  try { const w = JSON.parse(localStorage.getItem(SAVE_KEY)); if (w?.save_format === 1 && (w.scenario === "desert") === DESERT) return w; } catch {}
   return null;
 }
 function newGame() {
   for (const s of sprites.values()) s.removeFromParent(); sprites.clear();
-  world = newWorld();
-  addLog(world, "world", "You wake up in a small boat. Water in every direction. You don't remember how you got here. Your mouth is dry.");
+  if (desertView) { desertView.dispose?.(); }
+  world = DESERT ? newDesertWorld() : newWorld();
+  if (DESERT) { for (const ch of desertView?.chunks.values() || []) { scene.remove(ch.mesh); if (ch.feats) scene.remove(ch.feats); } if (desertView?.road) scene.remove(desertView.road); desertView = null; }
+  addLog(world, "world", DESERT ? "You wake up face-down in hot sand. Your head pounds. Rolling desert in every direction - Joshua trees, cactus, rocks. No car, no road, no one. Someone left you here. A crumpled water bottle lies beside you. (📜 / M: your map)" : "You wake up in a small boat. Water in every direction. You don't remember how you got here. Your mouth is dry.");
   lastVersion = -1; persist(); renderLog();
 }
 
@@ -592,7 +603,7 @@ function newGame() {
 const clock = new THREE.Clock();
 let idleAcc = 0;
 const REAL_SECONDS_PER_GAME_MINUTE = 4;
-const skyDay = new THREE.Color(0x9cc6e6), skyNight = new THREE.Color(0x05080f), skyStorm = new THREE.Color(0x4a5560);
+const skyDay = new THREE.Color(DESERT ? 0xc9dbe8 : 0x9cc6e6), skyNight = new THREE.Color(0x05080f), skyStorm = new THREE.Color(0x4a5560);
 
 function frame() {
   requestAnimationFrame(frame);
@@ -602,12 +613,29 @@ function frame() {
   // walk inside the boat
   const speed = 1.4 * dt * abilities(world).move_speed, fwd = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0), side = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
   if (!typing() && (fwd || side) && world.player.posture && world.player.posture !== "standing") { world.player.posture = "standing"; say("sys", "You stand up."); }
-  if (!typing() && (fwd || side)) {
+  if (!typing() && (fwd || side) && !(DESERT && desertMapOpen())) {
     const p = world.player.pos;
-    p[0] += (Math.cos(yaw) * side - Math.sin(yaw) * fwd) * speed;
-    p[2] += (-Math.sin(yaw) * side - Math.cos(yaw) * fwd) * speed;
-    p[0] = Math.max(-0.55, Math.min(0.55, p[0])); p[2] = Math.max(-1.7, Math.min(1.9, p[2]));
+    if (DESERT) { // walk the desert: no edge. Shift = hurry (costs more water)
+      const len = Math.hypot(fwd, side) || 1, sp = (keys.ShiftLeft ? 3.2 : 1.5) * dt * abilities(world).move_speed;
+      const dx = (Math.cos(yaw) * side - Math.sin(yaw) * fwd) / len * sp, dz = (-Math.sin(yaw) * side - Math.cos(yaw) * fwd) / len * sp;
+      p[0] += dx; p[2] += dz; world.player.walk_m = (world.player.walk_m || 0) + Math.hypot(dx, dz) * (keys.ShiftLeft ? 1.8 : 1);
+    } else {
+      p[0] += (Math.cos(yaw) * side - Math.sin(yaw) * fwd) * speed;
+      p[2] += (-Math.sin(yaw) * side - Math.cos(yaw) * fwd) * speed;
+      p[0] = Math.max(-0.55, Math.min(0.55, p[0])); p[2] = Math.max(-1.7, Math.min(1.9, p[2]));
+    }
   }
+  if (DESERT) {
+    rig.position.set(world.player.pos[0], heightAt(world.seed, world.player.pos[0], world.player.pos[2]), world.player.pos[2]);
+    desertT += dt;
+    if (desertT > 0.4) {
+      desertT = 0;
+      if (!desertView) desertView = new DesertView(scene, world.seed);
+      desertView.update(world.player.pos[0], world.player.pos[2], world);
+      if (desertStep(world)) world.version++;
+      drawDesertMap(yaw || 0.0001);
+    }
+  } else
   rig.position.set(world.player.pos[0], 0.1, world.player.pos[2]);
   const eyeY = { sitting: 1.0, floor: 0.75 }[world.player.posture] ?? 1.55;
   camera.position.y += (eyeY - camera.position.y) * Math.min(1, dt * 8);
@@ -617,7 +645,7 @@ function frame() {
   // waves and bobbing
   const rough = { clear: 1, cloudy: 1.3, rain: 1.8, storm: 3.2 }[world.env.weather];
   oceanMat.uniforms.uTime.value = t; oceanMat.uniforms.uRough.value = rough;
-  boat.position.y = Math.sin(t * 0.9) * 0.06 * rough;
+  if (!DESERT) boat.position.y = Math.sin(t * 0.9) * 0.06 * rough;
   boat.rotation.z = Math.sin(t * 0.7) * 0.025 * rough;
   boat.rotation.x = Math.sin(t * 0.55 + 1) * 0.02 * rough;
 
@@ -626,7 +654,7 @@ function frame() {
   const dayAmt = THREE.MathUtils.clamp(Math.sin(((h - 6) / 12.5) * Math.PI) * 1.5, 0, 1);
   const sky = skyNight.clone().lerp(world.env.weather === "storm" || world.env.weather === "rain" ? skyStorm : skyDay, dayAmt);
   scene.background = sky; scene.fog.color.copy(sky); oceanMat.uniforms.uFog.value.copy(sky);
-  scene.fog.far = 900 * abilities(world).sight; scene.fog.near = 60 * abilities(world).sight;
+  scene.fog.far = (DESERT ? 230 : 900) * abilities(world).sight; scene.fog.near = (DESERT ? 40 : 60) * abilities(world).sight;
   sun.intensity = 0.1 + 1.5 * dayAmt; hemi.intensity = 0.15 + 0.85 * dayAmt;
 
   // time passes while you sit there
@@ -716,6 +744,7 @@ $("devForm").addEventListener("submit", async ev => {
     weather: () => { if (!["clear", "cloudy", "rain", "storm"].includes(arg)) return "weather clear|cloudy|rain|storm"; world.env.weather = arg; return `Weather: ${arg}.`; },
     ship: () => { const s = spawnShip(world); addLog(world, "world", `🚢 A ship appears on the horizon, roughly ${s.dist_km} km away.`); return "Ship spawned."; },
     debris: () => { const e = spawnDebris(world); addLog(world, "world", `Something is floating toward the boat: ${e.emoji} ${e.name}.`); return "Debris spawned."; },
+    road: () => { if (!DESERT) return "Desert only."; const r = world.env.road; world.player.pos = [r.nx * (r.d - 60), 0, r.nz * (r.d - 60)]; return "Moved to 60 m from the road."; },
     island: () => { const l = world.env.nearest_land; world.env.pos_km = [l.pos_km[0] - l.visible_km + 1, l.pos_km[1]]; advanceTime(world, 1); return "Drifted within sight of the atoll."; },
     clear: () => { $("devOut").textContent = ""; return ""; },
   };
@@ -739,7 +768,7 @@ function toggleSit() {
   if (p.posture && p.posture !== "standing") { p.posture = "standing"; say("sys", "You stand up."); return; }
   const seat = Object.values(world.entities).find(e => /bench|seat|chair|stool/i.test(e.name) && e.place.kind === "boat" && Math.abs(e.place.pos[2] - p.pos[2]) < 1.2);
   if (seat) { p.pos[2] = seat.place.pos[2]; p.posture = "sitting"; say("sys", `You sit down on the ${seat.name}. (C or walk to stand)`); }
-  else { p.posture = "floor"; say("sys", "You sit down on the floor of the boat. (C or walk to stand)"); }
+  else { p.posture = "floor"; say("sys", DESERT ? "You sit down on the hot sand. (C or walk to stand)" : "You sit down on the floor of the boat. (C or walk to stand)"); }
 }
 
 // ------------------------------------------------------------------ eat / drink animation (Minecraft-style: item to mouth, bob)
@@ -773,6 +802,7 @@ window.adrift = { get world() { return world; }, set world(w) { world = w; lastV
 // ------------------------------------------------------------------ boot
 (async function boot() {
   loadEmojiIndex();
+  if (DESERT) { initDesertMap(() => world); $("mapBtn").onclick = () => openDesertMap(); }
   world = await loadSave();
   if (world) migrateWorld(world);
   if (!world) newGame();
@@ -802,10 +832,10 @@ onVoiceStatus(t => { $("voiceStatus").textContent = t; });
 
 // Sound: surf ambience + music that follows how things are going (your own tracks in game/music/sea/ win over the generated score)
 let soundOn = false, seaMood = "";
-function startSound() { if (soundOn) return; soundOn = true; audio(); ambience("sea"); updateSeaMusic(); setInterval(updateSeaMusic, 5000); }
+function startSound() { if (soundOn) return; soundOn = true; audio(); ambience(DESERT ? "wind" : "sea"); updateSeaMusic(); setInterval(updateSeaMusic, 5000); }
 function updateSeaMusic() {
   const p = world.player, v = p.vitals;
   const mood = !p.alive ? "sad" : p.rescued || world.env.sightings.length ? "hope" : v.hydration < 30 || overallHealth(world) < 40 ? "danger"
     : v.hydration < 50 || v.energy < 30 ? "tense" : isDaylight(world.time_min) ? "calm" : "sad";
-  if (mood !== seaMood) { seaMood = mood; music("sea", mood); }
+  if (mood !== seaMood) { seaMood = mood; music(DESERT ? "desert" : "sea", mood); }
 }

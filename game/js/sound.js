@@ -66,6 +66,14 @@ export function ambience(kind) {
     const lfo2 = c.createOscillator(), lg2 = c.createGain(); lfo2.frequency.value = 0.07; lg2.gain.value = 0.06; lfo2.connect(lg2).connect(g.gain);
     s.connect(f).connect(g).connect(master); s.start(); lfo.start(); lfo2.start(); nodes.push(s, lfo, lfo2);
   }
+  if (kind === "wind") { // desert: dry wind gusting over sand and scrub
+    const s = c.createBufferSource(); s.buffer = NOISE; s.loop = true;
+    const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 700; f.Q.value = 0.6;
+    const g = c.createGain(); g.gain.value = 0.05;
+    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.05; lg.gain.value = 0.04; lfo.connect(lg).connect(g.gain);
+    const lfo2 = c.createOscillator(), lg2 = c.createGain(); lfo2.frequency.value = 0.13; lg2.gain.value = 300; lfo2.connect(lg2).connect(f.frequency);
+    s.connect(f).connect(g).connect(master); s.start(); lfo.start(); lfo2.start(); nodes.push(s, lfo, lfo2);
+  }
   if (kind === "ship") { // engine hum + air handling
     const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 220; const g = c.createGain(); g.gain.value = 0.05;
     for (const f of [55, 55.7, 110.3]) { const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.connect(lp); o.start(); nodes.push(o); }

@@ -33,12 +33,18 @@
       <div class="tag">Command the survey ship Halcyon. An AI-written crew, real-time crises - contagion, infestation, strangers on the viewscreen. Phaser, communicator, hard calls.</div>
       <div class="cont" id="contShip"></div>
     </a>
+    <a class="card" href="/desert.html">
+      <div class="art">🌵🏜️</div><h2>Abandoned in the desert</h2>
+      <div class="tag">Left in an endless high desert with a cap and a fifth of a bottle of water. Joshua trees, cactus, old mines, ore and tar. Walk, map what you find, and find a way out.</div>
+      <div class="cont" id="contDesert"></div>
+    </a>
     <a class="card soon"><div class="art">🏔️🥾</div><h2>Lost in the mountains</h2><div class="tag">Coming later.</div></a>
   </div>
   <div id="status"></div>
 </main>
 <script>
   if (localStorage.getItem("adrift_save")) document.getElementById("contSea").textContent = "▶ continue your game";
+  if (localStorage.getItem("desert_save")) document.getElementById("contDesert").textContent = "▶ continue your game";
   if (localStorage.getItem("halcyon_save")) document.getElementById("contShip").textContent = "▶ continue your game";
   fetch("/api/status").then(r => r.json()).then(s => {
     document.getElementById("status").textContent = `AI: ${s.ollamaRunning ? "ready (" + s.model + ")" : "not running - see the launcher window"} · voice: ${s.whisper ? "offline" : "browser"} · images: ${s.imagegen ? "local model" : "drawn placeholders"}`;

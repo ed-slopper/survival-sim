@@ -5,6 +5,10 @@ import {
   BODY_PARTS, PREFABS, heldIds, wornIds, reachableIds, discover, addLog, rand, isDaylight, timeLabel, distToPlayer,
 } from "./world.js";
 import { emojiFor } from "./emoji.js";
+import { desertTick, inShade, featuresNear, featureName } from "./desert.js";
+// Scenario words: in the desert, the "boat" place is simply the ground around you and there is no sea
+const DESERT = w => w.scenario === "desert";
+const DOWN = w => DESERT(w) ? "on the ground" : "in the boat";
 
 const BODY_MATERIALS = ["hair", "blood", "saliva", "skin", "nail", "sweat", "urine", "flesh", "bone", "tooth"];
 // Rough masses (g), used when a body part is badly damaged and comes off as an item (amputation, a pulled tooth)
@@ -96,11 +100,11 @@ export function drop(w, hand) {
   if (!id) return `Your ${hand} hand is empty.`;
   const e = w.entities[id];
   const [px, , pz] = w.player.pos;
-  e.place = { kind: "boat", pos: [clamp(px + (hand === "right" ? 0.25 : -0.25), -0.6, 0.6), 0.15, clamp(pz - 0.3, -1.9, 1.9)] };
+  e.place = DESERT(w) ? { kind: "boat", pos: [px + (hand === "right" ? 0.35 : -0.35), 0, pz - 0.4] } : { kind: "boat", pos: [clamp(px + (hand === "right" ? 0.25 : -0.25), -0.6, 0.6), 0.15, clamp(pz - 0.3, -1.9, 1.9)] };
   w.player.hands[hand] = null;
   if (w.player.fishing && !fishingGear(w)) w.player.fishing = null;
   w.version++;
-  return `You set the ${e.name} down in the boat.`;
+  return `You set the ${e.name} down ${DOWN(w)}.`;
 }
 
 function freeHand(w, prefer) {
@@ -115,6 +119,7 @@ function detach(w, e) {
 
 function boatSpot(w) {
   const [px, , pz] = w.player.pos;
+  if (DESERT(w)) return { kind: "boat", pos: [px + (rand(w) - 0.5) * 0.6, 0, pz - 0.5] };
   return { kind: "boat", pos: [clamp(px + (rand(w) - 0.5) * 0.4, -0.6, 0.6), 0.15, clamp(pz - 0.3, -1.9, 1.9)] };
 }
 
@@ -124,15 +129,16 @@ function placeEntity(w, e, put, slot, problems) {
   // Too heavy to hold: it lands in the boat, or beside it in the water if it would sink the boat
   if ((put === "left_hand" || put === "right_hand" || put === "worn") && e.mass_g > 25000) {
     problems.push(`The ${e.name} (${(e.mass_g / 1000).toFixed(1)} kg) is far too heavy to hold.`);
-    put = e.mass_g > 400000 ? "ocean" : "boat";
+    put = e.mass_g > 400000 && !DESERT(w) ? "ocean" : "boat";
   }
-  if (put === "boat" && e.mass_g > 400000) { problems.push(`The ${e.name} is far too big for the boat - it ends up in the water beside you.`); put = "ocean"; }
+  if (put === "ocean" && DESERT(w)) put = "boat";
+  if (put === "boat" && e.mass_g > 400000 && !DESERT(w)) { problems.push(`The ${e.name} is far too big for the boat - it ends up in the water beside you.`); put = "ocean"; }
   if (put === "left_hand" || put === "right_hand") {
     const hand = freeHand(w, put.split("_")[0]);
     if (hand) { e.place = { kind: "hand", hand }; w.player.hands[hand] = e.id; return; }
     problems.push(!canGrip(w, "left") || !canGrip(w, "right")
-      ? `You can't hold the ${e.name} - an injured hand won't grip. It goes down in the boat.`
-      : `Your hands are full, so the ${e.name} goes down in the boat.`);
+      ? `You can't hold the ${e.name} - an injured hand won't grip. It goes down ${DOWN(w)}.`
+      : `Your hands are full, so the ${e.name} goes down ${DOWN(w)}.`);
     put = "boat";
   }
   if (put === "worn") {
@@ -170,6 +176,7 @@ function bodyPartOf(id) {
 }
 function resolveProposal(w, p) {
   const r = id => resolveId(w, id);
+  for (const x of [...(p.move || []), ...(p.create || [])]) if (x.to === "ground") x.to = "boat"; // desert word for the same place
   // References to something this same proposal creates ("move the severed leg to the floor") are not existing items
   const newNames = (p.create || []).map(c => String(c.name || "").toLowerCase());
   const isNew = id => !w.entities[id] && newNames.some(n => n && (n === String(id).toLowerCase().replace(/_/g, " ") || n.includes(String(id).toLowerCase().replace(/_/g, " "))));
@@ -184,8 +191,8 @@ function resolveProposal(w, p) {
   for (const c of p.create || []) c.from = [...new Set((c.from || []).map(id => isPart(id) ? "player_body" : r(id)))];
   for (const m of p.modify || []) m.id = r(m.id);
   for (const m of p.move || []) m.id = r(m.id);
-  for (const i of p.ingest || []) i.id = SEA_IDS.test(String(i.id)) ? "ocean" : r(i.id);
-  for (const f of p.fill || []) { f.id = r(f.id); f.from = SEA_IDS.test(String(f.from || "ocean")) ? "ocean" : r(f.from); }
+  for (const i of p.ingest || []) i.id = SEA_IDS.test(String(i.id)) && !DESERT(w) ? "ocean" : r(i.id);
+  for (const f of p.fill || []) { f.id = r(f.id); f.from = SEA_IDS.test(String(f.from || "ocean")) && !DESERT(w) ? "ocean" : r(f.from); }
 }
 // "ocean", "sea", "seawater", "the water": the sea around the boat is always within reach
 const SEA_IDS = /^(the[_ ])?(ocean|sea|seawater|sea[_ ]water|water|ocean[_ ]water|salt[_ ]water)$/i;
@@ -502,9 +509,14 @@ export function advanceTime(w, minutes, out = { lines: [] }, activity = "none") 
     const v = w.player.vitals, day = isDaylight(w.time_min);
     const sunny = day && (w.env.weather === "clear" || w.env.weather === "cloudy" && rand(w) < 0.4);
     const shirt = wornIds(w).some(id => w.entities[id].tags.includes("clothing") && /torso|chest|body/.test(w.entities[id].place.slot || ""));
-    const shaded = wornIds(w).some(id => w.entities[id].tags.includes("shade"));
+    const shaded = wornIds(w).some(id => w.entities[id].tags.includes("shade")) || (DESERT(w) && inShade(w));
     const resting = activity === "rest";
 
+    if (DESERT(w)) { // desert heat: ~6%/h in the sun (less in shade), more while walking; cold nights cost little water
+      const walkedKm = (w.player.walk_m || 0) / 1000; w.player.walk_m = 0;
+      v.hydration = clamp(v.hydration - (sunny ? (shaded ? 0.06 : 0.1) : day ? 0.06 : 0.025) * (resting ? 0.8 : 1) - walkedKm * (sunny ? 2.2 : 1.2), 0, 100);
+      v.energy = clamp(v.energy - walkedKm * 1.5, 0, 100);
+    } else
     v.hydration = clamp(v.hydration - (sunny ? 0.065 : 0.035) * (resting ? 0.8 : 1), 0, 100);
     v.energy = clamp(v.energy - 0.025, 0, 100);
     v.fatigue = clamp(v.fatigue + (resting ? -0.15 : day ? 0.02 : 0.04), 0, 100);
@@ -512,7 +524,7 @@ export function advanceTime(w, minutes, out = { lines: [] }, activity = "none") 
     v.intoxication = clamp(v.intoxication - 0.05, 0, 100);
     if (sunny && !shaded) v.sunburn = clamp(v.sunburn + (shirt ? 0.015 : 0.06), 0, 100);
     else if (!day) v.sunburn = clamp(v.sunburn - 0.01, 0, 100);
-    v.body_temp_c = +(36.8 + (sunny ? 0.6 : 0) - (w.env.weather === "storm" ? 0.8 : 0) + (v.hydration < 20 ? 0.7 : 0)).toFixed(1);
+    v.body_temp_c = DESERT(w) ? +(36.8 + (sunny && !shaded ? 0.9 : 0) - (!day ? 0.6 : 0) + (v.hydration < 25 ? 0.9 : 0)).toFixed(1) : +(36.8 + (sunny ? 0.6 : 0) - (w.env.weather === "storm" ? 0.8 : 0) + (v.hydration < 20 ? 0.7 : 0)).toFixed(1);
     passiveBody(w, out, { sunny, shirt, shaded, resting });
     if (v.hydration <= 0) { w.player.alive = false; out.lines.push("Your body gives out. You have died of dehydration."); }
     else if (overallHealth(w) <= 5) { w.player.alive = false; out.lines.push("Your body gives out. You have died."); }
@@ -635,6 +647,7 @@ export function spawnDebris(w, key) {
 }
 
 function worldTick(w, out) {
+  if (DESERT(w)) return desertTick(w, out);
   const t = w.time_min;
   // Drift
   w.env.pos_km[0] += w.env.drift_kmh[0] / 60;
@@ -712,9 +725,10 @@ export function aiContext(w, lookingAt) {
   if (v.energy < 15) limits.push("starving: very weak");
   const f = w.player.fishing;
   return {
-    time: timeLabel(w.time_min), daylight: isDaylight(w.time_min),
+    scenario: w.scenario || "sea", time: timeLabel(w.time_min), daylight: isDaylight(w.time_min),
     weather: w.env.weather, sea: w.env.sea,
-    surroundings: "Open Pacific Ocean. Water in every direction. Deep water, no bottom visible. The seawater is right over the side (id \"ocean\" - containers can be filled from it).",
+    surroundings: DESERT(w) ? "High desert, about 1,100 m up: rolling sandy hills of coarse tan grit, Joshua trees, cholla and barrel cactus, creosote bushes, piles of huge granite boulders. No water anywhere except what is listed. Days are scorching (40 °C), nights cold. Nobody in sight. Things on the ground nearby are in within_reach; there is no sea and no \"ocean\"." : "Open Pacific Ocean. Water in every direction. Deep water, no bottom visible. The seawater is right over the side (id \"ocean\" - containers can be filled from it).",
+    ...(DESERT(w) ? { in_view: featuresNear(w.seed, w.player.pos[0], w.player.pos[2], 40).filter(f => !["creosote", "rock"].includes(f.kind)).slice(0, 12).map(f => `${featureName(f)}, ${Math.round(Math.hypot(f.x - w.player.pos[0], f.z - w.player.pos[2]))} m away`), in_shade: inShade(w) } : {}),
     on_horizon: w.env.sightings.map(s => `${s.name}, ~${s.dist_km} km`),
     player: {
       left_hand: w.player.hands.left ? ent(w.player.hands.left) : "empty",
@@ -724,7 +738,7 @@ export function aiContext(w, lookingAt) {
       physical_limits: limits,
       injuries: w.player.injuries.slice(-6).map(i => `${i.part}: ${i.note}`),
       vitals: { hydration: Math.round(v.hydration), energy: Math.round(v.energy), fatigue: Math.round(v.fatigue), sunburn: Math.round(v.sunburn), nausea: Math.round(v.nausea), intoxication: Math.round(v.intoxication) },
-      posture: { sitting: "sitting on the bench", floor: "sitting on the floor of the boat" }[w.player.posture] || "standing",
+      posture: DESERT(w) ? (w.player.posture && w.player.posture !== "standing" ? "sitting on the ground" : "standing") : { sitting: "sitting on the bench", floor: "sitting on the floor of the boat" }[w.player.posture] || "standing",
       fishing: f ? (f.hooked_at != null ? "line in the water - SOMETHING IS ON THE LINE" : `line in the water for ${w.time_min - f.since} min`) : "not fishing",
     },
     within_reach: [...reach].filter(id => !heldIds(w).includes(id) && !wornIds(w).includes(id) && w.entities[id]).map(ent),
@@ -787,7 +801,7 @@ export function quickAction(w, e) {
   if (!e) return null;
   const listed = (e.actions || [])[0];
   const liquid = e.contents?.find(c => c.unit === "ml");
-  const kind = listed?.kind || (liquid ? "drink" : (e.tags?.includes("food") || e.materials?.includes("flesh")) && !e.fixed ? "eat" : canHoldLiquid(e) && !e.fixed && !e.contents?.length ? "fill" : null);
+  const kind = listed?.kind || (liquid && !/oil|fuel|petrol|gasoline/i.test(liquid.substance) ? "drink" : (e.tags?.includes("food") || e.materials?.includes("flesh")) && !e.fixed ? "eat" : canHoldLiquid(e) && !e.fixed && !e.contents?.length && !DESERT(w) ? "fill" : null);
   if (!kind) return null;
   const what = (liquid?.substance || "").replace(/_/g, " ");
   if (kind === "drink" && liquid) {

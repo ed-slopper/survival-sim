@@ -151,9 +151,9 @@ export function looksEmpty(p) {
 
 export const aiSettings = { think: localStorage.getItem("adrift_think") === "1" };
 export let lastCall = null; // for the F3 panel: { ms, thinking, raw }
-async function chat(messages) {
+async function chat(messages, format = PROPOSAL_SCHEMA) {
   const t0 = performance.now();
-  const body = { model: modelName, stream: false, think: aiSettings.think, format: PROPOSAL_SCHEMA,
+  const body = { model: modelName, stream: false, think: aiSettings.think, format,
     options: { temperature: 0.2, num_ctx: 8192 }, messages };
   const post = () => fetch("/ollama/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   let r = await post();
@@ -172,15 +172,16 @@ export const LOOK_ONLY = /^\s*(look|inspect|examine|check|search|study|feel|smel
 
 // fix = { previous: <proposal>, complaint: "<what was wrong>" } asks the model to correct itself once.
 export async function propose(context, playerText, fix = null) {
+  const desert = context.scenario === "desert";
   const messages = [
-    { role: "system", content: SYSTEM + "\n\n" + TAG_HELP + "\n\n" + EXAMPLES },
+    { role: "system", content: desert ? desertText(SYSTEM + "\n\n" + TAG_HELP + "\n\n" + EXAMPLES) : SYSTEM + "\n\n" + TAG_HELP + "\n\n" + EXAMPLES },
     { role: "user", content: `STATE:\n${JSON.stringify(context)}\n\nPLAYER ATTEMPTS: "${playerText.replace(/"/g, "'")}"\n\nReturn the JSON proposal.` },
   ];
   if (fix) {
     messages.push({ role: "assistant", content: JSON.stringify(fix.previous) });
     messages.push({ role: "user", content: `${fix.complaint}\nReturn the corrected JSON proposal. If the attempt is not possible with the listed objects, use verdict "impossible".` });
   }
-  return (await chat(messages)).json;
+  return (await chat(messages, desert ? desertSchema(PROPOSAL_SCHEMA) : PROPOSAL_SCHEMA)).json;
 }
 
 // ---------------------------------------------------------------------------
@@ -203,12 +204,26 @@ export async function devPropose(context, text) {
   schema.properties.create.items.required = [...schema.properties.create.items.required, "fill_substance", "fill_ml"];
   schema.properties.vitals = { type: "object", properties: Object.fromEntries(
     ["hydration", "energy", "fatigue", "sunburn", "nausea", "intoxication"].map(k => [k, { type: "number" }])) };
-  const body = { model: modelName, stream: false, think: false, format: schema, options: { temperature: 0.1, num_ctx: 8192 },
-    messages: [{ role: "system", content: DEV_SYSTEM + "\n\n" + TAG_HELP },
+  const desert = context.scenario === "desert";
+  const body = { model: modelName, stream: false, think: false, format: desert ? desertSchema(schema) : schema, options: { temperature: 0.1, num_ctx: 8192 },
+    messages: [{ role: "system", content: desert ? desertText(DEV_SYSTEM + "\n\n" + TAG_HELP) : DEV_SYSTEM + "\n\n" + TAG_HELP },
       { role: "user", content: `STATE:\n${JSON.stringify(context)}\n\nDEV COMMAND: ${text}` }] };
   let r = await fetch("/ollama/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (r.status === 400) { delete body.think; r = await fetch("/ollama/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
   const data = await r.json();
   if (data.error) throw new Error(data.error);
-  return JSON.parse((data.message?.content || "{}").replace(/<think>[\s\S]*?<\/think>/g, "").trim());
+  const out = JSON.parse((data.message?.content || "{}").replace(/<think>[\s\S]*?<\/think>/g, "").trim());
+  return out;
 }
+
+// ---------------------------------------------------------------------------
+// DESERT: the same referee, told where it is. The place "boat" is called "ground" (sim.js maps it back), and there is no sea.
+export function desertText(s) {
+  return s.replace("The player is adrift alone in a small boat in the open Pacific Ocean.", "The player is stranded alone on foot in an endless, scorching high desert (Joshua trees, cactus, creosote, granite boulders, rolling sandy hills). There is no sea and no water except what the state lists.")
+    .replace(/player: "scoop up some seawater[^\n]*\n[^\n]*\n/, "")
+    .replace(/- An EMPTY container[^\n]*\n/, "- An EMPTY container has nothing to drink. There is NO sea and no \"ocean\" here: water only comes from containers or water sources listed in the state (fill from their id). Never use \"ocean\".\n")
+    .replace(/- Fixed parts of the boat[^\n]*\n/, "- Fixed things on the ground (cactus, Joshua trees, bushes, boulders, ore outcrops, coal, tar seeps, ruins) can have pieces cut, snapped, dug or mined off if the player has what it takes (bare hands can snap dead twigs and pick up loose lumps; breaking rock or ore needs a rock or metal tool, takes a long time and yields small amounts). Create the piece with \"from\" = that thing. Never put them in \"consume\". Cactus spines hurt (body damage to hands) if handled bare.\n")
+    .replace(/onto the boat floor, into the ocean/g, "onto the ground").replace(/over the side of the boat/g, "behind a bush").replace(/over the side/g, "onto the sand")
+    .replace(/"ocean" or "boat"/g, '"ground"').replace(/"boat"/g, '"ground"').replace(/\bin the boat\b/g, "on the ground").replace(/\bto the boat\b/g, "to the ground").replace(/\bthe boat\b/g, "the ground").replace(/,? ?"ocean" for water/g, "");
+}
+export const desertSchema = s => JSON.parse(JSON.stringify(s).replace(/"boat","ocean"/g, '"ground"'));

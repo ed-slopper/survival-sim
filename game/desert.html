@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Abandoned - desert</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="css/style.css">
+<style>
+#mapBtn { font-size: 18px; }
+#mapPanel { position: fixed; inset: 6vh 6vw; z-index: 30; display: flex; flex-direction: column; background: #e6d3a8; border: 10px solid #8a6a3a; border-radius: 14px; box-shadow: 0 10px 50px #000a, inset 0 0 60px #8a6a3a88; }
+#mapPanel.hidden, #mapTip.hidden { display: none; }
+#mapBar { display: flex; gap: 8px; align-items: center; padding: 6px 10px; color: #3a2a10; font: 14px system-ui; }
+#mapBar .dim { color: #6a5a3a; font-size: 12px; }
+#mapBar button { background: #8a6a3a; color: #fff; border: 0; border-radius: 6px; padding: 3px 11px; font-size: 16px; cursor: pointer; }
+#mapCanvas { flex: 1; width: 100%; min-height: 0; cursor: grab; border-radius: 0 0 6px 6px; }
+#mapTip { position: fixed; z-index: 31; max-width: 260px; background: #fff8e8; color: #2a2010; border: 1px solid #8a6a3a; border-radius: 6px; padding: 6px 8px; font: 12px system-ui; pointer-events: none; }
+#mapTip .dim { color: #5a4a2a; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+</head>
+<body data-scenario="desert">
+<canvas id="view"></canvas>
+
+<div id="crosshair">+</div>
+<div id="target"></div>
+<div id="targetDesc"></div>
+
+<div id="topbar">
+  <span id="clock"></span>
+  <span id="weather"></span>
+  <span id="aistatus"></span>
+  <button id="mapBtn" title="Your map (M) - what you have seen so far">📜</button>
+  <a id="scenBtn" href="/" title="Choose another situation">🗺</a>
+  <button id="menuBtn" title="Discovered items, carrying, log">☰</button>
+</div>
+
+<div id="log"></div>
+
+<div id="hands">
+  <div class="hand" id="handL"><span class="k">H</span><span class="e"></span><span class="n"></span></div>
+  <div class="hand" id="handR"><span class="k">G</span><span class="e"></span><span class="n"></span></div>
+</div>
+
+<form id="cmd">
+  <button type="button" id="mic" title="Hold V or click to talk">🎤</button>
+  <input id="cmdInput" autocomplete="off" placeholder="Press T (or Enter) and type what you try to do…">
+  <button type="submit">Try</button>
+</form>
+
+<div id="help">Click to look around · Left click use (sip, bite) · WASD walk, Shift hurry · M map · E pick up · G / H drop right / left · T type · V hold to talk · Esc release mouse · ~ dev console · C sit · F3 AI thinking</div>
+
+<div id="menu" class="hidden">
+  <div class="tabs">
+    <button data-tab="status" class="on">❤️ Status</button>
+    <button data-tab="discovered">📖 Discovered</button>
+    <button data-tab="carrying">🎒 Carrying</button>
+    <button data-tab="history">📜 History</button>
+    <button data-tab="settings">⚙️ Settings</button>
+    <button id="menuClose">✕</button>
+  </div>
+  <div id="tab-status" class="tab"></div>
+  <div id="tab-discovered" class="tab hidden"></div>
+  <div id="tab-carrying" class="tab hidden"></div>
+  <div id="tab-history" class="tab hidden"></div>
+  <div id="tab-settings" class="tab hidden">
+    <p id="hwInfo"></p>
+    <label>Model: <select id="modelSel"></select></label>
+    <label>Narrator voice: <select id="voiceSel"><option value="off">off</option><option value="system">Windows voice</option><option value="kokoro">AI voice (Kokoro, ~90 MB once)</option></select> <span id="voiceStatus" class="dim"></span></label>
+    <p class="dim">Models come from your local Ollama. Change the default tiers in <code>launcher/models.json</code>.</p>
+    <p><button id="newGame">New game</button> <button id="exportSave">Download save JSON</button></p>
+    <details><summary>Body condition (hidden from the player in normal play)</summary><pre id="bodyDump"></pre></details>
+  </div>
+</div>
+
+<div id="debug" class="hidden">
+  <div class="devhead">🧠 AI THINKING (F3) — what the AI was told, what it answered, what the referee did. <label><input type="checkbox" id="thinkToggle"> let the model reason first (slower, often smarter)</label></div>
+  <div id="debugBody"></div>
+</div>
+
+<div id="dev" class="hidden">
+  <div class="devhead">🛠️ DEV CONSOLE — no realism checks. Type <b>help</b>. Press ~ or Esc to close.</div>
+  <pre id="devOut"></pre>
+  <form id="devForm"><input id="devInput" autocomplete="off" placeholder="e.g. spawn a hunting knife in my hand · heal · ship · time 120"></form>
+</div>
+
+<div id="mapPanel" class="hidden">
+  <div id="mapBar"><b>📜 Your map</b> <span class="dim">only what you have walked near · drag to pan · wheel to zoom · hover for details</span>
+    <span style="flex:1"></span><button id="mapMe" title="Back to me">⌖</button><button id="mapOut">−</button><button id="mapIn">+</button><button id="mapClose">✕</button></div>
+  <canvas id="mapCanvas"></canvas>
+</div>
+<div id="mapTip" class="hidden"></div>
+
+<div id="overlay" class="hidden"><div id="overlayText"></div><button id="overlayBtn">OK</button></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

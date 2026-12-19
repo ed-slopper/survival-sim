@@ -296,9 +296,26 @@ export function firePhaser(s, hit) {
   }
   return { msg: null };
 }
+// Bodies can be searched (E next to them): what each person carried is decided by their job
+const LOOT = {
+  security: [{ name: "phaser power cell", emoji: "🔋", kind: "tool", use: "phaser_cell", mass_kg: 0.3, desc: "A spare sidearm power cell. Snaps into your phaser for a full charge." }],
+  doctor: [{ name: "field medkit", emoji: "🩹", kind: "medical", mass_kg: 1.2, desc: "Dressings, a splint and painkillers." }, { hypos: 2 }],
+  engineer: [{ name: "multitool", emoji: "🔧", kind: "tool", mass_kg: 0.4, desc: "A worn engineer's multitool with a dozen bits." }],
+  science: [{ name: "handheld scanner", emoji: "📟", kind: "tool", mass_kg: 0.5, desc: "A palm-sized sensor unit. Still logging." }],
+  helm: [{ name: "ration bar", emoji: "🍫", kind: "food", mass_kg: 0.1, desc: "A dense, dull-tasting emergency ration." }],
+};
+function lootBody(s, c) {
+  c.looted = true;
+  const got = [];
+  for (const it of [...(LOOT[c.id] || [{ name: "ration bar", emoji: "🍫", kind: "food", mass_kg: 0.1, desc: "A dense, dull-tasting emergency ration." }]), { name: `${c.name.split(" ")[0]}'s comm badge`, emoji: "📛", kind: "object", mass_kg: 0.02, desc: `${c.name}'s communicator badge. Still warm.` }]) {
+    if (it.hypos) { s.player.hypos += it.hypos; got.push(`${it.hypos} hyposprays`); continue; }
+    (s.inventory ||= []).push({ ...it, id: "loot" + Math.floor(rand() * 1e9) }); got.push(`${it.emoji} ${it.name}`);
+  }
+  return `You search ${c.name}'s body and take: ${got.join(", ")}. (I for your inventory)`;
+}
 export function pickUpItem(s) {
   const it = s.items.find(i => dist(i.pos, s.player.pos) < 1.6);
-  if (!it) return "Nothing to pick up here.";
+  if (!it) { const body = s.crew.find(c => c.dead && !c.looted && !c.away && dist(c.pos, s.player.pos) < 1.8); if (body) return lootBody(s, body); return s.crew.some(c => c.dead && c.looted && dist(c.pos, s.player.pos) < 1.8) ? "You've already searched this body." : "Nothing to pick up here."; }
   s.items.splice(s.items.indexOf(it), 1);
   if (it.kind === "fab") { (s.inventory ||= []).push(it.item); return `You take the ${it.item.name}. (I for your inventory)`; }
   s.player.hypos++;
@@ -327,6 +344,7 @@ export function fabricate(s, spec, request) {
 export function useInventoryItem(s, idx) {
   const it = (s.inventory || [])[idx]; if (!it) return null;
   const P = s.player;
+  if (it.use === "phaser_cell") { s.inventory.splice(idx, 1); P.phaser.charge = 100; return "You snap the cell into your phaser. Fully charged."; }
   if (it.kind === "food" || it.kind === "drink") { s.inventory.splice(idx, 1); P.health = Math.min(100, P.health + 3); return `You ${it.kind === "drink" ? "drink" : "eat"} the ${it.name}.`; }
   if (it.kind === "medical") { s.inventory.splice(idx, 1); P.health = Math.min(100, P.health + 20); return `You use the ${it.name}. ${P.infection > 0 ? "It eases the pain, but it does nothing for the sickness." : "You feel better."}`; }
   return `You turn the ${it.name} over in your hands. ${it.desc}`;
@@ -542,7 +560,7 @@ export function navContext(s) {
   const star = currentStar(s.seed, nav), sys = star && nav.systems[star.key];
   const c = {
     location: nav.course ? `at warp, heading for ${nav.course.name}` : star ? (sys ? `in the ${sys.name} system (${star.name})` : `at an unexplored ${star.name}, sensors still mapping it`) : "holding position in deep space between star systems",
-    sector: `${Math.floor(nav.pos[0])},${Math.floor(nav.pos[1])} of a ${GRID.w}x${GRID.h} sector map`,
+    sector: `${Math.floor(nav.pos[0])},${Math.floor(nav.pos[1])} (space goes on in every direction)`,
     systems_visited: Object.keys(nav.visited).length,
   };
   if (nav.course) c.eta_seconds = etaSeconds(nav, nav.course.to);
@@ -727,7 +745,8 @@ export function goalStep(s) {
   if (st) { setCourse(s, { to: [...st.pos], key: st.key, name: nav.systems[st.key]?.name || `the ${st.name} in sector ${st.key}` }); say("helm", `Continuing the search - heading for ${s.nav.course.name}, about ${fmtEta(courseSeconds(nav, nav.course))}.`); return out; }
   // nothing on sensors: push into the nearest fog
   let best = null, bd = 1e9;
-  for (let x = 0; x < GRID.w; x++) for (let y = 0; y < GRID.h; y++) if (!isRevealed(nav, x, y)) { const d = Math.hypot(x + 0.5 - nav.pos[0], y + 0.5 - nav.pos[1]); if (d < bd) { bd = d; best = [x + 0.5, y + 0.5]; } }
+  const cx0 = Math.floor(nav.pos[0]), cy0 = Math.floor(nav.pos[1]);
+  for (let x = cx0 - 12; x <= cx0 + 12; x++) for (let y = cy0 - 12; y <= cy0 + 12; y++) if (!isRevealed(nav, x, y)) { const d = Math.hypot(x + 0.5 - nav.pos[0], y + 0.5 - nav.pos[1]); if (d < bd) { bd = d; best = [x + 0.5, y + 0.5]; } }
   if (!best) { s.goal = null; say("helm", "We've charted every sector there is, Captain. Search over."); return out; }
   setCourse(s, { to: best, key: keyOf(Math.floor(best[0]), Math.floor(best[1])), name: `uncharted sector ${Math.floor(best[0])},${Math.floor(best[1])}` });
   say("helm", `No stars on sensors. Pushing out into ${s.nav.course.name} to look.`);

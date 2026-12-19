@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { vesselTruthText, EPISODES, ROOMS, roomAt, walkable, newState, tick, startEpisode, startEncounter, firePhaser, pickUpItem, useHypo, applyOrder, aiContext, crewById, canHear, log, clock, rand, people, FABRICATOR, nearFabricator, fabricate, useInventoryItem, dropInventoryItem, flyPlan, flyHeading, goalStep, guessGoal } from "./ship.js";
 import { starAt, planetsFor, currentStar, etaSeconds, courseSeconds, systemNames, textSeed, knownStars, GRID, keyOf, isRevealed } from "./galaxy.js";
-import { drawMap, initMap, openMap, closeMap, mapOpen, tickMap, refreshMapInfo, planetPrompt, hitTest, tipHTML } from "./map.js";
+import { drawMap, initMap, openMap, closeMap, mapOpen, tickMap, refreshMapInfo, planetPrompt, hitTest, tipHTML, mapSpan, zoomShared } from "./map.js";
 import { sceneImage, imageStatus, cachedScene } from "/js/imagegen.js";
 import { createMic } from "/js/mic.js";
 import { audio, ambience, music, sfx } from "/js/sound.js";
@@ -83,10 +83,15 @@ box(1.5, 0.85, 0.6, trimMat, 0, 0.425, -7.55);
 const deskBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 20), new THREE.MeshStandardMaterial({ color: 0x224466, emissive: 0x33aaff, emissiveIntensity: 0.9 }));
 deskBtn.position.set(0.4, 0.87, -7.55); scene.add(deskBtn);
 let vsMap = false;
+// zoom buttons beside it (− left, + right): zoom the table, the viewscreen and the big map together
+const zoomBtnMat = c => new THREE.MeshStandardMaterial({ color: 0x333a44, emissive: c, emissiveIntensity: 0.7 });
+const deskOut = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.16), zoomBtnMat(0xffaa33)); deskOut.position.set(0.05, 0.87, -7.55); scene.add(deskOut);
+const deskIn = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.16), zoomBtnMat(0x66ff66)); deskIn.position.set(0.7, 0.87, -7.55); scene.add(deskIn);
+function deskZoom(f) { zoomShared(S, f); beep(f > 1 ? 990 : 440, 0.06, "sine", 0.05); toast(`Map zoom: ${mapSpan(S) < 1 ? mapSpan(S).toFixed(2) : Math.round(mapSpan(S) * 10) / 10} sectors across.`); }
 function toggleViewscreenMap() { vsMap = !vsMap; deskBtn.material.emissive.setHex(vsMap ? 0x55ff99 : 0x33aaff); beep(vsMap ? 880 : 520, 0.08, "sine", 0.05); toast(vsMap ? "Star map on the main viewscreen." : "Viewscreen back to the view outside."); }
 // table map: centred on the ship; point at it to get pop-ups
 let tableGeo = null, tableHover = null;
-const tableView = () => ({ cx: S.nav.pos[0], cy: S.nav.pos[1], cs: tableCanvas.width / 7 });
+const tableView = () => ({ cx: S.nav.pos[0], cy: S.nav.pos[1], cs: tableCanvas.width / mapSpan(S) });
 function tableTipTick() {
   const el = $("tableTip"); let h = null;
   if (locked && tableGeo && !mapOpen()) {
@@ -98,7 +103,7 @@ function tableTipTick() {
   tableHover = html ? (h.id || null) : null;
   el.classList.toggle("hidden", !html); if (html && el.innerHTML !== html + "<br><span class=dim>click to open the map</span>") el.innerHTML = html + "<br><span class=dim>click to open the map</span>";
 }
-const clickables = [{ mesh: deskBtn, act: () => toggleViewscreenMap(), range: 3 }, { mesh: mapTable, act: () => openMap(), range: 4 }, { mesh: fabMesh, act: () => openFabricator(), range: 3.5 }, { mesh: fabGlow, act: () => openFabricator(), range: 3.5 }];
+const clickables = [{ mesh: deskBtn, act: () => toggleViewscreenMap(), range: 3 }, { mesh: deskIn, act: () => deskZoom(1.5), range: 3 }, { mesh: deskOut, act: () => deskZoom(1 / 1.5), range: 3 }, { mesh: mapTable, act: () => openMap(), range: 4 }, { mesh: fabMesh, act: () => openFabricator(), range: 3.5 }, { mesh: fabGlow, act: () => openFabricator(), range: 3.5 }];
 
 // ---------------------------------------------------------------- the viewscreen: procedural painter, or a local image model if available
 const vsCanvas = document.createElement("canvas"); vsCanvas.width = 1024; vsCanvas.height = 512;
@@ -112,7 +117,7 @@ let planetImg = null, planetImgKey = "";
 function paintViewscreen(t) {
   const g = vsCanvas.getContext("2d"), V = S?.vessel, live = V && !["gone"].includes(V.state);
   const nav = S?.nav, star = nav && currentStar(S.seed, nav), sys = star && nav.systems[star.key], planet = sys && nav.orbit != null ? sys.planets[nav.orbit] : null;
-  if (vsMap) { drawMap(vsCanvas, S, { small: true, t, view: { cx: nav.pos[0], cy: nav.pos[1], cs: 1024 / 9 } }); g.fillStyle = "rgba(120,200,255,.9)"; g.font = "bold 18px monospace"; g.fillText("STELLAR CARTOGRAPHY", 20, 30); }
+  if (vsMap) { drawMap(vsCanvas, S, { small: true, t, view: { cx: nav.pos[0], cy: nav.pos[1], cs: 1024 / mapSpan(S) } }); g.fillStyle = "rgba(120,200,255,.9)"; g.font = "bold 18px monospace"; g.fillText("STELLAR CARTOGRAPHY", 20, 30); }
   else if (vsImage && live) { g.drawImage(vsImage, 0, 0, 1024, 512); }
   else if (nav?.course) { // warp
     g.fillStyle = "#01020a"; g.fillRect(0, 0, 1024, 512);
@@ -462,7 +467,12 @@ async function ensureSystem(key, announce) {
   if (announce) thinking(`🔭 ${S.crew.find(c => c.id === "science")?.name || "Science"} is surveying the system…`);
   const facts = planetsFor(S.seed, star);
   let sys = null;
-  const names = systemNames(S.seed, key);
+  const names = JSON.parse(JSON.stringify(systemNames(S.seed, key)));
+  { // the galaxy is endless, so two far-apart systems can roll the same name: the later one gets a suffix
+    const taken = new Set(Object.values(nav.systems).flatMap(v => [v.name, ...(v.planets || []).map(p => p.name)]).filter(Boolean).map(n => n.toLowerCase()));
+    if (taken.has(names.name.toLowerCase())) { const old = names.name, suf = ["Beta", "Gamma", "Delta", "Minor", "Reach", "Far"].find(s2 => !taken.has(`${old} ${s2}`.toLowerCase())) || String(x); names.name = `${old} ${suf}`; names.planets.forEach(p => { if (p.name.startsWith(old + " ")) p.name = names.name + p.name.slice(old.length); }); }
+    names.planets.forEach((p, i) => { if (taken.has(p.name.toLowerCase())) p.name = `${names.name} ${["I", "II", "III", "IV", "V", "VI"][i]}`; });
+  }
   if (aiOk && facts.length) { try { sys = await describeSystem(star, facts, names, textSeed(S.seed, key)); } catch (e) { console.warn("survey failed", e); } }
   if (!sys) sys = { name: names.name, star_desc: star.name, summary: facts.length ? `${facts.length} planets, not yet catalogued in detail.` : "No planets - just the star.", planets: facts.map((p, i) => ({ ...p, name: names.planets[i].name, species: names.planets[i].species || undefined, desc: "", look: p.kind, resources: [], history: "" })) };
   nav.systems[key] = sys; surveying.delete(key);
@@ -488,6 +498,7 @@ function handleNav(ev) {
     else { const sci = S.crew.find(c => c.id === "science" && !c.dead); const inh = sys.planets.find(p => p.civilization); const l2 = `${sys.summary}${inh ? ` ${inh.name} is inhabited - ${inh.civilization}.` : ""}`; if (sci) { log(S, sci.id, `${sci.name}: ${l2}`); speak(sci, l2); } }
     refreshMapInfo(); renderLog();
   }
+  if (ev.lostContact) { log(S, "helm", "We've lost the contact, Captain - it's gone off sensors."); refreshMapInfo(); }
   if (ev.arrivedEmpty) { log(S, "helm", "We're out of warp. Nothing here but empty space."); refreshMapInfo(); }
   if (ev.newContact) { log(S, "sys", "Long-range sensors: an unidentified ship nearby. (It's on the star map - M.)"); sfx("beep"); }
   if (ev.encounter && !epBusy) meetContact(ev.encounter);
