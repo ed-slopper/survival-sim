@@ -1147,25 +1147,29 @@ export function aiContext(w, lookingAt) {
   if (v.hydration < 20) limits.push("severely dehydrated: weak, dizzy");
   if (v.energy < 15) limits.push("starving: very weak");
   const f = w.player.fishing;
+  // Order matters for speed: Ollama reuses the part of the prompt that is the same as last time, up to the first
+  // difference. So the things that rarely change come first and the things that change every action (time, vitals,
+  // what you look at, the recent log) come last - only that tail has to be read again.
   return {
-    scenario: w.scenario || "sea", time: timeLabel(w.time_min), daylight: isDaylight(w.time_min),
-    weather: w.env.weather, sea: w.env.sea,
+    scenario: w.scenario || "sea",
     surroundings: DESERT(w) ? "High desert, about 1,100 m up: rolling sandy hills of coarse tan grit, Joshua trees, cholla and barrel cactus, creosote bushes, piles of huge granite boulders. No water anywhere except what is listed. Days are scorching (40 °C), nights cold. Nobody in sight. Things on the ground nearby are in within_reach; there is no sea and no \"ocean\"." : "Open Pacific Ocean. Water in every direction. Deep water, no bottom visible. The seawater is right over the side (id \"ocean\" - containers can be filled from it).",
-    ...(DESERT(w) ? { in_view: featuresNear(w.seed, w.player.pos[0], w.player.pos[2], 40).filter(f => !["creosote", "rock"].includes(f.kind)).slice(0, 12).map(f => `${featureName(f)}, ${Math.round(Math.hypot(f.x - w.player.pos[0], f.z - w.player.pos[2]))} m away`), in_shade: inShade(w) } : {}),
-    on_horizon: w.env.sightings.map(s => `${s.name}, ~${s.dist_km} km`),
     player: {
-      left_hand: w.player.hands.left ? ent(w.player.hands.left) : "empty",
-      right_hand: w.player.hands.right ? ent(w.player.hands.right) : "empty",
       worn_or_carried_on_body: wornIds(w).map(ent),
-      carrying_total_kg: loadInfo(w).kg,
-      body_part_health: Object.fromEntries(Object.entries(w.player.body).map(([k, x]) => [k, Math.round(x)])),
       physical_limits: limits,
+      body_part_health: Object.fromEntries(Object.entries(w.player.body).map(([k, x]) => [k, Math.round(x)])),
       injuries: w.player.injuries.slice(-6).map(i => `${i.part}: ${i.note}`),
-      vitals: { hydration: Math.round(v.hydration), energy: Math.round(v.energy), fatigue: Math.round(v.fatigue), sunburn: Math.round(v.sunburn), nausea: Math.round(v.nausea), intoxication: Math.round(v.intoxication) },
       posture: DESERT(w) ? (w.player.posture && w.player.posture !== "standing" ? "sitting on the ground" : "standing") : { sitting: "sitting on the bench", floor: "sitting on the floor of the boat" }[w.player.posture] || "standing",
       fishing: f ? (f.hooked_at != null ? "line in the water - SOMETHING IS ON THE LINE" : `line in the water for ${w.time_min - f.since} min`) : "not fishing",
+      left_hand: w.player.hands.left ? ent(w.player.hands.left) : "empty",
+      right_hand: w.player.hands.right ? ent(w.player.hands.right) : "empty",
+      carrying_total_kg: loadInfo(w).kg,
     },
     within_reach: [...reach].filter(id => !heldIds(w).includes(id) && !wornIds(w).includes(id) && w.entities[id] && w.entities[id].place.kind !== "in").map(ent),
+    ...(DESERT(w) ? { in_view: featuresNear(w.seed, w.player.pos[0], w.player.pos[2], 40).filter(f => !["creosote", "rock"].includes(f.kind)).slice(0, 12).map(f => `${featureName(f)}, ${Math.round(Math.hypot(f.x - w.player.pos[0], f.z - w.player.pos[2]) / 5) * 5} m away`), in_shade: inShade(w) } : {}),
+    on_horizon: w.env.sightings.map(s => `${s.name}, ~${s.dist_km} km`),
+    weather: w.env.weather, sea: w.env.sea,
+    time: timeLabel(w.time_min), daylight: isDaylight(w.time_min),
+    vitals: { hydration: Math.round(v.hydration), energy: Math.round(v.energy), fatigue: Math.round(v.fatigue), sunburn: Math.round(v.sunburn), nausea: Math.round(v.nausea), intoxication: Math.round(v.intoxication) },
     looking_at: lookingAt && w.entities[lookingAt] ? lookingAt : null,
     recent: w.log.slice(-8).map(l => `${l.who}: ${l.text}`),
   };
