@@ -448,7 +448,8 @@ function remapHit(hit, forced = {}) {
 // wears the tool down; it breaks at 0. Your other hand never matters for a learned use.
 const HIT_WORDS = /\b(swing|hit|strike|smash|bash|whack|hammer|chop|hack|punch|pound|break|crack|chip|split|knock)\b/i, THROW_WORDS = /\b(throw|toss|hurl|lob|chuck|pitch)\b/i;
 // the hand you use tools with: the right, or the left when the right is too hurt to grip
-const toolHand = () => { const a = abilities(world); return !a.right_grip && a.left_grip ? "left" : "right"; };
+// the hand you use tools with: the right (or the left if the right is too hurt to grip); if that hand is empty and the other holds something, the other
+const toolHand = () => { const a = abilities(world), h = world.player.hands, pref = !a.right_grip && a.left_grip ? "left" : "right", other = pref === "right" ? "left" : "right"; return !h[pref] && h[other] && a[other + "_grip"] ? other : pref; };
 const toolItem = () => world.entities[world.player.hands[toolHand()]];
 const useText = (verb, tool, t) => { const h = toolHand();
   return verb === "throw" ? `throw the ${tool.name} in my ${h} hand at the ${t.name} I'm looking at (only the ${tool.name} is used)`
@@ -487,20 +488,26 @@ function toolClass(e) {
   if (/branch|stick|club|bat|bone|pipe|bar|limb/.test(n)) return "club";
   return g < 400 ? "light thing to throw" : "improvised club";
 }
-function learnUse(text, proposal, res, tgtId, toolId) {
-  const t = world.entities[tgtId], tool = world.entities[toolId];
-  if (!t || !tool || !(t.fixed || t.immovable) || !res.ok || !safeToRepeat(text, proposal)) return;
+// Returns null when learned, or why not (shown for "learn tool: ..."). tSnap: the target as it was before (it may be used up now).
+function learnUse(text, proposal, res, tgtId, toolId, tSnap = null, forced = false) {
+  const acted = [...(proposal.modify || []).map(m => m.id), ...(proposal.create || []).flatMap(c => c.from || [])].map(id => world.entities[id]).filter(e => e && (e.fixed || e.immovable) && e.id !== "ground_sand");
+  const t = world.entities[tgtId] || tSnap || (forced ? acted[0] : null), tool = world.entities[toolId];
+  if (!tool) return "you need the tool in your hand";
+  if (!t) return "look at the thing you want to use it on";
+  if (!(t.fixed || t.immovable)) return `the ${t.name} is something you can pick up - learned uses are for things fixed in place`;
+  if (!res.ok) return "it didn't work";
+  if (!forced && !safeToRepeat(text, proposal)) return "that depends on luck or other things";
   // only things done WITH the tool TO the thing you look at
-  if (!isUseText(text) && !norm(text).includes(nounOf(tool.name))) return;
-  if (!idsIn(proposal).has(t.id) && !(proposal.create || []).some(c => (c.from || []).includes(t.id))) return;
+  if (!forced && !isUseText(text) && !norm(text).includes(nounOf(tool.name))) return "the tool wasn't mentioned";
+  if (!idsIn(proposal).has(t.id) && !(proposal.create || []).some(c => (c.from || []).includes(t.id))) return `nothing happened to the ${t.name}`;
   // keep only what concerns the tool, the target and the ground; the tool stays in hand, its wear is handled below
   const keep = id => id === t.id || id === "ground_sand";
   const p = structuredClone(proposal);
   p.move = (p.move || []).filter(m => keep(m.id)); p.consume = (p.consume || []).filter(keep);
   p.modify = (p.modify || []).filter(m => keep(m.id)); p.ingest = []; p.fill = []; p.body = []; // a scratch the first time is not repeated every swing
   p.create = (p.create || []).map(c => ({ ...c, from: (c.from || []).filter(id => keep(id) || id === tool.id) })).filter(c => c.from.length);
-  if (!p.create.length && !p.modify.length && !p.move.length && !p.consume.length) return;
-  const names = {}; for (const id of idsIn(p)) names[id] = world.entities[id]?.name;
+  if (!p.create.length && !p.modify.length && !p.move.length && !p.consume.length) return `nothing came off or changed on the ${t.name}`;
+  const names = {}; for (const id of idsIn(p)) names[id] = id === t.id ? t.name : world.entities[id]?.name;
   const verb = THROW_WORDS.test(text) ? "throw" : HIT_WORDS.test(text) ? "hit" : "use";
   const label = isUseText(text) ? (verb === "throw" ? `throw the ${tool.name} at the ${t.name}` : `swing the ${tool.name} at the ${t.name}`) : text.replace(/\s+/g, " ").replace(/ (in|with|using) (my|the) (left|right) hand\b/i, "").replace(/ in my (left|right) hand\b/i, "").trim().slice(0, 80);
   const made = (p.create || []).map(c => c.name);
@@ -525,7 +532,9 @@ function wearTool(id, wear) {
   world.version++; renderLog(); persist();
 }
 let lastSubmitOk = false;
-async function submit(text, preset = null) { // preset: a learned answer to apply without asking the AI
+async function submit(text, preset = null) {
+  // "learn tool: swing rock at cactus to despine it" = do it, and make sure it's remembered as a tool use
+  let forceLearn = false, learnMsg = null; { const m = /^\s*learn(?: tool)?\s*:\s*(.+)$/i.exec(text || ""); if (m && !preset) { text = m[1].trim(); forceLearn = true; } } // preset: a learned answer to apply without asking the AI
   text = text.trim();
   if (!text || busy || !world.player.alive || world.player.rescued) return;
   $("cmdInput").value = "";
@@ -535,7 +544,7 @@ async function submit(text, preset = null) { // preset: a learned answer to appl
   const hl = world.entities[world.player.hands.left], hr = world.entities[world.player.hands.right];
   if (/\b(combine|merge|join|attach|put together|tie together|stick together|mix)\b/i.test(text) && hl && hr && !/\b(with|to|and|into)\b.*\w{3}/i.test(text.replace(/\b(them|these|both|together|items|things)\b/gi, ""))) text = `${text} (the ${hr.name} in my right hand and the ${hl.name} in my left hand)`;
   busy = true; renderLog();
-  currentAbort = new AbortController(); aiAbort.signal = currentAbort.signal; setBusyUI();
+  cancelledByYou = false; currentAbort = new AbortController(); aiAbort.signal = currentAbort.signal; setBusyUI();
   imagePause.set(true);
   const tr = { text, time: timeLabel(world.time_min), steps: [], t0: performance.now() };
   traces.unshift(tr); if (traces.length > 15) traces.pop();
@@ -545,7 +554,9 @@ async function submit(text, preset = null) { // preset: a learned answer to appl
     tr.context = ctx;
     let vetoed = false;
     const kevP = kevState.on && kevState.available && !cacheLookup(text) ? kevJudge(ctx, text).catch(err => ({ error: err.message })) : Promise.resolve(null); // Kev's second opinion, in parallel
-    const tgt0 = target, tool0 = world.player.hands[toolHand()];
+    // the tool: a held thing the text names, else the tool hand, else whatever the other hand holds
+    const held = ["right", "left"].map(h => world.player.hands[h]).filter(Boolean), tgt0 = target, tSnap = target && world.entities[target] ? structuredClone(world.entities[target]) : null;
+    const tool0 = held.find(id => norm(text).includes(nounOf(world.entities[id].name))) || world.player.hands[toolHand()] || held[0];
     // searching a place you already went through: answered at once, no AI call
     const already = SEARCH_WORDS.test(text) ? repair({ move: [], create: [] }, text) : null;
     const cached = preset || cacheLookup(text) || (already?.verdict === "impossible" ? already : null);
@@ -581,7 +592,10 @@ async function submit(text, preset = null) { // preset: a learned answer to appl
     const res = applyProposal(world, structuredClone(proposal), text);
     if (res.ok && SEARCH_WORDS.test(text)) for (const c of proposal.create || []) for (const id of c.from || []) { const s = world.entities[id]; if (s?.fixed && !s.searched) { s.searched = true; s.desc = (s.desc || "") + " (Already searched: whatever was loose inside has been taken.)"; } }
     if (!cached && !complaint && !vetoed && res.ok && !noChange && safeToRepeat(text, proposal)) cacheStore(text, proposal);
-    if (!cached && !complaint && !vetoed) learnUse(text, proposal, res, tgt0, tool0);
+    if ((!cached || forceLearn) && !complaint && !vetoed) {
+      const why = learnUse(text, proposal, res, tgt0, tool0, tSnap, forceLearn);
+      if (forceLearn) learnMsg = (why ? `(Couldn't learn that as a tool use: ${why}.)` : `🧠 Learned: the ${world.entities[tool0]?.name} knows "${text}" on the ${world.toolUses?.[world.entities[tool0]?.name]?.at(-1)?.target || tSnap?.name}. Look at one with it in your hand and hold left click (right click to pick between uses).`);
+    } else if (forceLearn) learnMsg = "(Couldn't learn that as a tool use: it didn't work.)";
     lastSubmitOk = res.ok && !noChange;
     step("final", { applied: res.ok, lines: res.lines, changes: res.changes, events: res.events || [] });
     if (res.ok && (proposal.ingest || []).length) {
@@ -595,11 +609,12 @@ async function submit(text, preset = null) { // preset: a learned answer to appl
     if (noChange && res.ok) addLog(world, "sys", "(Nothing in the world changed. Try saying it more directly, e.g. \"hold the X in my right hand\".)");
   } catch (err) {
     step("error", err.message);
-    if (err.name === "AbortError") { addLog(world, "sys", "(Cancelled - nothing happened.)"); } else
+    if (err.name === "AbortError") { addLog(world, "sys", cancelledByYou ? "(Cancelled - nothing happened.)" : "(The AI request was cut off before it answered - nothing happened. Try again.)"); } else
     addLog(world, "sys", `AI error: ${err.message}. Is Ollama running and the model downloaded? (see the launcher window)`);
   }
   tr.total_ms = Math.round(performance.now() - tr.t0);
   renderDebug();
+  if (learnMsg) { addLog(world, "sys", learnMsg); renderLog(); }
   busy = false; currentAbort = null; aiAbort.signal = null; setBusyUI();
   imagePause.set(false);
   world.version++;
@@ -1104,7 +1119,9 @@ function setBusyUI() {
   $("cmd").classList.toggle("busy", !!working);
 }
 $("cmd").addEventListener("click", ev => { if (ev.target.id === "cancelBtn") { ev.preventDefault(); cancelAll(); } });
+let cancelledByYou = false;
 function cancelAll() {
+  cancelledByYou = true;
   if (local.on || voiceOn) { cancelVoice = true; stopVoice(); }
   if (transcribeAbort) transcribeAbort.abort();
   if (currentAbort) currentAbort.abort();
