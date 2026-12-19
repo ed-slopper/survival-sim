@@ -444,7 +444,7 @@ export function initDesertMap(getWorld) {
     const w = getWorld(), wx = v.cx + (x - cv.width / 2) / v.ppm, wz = v.cz + (y - cv.height / 2) / v.ppm;
     const f = featuresNear(w.seed, wx, wz, Math.max(2, 12 / v.ppm)).filter(f => isExplored(w, f.x, f.z) && f.kind !== "creosote")[0];
     const tip = $("mapTip");
-    if (f) { const d = FEATURES[f.kind], it = featureItem(f), known = w.env.identified?.[f.id]; tip.innerHTML = known ? `<b>${featureEmoji(f)} ${featureName(f)}</b><br><span class=dim>${it.desc}</span>` : `<b>?</b><br><span class=dim>Something you saw from a distance. Go and look at it to find out what it is.</span>`; tip.classList.remove("hidden"); tip.style.left = Math.min(innerWidth - 280, e.clientX + 14) + "px"; tip.style.top = e.clientY + 14 + "px"; }
+    if (f) { const d = FEATURES[f.kind], it = featureItem(f), known = w.env.identified?.[f.id]; tip.innerHTML = known ? `<b>${featureEmoji(f)} ${featureName(f)}</b><br><span class=dim>${it.desc}</span>` : `<b>${featureEmoji(f)} ?</b><br><span class=dim>You saw it from a distance. Go and look at it to find out what it is.</span>`; tip.classList.remove("hidden"); tip.style.left = Math.min(innerWidth - 280, e.clientX + 14) + "px"; tip.style.top = e.clientY + 14 + "px"; }
     else tip.classList.add("hidden");
   });
   cv.addEventListener("mouseleave", () => $("mapTip").classList.add("hidden"));
@@ -490,10 +490,10 @@ export function drawDesertMap(yaw = mapUI?.yaw || 0) {
     const d = FEATURES[f.kind], important = d.ore || ["oil", "tinaja", "monument", "rubble", "joshua", "boulder", "pack"].includes(f.kind);
     if (!big && !important) continue;
     if (big || important && v.ppm > 0.5) { g.font = `${Math.max(10, Math.min(22, (important ? 9 : 6) * v.ppm))}px 'Segoe UI Emoji',sans-serif`; g.globalAlpha = w.env.spawned[f.id] && (d.loose || f.kind === "trash") ? 0.25 : 1;
-      if (w.env.identified?.[f.id]) g.fillText(featureEmoji(f), X(f.x), Z(f.z)); // only what you've had in your crosshair is named
-      else { const r = Math.max(6, Math.min(11, 4 * v.ppm)); g.fillStyle = "#0006"; g.beginPath(); g.arc(X(f.x), Z(f.z), r, 0, 7); g.fill(); g.fillStyle = "#fff"; g.font = `bold ${Math.round(r * 1.4)}px system-ui`; g.fillText("?", X(f.x), Z(f.z) + 0.5); }
+      g.fillText(featureEmoji(f), X(f.x), Z(f.z)); // the icon always shows; what it is (the description) only once you've looked at it
+      if (!w.env.identified?.[f.id]) { const r = Math.max(4, Math.min(7, 2.5 * v.ppm)), qx = X(f.x) + r * 1.6, qz = Z(f.z) - r * 1.6; g.fillStyle = "#000a"; g.beginPath(); g.arc(qx, qz, r, 0, 7); g.fill(); g.fillStyle = "#fff"; g.font = `bold ${Math.round(r * 1.5)}px system-ui`; g.fillText("?", qx, qz + 0.5); }
       g.globalAlpha = 1; }
-    else { g.fillStyle = w.env.identified?.[f.id] ? d.color : "#6a6a6a"; g.beginPath(); g.arc(X(f.x), Z(f.z), 2.5, 0, 7); g.fill(); }
+    else { g.fillStyle = d.color; g.beginPath(); g.arc(X(f.x), Z(f.z), 2.5, 0, 7); g.fill(); }
   }
   // fog: one pixel per map cell, scaled up smoothly so the edge is soft cloud
   const cols = Math.ceil((x1 - x0) / E) + 2, rows = Math.ceil((z1 - z0) / E) + 2, fx0 = Math.floor(x0 / E), fz0 = Math.floor(z0 / E);

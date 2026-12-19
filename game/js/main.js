@@ -620,18 +620,23 @@ function repair(p, text) {
     if (norm(c.name) === norm(tool.name)) c.name = `${tool.name.replace(/^(fist-sized|small|large|big)\s+/i, "")} chip of ${big.name}`.replace(/^rock chip/, "chunk");
     if (c.to === "right_hand" || c.to === "left_hand") { const free = ["right", "left"].find(h => !world.player.hands[h]); c.to = free ? `${free}_hand` : "boat"; }
   }
-  // "hit the tree with my rock" answered with a new rock: the rock is still in your hand, a tree doesn't turn into
-  // rock. When you strike something, new things may only come out of what you struck, made of what it is made of.
+  // "hit the tree with my rock" answered with a NEW ROCK: the rock is still in your hand, that's a duplicate.
+  // Only copies of the tool are dropped - leaves, bark, twigs, chips knocked off what you hit are fine
+  // (they come out of the thing you struck, even if the model only listed the tool as the source).
   if (HIT_WORDS.test(text) && !THROW_WORDS.test(text)) {
-    const tools = Object.values(world.player.hands).filter(Boolean);
+    const tools = Object.values(world.player.hands).filter(Boolean).map(id => world.entities[id]).filter(Boolean);
+    const struck = world.entities[target] && !tools.some(t => t.id === target) ? world.entities[target] : null;
+    const noun = s => norm(s).split(" ").pop();
     p.create = (p.create || []).filter(c => {
-      const from = (c.from || []).filter(id => !tools.includes(id)), srcs = from.map(id => world.entities[id]).filter(Boolean);
-      if (!srcs.length) return false;
-      const mats = new Set(srcs.flatMap(s => (s.materials || []).map(norm)));
-      if ((c.materials || []).length && !(c.materials || []).map(norm).some(m => mats.has(m) || [...mats].some(s => s.includes(m) || m.includes(s)))) return false;
+      const from = (c.from || []).filter(id => !tools.some(t => t.id === id));
+      const tool = tools.find(t => (c.from || []).includes(t.id) || noun(t.name) === noun(c.name));
+      const mats = (c.materials || []).map(norm), srcMats = new Set([...from.map(id => world.entities[id]), struck].filter(Boolean).flatMap(s => (s.materials || []).map(norm)));
+      const copyOfTool = tool && noun(tool.name) === noun(c.name) && !mats.some(m => srcMats.has(m) && !(tool.materials || []).map(norm).includes(m));
+      if (copyOfTool) return false;
+      if (!from.length) { if (!struck) return false; from.push(struck.id); }
       c.from = from; return true;
     });
-    p.consume = (p.consume || []).filter(id => !tools.includes(id)); // striking with it doesn't use it up (wear shows as condition)
+    p.consume = (p.consume || []).filter(id => !tools.some(t => t.id === id)); // striking with it doesn't use it up (wear shows as condition)
   }
   // "grab a brick from the rubble" proposed as moving the whole (fixed) pile: take one piece of it instead,
   // named from the narration ("a brick from the rubble" -> brick)
