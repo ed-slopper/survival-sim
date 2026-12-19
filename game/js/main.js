@@ -703,6 +703,12 @@ function repair(p, text) {
     if (norm(c.name) === norm(tool.name)) c.name = `${tool.name.replace(/^(fist-sized|small|large|big)\s+/i, "")} chip of ${big.name}`.replace(/^rock chip/, "chunk");
     if (c.to === "right_hand" || c.to === "left_hand") { const free = ["right", "left"].find(h => !world.player.hands[h]); c.to = free ? `${free}_hand` : "boat"; }
   }
+  // a big fixed thing (a cactus, a tree, a boulder) doesn't vanish because a few chunks were taken from it
+  p.consume = (p.consume || []).filter(id => {
+    const e = world.entities[id]; if (!e || !(e.fixed || e.immovable)) return true;
+    const taken = (p.create || []).filter(c => (c.from || []).includes(id)).reduce((s, c) => s + (Number(c.mass_g) || 0) * (Number(c.count) || 1), 0);
+    return !(taken > 0 && taken < e.mass_g * 0.5) || /\b(all|whole|entire|uproot|fell|chop down|cut down|burn)\b/i.test(text);
+  });
   // "hit the tree with my rock" answered with a NEW ROCK: the rock is still in your hand, that's a duplicate.
   // Only copies of the tool are dropped - leaves, bark, twigs, chips knocked off what you hit are fine
   // (they come out of the thing you struck, even if the model only listed the tool as the source).
@@ -759,6 +765,9 @@ function repair(p, text) {
 function audit(p, text) {
   if (!p) return null;
   if (looksEmpty(p) && !LOOK_ONLY.test(text)) {
+    const t = target && world.entities[target];
+    if (t && (t.fixed || t.immovable) && t.id !== "ground_sand" && !/\b(no|not|can't|cannot|nothing|fail)/i.test(p.narration || ""))
+      return `Your narration says "${p.narration}" but you listed NO changes, so nothing would happen. The player is working on the ${t.name} (id "${t.id}"). Do it: put what they asked for in "create" with "from": ["${t.id}"] and "to": "ground" - for example {"name": "<what they asked for, e.g. despined ${t.name} chunk>", "from": ["${t.id}"], "mass_g": 300, "to": "ground"} (one entry per kind of thing, e.g. the chunks and the spines), and "modify" the ${t.name}'s condition. Several steps in one command are all done now.`;
     return `Your narration says "${p.narration}" but you listed NO changes (move/create/consume/modify/ingest are all empty), so nothing would happen in the game. If it really happened, add the matching entries. If nothing physically changes, keep them empty.`;
   }
   if (p.verdict !== "success" && p.verdict !== "partial") return null;
@@ -985,7 +994,7 @@ function renderInv() {
   inv.craft = inv.craft.map(id => id && E(id) && reach.has(id) && !E(id).fixed ? id : null);
   const cells = inv.craft.map((id, i) => { const e = E(id); return `<div class="slot craftCell" data-craft="${i}" title="${e ? escapeHtml(e.name) + " - click to take it out of the grid" : "Pick something up, then click here"}">${e ? iconHtml(e) + `<span class="lbl">${escapeHtml(e.name)}</span>` : ""}</div>`; }).join("");
   const book = (W.recipes || []).map((r, i) => { const ok = recipeReady(r); return `<div class="recipe${ok ? " ok" : ""}"><span>${r.inputs.map(escapeHtml).join(" + ")} → <b>${r.outputs.map(escapeHtml).join(", ")}</b> <span class="dim">(${r.seconds}s)</span></span> <button data-recipe="${i}" ${ok ? "" : "disabled"}>${ok ? "Craft" : "missing things"}</button></div>`; }).join("");
-  html.push(`<h5>🔨 Crafting <span class="dim">(put things in the grid, then Craft - the AI decides what they make, and it's learned for next time)</span></h5>
+  const craftHtml = (`<h5>🔨 Crafting</h5><p class="dim small">Put things in the grid, then Craft. The AI decides what they make, and it is learned for next time.</p>
     <div class="craftRow"><div class="craftGrid">${cells}</div><div><button id="craftBtn">🔨 Craft</button> <button id="craftClear">Clear</button> <button id="bookBtn">📖 Crafting book (${(W.recipes || []).length})</button></div></div>
     ${inv.book ? `<div class="book">${book || `<p class="dim">Nothing learned yet. Craft something first.</p>`}</div>` : ""}`);
   const worn = wornIds(W).map(E);
@@ -994,7 +1003,7 @@ function renderInv() {
   html.push(`<h5>⬇️ ${DESERT ? "On the ground around you" : "In the boat"}</h5><div class="row">${ground.map(e => slotHtml(e, { to: "boat" })).join("")}${slotHtml(null, { to: "boat" }, DESERT ? "drop" : "put down")}</div>`);
   const ld = loadInfo(W);
   html.push(`<p class="dim">Carrying ${fmtKg(ld.kg)}${ld.speed < 1 ? ` · walking at ${Math.round(ld.speed * 100)}% speed` : ""}${ld.drain > 1.3 ? ` · tiring ${Math.round((ld.drain - 1) * 100)}% faster` : ""}</p>`);
-  $("invBody").innerHTML = html.join("");
+  $("invBody").innerHTML = `<div class="invCols"><div class="invMain">${html.join("")}</div><div class="invSide">${craftHtml}</div></div>`;
   const held = E(inv.held);
   $("invCursor").innerHTML = held ? iconHtml(held) : "";
 }
