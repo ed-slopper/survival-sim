@@ -162,7 +162,7 @@ export function reachableIds(w) {
 
 export function discover(w, e, how) {
   if (!w.discovered[e.name]) {
-    w.discovered[e.name] = { emoji: e.emoji, name: e.name, desc: e.desc || "", how: how || "found", first_seen: timeLabel(w.time_min) };
+    w.discovered[e.name] = { emoji: e.emoji, name: e.name, desc: e.desc || "", how: how || "found", first_seen: timeLabel(w.time_min), t: w.time_min };
   }
 }
 

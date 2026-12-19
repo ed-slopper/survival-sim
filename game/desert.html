@@ -49,7 +49,7 @@
   <button type="submit">Try</button>
 </form>
 
-<div id="help">Click to look around · Left click pick up · hold right click eat / drink · WASD walk (double-tap W to hurry) · Space jump · Shift crouch · M map · E inventory · F swap hands · Q drop (G / H right / left) · R hit with right hand · T type · V hold to talk · Esc release mouse · ~ dev console · C sit · F3 coordinates · F4 AI thinking</div>
+<div id="help">Click to look around · Left click pick up · hold right click eat / drink · WASD walk (hold Ctrl to hurry) · Space jump · Shift crouch · M map · E inventory · F swap hands · Q drop (G / H right / left) · R hit with right hand · T type · V hold to talk · Esc release mouse · ~ dev console · C sit · F3 coordinates · F4 AI thinking</div>
 
 <div id="menu" class="hidden">
   <div class="tabs">
@@ -65,6 +65,7 @@
   <div id="tab-carrying" class="tab hidden"></div>
   <div id="tab-history" class="tab hidden"></div>
   <div id="tab-settings" class="tab hidden">
+    <p><label><input type="checkbox" id="unitsToggle"> US units (lb, oz, ft, mi, °F) - off = metric</label></p>
     <p id="hwInfo"></p>
     <label>Model: <select id="modelSel"></select></label>
     <label>Narrator voice: <select id="voiceSel"><option value="off">off</option><option value="system">Windows voice</option><option value="kokoro">AI voice (Kokoro, ~90 MB once)</option></select> <span id="voiceStatus" class="dim"></span></label>

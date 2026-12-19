@@ -7,6 +7,7 @@ import { iconFor, imageStatus, imagePause, regenIcon, undoIcon } from "./imagege
 import { audio, ambience, music, sfx } from "./sound.js";
 import { speak as sayLine, setVoiceEngine, voiceEngine, onVoiceStatus, configureVoice } from "./voice.js";
 import { newDesertWorld, DesertView, desertStep, heightAt, initDesertMap, openDesertMap, closeDesertMap, desertMapOpen, drawDesertMap, roadDistance } from "./desert.js";
+import { units, setUnits, mass as fmtMass, kg as fmtKg, dist as fmtDist, temp as fmtTemp, tempDelta, imperialText as U } from "./units.js";
 // Which situation this page is: the sea (index.html) or the desert (desert.html). Same rules, same referee.
 const DESERT = document.body.dataset.scenario === "desert";
 const SAVE_KEY = DESERT ? "desert_save" : "adrift_save";
@@ -254,10 +255,15 @@ function updateTarget() {
   const hit = ray.intersectObjects(pickables, false)[0];
   target = hit ? hit.object.userData.id : null;
   const e = target && world.entities[target];
-  if (!e) { const u = heldAction(); $("target").textContent = u ? `🖱 click: ${u.a.label}` : ""; $("targetDesc").textContent = ""; return; }
+  if (!e) { const u = heldAction(); $("target").textContent = u ? `${u.a.kind === "fill" ? "Left click" : "Hold right click"}: ${u.a.label}` : ""; $("targetDesc").textContent = ""; return; }
   const can = reachableIds(world).has(e.id);
   const qa = can && quickAction(world, e), u = heldAction();
-  $("target").textContent = `${e.emoji} ${e.name}${!can ? "  ·  out of reach" : u ? `  ·  🖱 ${u.a.label}` : qa ? `  ·  🖱 ${qa.label}` : ""}${e.fixed || !can ? "" : "  ·  E to pick up"}`;
+  const known = can && learnedFor(e), hints = [];
+  if (can && known) hints.push(`Left click: ${known.label} (known)`);
+  else if (can && !e.fixed && !e.immovable) hints.push("Left click: pick up");
+  const use = u || (qa && { a: qa });
+  if (can && use) hints.push(`${use.a.kind === "fill" ? "Left click" : "Hold right click"}: ${use.a.label}`);
+  $("target").textContent = `${e.emoji} ${e.name}${!can ? "  ·  out of reach" : hints.map(h => "  ·  " + h).join("")}`;
   $("targetDesc").textContent = describe(e);
 }
 
@@ -277,7 +283,7 @@ function strike() {
   if (!t) { say("sys", "Look at something to hit it."); return; }
   if (!reachableIds(world).has(t.id)) { say("sys", `The ${t.name} is out of reach.`); return; }
   const r = world.entities[world.player.hands.right];
-  submit(r ? `hit the ${t.name} I'm looking at hard with the ${r.name} in my right hand` : `punch the ${t.name} I'm looking at with my right fist`);
+  submit(useText("hit", r, t));
 }
 // F: swap what is in your left and right hands
 function swapHands() {
@@ -300,6 +306,7 @@ function interact(consume, held = null) {
   } else {
     const fill = heldAction();
     if (fill?.a.kind === "fill") use = fill;
+    else if (t && reachableIds(world).has(t.id) && learnedFor(t)) { submit(learnedFor(t).text); return; } // a known hit / throw: replayed instantly
     else if (t && reachableIds(world).has(t.id) && !t.fixed) { say("sys", pickUp(world, t.id), true); return; }
   }
   if (!use) return;
@@ -330,7 +337,7 @@ function renderLog() {
     if (!logSeen.has(l)) logSeen.set(l, logBoot && i < all.length - 2 ? -1e9 : now); // on load, show only the last lines
     const age = now - logSeen.get(l), fresh = age < 10000;
     if (fresh) next = Math.min(next, 10000 - age);
-    return `<div class="line ${l.who}${fresh ? " fresh" : ""}"${l.who === "you" ? ` data-text="${escapeHtml(l.text)}" title="Click to type this again"` : ""} style="animation-delay:-${Math.round(Math.min(age, 10000))}ms"><span class="t">${timeLabel(l.t).split(", ")[1]}</span>${l.who === "you" ? "▶ " : ""}${escapeHtml(l.text)}</div>`;
+    return `<div class="line ${l.who}${fresh ? " fresh" : ""}"${l.who === "you" ? ` data-text="${escapeHtml(l.text)}" title="Click to type this again"` : ""} style="animation-delay:-${Math.round(Math.min(age, 10000))}ms"><span class="t">${timeLabel(l.t).split(", ")[1]}</span>${l.who === "you" ? "▶ " : ""}${escapeHtml(l.who === "you" ? l.text : U(l.text))}</div>`;
   }).join("") + (busy ? `<div class="line thinking fresh">…considering whether that's possible</div>` : "");
   logBoot = false;
   el.scrollTop = el.scrollHeight;
@@ -357,9 +364,9 @@ $("cmd").addEventListener("submit", ev => { ev.preventDefault(); submit($("cmdIn
 // ------------------------------------------------------------------ instant answers for repeated commands
 // Same words + same things in your hands + the same kinds of things to use = reuse the AI's earlier answer (no model call).
 // Ids are stored as names and matched to what's here now: hands first, then what you look at, then the nearest one in reach.
-const AI_CACHE_KEY = `adrift_cache_${DESERT ? "desert" : "sea"}`;
+const AI_CACHE_KEY = `adrift_cache2_${DESERT ? "desert" : "sea"}`; // v2: old caches could hold "search the cabin" answers
 const aiCache = (() => { try { return JSON.parse(localStorage.getItem(AI_CACHE_KEY)) || {}; } catch { return {}; } })();
-const cacheKey = text => [norm(text), ...["left", "right"].map(h => norm(world.entities[world.player.hands[h]]?.name))].join("|");
+const cacheKey = text => [norm(text), ...(isUseText(text) ? ["right"] : ["left", "right"]).map(h => norm(world.entities[world.player.hands[h]]?.name))].join("|"); // a learned hit / throw only cares about the right hand
 function idsIn(o, out = new Set()) {
   if (typeof o === "string") { if (world.entities[o]) out.add(o); }
   else if (Array.isArray(o)) o.forEach(x => idsIn(x, out));
@@ -371,6 +378,21 @@ function swapIds(o, map) {
   if (Array.isArray(o)) return o.map(x => swapIds(x, map));
   if (o && typeof o === "object") return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, ["name", "desc", "narration", "reason", "emoji"].includes(k) ? v : swapIds(v, map)]));
   return o;
+}
+// Never reuse an answer that FOUND things: searching a cabin once can turn up a can of beans, searching it again must not
+// make another one. Only answers where every new thing is visibly made out of its sources are safe to repeat
+// (a chip off a boulder is granite from granite; beans "from" a cabin are not).
+const SEARCH_WORDS = /\b(search|inspect|look|check|examine|explore|rummage|loot|scavenge|find|dig through|go through|open)\b/i;
+function safeToRepeat(text, p) {
+  if (SEARCH_WORDS.test(text) || (p.verdict !== "success" && p.verdict !== "partial")) return false;
+  for (const c of p.create || []) {
+    const srcs = (c.from || []).map(id => world.entities[id]).filter(Boolean);
+    if (!srcs.length) return false;
+    const mats = new Set(srcs.flatMap(s => (s.materials || []).map(norm))), made = (c.materials || []).map(norm);
+    if (!made.some(m => mats.has(m) || [...mats].some(s => s.includes(m) || m.includes(s)))) return false;
+    if (srcs.some(s => s.loot || s.feature && /cabin|shack|car|wreck|trailer|pack|trash|chest|box|crate|bag/i.test(s.name))) return false;
+  }
+  return true;
 }
 function cacheStore(text, proposal) {
   const names = {}; for (const id of idsIn(proposal)) names[id] = world.entities[id].name;
@@ -392,6 +414,52 @@ function cacheLookup(text) {
   }
   return swapIds(structuredClone(hit.proposal), map);
 }
+// ------------------------------------------------------------------ learned tool uses
+// The first time you hit or throw something at something (R, or typed: "smash the boulder with my rock", "throw the
+// rock at the cactus"), the AI decides what happens. If it worked, the game remembers it for that tool + that kind of
+// target: the tool gets a "known use" and from then on looking at that target with that tool in your right hand offers
+// "Left click: ..." which replays the result instantly, with no AI call.
+const HIT_WORDS = /\b(hit|strike|smash|bash|whack|hammer|chop|hack|swing|punch|pound|break|crack|chip|split|knock)\b/i, THROW_WORDS = /\b(throw|toss|hurl|lob|chuck|pitch)\b/i;
+const useText = (verb, tool, t) => verb === "throw" ? `throw the ${tool.name} in my right hand at the ${t.name} I'm looking at`
+  : tool ? `hit the ${t.name} I'm looking at hard with the ${tool.name} in my right hand` : `punch the ${t.name} I'm looking at with my right fist`;
+const isUseText = text => /I'm looking at/.test(text) && /^(hit|throw|punch) the /.test(text);
+function learnedFor(t) {
+  const r = world.entities[world.player.hands.right];
+  if (!t || !(t.fixed || t.immovable)) return null; // loose things: left click still picks them up
+  for (const verb of ["hit", "throw"]) {
+    if (verb === "throw" && !r) continue;
+    const text = useText(verb, r, t);
+    if (aiCache[cacheKey(text)]) return { verb, text, label: verb === "throw" ? `throw the ${r.name}` : r ? `hit it with the ${r.name}` : "punch it" };
+  }
+  return null;
+}
+// what kind of tool it handles like, from its name and weight (shown once it has a known use)
+function toolClass(e) {
+  const n = norm(e.name), g = e.mass_g;
+  if (/pick ?axe|pick\b|mattock/.test(n)) return "pickaxe";
+  if (/\baxe|hatchet|tomahawk/.test(n)) return "axe";
+  if (/sword|machete|knife|blade|shard|flake/.test(n)) return "blade";
+  if (/spear|pole|stake|javelin/.test(n)) return "spear";
+  if (/bow\b|sling/.test(n)) return "launcher";
+  if (/hammer|mallet|maul/.test(n)) return "hammer";
+  if (/stone|rock|cobble|chunk|brick/.test(n)) return g < 1500 ? "hammerstone / throwing stone" : "heavy rock";
+  if (/branch|stick|club|bat|bone|pipe|bar|limb/.test(n)) return "club";
+  return g < 400 ? "light thing to throw" : "improvised club";
+}
+function learnUse(text, proposal, res, tgtId) {
+  const t = world.entities[tgtId], r = world.entities[world.player.hands.right];
+  if (!t || !res.ok || !safeToRepeat(text, proposal)) return;
+  const verb = THROW_WORDS.test(text) ? "throw" : HIT_WORDS.test(text) ? "hit" : null;
+  if (!verb || verb === "throw" && !r) return;
+  const ids = idsIn(proposal); if (!ids.has(t.id) && !(proposal.create || []).some(c => (c.from || []).includes(t.id))) return;
+  const canon = useText(verb, r, t);
+  if (canon !== text) cacheStore(canon, proposal);
+  if (r) {
+    const made = (proposal.create || []).map(c => c.name);
+    r.uses = (r.uses || []).filter(u => !(u.verb === verb && u.target === t.name)).concat([{ verb, target: t.name, result: made.length ? made.join(", ") : (proposal.reason || "").slice(0, 60) }]).slice(-6);
+    r.handles_like = toolClass(r);
+  }
+}
 async function submit(text) {
   text = text.trim();
   if (!text || busy || !world.player.alive || world.player.rescued) return;
@@ -412,7 +480,10 @@ async function submit(text) {
     tr.context = ctx;
     let vetoed = false;
     const kevP = kevState.on && kevState.available && !cacheLookup(text) ? kevJudge(ctx, text).catch(err => ({ error: err.message })) : Promise.resolve(null); // Kev's second opinion, in parallel
-    const cached = cacheLookup(text);
+    const tgt0 = target;
+    // searching a place you already went through: answered at once, no AI call
+    const already = SEARCH_WORDS.test(text) ? repair({ move: [], create: [] }, text) : null;
+    const cached = cacheLookup(text) || (already?.verdict === "impossible" ? already : null);
     let proposal = cached || repair(await propose(ctx, text), text);
     step(cached ? "cached answer (no AI call)" : "proposal", proposal);
     // Dry-run on a copy: does the result match what the AI says happened? Up to two correction rounds.
@@ -443,7 +514,9 @@ async function submit(text) {
     const noChange = looksEmpty(proposal);
     const heldBefore = { ...world.player.hands };
     const res = applyProposal(world, structuredClone(proposal), text);
-    if (!cached && !complaint && !vetoed && res.ok && !noChange && (proposal.verdict === "success" || proposal.verdict === "partial")) cacheStore(text, proposal);
+    if (res.ok && SEARCH_WORDS.test(text)) for (const c of proposal.create || []) for (const id of c.from || []) { const s = world.entities[id]; if (s?.fixed && !s.searched) { s.searched = true; s.desc = (s.desc || "") + " (Already searched: whatever was loose inside has been taken.)"; } }
+    if (!cached && !complaint && !vetoed && res.ok && !noChange && safeToRepeat(text, proposal)) cacheStore(text, proposal);
+    if (!cached && !complaint && !vetoed) learnUse(text, proposal, res, tgt0);
     step("final", { applied: res.ok, lines: res.lines, changes: res.changes, events: res.events || [] });
     if (res.ok && (proposal.ingest || []).length) {
       const id = proposal.ingest[0].id, hand = Object.keys(heldBefore).find(h => heldBefore[h] === id || world.player.hands[h] === id);
@@ -502,6 +575,15 @@ const ITEM_NOUNS = { lace: ["lace"], shoelace: ["lace"], hook: ["hook"], tab: ["
 const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 function repair(p, text) {
   if (!p || !Array.isArray(p.move)) return p;
+  // a place already searched gives nothing new the next time ("search the cabin" over and over made endless loot)
+  const searchedHere = SEARCH_WORDS.test(text) && Object.values(world.entities).find(e => e.searched && (e.id === target || norm(text).includes(norm(e.name).split(" ").slice(-1)[0])));
+  if (searchedHere && !(p.create || []).some(c => (c.from || []).some(id => world.entities[id] && !world.entities[id].searched && !world.entities[id].fixed)))
+    return { verdict: "impossible", reason: `You've already been through the ${searchedHere.name} - there's nothing loose left to find.`, minutes: 2, move: [], create: [], consume: [], modify: [], ingest: [], fill: [], body: [] };
+  if (SEARCH_WORDS.test(text) && (p.create || []).some(c => (c.from || []).some(id => world.entities[id]?.searched))) {
+    const left = (p.create || []).filter(c => !(c.from || []).some(id => world.entities[id]?.searched));
+    if (!left.length) return { verdict: "impossible", reason: "You've already been through it - there's nothing loose left to find.", minutes: 2, move: [], create: [], consume: [], modify: [], ingest: [], fill: [], body: [] };
+    p.create = left;
+  }
   // hitting / using something doesn't mean letting go of it: a held item only goes to the ground if the player said so
   if (!/\b(drop|put|place|set|lay|leave|throw|toss|let go|down|ground|floor)\b/i.test(text))
     p.move = p.move.filter(m => !(m.to === "boat" && Object.values(world.player.hands).includes(m.id)));
@@ -773,14 +855,14 @@ function renderInv() {
   for (const h of holders) {
     const st = storageOf(h), kids = childrenOf(W, h.id), cells = [];
     for (let i = 0; i < st.slots; i++) cells.push(slotHtml(kids.find(k => k.place.idx === i) || (kids.every(k => k.place.idx == null) ? kids[i] : null), { to: "inside", container: h.id, idx: i }, st.names?.[i] || ""));
-    html.push(`<h5>${h.emoji} ${escapeHtml(h.name)} · ${st.label === "pocket" ? "pockets" : "inside"} <span class="dim">(up to ${st.item_g >= 1000 ? st.item_g / 1000 + " kg" : st.item_g + " g"} each)</span></h5><div class="row">${cells.join("")}</div>`);
+    html.push(`<h5>${h.emoji} ${escapeHtml(h.name)} · ${st.label === "pocket" ? "pockets" : "inside"} <span class="dim">(up to ${fmtMass(st.item_g)} each)</span></h5><div class="row">${cells.join("")}</div>`);
   }
   const worn = wornIds(W).map(E);
   html.push(`<h5>👕 Wearing</h5><div class="row">${worn.map(e => slotHtml(e, { to: "worn" }, e.place.slot)).join("")}${slotHtml(null, { to: "worn" }, "wear")}</div>`);
   const ground = [...reachableIds(W)].map(E).filter(e => e && e.place.kind === "boat" && !e.fixed).sort((a, b) => distToPlayer(W, a) - distToPlayer(W, b)).slice(0, 26);
   html.push(`<h5>⬇️ ${DESERT ? "On the ground around you" : "In the boat"}</h5><div class="row">${ground.map(e => slotHtml(e, { to: "boat" })).join("")}${slotHtml(null, { to: "boat" }, DESERT ? "drop" : "put down")}</div>`);
   const ld = loadInfo(W);
-  html.push(`<p class="dim">Carrying ${ld.kg} kg${ld.speed < 1 ? ` · walking at ${Math.round(ld.speed * 100)}% speed` : ""}${ld.drain > 1.3 ? ` · tiring ${Math.round((ld.drain - 1) * 100)}% faster` : ""}</p>`);
+  html.push(`<p class="dim">Carrying ${fmtKg(ld.kg)}${ld.speed < 1 ? ` · walking at ${Math.round(ld.speed * 100)}% speed` : ""}${ld.drain > 1.3 ? ` · tiring ${Math.round((ld.drain - 1) * 100)}% faster` : ""}</p>`);
   $("invBody").innerHTML = html.join("");
   const held = E(inv.held);
   $("invCursor").innerHTML = held ? iconHtml(held) : "";
@@ -813,7 +895,12 @@ function invQuick(id) {
   const e = world.entities[id]; if (!e) return;
   if (e.place.kind !== "hand") {
     const h = ["right", "left"].find(h => !world.player.hands[h]);
-    if (!h) { if (e.place.kind === "boat") { $("invMsg").textContent = "Both hands are full."; return; } invMove(id, { to: "boat" }); if (!$("invMsg").textContent) $("invMsg").textContent = DESERT ? "Hands full - you set it on the ground." : "Hands full - you put it down."; return; }
+    if (!h && e.place.kind === "boat") { // from the ground: hands are full, so a pocket or the pack
+      const before = placesOf([id]); let msg = "Both hands are full and nothing you wear has room.";
+      for (const c of wornIds(world).map(i => world.entities[i]).filter(c => c && storageOf(c)).sort((x, y) => (storageOf(x).label === "pocket" ? 0 : 1) - (storageOf(y).label === "pocket" ? 0 : 1))) { const m = directMove(world, id, { to: "inside", container: c.id }); if (!invFailed(m)) { msg = m; break; } }
+      $("invMsg").textContent = msg; logHandMove([id], before); persist(); syncScene(); renderInv(); return;
+    }
+    if (!h) { invMove(id, { to: "boat" }); if (!$("invMsg").textContent) $("invMsg").textContent = DESERT ? "Hands full - you set it on the ground." : "Hands full - you put it down."; return; }
     invMove(id, { to: `${h}_hand` }); return;
   }
   // nearest space outside your hands: pockets, then a worn pack, then anything you hold or opened that has room, then the ground
@@ -907,10 +994,10 @@ function renderCoords() {
   const ld = loadInfo(world);
   $("coords").innerHTML = [`Adrift (${DESERT ? "desert" : "sea"}) · ${fps} fps`, `XYZ: ${p[0].toFixed(2)} / ${(p[1] || 0).toFixed(2)} / ${p[2].toFixed(2)}`,
     `Facing: ${dir} (${deg.toFixed(1)}°) · pitch ${(pitch * 180 / Math.PI).toFixed(1)}°`, `Time: ${timeLabel(world.time_min)} · weather ${world.env.weather}`,
-    `Carrying: ${ld.kg} kg · speed ${Math.round(ld.speed * 100)}%`, `Looking at: ${world.entities[target]?.name || "-"}`,
+    `Carrying: ${fmtKg(ld.kg)} · speed ${Math.round(ld.speed * 100)}%`, `Looking at: ${world.entities[target]?.name || "-"}`,
     `Kev: ${!kevState.available ? "not running (create launcher\\kev\\.enabled and restart the launcher)" : kevState.on ? "running and judging" : "running, judging off (F4)"}`,
     ...(kevState.last ? [kevState.last.error ? `Kev last: error - ${kevState.last.error}` : `Kev last: "${kevState.last.text.slice(0, 40)}" -> ${Math.round(kevState.last.impossible * 100)}% can't be done (doable ${Math.round(kevState.last.doable * 100)}%, easy ${Math.round(kevState.last.trivial * 100)}%, hard ${Math.round(kevState.last.hard * 100)}%, ${kevState.last.ms} ms)${kevState.last.impossible >= kevState.veto ? ` (over the ${Math.round(kevState.veto * 100)}% line)` : ""}`] : []),
-    ...(world.env.waypoints || []).map(w => { const dx = w.x - p[0], dz = w.z - p[2], b = ((Math.atan2(dx, -dz) * 180 / Math.PI) + 360) % 360; return `Waypoint ${w.n}: ${Math.round(Math.hypot(dx, dz))} m at ${b.toFixed(0)}°`; }), `F4: AI thinking`].map(escapeHtml).join("<br>");
+    ...(world.env.waypoints || []).map(w => { const dx = w.x - p[0], dz = w.z - p[2], b = ((Math.atan2(dx, -dz) * 180 / Math.PI) + 360) % 360; return `Waypoint ${w.n}: ${fmtDist(Math.hypot(dx, dz))} at ${b.toFixed(0)}°`; }), `F4: AI thinking`].map(escapeHtml).join("<br>");
 }
 
 // ------------------------------------------------------------------ cancel what you just said / typed
@@ -966,7 +1053,7 @@ function itemRow(emoji, name, desc) {
 }
 function renderMenu() {
   if (tab === "discovered") {
-    const list = Object.values(world.discovered);
+    const list = Object.values(world.discovered).map((d, i) => ({ d, i })).sort((a, b) => ((b.d.t ?? -1) - (a.d.t ?? -1)) || b.i - a.i).map(x => x.d); // newest first
     $("tab-discovered").innerHTML = `<p class="dim">Click an item to put its name in your command. Click its picture to make a different one.</p>` +
       (list.length ? list.map(d => itemRow(regenCell(d), d.name, `${d.desc} — ${d.how} (${d.first_seen})`)).join("") : `<p class="dim">Nothing yet. Pick things up and make things.</p>`);
   }
@@ -976,11 +1063,11 @@ function renderMenu() {
       return kids.length ? `<details class="nest"><summary>${row}</summary>${kids.map(tree).join("")}</details>` : row; };
     for (const h of ["left", "right"]) { const e = world.entities[world.player.hands[h]]; if (e) rows.push(tree(e)); }
     for (const id of wornIds(world)) rows.push(tree(world.entities[id]));
-    const ld = loadInfo(world); rows.push(`<p class="dim">Total carried: ${ld.kg} kg${ld.speed < 1 ? ` · walking at ${Math.round(ld.speed * 100)}% speed` : ""}. Press E (looking at nothing), I or Tab for the inventory.</p>`);
+    const ld = loadInfo(world); rows.push(`<p class="dim">Total carried: ${fmtKg(ld.kg)}${ld.speed < 1 ? ` · walking at ${Math.round(ld.speed * 100)}% speed` : ""}. Press E, I or Tab for the inventory.</p>`);
     $("tab-carrying").innerHTML = rows.join("") || `<p class="dim">Nothing.</p>`;
   }
   if (tab === "status") $("tab-status").innerHTML = renderStatus();
-  if (tab === "history") $("tab-history").innerHTML = world.log.map(l => `<div class="dim">${timeLabel(l.t)} — ${l.who}: ${escapeHtml(l.text)}</div>`).join("");
+  if (tab === "history") $("tab-history").innerHTML = world.log.map(l => `<div class="dim">${timeLabel(l.t)} — ${l.who}: ${escapeHtml(U(l.text))}</div>`).join("");
   if (tab === "settings") $("bodyDump").textContent = JSON.stringify({ body: world.player.body, vitals: world.player.vitals, injuries: world.player.injuries }, null, 1);
   document.querySelectorAll("#menu .item").forEach(r => r.onclick = () => {
     const inp = $("cmdInput"); inp.value = (inp.value ? inp.value + " " : "") + r.dataset.name; inp.focus();
@@ -1050,8 +1137,8 @@ function frame() {
     const p = world.player.pos;
     if (DESERT) { // walk the desert: no edge. Shift = hurry (costs more water)
 
-      // like a block game: double-tap W = hurry (costs more water), Shift = crouch (slow and low)
-      const sprint = run.on && keys.KeyW, crouch = keys.ShiftLeft || keys.ShiftRight;
+      // like a block game: hold Ctrl (or double-tap W) = hurry (costs more water), Shift = crouch (slow and low)
+      const sprint = (run.on || keys.ControlLeft || keys.ControlRight) && keys.KeyW, crouch = keys.ShiftLeft || keys.ShiftRight;
       const len = Math.hypot(fwd, side) || 1, sp = (crouch ? 0.6 : sprint ? 3.2 : 1.5) * dt * abilities(world).move_speed * loadCache.v.speed;
       const dx = (Math.cos(yaw) * side - Math.sin(yaw) * fwd) / len * sp, dz = (-Math.sin(yaw) * side - Math.cos(yaw) * fwd) / len * sp;
       p[0] += dx; p[2] += dz; world.player.walk_m = (world.player.walk_m || 0) + Math.hypot(dx, dz) * (sprint ? 1.8 : 1);
@@ -1126,12 +1213,13 @@ function frame() {
 // ------------------------------------------------------------------ item descriptions (hover / look)
 function describe(e) {
   const bits = [];
-  if (e.desc) bits.push(e.desc);
-  if (e.contents?.length) bits.push("Contains: " + e.contents.map(c => `${Math.round(c.amount)} ${c.unit} ${c.substance.replace("_", " ")}`).join(", ") + ".");
+  if (e.desc) bits.push(U(e.desc));
+  if (e.contents?.length) bits.push("Contains: " + e.contents.map(c => U(`${Math.round(c.amount)} ${c.unit} ${c.substance.replace("_", " ")}`)).join(", ") + ".");
   else if (e.tags?.includes("container")) bits.push("Empty.");
   const cond = e.condition >= 90 ? "good" : e.condition >= 60 ? "worn" : e.condition >= 30 ? "damaged" : "badly damaged";
-  bits.push(`Condition: ${cond} (${e.condition}%) · ${e.mass_g < 10 ? e.mass_g : Math.round(e.mass_g)} g` +
+  bits.push(`Condition: ${cond} (${e.condition}%) · ${fmtMass(e.mass_g)}` +
     (e.quality != null && e.made_from ? ` · works ${e.quality >= 0.7 ? "well" : e.quality >= 0.4 ? "okay" : "poorly"}` : ""));
+  if (e.uses?.length) bits.push(`Handles like: ${e.handles_like || toolClass(e)}. Known uses: ${e.uses.map(u => `${u.verb === "throw" ? "thrown at" : "hitting"} ${u.target} → ${u.result}`).join("; ")}.`);
   return bits.join(" ");
 }
 
@@ -1158,8 +1246,8 @@ function renderStatus() {
     ${bar("☀️ Sunburn", v.sunburn, true)}
     ${v.nausea > 5 ? bar("🤢 Nausea", v.nausea, true) : ""}
     ${v.intoxication > 5 ? bar("🍺 Drunk", v.intoxication, true) : ""}
-    <p class="dim">🎒 Carrying ${loadInfo(world).kg} kg${loadInfo(world).speed < 1 ? ` (walking at ${Math.round(loadInfo(world).speed * 100)}% speed)` : ""}</p>
-    <p class="dim">Body temp ${v.body_temp_c} °C${f ? ` · 🎣 line in the water${f.hooked_at != null ? " - SOMETHING'S ON IT" : ""}` : ""}</p>
+    <p class="dim">🎒 Carrying ${fmtKg(loadInfo(world).kg)}${loadInfo(world).speed < 1 ? ` (walking at ${Math.round(loadInfo(world).speed * 100)}% speed)` : ""}</p>
+    <p class="dim">Body temp ${fmtTemp(v.body_temp_c)}${f ? ` · 🎣 line in the water${f.hooked_at != null ? " - SOMETHING'S ON IT" : ""}` : ""}</p>
     ${limits.length ? `<p class="warn">⚠️ ${limits.join(" · ")}</p>` : ""}
     <h4>Body</h4>
     ${Object.entries(b).map(([k, x]) => bar(k.replace("_", " "), x)).join("")}
@@ -1333,10 +1421,27 @@ function watchStats() {
     const g = dir ? Math.sign(c.total) === dir : good;
     const n = k === "body_temp_c" ? c.total.toFixed(1) : c.total;
     c.el.className = `statPop ${g ? "good" : "bad"}`; void c.el.offsetWidth; c.el.classList.add("pop");
-    c.el.innerHTML = `<span class="i">${icon}</span><span class="l">${label} <b>${k === "body_temp_c" ? v[k].toFixed(1) : Math.round(v[k])}${unit}</b></span><span class="d">${c.total > 0 ? "+" : ""}${n}${unit === "%" ? "" : unit}</span><span class="bar"><i style="width:${k === "body_temp_c" ? Math.max(0, Math.min(100, (v[k] - 33) * 20)) : Math.max(0, Math.min(100, v[k]))}%"></i></span>`;
+    c.el.innerHTML = `<span class="i">${icon}</span><span class="l">${label} <b>${k === "body_temp_c" ? fmtTemp(v[k]) : Math.round(v[k]) + unit}</b></span><span class="d">${c.total > 0 ? "+" : ""}${k === "body_temp_c" ? tempDelta(c.total) + "°" : n}</span><span class="bar"><i style="width:${k === "body_temp_c" ? Math.max(0, Math.min(100, (v[k] - 33) * 20)) : Math.max(0, Math.min(100, v[k]))}%"></i></span>`;
     clearTimeout(c.timer); const el = c.el;
     c.timer = setTimeout(() => { el.classList.add("gone"); setTimeout(() => el.remove(), 500); if (statCards[k]?.el === el) delete statCards[k]; }, 3500);
   }
 }
 document.body.insertAdjacentHTML("beforeend", `<div id="statPops"></div>`);
 setInterval(watchStats, 250);
+
+// Ctrl = sprint, but Ctrl+W closes a browser tab: ask before leaving while you play (the game is saved either way)
+addEventListener("beforeunload", ev => { if (world.player?.alive && !world.player.rescued && run.lastCtrl && performance.now() - run.lastCtrl < 5000) { ev.preventDefault(); ev.returnValue = ""; } });
+addEventListener("keydown", ev => { if (ev.ctrlKey) run.lastCtrl = performance.now(); }, true);
+// in fullscreen, Chrome lets the game keep Ctrl+W (only allowed there)
+addEventListener("fullscreenchange", () => { try { document.fullscreenElement ? navigator.keyboard?.lock?.(["KeyW"])?.catch(() => {}) : navigator.keyboard?.unlock?.(); } catch {} });
+
+// holding an item on the cursor and clicking outside the inventory window: drop it on the ground
+addEventListener("mousedown", ev => {
+  if (!invOpen() || !inv.held || ev.button !== 0 || ev.target.closest("#inv")) return;
+  const id = inv.held; inv.held = null; $("invCursor").innerHTML = "";
+  if (world.entities[id]?.place.kind !== "boat") invMove(id, { to: "boat" }); else renderInv();
+  if (!$("invMsg").textContent) $("invMsg").textContent = DESERT ? "You drop it on the sand." : "You put it down.";
+}, true);
+// Settings: US / metric units
+$("unitsToggle").checked = units.imperial;
+$("unitsToggle").onchange = ev => { setUnits(ev.target.checked); renderLog(); renderMenu(); world.version++; if (DESERT) drawDesertMap(yaw || 0.0001); };

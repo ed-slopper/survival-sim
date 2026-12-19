@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { newWorld } from "./world.js";
 import { spriteImage, cachedScene } from "./imagegen.js";
+import { dist as fmtDist, units } from "./units.js";
 
 export const CELL = 16;      // feature cell size (m)
 const CHUNK = 64;            // terrain chunk (m)
@@ -261,7 +262,7 @@ function blendPhotoSand(tex, img) {
 }
 const BILLBOARD = new THREE.PlaneGeometry(1, 1).translate(0, 0.48, 0); // bottom edge just below the ground line
 // waypoints: a smoke signal - a column of grey puffs rising from a small fire, leaning with the wind and spreading as it climbs
-const SMOKE_N = 90, SMOKE_LIFE = 26; // puffs per column, seconds each puff takes to rise
+const SMOKE_N = 110, SMOKE_LIFE = 70; // puffs per column, seconds each puff takes to rise
 const SMOKE_TEX = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.45, "rgba(255,255,255,.55)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
 const SMOKE_MAT = new THREE.ShaderMaterial({
@@ -504,7 +505,7 @@ export function drawDesertMap(yaw = mapUI?.yaw || 0) {
     const d = Math.hypot(p.x - w.player.pos[0], p.z - w.player.pos[2]);
     g.fillStyle = "#d22"; g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.arc(X(p.x), Z(p.z), 7, 0, 7); g.fill(); g.stroke();
     g.fillStyle = "#fff"; g.font = "bold 10px system-ui"; g.textAlign = "center"; g.fillText(String(p.n), X(p.x), Z(p.z) + 0.5);
-    g.fillStyle = "#5a1010"; g.font = "bold 12px system-ui"; g.fillText(d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`, X(p.x), Z(p.z) - 15);
+    g.fillStyle = "#5a1010"; g.font = "bold 12px system-ui"; g.fillText(fmtDist(d), X(p.x), Z(p.z) - 15);
   }
   // where you started, and where you are (arrow = the way you face)
   g.fillStyle = "#a33"; g.font = "bold 13px system-ui"; g.fillText("✕ start", X(0), Z(0));
@@ -512,7 +513,9 @@ export function drawDesertMap(yaw = mapUI?.yaw || 0) {
   g.save(); g.translate(X(px), Z(pz)); g.rotate(a); g.fillStyle = "#1a5fd0"; g.strokeStyle = "#fff"; g.lineWidth = 2;
   g.beginPath(); g.moveTo(0, -11); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke(); g.restore();
   // scale bar
-  const m = [10, 25, 50, 100, 250, 500, 1000].find(m => m * v.ppm > 60) || 1000;
-  g.fillStyle = "#3a2a10"; g.fillRect(16, H - 22, m * v.ppm, 4); g.font = "12px system-ui"; g.textAlign = "left"; g.fillText(`${m} m`, 16, H - 32);
-  g.fillText(`Explored: ${Math.round(Object.keys(w.env.explored).length * E * E / 10000) / 100} km²`, 16, 20);
+  // scale bar in round numbers of the units shown (feet / miles, or metres)
+  const steps = units.imperial ? [25, 50, 100, 250, 500, 1000, 2500].map(ft => ft * 0.3048).concat([0.5, 1].map(mi => mi * 1609.34)) : [10, 25, 50, 100, 250, 500, 1000];
+  const m = steps.find(m => m * v.ppm > 60) || steps[steps.length - 1];
+  g.fillStyle = "#3a2a10"; g.fillRect(16, H - 22, m * v.ppm, 4); g.font = "12px system-ui"; g.textAlign = "left"; g.fillText(fmtDist(m).replace(/^(\d+(\.\d+)?) mi$/, (s, n) => `${+n} mi`).replace(/^(\d+) ft$/, (s, n) => `${Math.round(n / 5) * 5} ft`), 16, H - 32);
+  { const km2 = Object.keys(w.env.explored).length * E * E / 1e6; g.fillText(`Explored: ${units.imperial ? (km2 * 0.3861).toFixed(2) + " sq mi" : km2.toFixed(2) + " km²"}`, 16, 20); }
 }

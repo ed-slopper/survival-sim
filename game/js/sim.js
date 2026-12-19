@@ -443,6 +443,9 @@ export function applyProposal(w, p, playerText, opts = {}) {
       }
       if (need > 0.5) problems.push(`There isn't enough material to make the ${c.name}.`);
     }
+    // the model often says "hands" / "fingers" / "arm": map to real parts instead of refusing the whole action
+    const PART_ALIAS = { hands: ["left_hand", "right_hand"], hand: ["right_hand"], fingers: ["right_hand"], finger: ["right_hand"], palms: ["left_hand", "right_hand"], palm: ["right_hand"], knuckles: ["right_hand"], arms: ["left_arm", "right_arm"], arm: ["right_arm"], legs: ["left_leg", "right_leg"], leg: ["right_leg"], foot: ["feet"], toes: ["feet"], face: ["head"], nose: ["head"], lips: ["mouth"], tongue: ["mouth"], chest: ["torso"], stomach: ["torso"], belly: ["torso"], shoulders: ["back"], neck: ["throat"], knee: ["right_leg"], knees: ["left_leg", "right_leg"], eye: ["eyes"] };
+    if (p.body?.length) p.body = p.body.flatMap(b => { const k = norm(b.part).replace(/^(left|right) (hand|arm|leg)$/, "$1_$2").replace(/ /g, "_"); return BODY_PARTS.includes(k) ? [{ ...b, part: k }] : (PART_ALIAS[k] || PART_ALIAS[k.replace(/^(left|right)_/, "")])?.map(part => ({ ...b, part })) || [b]; });
     for (const b of (p.body || [])) if (!BODY_PARTS.includes(b.part)) problems.push(`Unknown body part "${b.part}".`);
   }
 
@@ -533,7 +536,7 @@ export function applyProposal(w, p, playerText, opts = {}) {
     if (tags.includes("fishing_line") && !tags.includes("cordage")) tags.push("cordage");
     const mats = (c.materials || []).map(norm).filter(Boolean);
     const e = {
-      id, name: String(c.name || "thing").slice(0, 50),
+      id, name: String(c.name || "thing").replace(/_/g, " ").replace(/^dig hole$/i, "hole").slice(0, 50),
       emoji: EMOJI_RE.test(c.emoji || "") ? c.emoji.match(EMOJI_RE)[0] : emojiFor([c.name, ...(c.emoji_keywords || [])], "📦"),
       fixed: false, materials: mats.length ? mats : ["mixed"], mass_g: Math.max(0.1, Number(c.mass_g) || 1),
       condition: clamp(Math.round(Number(c.condition) || 100), 1, 100),
@@ -543,6 +546,8 @@ export function applyProposal(w, p, playerText, opts = {}) {
     if (cheat && c.fill_substance && Number(c.fill_ml) > 0) { e.contents = [{ substance: String(c.fill_substance).toLowerCase().replace(/\s+/g, "_"), amount: Number(c.fill_ml), unit: "ml" }]; if (!e.tags.includes("container")) e.tags.push("container"); }
     const burningNow = e.tags.includes("burning"); e.tags = e.tags.filter(t => t !== "burning");
     if (Number(c.timer_min) > 0 && !burningNow) e.timer = { left: clamp(Math.round(Number(c.timer_min)), 1, 60 * 24 * 30), then: String(c.after_timer || "").slice(0, 50) };
+    // holes, pits, a fire ring dug into the ground, a shelter: they stay where they are made and can't be picked up
+    if (!cheat && (c.can_pick_up === false || /\b(hole|pit|trench|ditch|burrow|crater|furrow|foxhole|shelter|lean-to|windbreak|cairn|campsite)s?\b/i.test(e.name))) { e.fixed = true; e.immovable = true; if (c.to !== "boat") c.to = "boat"; }
     w.entities[id] = e;
     placeEntity(w, e, c.to || c.put || "right_hand", c.worn_slot, out.lines, c.container);
     // Made on the ground from something on the ground (logs from a felled tree, a fire on the sand): it's there, not at your feet

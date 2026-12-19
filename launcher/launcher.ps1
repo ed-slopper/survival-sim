@@ -117,9 +117,6 @@ if (-not $ollamaOk -and -not $ollamaExe -and -not $SkipSetup) {
 }
 if (-not $ollamaOk -and $ollamaExe) {
   Write-Host "  Starting Ollama server..."
-  # smaller AI working memory (8-bit cache) so the model and the picture server both fit on a 6 GB card
-  if (-not $env:OLLAMA_FLASH_ATTENTION) { $env:OLLAMA_FLASH_ATTENTION = "1" }
-  if (-not $env:OLLAMA_KV_CACHE_TYPE) { $env:OLLAMA_KV_CACHE_TYPE = "q8_0" }
   Start-Process -FilePath $ollamaExe -ArgumentList "serve" -WindowStyle Hidden
   for ($i = 0; $i -lt 30 -and -not (Test-Ollama); $i++) { Start-Sleep -Milliseconds 500 }
   $ollamaOk = Test-Ollama
