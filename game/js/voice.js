@@ -76,7 +76,12 @@ async function sayKokoro({ text, who }) {
   actx ||= new AudioContext();
   const buf = actx.createBuffer(1, samples.length, rate); buf.copyToChannel(samples, 0);
   const src = actx.createBufferSource(); src.buffer = buf;
-  if (who.radio) { // communicator: band-limited and a little crunchy
+  if (who.playback) src.playbackRate.value = who.playback; // < 1: deeper and slower (an old storyteller)
+  if (who.deep) { // a warm low end and a little room around the voice
+    const lo = actx.createBiquadFilter(); lo.type = "lowshelf"; lo.frequency.value = 220; lo.gain.value = 6;
+    const dry = actx.createGain(), wet = actx.createGain(), dl = actx.createDelay(); dl.delayTime.value = 0.045; wet.gain.value = 0.18;
+    src.connect(lo); lo.connect(dry).connect(actx.destination); lo.connect(dl).connect(wet).connect(actx.destination);
+  } else if (who.radio) { // communicator: band-limited and a little crunchy
     const hp = actx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 400;
     const lp = actx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3200;
     src.connect(hp).connect(lp).connect(actx.destination);
@@ -91,10 +96,10 @@ function saySystem({ text, who }) {
   return new Promise(res => {
     const u = new SpeechSynthesisUtterance(text);
     const n = Number(who.voice) || 0;
-    if (sysVoices.length) u.voice = sysVoices[n % sysVoices.length];
+    if (sysVoices.length) u.voice = (who.sysVoice && sysVoices.find(v => who.sysVoice.test(v.name))) || sysVoices[n % sysVoices.length];
     u.pitch = who.pitch ?? 0.8 + (n * 0.13) % 0.5; u.rate = who.rate ?? 1.05;
     u.onend = u.onerror = res;
     speechSynthesis.speak(u);
-    setTimeout(res, 15000); // never block the queue
+    setTimeout(res, who.maxMs || 15000); // never block the queue
   });
 }

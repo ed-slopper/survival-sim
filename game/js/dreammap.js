@@ -24,7 +24,7 @@ export function setExits(map, exits) {
   for (const n of Object.values(map.nodes)) if (!n.visited && n.from === cur) { delete map.nodes[n.id]; map.edges = map.edges.filter(e => !e.includes(n.id)); }
   for (const e of (exits || []).slice(0, 7)) {
     const p = placeFrom(map, e.direction, e.distance_m);
-    const same = Object.values(map.nodes).find(n => n.id !== cur && n.name.toLowerCase() === String(e.name).toLowerCase() && Math.hypot(n.x - p.x, n.y - p.y) < 150) || near(map, p.x, p.y, 6);
+    const same = Object.values(map.nodes).find(n => n.id !== cur && n.name.toLowerCase() === String(e.name).toLowerCase() && Math.hypot(n.x - p.x, n.y - p.y) < 150) || Object.values(map.nodes).find(n => n.id !== cur && Math.hypot(n.x - p.x, n.y - p.y) < Math.min(6, (Number(e.distance_m) || 30) * 0.4));
     if (same) { link(map, cur, same.id); continue; }
     const id = addNode(map, { name: e.name, kind: e.kind || "path", x: p.x, y: p.y, from: cur, dir: e.direction });
     link(map, cur, id);
@@ -66,7 +66,7 @@ function paperTexture(w, h) {
   g.moveTo(...pts[0]); for (const p of pts) g.lineTo(...p); g.closePath(); g.fill(); g.globalCompositeOperation = "source-over";
   return c;
 }
-export function drawMap(cv, map, { pending, hover } = {}) {
+export function drawMap(cv, map, { pending, hover, pan = [0, 0], zoom = 1 } = {}) {
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return null;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); paper = null; }
   const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
@@ -74,7 +74,8 @@ export function drawMap(cv, map, { pending, hover } = {}) {
   // view: fit the places near you
   const c = map.nodes[map.cur], nodes = Object.values(map.nodes).filter(n => Math.hypot(n.x - c.x, n.y - c.y) < 600);
   let dx = 12, dy = 12; for (const n of nodes) { dx = Math.max(dx, Math.abs(n.x - c.x)); dy = Math.max(dy, Math.abs(n.y - c.y)); }
-  const k = Math.min((W / 2 - 70) / dx, (H / 2 - 40) / dy, 8), ox = W / 2 - c.x * k, oy = H / 2 - c.y * k;
+  const nearest = Math.min(...nodes.filter(n => n !== c).map(n => Math.hypot(n.x - c.x, n.y - c.y)), 1e9);
+  const k = Math.max(Math.min((W / 2 - 70) / dx, (H / 2 - 40) / dy, 8), Math.min(110 / nearest, 12)) * zoom, ox = W / 2 - c.x * k + pan[0], oy = H / 2 - c.y * k + pan[1];
   const view = { k, ox, oy, toWorld: (px, py) => [(px - ox) / k, (py - oy) / k] }, S = (x, y) => [ox + x * k, oy + y * k];
   // explored ground is clearer; the unknown stays faded
   g.fillStyle = "rgba(255,248,225,0.22)";
@@ -101,7 +102,7 @@ export function drawMap(cv, map, { pending, hover } = {}) {
     if (isCur) { g.strokeStyle = "#9b1c12"; g.lineWidth = 3.5; g.beginPath(); g.moveTo(x - 7, y - 7); g.lineTo(x + 7, y + 7); g.moveTo(x + 7, y - 7); g.lineTo(x - 7, y + 7); g.stroke(); }
     if (sel || hov) { g.strokeStyle = sel ? "#9b1c12" : "rgba(92,52,18,0.8)"; g.lineWidth = 2; g.setLineDash([4, 3]); g.beginPath(); g.arc(x, y, 15, 0, 7); g.stroke(); g.setLineDash([]); }
     g.font = `italic ${isCur ? "bold " : ""}13px Georgia, serif`; g.fillStyle = n.visited || isCur ? "#3d220b" : "rgba(61,34,11,0.7)";
-    g.fillText(n.visited || isCur ? n.name : n.name + " ?", x, y + 17);
+    g.fillText((n.visited || isCur ? n.name : n.name + " ?") + (n.sub ? " ⤵" : ""), x, y + 17);
     g.globalAlpha = 1;
     if (!isCur) hits.push({ id: n.id, x, y });
   }
@@ -122,4 +123,11 @@ function compass(g, x, y, r) {
   g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); g.beginPath(); g.arc(0, 0, r * 0.75, 0, 7); g.stroke();
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, L = i % 2 ? r * 0.55 : r; g.beginPath(); g.moveTo(Math.sin(a) * L, -Math.cos(a) * L); g.lineTo(Math.sin(a + 0.3) * 5, -Math.cos(a + 0.3) * 5); g.lineTo(Math.sin(a - 0.3) * 5, -Math.cos(a - 0.3) * 5); g.closePath(); i === 0 ? g.fill() : g.stroke(); }
   g.font = "bold 11px Georgia, serif"; g.textAlign = "center"; g.fillText("N", 0, -r - 7); g.restore();
+}
+// a place by name on this map (made beside where you stand if it isn't there yet)
+export function ensureNode(map, name, kind = "building") {
+  const low = String(name).toLowerCase();
+  let n = Object.values(map.nodes).find(n => n.name.toLowerCase() === low);
+  if (!n) { const p = placeFrom(map, "ahead", 12); n = map.nodes[addNode(map, { name, kind, x: p.x, y: p.y, from: map.cur, dir: "ahead" })]; map.edges.push([map.cur, n.id]); }
+  return n;
 }

@@ -1,16 +1,17 @@
 // Dreamwalk: a game whose only view is AI pictures, played by clicking.
-// Top screen: the picture, with clickable rings on the things in it. Bottom screen: an old parchment map of where you
-// have been and the ways on; click a place (or a ring) to choose where to go or what to do, type to add to it or do
-// something else, then ✓. The story AI (an Ollama chat model) is the game master: with this world's rules and the story
-// so far it decides what happens and what you see. The image AI paints that view (grown from the previous picture so
-// the place stays the same); an optional vision AI looks at the picture to place the rings exactly.
-// Left: a character sheet - abilities, level, a dice tray (truly random), what you wear and carry, crafting.
-import { newMap, setExits, arrive, directionTo, drawMap, DIR_NAMES } from "./dreammap.js";
+// Top: the picture, with clickable rings on the things in it. Middle: the story. Bottom: an old parchment map of where
+// you have been and the ways on (a map per building or room you go into); click a place or a ring to choose what to do,
+// type to add to it or do something else, then ✓. The story AI (an Ollama chat model) is the game master; the image AI
+// paints each view (grown from the previous picture so the place stays the same); an optional vision AI looks at the
+// picture to place the rings exactly. Left: a character sheet - abilities, level, dice, what you wear and carry, crafting.
+import { newMap, setExits, arrive, directionTo, drawMap, ensureNode, DIR_NAMES } from "./dreammap.js";
 import { iconFor, imagePause } from "./imagegen.js";
+import { configureVoice, setVoiceEngine, speak, stopSpeaking, voiceEngine, onVoiceStatus } from "./voice.js";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const clone = o => JSON.parse(JSON.stringify(o));
 const postLog = msg => fetch("/api/log", { method: "POST", body: msg }).catch(() => {});
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ------------------------------------------------------------------ worlds (each world's pre-prompt)
 const PRESETS = {
@@ -28,9 +29,9 @@ const STATS = ["Strength", "Agility", "Endurance", "Wits", "Insight", "Charm"];
 const STAT_ICON = { Strength: "💪", Agility: "🤸", Endurance: "🛡️", Wits: "🧠", Insight: "👁️", Charm: "🗣️" };
 const mod = v => Math.floor((v - 10) / 2), sgn = n => (n >= 0 ? "+" : "") + n;
 
-// ------------------------------------------------------------------ settings (kept between visits)
-const S = Object.assign({ preset: "temple", world: PRESETS.temple.world, style: PRESETS.temple.style, name: "Wanderer", skip: 30, res: 512, cont: 0.55, llm: "", vis: "", needAccept: true },
-  JSON.parse(localStorage.getItem("dream_settings") || "{}"));
+// ------------------------------------------------------------------ settings (kept between visits, models included)
+const S = Object.assign({ preset: "temple", world: PRESETS.temple.world, style: PRESETS.temple.style, name: "Wanderer", skip: 30, res: 512, cont: 0.55,
+  llm: "", vis: "", visChosen: false, img: "", needAccept: true, typeSpeed: 220, voiceLast: "system" }, JSON.parse(localStorage.getItem("dream_settings") || "{}"));
 const saveSettings = () => localStorage.setItem("dream_settings", JSON.stringify(S));
 
 // ------------------------------------------------------------------ dice: the computer rolls, never the AI
@@ -40,22 +41,40 @@ export function roll(sides) { // uniform 1..sides from the browser's cryptograph
   return (a[0] % sides) + 1;
 }
 const rollStat = () => { const r = [roll(6), roll(6), roll(6), roll(6)].sort((a, b) => a - b); return r[1] + r[2] + r[3]; }; // 4 dice, best 3
+let diceMod = null;
+async function showDice(sides, result, text, good) { // the 3D dice; never decides anything, only shows the number
+  try { diceMod ||= await import("./dreamdice.js"); await diceMod.showRoll(sides, result, esc(text), good); } catch (e) { console.warn("dice animation:", e.message); }
+}
+
+// ------------------------------------------------------------------ pictures of past turns live in IndexedDB (too big for localStorage)
+const idb = (() => {
+  let dbp; const open = () => dbp ||= new Promise((res, rej) => { const r = indexedDB.open("dreamwalk", 1); r.onupgradeneeded = () => r.result.createObjectStore("img"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const tx = (mode, fn) => open().then(db => new Promise(res => { const t = db.transaction("img", mode), q = fn(t.objectStore("img")); t.oncomplete = () => res(q?.result ?? null); t.onerror = () => res(null); }));
+  return { put: (k, v) => tx("readwrite", s => s.put(v, k)), get: k => tx("readonly", s => s.get(k)), clear: () => tx("readwrite", s => s.clear()) };
+})();
 
 // ------------------------------------------------------------------ game state
 let G = JSON.parse(localStorage.getItem("dream_save") || "null");
+if (G && G.map && !G.maps) { G.maps = { "": G.map }; G.level = ""; delete G.map; } // older saves
+if (G) { G.hist ||= []; G.viewLevel = G.level; for (const it of Object.values(G.items || {})) it.weight_kg ??= 0.5; }
 function saveGame() {
-  const out = JSON.stringify(G);
-  try { localStorage.setItem("dream_save", out); } catch { const g = clone(G); if (g.prev) g.prev.image = null; try { localStorage.setItem("dream_save", JSON.stringify(g)); } catch {} }
+  try { localStorage.setItem("dream_save", JSON.stringify(G)); }
+  catch { const g = clone(G); if (g.prev) g.prev.image = null; if (g.lastDraw) g.lastDraw.init = null; try { localStorage.setItem("dream_save", JSON.stringify(g)); } catch {} }
 }
 function newGame() {
   const stats = Object.fromEntries(STATS.map(s => [s, rollStat()])), maxHp = 10 + mod(stats.Endurance) * 2 + 4;
-  G = { place: "", memory: "", things: [], log: [], turn: 0, time_min: 8 * 60, status: "", over: false, seed: roll(2 ** 30),
+  G = { place: "", memory: "", things: [], log: [], hist: [], turn: 0, time_min: 8 * 60, status: "", over: false, seed: roll(2 ** 30),
     char: { name: S.name || "Wanderer", level: 1, xp: 0, hp: maxHp, maxHp, stats },
-    items: {}, slots: Array(27).fill(null), craft: [null, null, null, null], map: newMap(), image: null, lastDraw: null, prev: null, lastInput: null };
-  G.map.nodes.n0.name = "Start";
+    items: {}, slots: Array(27).fill(null), craft: [null, null, null, null], maps: { "": newMap() }, level: "", viewLevel: "",
+    image: null, lastDraw: null, prev: null, lastInput: null };
+  G.maps[""].nodes.n0.name = "Start";
+  idb.clear();
 }
+const curMap = () => G.maps[G.level];
+const capacity = () => Math.round((8 + 1.5 * G.char.stats.Strength) * 10) / 10;
+const load = () => Math.round(Object.values(G.items).reduce((s, i) => s + (Number(i.weight_kg) || 0) * (i.qty || 1), 0) * 10) / 10;
 
-// ------------------------------------------------------------------ talking to the local servers (directly when they allow it, so pictures and the story can overlap)
+// ------------------------------------------------------------------ talking to the local servers (directly when they allow it)
 let OLLAMA = "/ollama", SD = "/sd";
 async function probe() {
   try { const r = await fetch("http://127.0.0.1:11434/api/tags", { signal: AbortSignal.timeout(1500) }); if (r.ok) OLLAMA = "http://127.0.0.1:11434"; } catch {}
@@ -72,18 +91,19 @@ async function chat(body, signal) {
 // ------------------------------------------------------------------ the story AI
 const KINDS = ["item", "person", "creature", "container", "door", "building", "path", "feature"];
 const TURN_SCHEMA = { type: "object", properties: {
-  narration: { type: "string" }, place: { type: "string" }, scene_memory: { type: "string" },
+  narration: { type: "string" }, place: { type: "string" }, inside: { type: "array", items: { type: "string" } }, scene_memory: { type: "string" },
   image_prompt: { type: "string" }, view: { type: "string", enum: ["same", "moved", "turned", "new_place"] },
-  things: { type: "array", items: { type: "object", properties: { name: { type: "string" }, kind: { type: "string", enum: KINDS }, x: { type: "number" }, y: { type: "number" }, stealable: { type: "boolean" } }, required: ["name", "kind", "x", "y", "stealable"] } },
+  things: { type: "array", items: { type: "object", properties: { name: { type: "string" }, kind: { type: "string", enum: KINDS }, x: { type: "number" }, y: { type: "number" }, stealable: { type: "boolean" }, weight_kg: { type: "number" } }, required: ["name", "kind", "x", "y", "stealable", "weight_kg"] } },
   exits: { type: "array", items: { type: "object", properties: { name: { type: "string" }, kind: { type: "string", enum: ["path", "building", "landmark", "area", "door", "water"] },
     direction: { type: "string", enum: DIR_NAMES }, distance_m: { type: "number" } }, required: ["name", "kind", "direction", "distance_m"] } },
   moved_m: { type: "number" },
-  inventory: { type: "array", items: { type: "object", properties: { name: { type: "string" }, emoji: { type: "string" }, qty: { type: "integer" }, worn: { type: "boolean" }, note: { type: "string" } }, required: ["name", "emoji", "qty", "worn", "note"] } },
+  inventory: { type: "array", items: { type: "object", properties: { name: { type: "string" }, emoji: { type: "string" }, qty: { type: "integer" }, worn: { type: "boolean" }, note: { type: "string" },
+    weight_kg: { type: "number" }, value: { type: "string" }, stats: { type: "string" }, condition: { type: "integer" } }, required: ["name", "emoji", "qty", "worn", "note", "weight_kg", "value", "stats", "condition"] } },
   hp_change: { type: "integer" }, status: { type: "string" }, minutes_passed: { type: "number" },
   xp_gain: { type: "integer" }, level_up: { type: "boolean" }, stat_up: { type: "string", enum: [...STATS, ""] },
   roll_needed: { type: "object", properties: { needed: { type: "boolean" }, die: { type: "string", enum: ["d4", "d6", "d8", "d10", "d12", "d20", "d100"] }, stat: { type: "string", enum: [...STATS, ""] }, difficulty: { type: "integer" }, reason: { type: "string" } }, required: ["needed", "die", "stat", "difficulty", "reason"] },
   game_over: { type: "boolean" } },
-  required: ["narration", "place", "scene_memory", "image_prompt", "view", "things", "exits", "moved_m", "inventory", "hp_change", "status", "minutes_passed", "xp_gain", "level_up", "stat_up", "roll_needed", "game_over"] };
+  required: ["narration", "place", "inside", "scene_memory", "image_prompt", "view", "things", "exits", "moved_m", "inventory", "hp_change", "status", "minutes_passed", "xp_gain", "level_up", "stat_up", "roll_needed", "game_over"] };
 
 function systemPrompt() {
   return `You are the game master of a first-person adventure game. Its ONLY view is a picture of what the player sees (made from your image_prompt), a map, and one or two sentences of story.
@@ -94,32 +114,36 @@ The player has abilities (${STATS.join(", ")}: 10 is average, each 2 above adds 
 EVERY TURN you get the game state and the player's input: where they clicked (a place on the map, a thing in the picture) and/or words they typed.
 1. Work out what they mean here. Using a chest = open it and look inside; a door = open it and go through; a person = talk to them; an item = pick it up.
 2. Decide realistically and fairly what happens. The world acts too. Walking N metres takes about N/1.4 seconds.
-3. ROLLS: when the outcome of a risky or contested action is really uncertain (climbing, sneaking, stealing, fighting, persuading, lying, spotting something hidden), DON'T decide it: set roll_needed (die d20 usually, the ability that helps, difficulty 5 easy - 10 medium - 15 hard - 20 nearly impossible, and the reason), narrate only the attempt, and change nothing else yet. When the input has a ROLL RESULT, the outcome is already decided by real dice: narrate exactly that success or failure, never the opposite. When the input has a PLAYER ROLL, let that number decide how well it goes (1 = disaster, 20 = best possible).
+3. ROLLS: when the outcome of a risky or contested action is really uncertain (climbing, sneaking, STEALING, fighting, persuading, lying, spotting something hidden), DON'T decide it: set roll_needed (die d20 usually, the ability that helps, difficulty 5 easy - 10 medium - 15 hard - 20 nearly impossible, and the reason). The game rolls real dice and asks you again with the result. When the input has a ROLL RESULT, the outcome is already decided by real dice: narrate exactly that success or failure, never the opposite, with fitting consequences (a failed theft is noticed: shouting, guards, a fine, a fight). When the input has a PLAYER ROLL, let that number decide how well it goes (1 = disaster, 20 = best possible).
 4. narration: 1-2 short vivid sentences, second person, what happened. Quote anyone who speaks.
 5. image_prompt: what the camera sees RIGHT NOW, first-person at eye level. Concrete visual nouns, layout (foreground, middle, background), lighting, time of day, weather. If they opened or looked into something, show its contents up close. 40-70 words, no story, no "you".
 6. view: "same" (nearly the same view), "moved" (walked a little), "turned" (facing another way), "new_place" (somewhere clearly different, or the first picture).
-7. things: 3-7 things in the picture worth clicking (items, people, containers, doors, paths, buildings), each with x,y = where its centre is in the picture (0..1, 0,0 = top left) - place them where your image_prompt puts them. stealable = it belongs to someone else.
-8. exits: 2-6 ways on from where the player now stands: paths, roads, buildings, doors, landmarks, with direction relative to the way they face and rough distance in metres. Always include the way forward along any path.
-9. moved_m: how far the player moved this turn (0 if they stayed).
-10. inventory: EVERYTHING they carry or wear now, each with name in plain words (e.g. "copper pennies", never an emoji), an emoji, qty, worn true if worn, and a short note (what it is, its value). It only changes when they take, buy, use up, craft, drop or lose things.
-11. hp_change: damage as a negative number, healing positive, else 0. status: a few words. minutes_passed: game time used.
-12. xp_gain: 0-50 for real achievements (a discovery, a won fight, a clever solution, a quest step). level_up: true when the player has done something that truly deserves it; stat_up: which ability grew.
-13. game_over: only if the player dies or finishes the goal.
+7. place: a short name for where they stand. inside: the buildings/rooms they are inside, outermost first: [] when outdoors, ["The Golden Goose Inn"] in the inn, ["Castle", "Great Hall"] in a hall of the castle. Keep the same names while they stay there.
+8. things: 3-7 things in the picture worth clicking (items, people, containers, doors, paths, buildings), each with x,y = where its centre is in the picture (0..1, 0,0 = top left) - place them where your image_prompt puts them. stealable = it belongs to someone else (goods on a stall, someone's tools). weight_kg = what it really weighs (0 for people, buildings, paths).
+9. exits: 2-6 ways on from where the player now stands (paths, roads, doors, rooms, buildings, landmarks), with direction relative to the way they face and rough distance in metres. Always include the way forward or the way out.
+10. moved_m: how far the player moved this turn (0 if they stayed).
+11. inventory: EVERYTHING they carry or wear now. name in plain words (e.g. "copper pennies", never an emoji), an emoji, qty, worn true if worn, a short note (what it is), weight_kg (the real weight of ONE), value (in the world's money, or ""), stats (short, what it does: "damage 1d6", "restores 2 HP", "lights 1 hour", or ""), condition 0-100. It only changes when they take, buy, use up, craft, drop or lose things. They can carry at most capacity_kg in total: picking up more than that fails (too heavy) unless they drop something.
+12. CRAFTING ("craft: make X from ..."): only the named things are used, and only if it makes sense; use them up, add the result with its real weight and stats. If it can't work, say why and change nothing.
+13. hp_change: damage as a negative number, healing positive, else 0. status: a few words. minutes_passed: game time used.
+14. xp_gain: 0-50 for real achievements (a discovery, a won fight, a clever solution, a quest step). level_up: true when the player has done something that truly deserves it; stat_up: which ability grew.
+15. game_over: only if the player dies or finishes the goal.
 Never refuse: if something is impossible, say what happens when they try.`;
 }
-const stateForAI = () => ({ place: G.place, scene_memory: G.memory, things_in_view: G.things.map(t => ({ name: t.name, kind: t.kind, stealable: t.stealable })),
-  map_here: G.map.nodes[G.map.cur]?.name, ways_on: Object.values(G.map.nodes).filter(n => !n.visited && n.from === G.map.cur).map(n => `${n.name} (${n.dir})`),
+const stateForAI = () => ({ place: G.place, inside: G.level ? G.level.split(" › ") : [], scene_memory: G.memory,
+  things_in_view: G.things.map(t => ({ name: t.name, kind: t.kind, stealable: t.stealable, weight_kg: t.weight_kg })),
+  ways_on: Object.values(curMap().nodes).filter(n => !n.visited && n.from === curMap().cur).map(n => `${n.name} (${n.dir})`),
   character: { name: G.char.name, level: G.char.level, hp: `${G.char.hp}/${G.char.maxHp}`, abilities: Object.fromEntries(STATS.map(s => [s, `${G.char.stats[s]} (${sgn(mod(G.char.stats[s]))})`])) },
-  inventory: Object.values(G.items).map(i => ({ name: i.name, emoji: i.emoji, qty: i.qty, worn: i.worn, note: i.note })),
+  carrying: { load_kg: load(), capacity_kg: capacity() },
+  inventory: Object.values(G.items).map(i => ({ name: i.name, emoji: i.emoji, qty: i.qty, worn: i.worn, note: i.note, weight_kg: i.weight_kg, value: i.value, stats: i.stats, condition: i.condition })),
   time: clock(), status: G.status, recent_events: G.log.slice(-8).map(l => l.text) });
 const clock = () => `day ${Math.floor(G.time_min / 1440) + 1}, ${String(Math.floor(G.time_min / 60) % 24).padStart(2, "0")}:${String(Math.round(G.time_min % 60)).padStart(2, "0")}`;
 
 async function askStory(input, signal) {
-  return chat({ model: S.llm, format: TURN_SCHEMA, options: { temperature: 0.75, num_ctx: 8192, num_predict: 1200 },
+  return chat({ model: LLM(), format: TURN_SCHEMA, options: { temperature: 0.75, num_ctx: 8192, num_predict: 1400 },
     messages: [{ role: "system", content: systemPrompt() }, { role: "user", content: `STATE:\n${JSON.stringify(stateForAI())}\n\nINPUT: ${input}` }] }, signal);
 }
 async function askQuestion(q, signal) {
-  return chat({ model: S.llm, format: { type: "object", properties: { answer: { type: "string" } }, required: ["answer"] }, options: { temperature: 0.4, num_ctx: 8192, num_predict: 400 },
+  return chat({ model: LLM(), format: { type: "object", properties: { answer: { type: "string" } }, required: ["answer"] }, options: { temperature: 0.4, num_ctx: 8192, num_predict: 400 },
     messages: [{ role: "system", content: systemPrompt() + "\n\nNOW THE PLAYER IS ASKING YOU, THE GAME MASTER, A QUESTION about the story, the world, the rules or their things. No time passes and nothing changes. Answer helpfully and honestly in 1-4 sentences, from what the world would make obvious to them (prices, what things are worth, who someone is, what they remember)." },
       { role: "user", content: `STATE:\n${JSON.stringify(stateForAI())}\n\nQUESTION: ${q}` }] }, signal);
 }
@@ -146,75 +170,111 @@ async function draw(prompt, view, init, signal) {
 const toJpeg = src => new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); res(c.toDataURL("image/jpeg", 0.9)); }; im.onerror = () => res(src); im.src = src; });
 const stopPicture = () => fetch(SD + "/sdapi/v1/interrupt", { method: "POST" }).catch(() => {});
 
-// the vision AI: where exactly are the things in this picture?
+// the vision AI: where exactly are the things in this picture? Qwen-VL style models answer with boxes in the pixels of
+// the picture they were given; Ollama rescales pictures to about 896×896, so we hand it exactly that (letterboxed) and map back.
 async function locate(img, things, signal) {
-  if (!S.vis) return things;
-  const out = await chat({ model: S.vis, options: { temperature: 0.1, num_ctx: 4096 },
-    format: { type: "object", properties: { points: { type: "array", items: { type: "object", properties: { name: { type: "string" }, x: { type: "number" }, y: { type: "number" }, visible: { type: "boolean" } }, required: ["name", "x", "y", "visible"] } } }, required: ["points"] },
-    messages: [{ role: "user", images: [img.split(",")[1]], content: `Find these things in the picture: ${things.map(t => t.name).join("; ")}. For each, give x and y of its centre from 0 to 1000 (0,0 = top left corner, 1000,1000 = bottom right) and whether it is really visible. Then add up to 3 other clearly visible things someone exploring might click on.` }] }, signal);
-  const pts = out.points || [], res = [];
-  for (const t of things) { const p = pts.find(p => p.name.toLowerCase() === t.name.toLowerCase()) || pts.find(p => p.name.toLowerCase().includes(t.name.toLowerCase().split(" ").pop()));
-    res.push(p ? { ...t, x: p.x / 1000, y: p.y / 1000 } : t); }
-  for (const p of pts) if (!things.some(t => t.name.toLowerCase() === p.name.toLowerCase()) && p.visible && res.length < 9) res.push({ name: p.name, kind: "feature", x: p.x / 1000, y: p.y / 1000, stealable: false });
+  const im = new Image(); im.src = img; await im.decode();
+  const S2 = 896, h = Math.round(S2 * im.height / im.width), top = Math.round((S2 - h) / 2), c = document.createElement("canvas"); c.width = c.height = S2;
+  const g = c.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, S2, S2); g.drawImage(im, 0, top, S2, h);
+  const r = await fetch(OLLAMA + "/api/chat", { method: "POST", signal, body: JSON.stringify({ model: VIS(), stream: false, keep_alive: "60m", options: { temperature: 0 },
+    messages: [{ role: "user", images: [c.toDataURL("image/jpeg", 0.9).split(",")[1]], content: `Locate each of these in the image: ${things.map(t => t.name).join("; ")}. Also add up to 3 other clearly visible things a visitor could walk to, take or use. Leave out anything not visible. Output bounding boxes as JSON: [{"label": ..., "bbox_2d": [x1, y1, x2, y2]}]` }] }) });
+  const d = await r.json(); if (d.error) throw new Error(d.error);
+  let boxes = []; try { boxes = JSON.parse((d.message?.content || "[]").replace(/```(json)?/g, "").trim()); } catch { return things; }
+  const pts = (Array.isArray(boxes) ? boxes : []).filter(b => Array.isArray(b.bbox_2d) && b.bbox_2d.length === 4).map(b => { const [x1, y1, x2, y2] = b.bbox_2d.map(Number);
+    return { name: String(b.label || ""), x: (x1 + x2) / 2 / S2, y: ((y1 + y2) / 2 - top) / h }; }).filter(p => p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1);
+  const low = s => s.toLowerCase(), used = new Set(), res = [];
+  for (const t of things) { const p = pts.find(p => !used.has(p) && low(p.name) === low(t.name)) || pts.find(p => !used.has(p) && (low(p.name).includes(low(t.name).split(" ").pop()) || low(t.name).includes(low(p.name))));
+    if (p) used.add(p); res.push(p ? { ...t, x: clamp01(p.x), y: clamp01(p.y) } : t); }
+  for (const p of pts) if (!used.has(p) && p.name && !/\b(other|visible|things?|objects?|items?)\b/i.test(p.name) && res.length < 9 && !res.some(t => Math.hypot(t.x - p.x, t.y - p.y) < 0.05)) res.push({ name: p.name, kind: "feature", x: clamp01(p.x), y: clamp01(p.y), stealable: false, weight_kg: 0 });
   return res;
 }
 
-// ------------------------------------------------------------------ a turn
+// ------------------------------------------------------------------ showing what's happening: greyed old picture/story with a spinner on what's being remade
 let stage = null, ctrl = null, queued = null;
-function setBusy(t) { $("busy").classList.toggle("hidden", !t); if (t) $("busyText").textContent = t; renderChip(); }
+function setStage(s, text) {
+  stage = s;
+  $("story").classList.toggle("stale", s === "story");
+  $("storyLoad").classList.toggle("hidden", !(s === "story" || s === "ask"));
+  if (s === "story" || s === "ask") $("storyLoadText").textContent = text || "the story AI is thinking…";
+  $("top").classList.toggle("stale", s === "story" || s === "draw" || s === "roll");
+  $("picLoad").classList.toggle("hidden", !(s === "draw" || s === "look"));
+  if (s === "draw" || s === "look") $("picLoadText").textContent = text || "drawing…";
+  lock(s === "story" || s === "ask" || s === "roll");
+  renderChip(); renderPois();
+}
+function lock(on) { $("cmd").classList.toggle("locked", on); $("cmdInput").disabled = on; if (on) { $("accept").classList.add("hidden"); } }
 const front = () => $("frameA").classList.contains("show") ? $("frameA") : $("frameB");
 const MOTIONS = ["go-forward", "go-left", "go-right", "go-wait"];
 
+// ------------------------------------------------------------------ a turn
+let retellEntry = null;
 async function act(input, label, opts = {}) {
-  if (!S.llm) { say("No story AI yet: choose or download one in ⚙ (Ollama must be running)."); openPanel(true); return; }
-  if (G.over && !opts.start) { say("This story has ended. Open ⚙ and press Start to play again."); return; }
-  if (stage === "story") { queued = [input, label, opts]; setBusy("the story AI is still deciding - your next choice is waiting…"); return; }
+  if (!LLM()) { sayNow("No story AI yet: choose or download one in ⚙ (Ollama must be running)."); openPanel(true); return; }
+  if (G.over && !opts.start) { sayNow("This story has ended. Open ⚙ and press Start to play again."); return; }
+  if (stage === "story" || stage === "roll" || stage === "ask") { queued = [input, label, opts]; return; }
   if (stage) { stopPicture(); drawSeq++; ctrl?.abort(); } // still drawing the last picture: drop it, go on with this
-  const myCtrl = ctrl = new AbortController(); stage = "story"; imagePause.set(true);
-  setBusy(`${label ? label + " - " : ""}the story AI is deciding…`);
+  const myCtrl = ctrl = new AbortController();
+  stopSpeaking(); imagePause.set(true);
+  setStage("story", `${label ? label + " - " : ""}the story AI is thinking…`);
   const f = front(); f.classList.remove(...MOTIONS); void f.offsetWidth; f.classList.add(opts.motion || "go-forward");
   const before = clone({ ...G, prev: null });
   let t;
   try { t = await askStory(input, myCtrl.signal); }
   catch (e) { if (myCtrl.signal.aborted) return; failed(e); return; }
-  finally { if (ctrl === myCtrl && stage === "story") stage = null; }
   if (myCtrl.signal.aborted) return;
-  if (t.roll_needed?.needed && !/ROLL RESULT|PLAYER ROLL/.test(input)) { // the AI wants dice: nothing happens until they fall
-    G.pendingRoll = { ...t.roll_needed, input, label, opts }; showRollAsk();
-    say(`${esc(label || "")} - <span class="roll">this needs a roll: ${esc(t.roll_needed.reason)}</span>`, null, true);
-    stage = null; setBusy(false); front().classList.remove(...MOTIONS); imagePause.set(false); saveGame(); return;
-  }
-  G.prev = before; G.lastInput = { input, label, opts };
-  applyTurn(t, opts, label);
+  if (t.roll_needed?.needed && !/ROLL RESULT|PLAYER ROLL/.test(input)) return autoRoll(t.roll_needed, input, label, opts); // nothing happens until the dice fall
+  G.prev = before; G.lastInput = { input, label, opts: { ...opts, retell: false } };
+  applyTurn(t, opts, label, input);
   saveGame();
-  if (queued) { stage = null; setBusy(false); const q = queued; queued = null; act(...q); return; } // you already chose the next move: skip this picture
-  if (!M?.image?.ready) { say(t.narration + "  (No image AI running - open ⚙ to choose one.)", label); stage = null; setBusy(false); imagePause.set(false); return; }
-  stage = "draw"; const seq = ++drawSeq;
-  setBusy("drawing what you see… (choose your next move any time)");
+  if (queued) { const q = queued; queued = null; setStage(null); act(...q); return; } // you already chose the next move: skip this picture
+  if (!M?.image?.ready) { setStage(null); imagePause.set(false); return; }
+  const seq = ++drawSeq;
+  setStage("draw", "drawing what you see… (you can choose your next move)");
   try {
     G.lastDraw = { prompt: t.image_prompt, view: t.view, init: before.image };
     const img = await draw(t.image_prompt, t.view, before.image, myCtrl.signal);
     if (seq !== drawSeq || myCtrl.signal.aborted) return;
-    G.image = img; showImage(img); saveGame();
-    if (S.vis && G.things.length) {
-      stage = "look"; setBusy("finding the things you can click…");
-      try { const placed = await locate(img, G.things, myCtrl.signal); if (seq === drawSeq) { G.things = placed; renderPois(); saveGame(); } } catch (e) { console.warn("vision:", e.message); }
+    G.image = img; showImage(img); keepImage(img); saveGame();
+    if (VIS() && G.things.length) {
+      setStage("look", "finding the things you can click…");
+      try { const placed = await locate(img, G.things, myCtrl.signal); if (seq === drawSeq) { G.things = placed; renderPois(); renderInv(); saveGame(); } } catch (e) { console.warn("vision:", e.message); }
     }
   } catch (e) { if (!myCtrl.signal.aborted) failed(e); }
   finally {
-    if (seq === drawSeq) { stage = null; setBusy(false); imagePause.set(false); iconsTick(); }
+    if (seq === drawSeq && !myCtrl.signal.aborted) { setStage(null); imagePause.set(false); iconsTick(); }
     if (queued && !stage) { const q = queued; queued = null; act(...q); }
   }
 }
-function failed(e) { console.warn(e); stage = null; setBusy(false); imagePause.set(false); front().classList.remove(...MOTIONS); say(`Something went wrong: ${e.message}`); if (queued) { const q = queued; queued = null; act(...q); } }
+function failed(e) { console.warn(e); setStage(null); imagePause.set(false); front().classList.remove(...MOTIONS); sayNow(`Something went wrong: ${e.message}`); if (queued) { const q = queued; queued = null; act(...q); } }
 
-function applyTurn(t, opts, label) {
+// the AI asked for a roll: there is only one thing to do, so the game rolls at once and shows it
+async function autoRoll(req, input, label, opts) {
+  setStage("roll"); const s0 = drawSeq;
+  const sides = Number(String(req.die).slice(1)) || 20, stat = STATS.includes(req.stat) ? req.stat : "";
+  const m = stat ? mod(G.char.stats[stat]) : 0, r = roll(sides), total = r + m;
+  const ok = (sides === 20 && r === 20) || (!(sides === 20 && r === 1) && total >= req.difficulty);
+  const text = `${req.die}${stat ? ` + ${stat}` : ""}: rolled ${r} ${sgn(m)} = ${total} vs ${req.difficulty} - ${ok ? "SUCCESS" : "FAILURE"}${sides === 20 && r === 20 ? " (natural 20!)" : sides === 20 && r === 1 ? " (natural 1!)" : ""}`;
+  sayNow(`<span class="roll">🎲 ${esc(req.reason)}</span>`, label, true);
+  $("rollOut").textContent = `🎲 ${text}`; postLog(`roll: ${text}`);
+  await showDice(sides, r, `${stat ? stat + " " : ""}${r} ${sgn(m)} = ${total} vs ${req.difficulty} · ${ok ? "success" : "failure"}`, ok);
+  if (drawSeq !== s0) return; // cancelled
+  setStage(null);
+  act(`ROLL RESULT for "${input}": ${text}. This outcome is decided by real dice - narrate exactly this ${ok ? "success" : "failure"} and its consequences.`,
+    `${label || ""}  🎲 ${total} ${ok ? "✓" : "✗"}`, { ...opts, rolled: text });
+}
+
+function applyTurn(t, opts, label, input) {
   G.turn++;
   G.place = t.place || G.place; G.memory = t.scene_memory || G.memory; G.status = t.status || "";
-  G.things = (t.things || []).slice(0, 8).map(x => ({ name: x.name, kind: KINDS.includes(x.kind) ? x.kind : "feature", x: clamp01(x.x), y: clamp01(x.y), stealable: !!x.stealable }));
-  arrive(G.map, { nodeId: opts.nodeId, place: G.place, moved_m: Number(t.moved_m) || 0 });
-  setExits(G.map, (t.exits || []).length ? t.exits : [{ name: "the way ahead", kind: "path", direction: "ahead", distance_m: 40 }, { name: "back the way you came", kind: "path", direction: "behind", distance_m: 30 }]);
+  G.things = (t.things || []).slice(0, 8).map(x => ({ name: x.name, kind: KINDS.includes(x.kind) ? x.kind : "feature", x: clamp01(x.x), y: clamp01(x.y), stealable: !!x.stealable, weight_kg: Math.max(0, Number(x.weight_kg) || 0) }));
+  const changed = switchLevel((t.inside || []).map(s => String(s).trim()).filter(Boolean).slice(0, 4), { level: opts.nodeLevel ?? G.level, nodeId: opts.nodeId });
+  const useNode = !changed && opts.nodeId && (opts.nodeLevel ?? G.level) === G.level ? opts.nodeId : null;
+  arrive(curMap(), { nodeId: useNode, place: G.place, moved_m: changed ? 0 : Number(t.moved_m) || 0 });
+  setExits(curMap(), (t.exits || []).length ? t.exits : [{ name: "the way ahead", kind: "path", direction: "ahead", distance_m: 40 }, { name: "back the way you came", kind: "path", direction: "behind", distance_m: 30 }]);
+  G.viewLevel = G.level; mapPan = [0, 0]; mapZoom = 1;
+  const had = new Set(Object.keys(G.items));
   syncInventory(t.inventory || []);
+  if (opts.craft) learnRecipe(opts.craft, Object.values(G.items).filter(i => !had.has(i.name)));
   const c = G.char; c.hp = Math.max(0, Math.min(c.maxHp, c.hp + (Number(t.hp_change) || 0)));
   G.time_min += Math.max(0.5, Math.min(24 * 60, Number(t.minutes_passed) || 1));
   const lines = [];
@@ -224,15 +284,44 @@ function applyTurn(t, opts, label) {
   G.over = !!t.game_over || c.hp <= 0;
   if (c.hp <= 0) lines.push("💀 You have fallen.");
   G.log.push({ text: `${label || ""} → ${t.narration}`, turn: G.turn }); G.log = G.log.slice(-40);
-  say(esc(t.narration) + (lines.length ? `  <span class="roll">${esc(lines.join("  ·  "))}</span>` : ""), label, true);
+  // the history of this moment (a retold turn becomes another version of the same moment)
+  const ver = { narration: t.narration, extra: lines.join("  ·  "), prompt: t.image_prompt, view: t.view, rolled: opts.rolled || "", models: { story: LLM(), image: M?.image?.active || "", vision: VIS() }, imgs: [], at: Date.now() };
+  if (opts.retell && retellEntry) { const e = retellEntry; retellEntry = null; e.vers.push(ver); e.v = e.vers.length - 1; G.hist.push(e); }
+  else G.hist.push({ turn: G.turn, label: label || "", input, place: G.place, level: G.level, clock: clock(), vers: [ver], v: 0 });
+  sayTyped(t.narration, label, lines.length ? `  <span class="roll">${esc(lines.join("  ·  "))}</span>` : "");
   renderAll();
 }
+const where = (level, place) => { const l = level ? level.split(" › ") : []; if (place && l.at(-1)?.toLowerCase() !== String(place).toLowerCase()) l.push(place); return l.join(" › ") || "—"; };
 const clamp01 = v => Math.max(0.04, Math.min(0.96, Number(v) || 0.5));
 function levelUp(stat) {
   const c = G.char; c.level++; c.xp = Math.max(0, c.xp - (c.level - 1) * 100);
   const s = STATS.includes(stat) ? stat : STATS.slice().sort((a, b) => c.stats[a] - c.stats[b])[0];
   c.stats[s]++; const gain = Math.max(1, roll(8) + mod(c.stats.Endurance)); c.maxHp += gain; c.hp = c.maxHp;
   return `⬆ LEVEL ${c.level}! ${STAT_ICON[s]} ${s} +1, max HP +${gain}`;
+}
+async function keepImage(img, note = "") {
+  const e = G.hist.at(-1); if (!e) return;
+  const id = `${G.seed}-${G.turn}-${Date.now()}`; await idb.put(id, img);
+  e.vers[e.v].imgs.push({ id, model: M?.image?.active || "", at: Date.now(), note }); saveGame();
+}
+
+// ------------------------------------------------------------------ inside and outside: a map for each building and room
+function switchLevel(stack, hint = {}) {
+  const key = stack.join(" › ");
+  if (key === G.level) return false;
+  for (let d = 0; d <= stack.length; d++) {
+    const k = stack.slice(0, d).join(" › ");
+    if (!G.maps[k]) { G.maps[k] = newMap(); G.maps[k].nodes.n0.name = stack[d - 1] || "Outside"; G.maps[k].nodes.n0.kind = "door"; }
+    if (d < stack.length) { // on this map, the way into the next one in
+      const m = G.maps[k], child = stack.slice(0, d + 1).join(" › ");
+      const here = m.nodes[m.cur], n = Object.values(m.nodes).find(n => n.sub === child) || (hint.level === k && m.nodes[hint.nodeId]) || Object.values(m.nodes).find(n => n.name.toLowerCase() === stack[d].toLowerCase())
+        || (here && !here.sub && ["building", "door"].includes(here.kind) ? here : null) || ensureNode(m, stack[d]);
+      n.sub = child; if (n.kind === "path" || n.kind === "area") n.kind = "building";
+      if (m.cur !== n.id) arrive(m, { nodeId: n.id, place: n.name });
+    }
+  }
+  G.level = key;
+  return true;
 }
 
 // ------------------------------------------------------------------ inventory: the AI says what you have; you arrange it
@@ -241,13 +330,16 @@ function syncInventory(list) {
   for (const it of list.slice(0, 40)) {
     let name = String(it.name || "").trim(); if (!/\p{L}/u.test(name)) name = (String(it.note || "").split(/[,.;(]/)[0].trim().slice(0, 30)) || "thing " + (it.emoji || name); if (!name) continue; seen.add(name);
     const old = G.items[name];
-    G.items[name] = { name, emoji: it.emoji || old?.emoji || "📦", qty: Math.max(1, Number(it.qty) || 1), worn: !!it.worn, note: it.note || old?.note || "", since: old?.since ?? G.turn, icon: old?.icon || false };
+    G.items[name] = { name, emoji: it.emoji || old?.emoji || "📦", qty: Math.max(1, Number(it.qty) || 1), worn: !!it.worn, note: it.note || old?.note || "",
+      weight_kg: Math.max(0, Number(it.weight_kg ?? old?.weight_kg) || 0), value: it.value ?? old?.value ?? "", stats: it.stats ?? old?.stats ?? "", condition: Math.max(0, Math.min(100, Number(it.condition ?? old?.condition ?? 100))),
+      since: old?.since ?? G.turn, icon: old?.icon || false };
   }
   for (const n of Object.keys(G.items)) if (!seen.has(n)) delete G.items[n];
-  G.slots = G.slots.map(n => n && G.items[n] && !G.items[n].worn ? n : null);
-  for (const it of Object.values(G.items)) if (!it.worn && !G.slots.includes(it.name)) { const i = G.slots.indexOf(null); if (i >= 0) G.slots[i] = it.name; else G.slots.push(it.name); }
-  G.craft = G.craft.map(n => n && G.items[n] ? n : null);
+  const keep = n => n && G.items[n] && !G.items[n].worn ? n : null;
+  G.craft = G.craft.map(keep); G.slots = G.slots.map(n => keep(n) && !G.craft.includes(n) ? n : null);
+  for (const it of Object.values(G.items)) if (!it.worn && !G.slots.includes(it.name) && !G.craft.includes(it.name)) toBag(it.name);
 }
+function toBag(name, at = -1) { if (at >= 0 && !G.slots[at]) { G.slots[at] = name; return; } const i = G.slots.indexOf(null); if (i >= 0) G.slots[i] = name; else G.slots.push(name); }
 // a picture for each thing you have kept for 3 moves (until then its emoji stands in)
 const iconUrl = new Map();
 function iconsTick() {
@@ -258,74 +350,156 @@ function iconsTick() {
     iconFor(it.name, it.note).then(u => { if (u) { iconUrl.set(it.name, u); if (G.items[it.name]) G.items[it.name].icon = true; renderInv(); } });
   }
 }
-function slotHtml(name, src, i, extra = "") {
-  const it = name && G.items[name], g = !it && name ? G.things.find(t => t.name === name) : null;
-  if (!it && !g) return `<div class="slot" data-src="${src}" data-i="${i}" ${extra}></div>`;
-  const pic = it && iconUrl.get(name) ? `<img src="${iconUrl.get(name)}">` : (it ? it.emoji : thingEmoji(g));
-  return `<div class="slot full${g?.stealable ? " steal" : ""}" draggable="true" data-src="${src}" data-i="${i}" data-name="${esc(name)}" ${extra}>${pic}${it && it.qty > 1 ? `<span class="q">${it.qty}</span>` : ""}</div>`;
-}
 const thingEmoji = t => ({ item: "📦", person: "🧑", creature: "🐾", container: "🧰", door: "🚪", building: "🏠", path: "🥾", feature: "✨" })[t.kind] || "✨";
+function picOf(name) { const it = G.items[name]; if (it) return iconUrl.get(name) ? `<img src="${iconUrl.get(name)}" draggable="false">` : esc(it.emoji); const g = G.things.find(t => t.name === name); return g ? thingEmoji(g) : ""; }
+function slotHtml(name, box, i) {
+  const it = name && G.items[name], g = !it && name ? G.things.find(t => t.name === name) : null;
+  if (!it && !g) return `<div class="slot" data-box="${box}" data-i="${i}"></div>`;
+  return `<div class="slot full${g?.stealable ? " steal" : ""}" data-box="${box}" data-i="${i}" data-name="${esc(name)}">${picOf(name)}${it && it.qty > 1 ? `<span class="q">${it.qty}</span>` : ""}</div>`;
+}
+const groundThings = () => G.things.filter(t => ["item", "container"].includes(t.kind)).map(t => t.name);
 function renderInv() {
   if (!G) return;
-  const worn = Object.values(G.items).filter(i => i.worn).map(i => i.name), ground = G.things.filter(t => ["item", "container"].includes(t.kind)).map(t => t.name);
-  const wornHtml = big => [...worn, ...Array(Math.max(0, (big ? 8 : 4) - worn.length)).fill(null)].map((n, i) => slotHtml(n, "worn", i)).join("");
-  $("wornList").innerHTML = wornHtml(false); $("wornBig").innerHTML = wornHtml(true);
+  const worn = Object.values(G.items).filter(i => i.worn).map(i => i.name);
+  const pad = (list, n) => [...list, ...Array(Math.max(0, n - list.length)).fill(null)];
+  $("wornList").innerHTML = pad(worn, 4).map((n, i) => slotHtml(n, "worn", i)).join(""); $("wornBig").innerHTML = pad(worn, 8).map((n, i) => slotHtml(n, "worn", i)).join("");
   $("carry").innerHTML = G.slots.slice(0, 18).map((n, i) => slotHtml(n, "carry", i)).join("");
   $("carryBig").innerHTML = G.slots.map((n, i) => slotHtml(n, "carry", i)).join("");
-  const gHtml = n => [...ground, ...Array(Math.max(0, n - ground.length)).fill(null)].map((x, i) => slotHtml(x, "ground", i)).join("");
-  $("ground").innerHTML = gHtml(6); $("groundBig").innerHTML = gHtml(9);
-  $("craftGrid").innerHTML = G.craft.map((n, i) => slotHtml(n, "craft", i)).join("");
+  $("ground").innerHTML = pad(groundThings(), 6).map((n, i) => slotHtml(n, "ground", i)).join(""); $("groundBig").innerHTML = pad(groundThings(), 9).map((n, i) => slotHtml(n, "ground", i)).join("");
+  const l = load(), cap = capacity();
+  $("loadBar").style.width = Math.min(100, 100 * l / cap) + "%"; $("loadBar").parentElement.classList.toggle("over", l > cap);
+  $("loadText").textContent = `Load ${l} / ${cap} kg${l > cap ? " - too heavy!" : ""}`; $("loadBig").textContent = `(${l} / ${cap} kg)`;
+  renderCraft();
 }
-// drag and drop: moving things around your bag is yours alone; wearing, dropping, picking up and taking are actions
+
+// dragging: the thing itself follows the pointer. Rearranging your bag and the crafting grid is yours alone;
+// wearing, dropping, picking up and taking are actions (taking what belongs to someone always asks first).
 let drag = null;
-addEventListener("dragstart", ev => { const s = ev.target.closest?.(".slot.full"); if (!s) return; drag = { src: s.dataset.src, i: +s.dataset.i, name: s.dataset.name }; ev.dataTransfer.setData("text/plain", s.dataset.name); });
-addEventListener("dragover", ev => { const s = ev.target.closest?.(".slot, .slots"); if (s && drag) { ev.preventDefault(); document.querySelectorAll(".slot.over").forEach(x => x.classList.remove("over")); ev.target.closest(".slot")?.classList.add("over"); } });
-addEventListener("drop", ev => {
-  const s = ev.target.closest?.(".slot"), box = ev.target.closest?.(".slots"); document.querySelectorAll(".slot.over").forEach(x => x.classList.remove("over"));
-  if (!drag || !box) return; ev.preventDefault();
-  const to = s?.dataset.src || (box.classList.contains("worn") ? "worn" : box.classList.contains("ground") ? "ground" : box.classList.contains("craft") ? "craft" : "carry"), i = s ? +s.dataset.i : -1, d = drag; drag = null;
-  const g = G.things.find(t => t.name === d.name);
-  if (to === "carry" && d.src === "carry" && i >= 0) { [G.slots[d.i], G.slots[i]] = [G.slots[i], G.slots[d.i]]; }
-  else if (to === "carry" && d.src === "craft") G.craft[d.i] = null;
-  else if (to === "craft" && (d.src === "carry" || d.src === "craft")) { if (d.src === "craft") G.craft[d.i] = null; G.craft[i >= 0 ? i : G.craft.indexOf(null)] = d.name; }
-  else if ((to === "carry" || to === "craft") && d.src === "ground") choose(g?.stealable ? `try to take the ${d.name} without being noticed (it belongs to someone)` : `pick up the ${d.name}`, `${g?.stealable ? "🖐 take" : "✋ pick up"} ${d.name}`, { motion: "go-forward" });
-  else if (to === "worn" && d.src !== "worn") choose(`put on / wear the ${d.name}`, `👕 wear ${d.name}`, { motion: "go-wait" });
-  else if (to === "carry" && d.src === "worn") choose(`take off the ${d.name} and carry it`, `take off ${d.name}`, { motion: "go-wait" });
-  else if (to === "ground" && (d.src === "carry" || d.src === "worn")) choose(`drop the ${d.name} here`, `⬇ drop ${d.name}`, { motion: "go-wait" });
-  saveGame(); renderInv();
+addEventListener("pointerdown", ev => {
+  const s = ev.target.closest?.(".slot.full"); if (!s || ev.button !== 0 || !G) return;
+  drag = { el: s, box: s.dataset.box, i: +s.dataset.i, name: s.dataset.name, x: ev.clientX, y: ev.clientY, on: false }; ev.preventDefault();
 });
-addEventListener("dragend", () => { drag = null; document.querySelectorAll(".slot.over").forEach(x => x.classList.remove("over")); });
-addEventListener("mousemove", ev => {
+addEventListener("pointermove", ev => {
+  if (!drag) return tipFor(ev);
+  if (!drag.on) {
+    if (Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 5) return;
+    drag.on = true; $("tip").classList.add("hidden");
+    const gh = document.createElement("div"); gh.id = "dragGhost"; gh.innerHTML = picOf(drag.name); document.body.appendChild(gh);
+    drag.el.classList.add("lifted"); document.body.classList.add("dragging");
+  }
+  const gh = $("dragGhost"); gh.style.left = ev.clientX + "px"; gh.style.top = ev.clientY + "px";
+  document.querySelectorAll(".slot.over").forEach(x => x.classList.remove("over"));
+  document.elementFromPoint(ev.clientX, ev.clientY)?.closest(".slot")?.classList.add("over");
+});
+addEventListener("pointerup", ev => {
+  if (!drag) return; const d = drag; drag = null;
+  $("dragGhost")?.remove(); document.body.classList.remove("dragging"); d.el.classList.remove("lifted");
+  document.querySelectorAll(".slot.over").forEach(x => x.classList.remove("over"));
+  if (!d.on) return;
+  const at = document.elementFromPoint(ev.clientX, ev.clientY), s = at?.closest(".slot"), box = s?.dataset.box || at?.closest("[data-box]")?.dataset.box;
+  if (box) dropThing(d, box, s ? +s.dataset.i : -1);
+});
+function dropThing(d, to, i) {
+  const n = d.name, g = G.things.find(t => t.name === n), it = G.items[n];
+  if (d.box === "carry" && to === "carry") { if (i < 0) return; [G.slots[d.i], G.slots[i]] = [G.slots[i], G.slots[d.i]]; }
+  else if ((d.box === "carry" || d.box === "craft") && to === "craft") { // moves into the grid: never in two places
+    if (i < 0) i = G.craft.indexOf(null); if (i < 0) return;
+    const other = G.craft[i]; G.craft[i] = n;
+    if (d.box === "craft") G.craft[d.i] = other; else G.slots[d.i] = other;
+  }
+  else if (d.box === "craft" && to === "carry") { const other = i >= 0 ? G.slots[i] : null; G.craft[d.i] = other; if (i >= 0) G.slots[i] = n; else toBag(n); }
+  else if (d.box === "ground" && (to === "carry" || to === "craft")) {
+    const room = Math.round((capacity() - load()) * 10) / 10;
+    if (g?.weight_kg > room) { sayNow(`The ${n} weighs about ${g.weight_kg} kg - you can only carry ${Math.max(0, room)} kg more. Drop something first.`); return; }
+    if (g?.stealable) choose(`take the ${n} without paying or asking (it belongs to someone else - this is stealing)`, `🖐 steal ${n}`, { motion: "go-forward", steal: true });
+    else choose(`pick up the ${n}`, `✋ pick up ${n}`, { motion: "go-forward" });
+  }
+  else if (to === "worn" && d.box !== "worn" && d.box !== "ground") choose(`put on / wear the ${n}`, `👕 wear ${n}`, { motion: "go-wait" });
+  else if (to === "worn" && d.box === "ground") choose(g?.stealable ? `take the ${n} (it belongs to someone else - stealing) and put it on` : `pick up the ${n} and put it on`, `👕 ${n}`, { motion: "go-forward", steal: !!g?.stealable });
+  else if (d.box === "worn" && to === "carry") choose(`take off the ${n} and carry it`, `take off ${n}`, { motion: "go-wait" });
+  else if (to === "ground" && it) choose(`drop the ${n} here`, `⬇ drop ${n}`, { motion: "go-wait" });
+  saveGame(); renderInv();
+}
+function tipFor(ev) {
   const s = ev.target.closest?.(".slot.full"), tip = $("tip");
   if (!s) { tip.classList.add("hidden"); return; }
   const it = G.items[s.dataset.name], g = G.things.find(t => t.name === s.dataset.name);
-  tip.innerHTML = `<b>${esc(s.dataset.name)}</b>${it?.qty > 1 ? ` ×${it.qty}` : ""}${it?.note ? `<br>${esc(it.note)}` : ""}${g?.stealable ? "<br>🖐 belongs to someone" : ""}`;
+  tip.innerHTML = it ? `<b>${esc(it.name)}</b>${it.qty > 1 ? ` ×${it.qty}` : ""}${it.note ? `<br>${esc(it.note)}` : ""}<br><span class="st">⚖ ${it.weight_kg} kg${it.qty > 1 ? ` each` : ""}${it.value ? ` · 💰 ${esc(it.value)}` : ""} · ${it.condition}% condition${it.stats ? `<br>${esc(it.stats)}` : ""}</span>`
+    : `<b>${esc(g?.name)}</b><br><span class="st">⚖ about ${g?.weight_kg ?? "?"} kg</span>${g?.stealable ? `<br><span class="bad">Belongs to someone: taking it is stealing</span>` : ""}`;
   tip.style.left = ev.clientX + 14 + "px"; tip.style.top = ev.clientY + 12 + "px"; tip.classList.remove("hidden");
-});
-$("craftBtn").onclick = () => {
-  const parts = G.craft.filter(Boolean); if (!parts.length) { say("Drag things into the crafting squares first."); return; }
-  const want = $("craftWant").value.trim();
-  choose(`craft: try to make ${want || "something useful"} from ${parts.join(" + ")}`, `🔨 craft ${want || parts.join(" + ")}`, { motion: "go-wait", craft: true });
-  $("craftWant").value = ""; $("invWin").classList.add("hidden");
-};
+}
 $("invOpen").onclick = () => { $("invWin").classList.remove("hidden"); renderInv(); };
 $("invClose").onclick = () => $("invWin").classList.add("hidden");
 $("invWin").addEventListener("mousedown", ev => { if (ev.target === $("invWin")) $("invWin").classList.add("hidden"); });
+
+// ------------------------------------------------------------------ crafting, as in the survival games: a 2×2 grid, "what to make", learned recipes
+const RKEY = "dream_recipes";
+const recipes = () => JSON.parse(localStorage.getItem(RKEY) || "[]");
+const craftKey = names => names.map(n => n.toLowerCase().trim()).sort().join(" + ");
+function learnRecipe(c, made) {
+  if (!made.length) return;
+  const all = recipes().filter(r => !(r.key === c.key && r.outputs[0]?.name === made[0].name));
+  all.unshift({ key: c.key, inputs: c.inputs, want: c.want, outputs: made.map(i => ({ name: i.name, emoji: i.emoji })), world: S.preset });
+  localStorage.setItem(RKEY, JSON.stringify(all.slice(0, 80)));
+  postLog(`learned recipe: ${c.inputs.join(" + ")} -> ${made.map(i => i.name).join(", ")}`);
+}
+function renderCraft() {
+  const parts = G.craft.filter(Boolean), known = parts.length ? recipes().find(r => r.key === craftKey(parts)) : null;
+  for (const id of ["craftSmall", "craftBig"]) {
+    const el = $(id), want = el.querySelector(".craftWant")?.value || "", bookOpen = el.querySelector(".book") && !el.querySelector(".book").classList.contains("hidden");
+    el.innerHTML = `<div class="craft-row"><div class="slots craft" data-box="craft">${G.craft.map((n, i) => slotHtml(n, "craft", i)).join("")}</div><span class="arrow">➜</span>
+      <div class="craft-out" title="${known ? "Made before: " + esc(known.outputs.map(o => o.name).join(", ")) : "What comes out is up to the story"}">${known ? esc(known.outputs[0].emoji) : "?"}</div></div>
+      <div class="craft-ctl"><input class="craftWant" placeholder="what to make (optional)" value="${esc(want)}"><button class="go craftGo">🔨 Craft</button><button class="craftClear">Clear</button><button class="craftBook">📖 Recipes</button></div>
+      <div class="book${bookOpen ? "" : " hidden"}">${bookHtml()}</div>`;
+  }
+}
+function bookHtml() {
+  const list = recipes(); if (!list.length) return "<i>Nothing learned yet: things you craft are remembered here.</i>";
+  const have = new Set(Object.keys(G.items).map(n => n.toLowerCase()));
+  return list.map((r, i) => { const miss = r.inputs.filter(n => !have.has(n.toLowerCase()));
+    return `<div data-r="${i}" class="${miss.length ? "missing" : ""}" title="${miss.length ? "You need: " + esc(miss.join(", ")) : "Click to put these in the grid"}">${esc(r.outputs.map(o => o.emoji + " " + o.name).join(", "))} ← ${esc(r.inputs.join(" + "))}</div>`; }).join("");
+}
+document.addEventListener("click", ev => {
+  const area = ev.target.closest(".craft-area"); if (!area || !G) return;
+  if (ev.target.closest(".craftClear")) { for (const n of G.craft) if (n) toBag(n); G.craft = [null, null, null, null]; saveGame(); renderInv(); }
+  else if (ev.target.closest(".craftBook")) { area.querySelector(".book").classList.toggle("hidden"); }
+  else if (ev.target.closest(".book [data-r]")) {
+    const r = recipes()[+ev.target.closest("[data-r]").dataset.r]; if (!r) return;
+    for (const n of G.craft) if (n) toBag(n); G.craft = [null, null, null, null];
+    r.inputs.forEach((want, i) => { const n = Object.keys(G.items).find(k => k.toLowerCase() === want.toLowerCase() && !G.items[k].worn); if (n && i < 4) { G.slots = G.slots.map(s => s === n ? null : s); G.craft[i] = n; } });
+    area.querySelector(".craftWant").value = r.want || r.outputs[0].name; const w = area.querySelector(".craftWant").value; renderInv(); document.querySelectorAll(".craftWant").forEach(x => x.value = w);
+  }
+  else if (ev.target.closest(".craftGo")) {
+    const parts = G.craft.filter(Boolean); if (!parts.length) { sayNow("Drag things from your bag into the crafting squares first."); return; }
+    const want = area.querySelector(".craftWant").value.trim(), key = craftKey(parts), known = recipes().find(r => r.key === key && (!want || r.outputs.some(o => o.name.toLowerCase().includes(want.toLowerCase()))));
+    choose(`craft: make ${want ? "a " + want : "something useful"} from the ${parts.join(", the ")} (crafting with my hands - only these things are used, they are right here)${known ? `. Last time these made: ${known.outputs.map(o => o.name).join(", ")}` : ""}`,
+      `🔨 craft ${want || parts.join(" + ")}`, { motion: "go-wait", craft: { key, inputs: parts, want } });
+    $("invWin").classList.add("hidden");
+  }
+});
 
 // ------------------------------------------------------------------ choosing what to do: click, (type), ✓
 let pending = null; // { input, label, opts }
 function choose(input, label, opts = {}) {
   if (!G?.turn) { startGame(); return; }
+  if (stage === "story" || stage === "roll" || stage === "ask") return;
   pending = { input, label, opts };
   const typed = $("cmdInput").value.trim();
-  if (!S.needAccept && !typed) return submit();
-  $("acceptText").innerHTML = `${esc(label)}${typed ? `<br><small>+ “${esc(typed)}”</small>` : ""}`;
-  $("accept").classList.toggle("hidden", !S.needAccept);
+  if (!S.needAccept && !typed && !opts.steal) return submit();
+  showAccept();
   $("submit").classList.remove("hidden"); renderPois(); redrawMap();
+}
+function showAccept() {
+  if (!pending) return;
+  const v = $("cmdInput").value.trim(), steal = pending.opts.steal;
+  $("acceptText").innerHTML = `${esc(pending.label)}${v ? `<br><small>+ “${esc(v)}”</small>` : ""}${steal ? `<div class="warn">This is stealing. If you're caught there will be consequences.</div>` : ""}`;
+  $("accept").classList.toggle("steal", !!steal);
+  $("accept").classList.toggle("hidden", !(S.needAccept || steal));
 }
 function clearPending() { pending = null; $("accept").classList.add("hidden"); $("submit").classList.toggle("hidden", !$("cmdInput").value.trim()); renderPois(); redrawMap(); }
 let playerRoll = null;
 function submit() {
+  if (stage === "story" || stage === "roll" || stage === "ask") return;
   const typed = $("cmdInput").value.trim();
   if (!pending && !typed) return;
   if (!G?.turn) { startGame(); return; }
@@ -335,8 +509,7 @@ function submit() {
   if (playerRoll) { input += `\nPLAYER ROLL: ${playerRoll.text}`; label += `  🎲${playerRoll.total}`; playerRoll = null; $("rollChip").classList.add("hidden"); }
   const opts = pending?.opts || { motion: "go-wait" };
   $("cmdInput").value = ""; setAsk(false); clearPending();
-  if (opts.craft) G.craft = [null, null, null, null];
-  act(input, label, opts);
+  act(input, label, opts); // locks the box at once
 }
 $("cmd").addEventListener("submit", ev => { ev.preventDefault(); submit(); });
 $("acceptYes").onclick = submit;
@@ -345,48 +518,48 @@ $("cmdInput").addEventListener("input", () => {
   const v = $("cmdInput").value.trim();
   $("submit").classList.toggle("hidden", !v && !pending);
   if (!askTouched) setAsk(/\?\s*$/.test(v)); // a question mark: ask the story instead of doing
-  if (pending && S.needAccept) $("acceptText").innerHTML = `${esc(pending.label)}${v ? `<br><small>+ “${esc(v)}”</small>` : ""}`;
+  if (pending) showAccept();
 });
 $("cancel").onclick = () => {
   if (pending || $("cmdInput").value) { $("cmdInput").value = ""; clearPending(); if (!stage) return; }
-  if (stage) { const wasStory = stage === "story"; ctrl?.abort(); stopPicture(); drawSeq++; stage = null; queued = null; setBusy(false); imagePause.set(false); front().classList.remove(...MOTIONS);
-    say(wasStory ? "Cancelled - nothing happened." : "Picture cancelled (the story went on). ⓘ Use ↻ in the model menu to draw it."); postLog("action cancelled"); }
-  $("rollAsk").classList.add("hidden"); if (G) G.pendingRoll = null;
+  if (stage) { const wasStory = stage === "story" || stage === "ask"; ctrl?.abort(); stopPicture(); drawSeq++; queued = null; setStage(null); imagePause.set(false); front().classList.remove(...MOTIONS);
+    sayNow(wasStory ? "Cancelled - nothing happened." : "Picture cancelled (the story went on). Use ↻ in the model menu to draw it."); postLog("action cancelled"); }
 };
 // questions to the story (no time passes)
 let asking = false, askTouched = false;
 function setAsk(on) { asking = on; $("mode").textContent = on ? "Ask ?" : "Do"; $("mode").classList.toggle("ask", on); }
 $("mode").onclick = () => { askTouched = true; setAsk(!asking); };
 async function ask(q) {
-  if (!S.llm) return say("No story AI yet: choose one in ⚙.");
-  setBusy("the story AI is answering…");
-  try { const a = await askQuestion(q); say(`<span class="ans">${esc(a.answer)}</span>`, `❓ ${q}`, true); G.log.push({ text: `asked "${q}" → ${a.answer}`, turn: G.turn }); saveGame(); }
-  catch (e) { say(`Couldn't answer: ${e.message}`); }
-  finally { setBusy(false); askTouched = false; }
+  if (!LLM()) return sayNow("No story AI yet: choose one in ⚙.");
+  const drawing = stage === "draw" || stage === "look"; if (stage && !drawing) return sayNow("Wait for this turn to finish, then ask.");
+  const spin = on => { $("storyLoad").classList.toggle("hidden", !on); $("story").classList.toggle("stale", on); $("storyLoadText").textContent = "the story AI is answering…"; };
+  const c = new AbortController(); if (drawing) spin(true); else { ctrl = c; setStage("ask"); }
+  const end = () => { if (stage === "ask") setStage(null); else spin(false); };
+  try { const a = await askQuestion(q, c.signal); end(); sayTyped(a.answer, `❓ ${q}`, "", "ans"); G.log.push({ text: `asked "${q}" → ${a.answer}`, turn: G.turn }); saveGame(); }
+  catch (e) { end(); if (!c.signal.aborted) sayNow(`Couldn't answer: ${e.message}`); }
+  finally { askTouched = false; }
 }
-
 // ------------------------------------------------------------------ the picture's rings
 function renderPois() {
   const box = $("pois"); box.innerHTML = "";
-  const img = front(); if (!G?.things?.length || !img.naturalWidth || stage === "story") return;
+  const img = front(); if (!G?.things?.length || !img.naturalWidth || stage === "story" || stage === "draw") return;
   const r = $("top").getBoundingClientRect(), k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
   const w = img.naturalWidth * k, h = img.naturalHeight * k, x0 = (r.width - w) / 2, y0 = (r.height - h) / 2;
   for (const t of G.things) {
     const d = document.createElement("div"); d.className = `poi ${t.kind}${t.stealable ? " steal" : ""}${pending?.opts?.poi === t.name ? " sel" : ""}`;
     d.style.left = x0 + t.x * w + "px"; d.style.top = y0 + t.y * h + "px";
-    d.innerHTML = `<span>${esc(t.name)}${t.stealable ? " 🖐" : ""}</span>`;
-    d.onclick = ev => { ev.stopPropagation(); choose(verbFor(t), `${thingEmoji(t)} ${t.name}`, { poi: t.name, motion: t.x < 0.35 ? "go-left" : t.x > 0.65 ? "go-right" : "go-forward" }); };
+    d.innerHTML = `<span>${esc(t.name)}${t.stealable ? " - belongs to someone" : ""}</span>`;
+    d.onclick = ev => { ev.stopPropagation(); choose(verbFor(t), `${thingEmoji(t)} ${t.name}`, { poi: t.name, steal: t.stealable && t.kind === "item", motion: t.x < 0.35 ? "go-left" : t.x > 0.65 ? "go-right" : "go-forward" }); };
     box.appendChild(d);
   }
 }
-const verbFor = t => ({ item: t.stealable ? `try to take the ${t.name} without being noticed (it belongs to someone)` : `pick up the ${t.name}`,
+const verbFor = t => ({ item: t.stealable ? `take the ${t.name} without paying or asking (it belongs to someone else - this is stealing)` : `pick up the ${t.name}`,
   person: `go up to the ${t.name} and talk to them`, creature: `carefully approach the ${t.name}`, container: `open the ${t.name} and look inside`,
   door: `open the ${t.name} and go through`, building: `go into the ${t.name}`, path: `follow the ${t.name}` })[t.kind] || `go to the ${t.name} and look at it closely`;
-// a click on an empty part of the picture: whatever is there
 $("top").addEventListener("click", ev => {
-  if (ev.target.closest(".poi, #accept, #rollAsk, #narr")) return;
+  if (ev.target.closest(".poi, #accept")) return;
   if (!G?.turn) return startGame();
-  const img = front(); if (!img.naturalWidth) return;
+  const img = front(); if (!img.naturalWidth || stage === "story") return;
   const r = img.getBoundingClientRect(), k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
   const w = img.naturalWidth * k, h = img.naturalHeight * k, x = (ev.clientX - r.left - (r.width - w) / 2) / w, y = (ev.clientY - r.top - (r.height - h) / 2) / h;
   if (x < 0 || x > 1 || y < 0 || y > 1) return;
@@ -394,51 +567,97 @@ $("top").addEventListener("click", ev => {
   choose(`go to and look closely at whatever is at the ${vert} ${where} of the view`, `🔎 the ${vert} ${where}`, { motion: where === "left" ? "go-left" : where === "right" ? "go-right" : "go-forward" });
 });
 
-// ------------------------------------------------------------------ the map
-let mapView = null, hoverNode = null;
-function redrawMap() { if (G) mapView = drawMap($("map"), G.map, { pending: pending?.opts, hover: hoverNode }); }
+// ------------------------------------------------------------------ the map: drag to look around, wheel to zoom, ⬑ to see the place around this one
+let mapView = null, hoverNode = null, mapPan = [0, 0], mapZoom = 1, mapDrag = null;
+const viewMap = () => G.maps[G.viewLevel] || curMap();
+function redrawMap() {
+  if (!G) return;
+  mapView = drawMap($("map"), viewMap(), { pending: pending?.opts?.nodeLevel === G.viewLevel || pending?.opts?.ground ? pending.opts : null, hover: hoverNode, pan: mapPan, zoom: mapZoom });
+  const up = G.viewLevel !== "", parent = G.viewLevel.split(" › ").slice(0, -1);
+  $("mapUp").classList.toggle("hidden", !up);
+  if (up) $("mapUp").querySelector("span").textContent = parent.length ? parent.at(-1) : "Outside";
+  $("mapHere").classList.toggle("hidden", G.viewLevel === G.level && !mapPan[0] && !mapPan[1] && mapZoom === 1);
+}
+$("mapUp").onclick = () => { G.viewLevel = G.viewLevel.split(" › ").slice(0, -1).join(" › "); mapPan = [0, 0]; mapZoom = 1; redrawMap(); };
+$("mapHere").onclick = () => { G.viewLevel = G.level; mapPan = [0, 0]; mapZoom = 1; redrawMap(); };
 const mapHit = ev => { const r = $("map").getBoundingClientRect(), x = ev.clientX - r.left, y = ev.clientY - r.top;
   return { x, y, node: mapView?.hits.filter(h => Math.hypot(h.x - x, h.y - y) < 20).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] }; };
-$("map").addEventListener("mousemove", ev => { if (!G) return; const h = mapHit(ev), id = h.node?.id || null;
-  $("mapTip").textContent = id ? `${G.map.nodes[id].visited ? "Go back to" : "Go to"} ${G.map.nodes[id].name}` : "Click a place, a path, or open ground to head that way";
-  if (id !== hoverNode) { hoverNode = id; redrawMap(); } });
-$("map").addEventListener("mouseleave", () => { hoverNode = null; $("mapTip").textContent = ""; redrawMap(); });
-$("map").addEventListener("click", ev => {
-  if (!G?.turn) return startGame();
-  const h = mapHit(ev);
-  if (h.node) { const n = G.map.nodes[h.node.id];
-    const input = n.kind === "path" && !n.visited ? `follow the ${n.name} for about ${fmtSecs(S.skip)} (about ${Math.round(S.skip * 1.4)} m)` : `go to the ${n.name}${n.visited ? " (back where you were before)" : ""}`;
-    choose(input, `🗺 ${n.name}`, { nodeId: n.id, motion: /left/.test(n.dir) ? "go-left" : /right/.test(n.dir) ? "go-right" : "go-forward" }); return; }
-  const [wx, wy] = mapView.toWorld(h.x, h.y), d = directionTo(G.map, wx, wy);
-  choose(`walk ${d.direction} for about ${d.dist} m and see what is there`, `🗺 ${d.direction}, ${d.dist} m`, { ground: [wx, wy], motion: /left/.test(d.direction) ? "go-left" : /right/.test(d.direction) ? "go-right" : "go-forward" });
+$("map").addEventListener("pointerdown", ev => { if (ev.button !== 0) return; mapDrag = { x: ev.clientX, y: ev.clientY, pan: [...mapPan], moved: false }; try { $("map").setPointerCapture(ev.pointerId); } catch {} });
+$("map").addEventListener("pointermove", ev => {
+  if (!G) return;
+  if (mapDrag) { const dx = ev.clientX - mapDrag.x, dy = ev.clientY - mapDrag.y;
+    if (mapDrag.moved || Math.hypot(dx, dy) > 4) { mapDrag.moved = true; $("map").classList.add("panning"); mapPan = [mapDrag.pan[0] + dx, mapDrag.pan[1] + dy]; redrawMap(); return; } }
+  const h = mapHit(ev), id = h.node?.id || null, m = viewMap();
+  $("mapTip").textContent = id ? `${m.nodes[id].sub ? "Go into" : m.nodes[id].visited ? "Go back to" : "Go to"} ${m.nodes[id].name}` : "Click to head that way · drag to look around · wheel to zoom";
+  if (id !== hoverNode) { hoverNode = id; redrawMap(); }
 });
+$("map").addEventListener("pointerup", ev => { const d = mapDrag; mapDrag = null; $("map").classList.remove("panning"); if (d && !d.moved) mapClick(ev); });
+$("map").addEventListener("mouseleave", () => { hoverNode = null; $("mapTip").textContent = ""; redrawMap(); });
+$("map").addEventListener("wheel", ev => {
+  ev.preventDefault(); if (!G) return;
+  const r = $("map").getBoundingClientRect(), f = Math.exp(-ev.deltaY * 0.0015), z = Math.max(0.25, Math.min(5, mapZoom * f)), q = z / mapZoom;
+  const sx = ev.clientX - r.left - r.width / 2, sy = ev.clientY - r.top - r.height / 2;
+  mapPan = [sx - (sx - mapPan[0]) * q, sy - (sy - mapPan[1]) * q]; mapZoom = z; redrawMap();
+}, { passive: false });
+function mapClick(ev) {
+  if (!G?.turn) return startGame();
+  const h = mapHit(ev), m = viewMap(), here = G.viewLevel === G.level, opts = { nodeLevel: G.viewLevel };
+  if (h.node) { const n = m.nodes[h.node.id]; opts.nodeId = n.id; opts.motion = /left/.test(n.dir) ? "go-left" : /right/.test(n.dir) ? "go-right" : "go-forward";
+    const input = !here ? `leave ${G.place} and go to the ${n.name}${G.viewLevel ? ` (in ${G.viewLevel})` : " (outside)"}`
+      : n.sub ? `go into the ${n.name}` : n.kind === "path" && !n.visited ? `follow the ${n.name} for about ${fmtSecs(S.skip)} (about ${Math.round(S.skip * 1.4)} m)` : `go to the ${n.name}${n.visited ? " (back where you were before)" : ""}`;
+    choose(input, `🗺 ${n.name}`, opts); return; }
+  if (!here) { choose(`leave ${G.place} and head ${G.viewLevel ? "into " + G.viewLevel : "outside"}`, `🗺 leave ${G.place}`, opts); return; }
+  const [wx, wy] = mapView.toWorld(h.x, h.y), d = directionTo(curMap(), wx, wy);
+  choose(`walk ${d.direction} for about ${d.dist} m and see what is there`, `🗺 ${d.direction}, ${d.dist} m`, { ...opts, ground: [wx, wy], motion: /left/.test(d.direction) ? "go-left" : /right/.test(d.direction) ? "go-right" : "go-forward" });
+}
 addEventListener("resize", () => { redrawMap(); renderPois(); });
 
-// ------------------------------------------------------------------ dice tray, abilities, rolls the AI asks for
-for (const n of [4, 6, 8, 10, 12, 20, 100]) { const b = document.createElement("button"); b.textContent = "d" + n; b.title = `Roll a ${n}-sided die and add it to your next action`; b.onclick = () => playerDie(n); $("dice").appendChild(b); }
+// ------------------------------------------------------------------ dice tray and abilities: roll for your next action
+for (const n of [4, 6, 8, 10, 12, 20, 100]) { const b = document.createElement("button"); b.textContent = "d" + n; b.title = `Roll a ${n}-sided die for your next action`; b.onclick = () => playerDie(n); $("dice").appendChild(b); }
 function playerDie(n, stat) {
+  if (!G) return;
   const r = roll(n), m = stat ? mod(G.char.stats[stat]) : 0, total = r + m;
-  const text = stat ? `${stat} check: d${n} rolled ${r} ${sgn(m)} = ${total}${r === n ? " (natural max!)" : r === 1 ? " (natural 1!)" : ""}` : `d${n} rolled ${r}${n === 20 && r === 20 ? " (natural 20!)" : n === 20 && r === 1 ? " (natural 1!)" : ""}`;
+  const nat = n === 20 && r === 20 ? " (natural 20!)" : n === 20 && r === 1 ? " (natural 1!)" : "";
+  const text = stat ? `${stat} check: d${n} rolled ${r} ${sgn(m)} = ${total}${nat}` : `d${n} rolled ${r}${nat}`;
   $("rollOut").textContent = `🎲 ${text}`;
   playerRoll = { text, total }; $("rollChip").textContent = `🎲 ${total} ✕`; $("rollChip").classList.remove("hidden");
   $("submit").classList.remove("hidden"); postLog(`dice: ${text}`);
+  showDice(n, r, stat ? `${stat} ${r} ${sgn(m)} = ${total}` : `d${n}`, nat ? r === 20 : null);
 }
 $("rollChip").onclick = () => { playerRoll = null; $("rollChip").classList.add("hidden"); };
-function showRollAsk() {
-  const p = G.pendingRoll; if (!p) return;
-  const m = p.stat ? mod(G.char.stats[p.stat]) : 0;
-  $("rollAskText").innerHTML = `🎲 <b>Roll ${esc(p.die)}${p.stat ? ` + ${esc(p.stat)} (${sgn(m)})` : ""}</b> - need ${p.difficulty} or more<br><small>${esc(p.reason)}</small>`;
-  $("rollAsk").classList.remove("hidden");
+$("stats").addEventListener("click", ev => { const s = ev.target.closest(".stat"); if (s && G) playerDie(20, s.dataset.stat); });
+// fold any part of the sheet by clicking its heading
+const folds = JSON.parse(localStorage.getItem("dream_fold") || "{}");
+for (const sec of document.querySelectorAll(".fold")) {
+  sec.classList.toggle("closed", !!folds[sec.dataset.fold]);
+  sec.querySelector("h4").addEventListener("click", ev => { if (ev.target.closest("button")) return; sec.classList.toggle("closed"); folds[sec.dataset.fold] = sec.classList.contains("closed"); localStorage.setItem("dream_fold", JSON.stringify(folds)); });
 }
-$("rollAskBtn").onclick = () => {
-  const p = G.pendingRoll; if (!p) return; G.pendingRoll = null; $("rollAsk").classList.add("hidden");
-  const sides = Number(String(p.die).slice(1)) || 20, r = roll(sides), m = p.stat ? mod(G.char.stats[p.stat]) : 0, total = r + m;
-  const ok = (sides === 20 && r === 20) || (!(sides === 20 && r === 1) && total >= p.difficulty);
-  const text = `${p.die} rolled ${r} ${sgn(m)} = ${total} vs ${p.difficulty}: ${ok ? "SUCCESS" : "FAILURE"}${sides === 20 && r === 20 ? " (natural 20 - a great success)" : sides === 20 && r === 1 ? " (natural 1 - a bad failure)" : ""}`;
-  $("rollOut").textContent = `🎲 ${text}`; postLog(`roll: ${text}`);
-  act(`ROLL RESULT for "${p.input}": ${text}. This outcome is decided by real dice - narrate exactly this ${ok ? "success" : "failure"} and its consequences.`,
-    `🎲 ${r}${sgn(m)} = ${total} ${ok ? "✓" : "✗"}`, { ...p.opts, motion: p.opts?.motion || "go-forward" });
-};
+
+// ------------------------------------------------------------------ the story text: typed out quickly, and read aloud
+let typing = null;
+function sayNow(html, you, raw) { finishTyping(); $("narr").innerHTML = (you ? `<span class="you">${esc(you)}</span>` : "") + (raw ? html : esc(html || "")); }
+function sayTyped(text, you, extraHtml = "", cls = "") {
+  finishTyping(); narrate(text);
+  const el = $("narr"); el.innerHTML = (you ? `<span class="you">${esc(you)}</span>` : "") + `<span class="${cls}"></span><span class="caret"></span>`;
+  const span = el.querySelector(`span:not(.you):not(.caret)`), cps = Number(S.typeSpeed) || 0;
+  const done = () => { span.textContent = text; el.querySelector(".caret")?.remove(); if (extraHtml) span.insertAdjacentHTML("afterend", extraHtml); typing = null; };
+  if (!cps) return done();
+  let i = 0, last = performance.now();
+  typing = { done, timer: setInterval(() => { const now = performance.now(); i = Math.min(text.length, i + Math.max(1, Math.round((now - last) * cps / 1000))); last = now;
+    span.textContent = text.slice(0, i); el.scrollTop = el.scrollHeight; if (i >= text.length) { clearInterval(typing.timer); done(); } }, 16) };
+}
+function finishTyping() { if (typing) { clearInterval(typing.timer); typing.done(); } }
+$("narr").addEventListener("click", finishTyping);
+// the narrator: a deep, slow, old British storyteller
+const NARRATOR = { voice: "bm_george", playback: 0.86, deep: true, rate: 0.95, sysVoice: /George|Ryan|Thomas|Oliver|Alfie|Elliot|Brian|UK|United Kingdom/i, pitch: 0.55, maxMs: 40000 };
+function narrate(text) { if (voiceEngine() !== "off") { stopSpeaking(); speak(text, NARRATOR); } }
+configureVoice("dream_voice", "system");
+onVoiceStatus(s => { $("voiceNote").textContent = s; });
+function voiceUi() { const e = voiceEngine(); $("voiceSel").value = e; $("voiceBtn").textContent = e === "off" ? "🔇" : "🔊"; $("voiceBtn").classList.toggle("off", e === "off");
+  $("voiceNote").textContent = e === "kokoro" ? "AI voice: the deep old British storyteller." : e === "system" ? "Using a Windows voice. ★ The AI voice sounds far better (90 MB, downloaded once)." : ""; }
+$("voiceSel").onchange = async () => { const e = await setVoiceEngine($("voiceSel").value); if (e !== "off") S.voiceLast = e; saveSettings(); voiceUi(); if (e !== "off") narrate("Well met, traveller. Your tale awaits."); };
+$("voiceBtn").onclick = async () => { const e = voiceEngine() === "off" ? await setVoiceEngine(S.voiceLast || "system") : (stopSpeaking(), await setVoiceEngine("off")); if (e !== "off") S.voiceLast = e; saveSettings(); voiceUi(); };
+voiceUi();
 
 // ------------------------------------------------------------------ drawing the screens
 function showImage(src) {
@@ -447,17 +666,15 @@ function showImage(src) {
   b.onload = () => { b.classList.add("show"); a.classList.remove("show"); setTimeout(() => a.classList.remove(...MOTIONS), 700); renderPois(); };
   b.src = src; $("empty").classList.add("hidden");
 }
-function say(html, you, raw) { $("narr").innerHTML = (you ? `<span class="you">${esc(you)}</span>` : "") + (raw ? html : esc(html || "")); }
 function renderSheet() {
   if (!G) return;
   const c = G.char;
   $("charName").textContent = c.name; $("charLevel").textContent = `level ${c.level}`;
   $("hpBar").style.width = `${100 * c.hp / c.maxHp}%`; $("hpText").textContent = `HP ${c.hp} / ${c.maxHp}`;
   $("xpBar").style.width = `${Math.min(100, 100 * c.xp / (c.level * 100))}%`; $("xpText").textContent = `XP ${c.xp} / ${c.level * 100}`;
-  $("statusLine").textContent = `📍 ${G.place || "—"} · 🕒 ${clock()}${G.status ? " · " + G.status : ""}`;
+  $("statusLine").textContent = `📍 ${where(G.level, G.place)} · 🕒 ${clock()}${G.status ? " · " + G.status : ""}`;
   $("stats").innerHTML = STATS.map(s => `<div class="stat" data-stat="${s}" title="Click: roll a ${s} check (d20 ${sgn(mod(c.stats[s]))}) for your next action">${STAT_ICON[s]}<small>${s}</small><b>${c.stats[s]}</b><em>${sgn(mod(c.stats[s]))}</em></div>`).join("");
 }
-$("stats").addEventListener("click", ev => { const s = ev.target.closest(".stat"); if (s && G) playerDie(20, s.dataset.stat); });
 function renderAll() { renderSheet(); renderInv(); redrawMap(); renderPois(); }
 const fmtSecs = s => s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? " " + (s % 60) + " s" : ""}` : `${s} s`;
 
@@ -466,8 +683,61 @@ function startGame() {
   newGame(); saveGame(); $("narr").innerHTML = ""; renderAll();
   const c = G.char;
   postLog(`new game: ${PRESETS[S.preset]?.name || "custom world"}, ${STATS.map(s => `${s} ${c.stats[s]}`).join(", ")}`);
-  act(`The game begins. Decide where ${c.name} starts in this world, give a sensible starting inventory for it (with coins if the world uses money), and show the first view.`, "▶ start", { start: true, motion: "go-wait" });
+  act(`The game begins. Decide where ${c.name} starts in this world, give a sensible starting inventory for it (clothes they wear, and coins if the world uses money), and show the first view.`, "▶ start", { start: true, motion: "go-wait" });
 }
+
+// ------------------------------------------------------------------ history of every turn, and save files
+$("histBtn").onclick = () => { $("histWin").classList.remove("hidden"); renderHistory(); };
+$("histClose").onclick = () => $("histWin").classList.add("hidden");
+$("histWin").addEventListener("mousedown", ev => { if (ev.target === $("histWin")) $("histWin").classList.add("hidden"); });
+async function renderHistory() {
+  const list = $("histList");
+  if (!G?.hist?.length) { list.innerHTML = "<p>Nothing yet - play a turn.</p>"; return; }
+  list.innerHTML = G.hist.map((e, i) => [e, i]).reverse().map(([e, i]) => { const v = e.vers[e.v];
+    return `<div class="h-turn" data-h="${i}"><div class="h-pics"><img class="h-main" alt=""><div class="h-strip"></div></div>
+      <div class="h-text"><div class="h-meta"><b>Turn ${e.turn}</b> · ${esc(e.clock)} · ${esc(where(e.level, e.place))}
+        ${e.vers.length > 1 ? `<span class="h-ver"><button data-dv="-1">◀</button> version ${e.v + 1} of ${e.vers.length} <button data-dv="1">▶</button></span>` : ""}</div>
+        <div class="you">${esc(e.label)}</div>${v.rolled ? `<div class="roll">🎲 ${esc(v.rolled)}</div>` : ""}<div>${esc(v.narration)}${v.extra ? ` <span class="roll">${esc(v.extra)}</span>` : ""}</div>
+        <div class="h-meta">🧠 ${esc(v.models.story)} · 🎨 ${esc(v.imgs.map(x => x.model).filter((m, j, a) => a.indexOf(m) === j).join(", ") || v.models.image)} · 👁 ${esc(v.models.vision || "off")}${v.imgs.length > 1 ? ` · ${v.imgs.length} pictures` : ""}</div>
+        <div class="h-prompt">${esc(v.prompt)}</div></div></div>`; }).join("");
+  for (const row of list.querySelectorAll(".h-turn")) {
+    const e = G.hist[+row.dataset.h], v = e.vers[e.v], main = row.querySelector(".h-main"), strip = row.querySelector(".h-strip");
+    const show = async j => { const x = v.imgs[j]; if (!x) return; main.src = await idb.get(x.id) || ""; main.dataset.j = j; main.title = `${x.model}${x.note ? " · " + x.note : ""}`; strip.querySelectorAll("img").forEach((im, k) => im.classList.toggle("on", k === j)); };
+    if (v.imgs.length > 1) for (const [j, x] of v.imgs.entries()) { const im = document.createElement("img"); im.title = x.model; idb.get(x.id).then(u => im.src = u || ""); im.onclick = () => show(j); strip.appendChild(im); }
+    if (v.imgs.length) show(v.imgs.length - 1); else main.remove();
+    main.onclick = () => { $("bigPic").querySelector("img").src = main.src; $("bigPic").querySelector("div").textContent = `Turn ${e.turn} · ${main.title} · ${v.prompt}`; $("bigPic").classList.remove("hidden"); };
+    row.querySelectorAll("[data-dv]").forEach(b => b.onclick = () => { e.v = (e.v + Number(b.dataset.dv) + e.vers.length) % e.vers.length; saveGame(); renderHistory(); });
+  }
+}
+$("bigPic").onclick = () => $("bigPic").classList.add("hidden");
+$("saveFile").onclick = async () => {
+  if (!G) return;
+  const images = {}; for (const e of G.hist) for (const v of e.vers) for (const x of v.imgs) images[x.id] = await idb.get(x.id);
+  const file = { format: "dreamwalk-save", version: 1, saved_at: new Date().toISOString(),
+    world: { preset: S.preset, world: S.world, style: S.style }, models: { story: LLM(), image: M?.image?.active || "", vision: VIS(), voice: voiceEngine() },
+    recipes: recipes(), game: G, images };
+  const text = JSON.stringify(file), d = new Date(), name = `dreamwalk-${(G.place || "start").replace(/[^\w]+/g, "-").toLowerCase()}-turn${G.turn}-${d.toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`;
+  try {
+    if (window.showSaveFilePicker) { const h = await showSaveFilePicker({ suggestedName: name, types: [{ description: "Dreamwalk save", accept: { "application/json": [".json"] } }] }); const w = await h.createWritable(); await w.write(text); await w.close(); }
+    else { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+    postLog(`saved ${name} (${Math.round(text.length / 1024)} KB)`);
+  } catch (e) { if (e.name !== "AbortError") alert("Couldn't save: " + e.message); }
+};
+$("loadFile").onclick = () => {
+  const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".json,application/json";
+  inp.onchange = async () => {
+    try {
+      const f = JSON.parse(await inp.files[0].text());
+      if (f.format !== "dreamwalk-save" || !f.game) throw new Error("this isn't a Dreamwalk save file");
+      if (!confirm(`Load "${f.game.place}" (turn ${f.game.turn}, saved ${String(f.saved_at).slice(0, 16).replace("T", " ")})?\nMade with: story ${f.models?.story}, pictures ${f.models?.image}.\nThis replaces the game you have now.`)) return;
+      await idb.clear(); for (const [k, v] of Object.entries(f.images || {})) if (v) await idb.put(k, v);
+      Object.assign(S, f.world || {}); saveSettings();
+      if (f.recipes?.length) { const have = recipes(); localStorage.setItem(RKEY, JSON.stringify([...have, ...f.recipes.filter(r => !have.some(h => h.key === r.key))].slice(0, 120))); }
+      localStorage.setItem("dream_save", JSON.stringify(f.game)); location.reload();
+    } catch (e) { alert("Couldn't load: " + e.message); }
+  };
+  inp.click();
+};
 
 // ------------------------------------------------------------------ settings panel
 function openPanel(force) { $("panel").classList.toggle("hidden", force ? false : !$("panel").classList.contains("hidden")); $("modelPop").classList.add("hidden"); if (!$("panel").classList.contains("hidden")) refreshModels(); }
@@ -484,32 +754,38 @@ $("needAccept").onchange = () => { S.needAccept = $("needAccept").checked; saveS
 $("startBtn").onclick = () => { $("panel").classList.add("hidden"); startGame(); };
 const slider = (id, key, fmt) => { const el = $(id), show = () => $(id + "Val").textContent = fmt(S[key]); el.value = S[key]; show(); el.oninput = () => { S[key] = Number(el.value); show(); saveSettings(); }; };
 slider("skip", "skip", fmtSecs);
+slider("typeSpeed", "typeSpeed", v => v ? `${v} letters/s` : "instant");
 slider("res", "res", v => `${v}×${Math.max(256, Math.round(v * 0.5625 / 64) * 64)}`);
 slider("cont", "cont", v => v === 0 ? "off" : Math.round(v * 100) + "%");
 
-// ------------------------------------------------------------------ models: auto-pick for this PC; switch, download, compare
-let pollTimer = null, wantImg = null, wantLlm = null, wantVis = null, compare = null; // compare: "image" | "story" after a switch
+// ------------------------------------------------------------------ models: your choices are remembered; auto-pick only what you never chose
+let pollTimer = null, wantImg = null, wantLlm = null, wantVis = null, imgRestored = false;
 const has = m => (M?.llm?.installed || []).some(n => n === m || n === m + ":latest");
 const canSee = m => (M?.llm?.caps?.[m] || M?.llm?.caps?.[m + ":latest"] || []).includes("vision");
+const llmFallback = () => has(M?.llm?.recommended) ? M.llm.recommended : (M?.llm?.catalog || []).map(c => c.model).filter(has).pop() || M?.llm?.installed?.[0] || "";
+function LLM() { return !M?.llm?.installed?.length || has(S.llm) ? S.llm || llmFallback() : llmFallback(); } // your model; a stand-in only while it isn't installed
+function VIS() { return S.vis && (!M?.llm?.installed?.length || has(S.vis)) ? S.vis : ""; }
 async function refreshModels() {
   try { M = await (await fetch("/api/models")).json(); } catch { $("hw").textContent = "The launcher isn't answering - start the game with start.bat."; renderChip(); return; }
   const hw = M.hardware || {};
   $("hw").textContent = `Your PC: ${hw.gpus?.[0]?.name || "no graphics card found"}${hw.vramGB ? ` (${hw.vramGB} GB)` : ""}, ${hw.ramGB} GB RAM`;
+  const installedKnown = (M.llm.installed || []).length > 0;
   // story AI
-  const cat = M.llm.catalog || [], names = [...new Set([...cat.map(c => c.model), ...(M.llm.installed || [])])];
-  if (!S.llm || !has(S.llm)) { S.llm = has(M.llm.recommended) ? M.llm.recommended : cat.map(c => c.model).filter(has).pop() || M.llm.installed?.[0] || ""; saveSettings(); }
+  const cat = M.llm.catalog || [], names = [...new Set([...cat.map(c => c.model), ...(M.llm.installed || []), ...(S.llm ? [S.llm] : [])])];
+  if (!S.llm && installedKnown) { S.llm = llmFallback(); saveSettings(); }
   fill($("llm"), names.map(n => [n, `${has(n) ? "" : "⬇ "}${n === M.llm.recommended ? "★ " : ""}${n}${cat.find(c => c.model === n) ? ` - ${cat.find(c => c.model === n).sizeGB} GB` : ""}`]), wantLlm || S.llm);
-  pullNote("llmNote", wantLlm, n => { S.llm = n; wantLlm = null; saveSettings(); postLog(`story AI is now ${n}`); compare = "story"; showModelPop(); },
-    () => cat.find(c => c.model === S.llm)?.why || "");
+  pullNote("llmNote", wantLlm, n => { S.llm = n; wantLlm = null; saveSettings(); postLog(`story AI is now ${n}`); showModelPop("story"); },
+    () => installedKnown && S.llm && !has(S.llm) ? `${S.llm} isn't installed - using ${LLM()} for now. Choose it to download it.` : cat.find(c => c.model === S.llm)?.why || "");
   // vision AI
   const vcat = M.llm.visionCatalog || [], vnames = [...new Set([...(M.llm.installed || []).filter(canSee), ...vcat.map(c => c.model)])];
   const vrec = canSee(S.llm) ? S.llm : "qwen2.5vl:3b";
-  if (S.vis && !has(S.vis) && !wantVis) { S.vis = ""; saveSettings(); }
-  if (!S.vis && !localStorage.getItem("dream_vis_chosen")) { const auto = vnames.find(n => has(n) && canSee(n)); if (auto) { S.vis = auto; saveSettings(); } }
+  if (!S.visChosen && !S.vis) { const auto = vnames.find(n => has(n) && canSee(n)); if (auto) { S.vis = auto; saveSettings(); } }
   fill($("vis"), [["", "off - the story AI guesses where things are"], ...vnames.map(n => [n, `${has(n) ? "" : "⬇ "}${n === vrec ? "★ " : ""}${n}${vcat.find(c => c.model === n) ? ` - ${vcat.find(c => c.model === n).sizeGB} GB` : ""}`])], wantVis || S.vis);
   pullNote("visNote", wantVis, n => { S.vis = n; wantVis = null; saveSettings(); postLog(`vision AI is now ${n}`); },
     () => S.vis ? (vcat.find(c => c.model === S.vis)?.why || "Looks at each picture to place the rings.") : `★ ${vrec} would place the rings exactly - choose it to download it.`);
-  // image AI
+  // image AI: put back the one you used last time
+  if (!imgRestored && S.img && M.image.active !== S.img && !wantImg) { imgRestored = true; const t = M.image.tiers.find(t => t.id === S.img); if (t?.state === "installed") { wantImg = S.img; postLog(`switching back to your image AI ${S.img}`); await fetch(`/api/models/use?name=${encodeURIComponent(S.img)}`, { method: "POST" }); } }
+  imgRestored = true;
   fill($("img"), M.image.tiers.map(t => [t.id, `${t.state === "installed" ? "" : "⬇ "}${t.id === M.image.recommended ? "★ " : ""}${t.id} - ${t.sizeGB} GB${t.minVramGB > (hw.vramGB || 0) ? " (needs a bigger card, slow)" : ""}`]), wantImg || M.image.active);
   const tw = wantImg && M.image.tiers.find(t => t.id === wantImg);
   if (!M.image.serverInstalled) note("imgNote", "Image generation isn't set up: run start.bat and say yes to it.");
@@ -518,7 +794,7 @@ async function refreshModels() {
   else if (tw?.state === "installed" && M.image.active !== tw.id) { note("imgNote", `Switching to ${tw.id}…`); await fetch(`/api/models/use?name=${encodeURIComponent(tw.id)}`, { method: "POST" }); }
   else if (wantImg && !M.image.ready) note("imgNote", `Loading ${wantImg} (can take a minute)…`);
   else {
-    if (wantImg && M.image.ready) { postLog(`image AI ${wantImg} is loaded`); wantImg = null; compare = "image"; showModelPop(); }
+    if (wantImg && M.image.ready) { const w = wantImg; wantImg = null; S.img = w; saveSettings(); postLog(`image AI ${w} is loaded`); if (G?.lastDraw) showModelPop("image"); }
     const cur = M.image.tiers.find(t => t.id === M.image.active), rec = M.image.tiers.find(t => t.id === M.image.recommended);
     note("imgNote", (M.image.ready ? `Using ${M.image.active}: ${cur?.why || ""}` : "The image server isn't running.")
       + (rec && rec.state !== "installed" && rec.id !== M.image.active ? `  ★ Better for your PC: ${rec.id} (${rec.sizeGB} GB) - choose it to download.` : ""));
@@ -537,13 +813,13 @@ function pullNote(id, want, onDone, idle) {
 function note(id, text, pct) { $(id).innerHTML = esc(text) + (pct != null ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ""); }
 $("llm").onchange = async () => {
   const n = $("llm").value;
-  if (has(n)) { S.llm = n; saveSettings(); postLog(`story AI switched to ${n} (it loads on the next turn)`); compare = "story"; showModelPop(); refreshModels(); return; }
+  if (has(n)) { S.llm = n; saveSettings(); postLog(`story AI switched to ${n} (it loads on the next turn)`); showModelPop("story"); refreshModels(); return; }
   wantLlm = n; postLog(`downloading story AI ${n}`); await fetch(`/api/models/get?kind=llm&name=${encodeURIComponent(n)}`, { method: "POST" }); refreshModels();
 };
 $("vis").onchange = async () => {
-  const n = $("vis").value; localStorage.setItem("dream_vis_chosen", "1");
+  const n = $("vis").value; S.visChosen = true;
   if (!n || has(n)) { S.vis = n; saveSettings(); postLog(n ? `vision AI switched to ${n}` : "vision AI off"); refreshModels(); return; }
-  wantVis = n; postLog(`downloading vision AI ${n}`); await fetch(`/api/models/get?kind=llm&name=${encodeURIComponent(n)}`, { method: "POST" }); refreshModels();
+  wantVis = n; saveSettings(); postLog(`downloading vision AI ${n}`); await fetch(`/api/models/get?kind=llm&name=${encodeURIComponent(n)}`, { method: "POST" }); refreshModels();
 };
 $("img").onchange = async () => {
   const id = $("img").value, t = M.image.tiers.find(t => t.id === id); wantImg = id;
@@ -555,41 +831,41 @@ $("img").onchange = async () => {
 // the top-right chip: which models are in use and whether they are loading; click for redraw / retell
 function renderChip() {
   if (!M) { $("modelChip").innerHTML = "models…"; return; }
-  const story = stage === "story" ? `<span class="load">⏳ ${esc(S.llm)}</span>` : wantLlm ? `<span class="load">⬇ ${esc(wantLlm)}</span>` : esc(S.llm || "no story AI");
+  const story = stage === "story" || stage === "ask" ? `<span class="load">⏳ ${esc(LLM())}</span>` : wantLlm ? `<span class="load">⬇ ${esc(wantLlm)}</span>` : esc(LLM() || "no story AI");
   const img = wantImg ? `<span class="load">⏳ ${esc(wantImg)}</span>` : stage === "draw" ? `<span class="load">🖌 ${esc(M.image.active)}</span>` : M.image.ready ? esc(M.image.active) : `<span class="bad">off</span>`;
-  const vis = wantVis ? `<span class="load">⬇ ${esc(wantVis)}</span>` : stage === "look" ? `<span class="load">👁 ${esc(S.vis)}</span>` : esc(S.vis || "off");
+  const vis = wantVis ? `<span class="load">⬇ ${esc(wantVis)}</span>` : stage === "look" ? `<span class="load">👁 ${esc(VIS())}</span>` : esc(VIS() || "off");
   $("modelChip").innerHTML = `🧠 ${story} · 🎨 ${img} · 👁 ${vis}`;
 }
 $("modelChip").onclick = () => { if ($("modelPop").classList.contains("hidden")) showModelPop(); else $("modelPop").classList.add("hidden"); };
-function showModelPop() {
+function showModelPop(focus) {
   const p = $("modelPop"); if (!M) return;
-  p.innerHTML = `<b>Models</b><br>🧠 story: ${esc(S.llm)}<br>🎨 image: ${esc(M.image.active)}${M.image.ready ? "" : " (loading…)"}<br>👁 vision: ${esc(S.vis || "off")}
+  p.innerHTML = `<b>Models</b><br>🧠 story: ${esc(LLM())}<br>🎨 image: ${esc(M.image.active)}${M.image.ready ? "" : " (loading…)"}<br>👁 vision: ${esc(VIS() || "off")}
     ${G?.lastDraw ? `<button id="redrawBtn">↻ Redraw this view with ${esc(M.image.active)}</button>` : ""}
-    ${G?.prev && G?.lastInput ? `<button id="retellBtn">↻ Retell the last turn with ${esc(S.llm)}</button>` : ""}
+    ${G?.prev && G?.lastInput ? `<button id="retellBtn">↻ Retell the last turn with ${esc(LLM())}</button>` : ""}
     <button id="popSettings" style="background:#3a3f48">⚙ Settings</button>`;
   p.classList.remove("hidden");
-  if (compare === "image") $("redrawBtn")?.focus(); if (compare === "story") $("retellBtn")?.focus();
+  if (focus === "image") $("redrawBtn")?.focus(); if (focus === "story") $("retellBtn")?.focus();
   $("redrawBtn") && ($("redrawBtn").onclick = redraw); $("retellBtn") && ($("retellBtn").onclick = retell); $("popSettings").onclick = () => openPanel(true);
 }
-async function redraw() { // same moment, same prompt, the image model you just picked
+async function redraw() { // same moment, same prompt, the image model you just picked; kept in the history beside the first picture
   $("modelPop").classList.add("hidden"); if (stage || !G?.lastDraw) return;
-  stage = "draw"; const seq = ++drawSeq, c = ctrl = new AbortController(); setBusy(`redrawing with ${M.image.active}…`); postLog(`redrawing the view with ${M.image.active}`);
-  try { const img = await draw(G.lastDraw.prompt, G.lastDraw.view, G.lastDraw.init, c.signal); if (seq === drawSeq) { G.image = img; showImage(img); saveGame(); } }
-  catch (e) { if (!c.signal.aborted) say(`Redraw failed: ${e.message}`); }
-  finally { if (seq === drawSeq) { stage = null; setBusy(false); } }
+  const seq = ++drawSeq, c = ctrl = new AbortController(); setStage("draw", `redrawing with ${M.image.active}…`); postLog(`redrawing the view with ${M.image.active}`);
+  try { const img = await draw(G.lastDraw.prompt, G.lastDraw.view, G.lastDraw.init, c.signal); if (seq === drawSeq) { G.image = img; showImage(img); keepImage(img, "redrawn"); saveGame(); } }
+  catch (e) { if (!c.signal.aborted) sayNow(`Redraw failed: ${e.message}`); }
+  finally { if (seq === drawSeq) setStage(null); }
 }
-function retell() { // undo the last turn and play it again with the story AI you just picked
+function retell() { // undo the last turn and play it again with the story AI you just picked; both versions stay in the history
   $("modelPop").classList.add("hidden"); if (stage || !G?.prev || !G.lastInput) return;
-  const { input, label, opts } = G.lastInput; postLog(`retelling the last turn with ${S.llm}`);
-  G = G.prev; renderAll(); if (G.image) showImage(G.image);
-  act(input, `${label} (retold by ${S.llm})`, opts);
+  const { input, label, opts } = G.lastInput; postLog(`retelling the last turn with ${LLM()}`);
+  retellEntry = G.hist.at(-1); G = G.prev; G.viewLevel = G.level; renderAll(); if (G.image) showImage(G.image);
+  act(input, `${label} (retold by ${LLM()})`, { ...opts, retell: true });
 }
 
 // ------------------------------------------------------------------ boot
 await probe();
 await refreshModels();
-if (G?.turn) { if (G.image) showImage(G.image); else if (G.lastDraw && M?.image?.ready) setTimeout(redraw, 300); renderAll(); say(G.log.at(-1)?.text.split(" → ").pop() || ""); if (G.pendingRoll) showRollAsk();
+if (G?.turn) { if (G.image) showImage(G.image); else if (G.lastDraw && M?.image?.ready) setTimeout(redraw, 300); renderAll(); sayNow(G.log.at(-1)?.text.split(" → ").pop() || "");
   for (const it of Object.values(G.items)) if (it.icon) iconFor(it.name, it.note).then(u => { if (u) { iconUrl.set(it.name, u); renderInv(); } }); }
 else { $("empty").innerHTML = `<div>Choose a world in ⚙ (now: <b>${esc(PRESETS[S.preset]?.name || "your own")}</b>) and press <b>Start</b> - or click here to begin.</div>`; $("empty").onclick = startGame; }
 setInterval(renderChip, 1000);
-window.dream = { get G() { return G; }, act, choose, submit, roll, refreshModels, get M() { return M; }, S, get stage() { return stage; }, ask, rollAsk: () => $("rollAskBtn").click() };
+window.dream = { get G() { return G; }, act, choose, submit, roll, refreshModels, get M() { return M; }, S, get stage() { return stage; }, ask, playerDie, showDice, idb, LLM, VIS };
