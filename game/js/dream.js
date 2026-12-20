@@ -80,11 +80,13 @@ async function probe() {
   try { const r = await fetch("http://127.0.0.1:11434/api/tags", { signal: AbortSignal.timeout(1500) }); if (r.ok) OLLAMA = "http://127.0.0.1:11434"; } catch {}
   try { const r = await fetch("http://127.0.0.1:8767/sdapi/v1/options", { signal: AbortSignal.timeout(1500) }); if (r.ok) SD = "http://127.0.0.1:8767"; } catch {}
 }
+let lastGen = null;
 async function chat(body, signal) {
   body = { stream: false, think: false, keep_alive: "60m", ...body };
   let r = await fetch(OLLAMA + "/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
   if (r.status === 400) { delete body.think; r = await fetch(OLLAMA + "/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal }); }
   const d = await r.json(); if (d.error) throw new Error(d.error);
+  lastGen = { model: body.model, tokens: d.eval_count || 0, secs: Math.round((d.total_duration || 0) / 1e8) / 10, load: Math.round((d.load_duration || 0) / 1e8) / 10 };
   return JSON.parse((d.message?.content || "{}").replace(/<think>[\s\S]*?<\/think>/g, "").trim());
 }
 
@@ -97,13 +99,16 @@ const TURN_SCHEMA = { type: "object", properties: {
   exits: { type: "array", items: { type: "object", properties: { name: { type: "string" }, kind: { type: "string", enum: ["path", "building", "landmark", "area", "door", "water"] },
     direction: { type: "string", enum: DIR_NAMES }, distance_m: { type: "number" } }, required: ["name", "kind", "direction", "distance_m"] } },
   moved_m: { type: "number" },
-  inventory: { type: "array", items: { type: "object", properties: { name: { type: "string" }, emoji: { type: "string" }, qty: { type: "integer" }, worn: { type: "boolean" }, note: { type: "string" },
+  // only what changed in the bag this turn (usually nothing) - far fewer words than the whole list every turn
+  gained: { type: "array", items: { type: "object", properties: { name: { type: "string" }, emoji: { type: "string" }, qty: { type: "integer" }, worn: { type: "boolean" }, note: { type: "string" },
     weight_kg: { type: "number" }, value: { type: "string" }, stats: { type: "string" }, condition: { type: "integer" } }, required: ["name", "emoji", "qty", "worn", "note", "weight_kg", "value", "stats", "condition"] } },
+  lost: { type: "array", items: { type: "object", properties: { name: { type: "string" }, qty: { type: "integer" } }, required: ["name", "qty"] } },
+  changed: { type: "array", items: { type: "object", properties: { name: { type: "string" }, worn: { type: "boolean" }, condition: { type: "integer" } }, required: ["name", "worn", "condition"] } },
   hp_change: { type: "integer" }, status: { type: "string" }, minutes_passed: { type: "number" },
   xp_gain: { type: "integer" }, level_up: { type: "boolean" }, stat_up: { type: "string", enum: [...STATS, ""] },
   roll_needed: { type: "object", properties: { needed: { type: "boolean" }, die: { type: "string", enum: ["d4", "d6", "d8", "d10", "d12", "d20", "d100"] }, stat: { type: "string", enum: [...STATS, ""] }, difficulty: { type: "integer" }, reason: { type: "string" } }, required: ["needed", "die", "stat", "difficulty", "reason"] },
   game_over: { type: "boolean" } },
-  required: ["narration", "place", "inside", "scene_memory", "image_prompt", "view", "things", "exits", "moved_m", "inventory", "hp_change", "status", "minutes_passed", "xp_gain", "level_up", "stat_up", "roll_needed", "game_over"] };
+  required: ["narration", "place", "inside", "scene_memory", "image_prompt", "view", "things", "exits", "moved_m", "gained", "lost", "changed", "hp_change", "status", "minutes_passed", "xp_gain", "level_up", "stat_up", "roll_needed", "game_over"] };
 
 function systemPrompt() {
   return `You are the game master of a first-person adventure game. Its ONLY view is a picture of what the player sees (made from your image_prompt), a map, and one or two sentences of story.
@@ -118,12 +123,17 @@ EVERY TURN you get the game state and the player's input: where they clicked (a 
 4. narration: 1-2 short vivid sentences, second person, what happened. Quote anyone who speaks.
 5. image_prompt: what the camera sees RIGHT NOW, first-person at eye level. Concrete visual nouns, layout (foreground, middle, background), lighting, time of day, weather. If they opened or looked into something, show its contents up close. 40-70 words, no story, no "you".
 6. view: "same" (nearly the same view), "moved" (walked a little), "turned" (facing another way), "new_place" (somewhere clearly different, or the first picture).
-7. place: a short name for where they stand. inside: the buildings/rooms they are inside, outermost first: [] when outdoors, ["The Golden Goose Inn"] in the inn, ["Castle", "Great Hall"] in a hall of the castle. Keep the same names while they stay there.
-8. things: 3-7 things in the picture worth clicking (items, people, containers, doors, paths, buildings), each with x,y = where its centre is in the picture (0..1, 0,0 = top left) - place them where your image_prompt puts them. stealable = it belongs to someone else (goods on a stall, someone's tools). weight_kg = what it really weighs (0 for people, buildings, paths).
-9. exits: 2-6 ways on from where the player now stands (paths, roads, doors, rooms, buildings, landmarks), with direction relative to the way they face and rough distance in metres. Always include the way forward or the way out.
+7. place: a short name for where they stand. scene_memory: one short sentence of what matters here (who is around, what is open, what just changed). inside: the buildings/rooms they are inside, outermost first: [] when outdoors, ["The Golden Goose Inn"] in the inn, ["Castle", "Great Hall"] in a hall of the castle. Keep the same names while they stay there.
+8. things: 3-6 things in the picture worth clicking (items, people, containers, doors, paths, buildings), each with x,y = where its centre is in the picture (0..1, 0,0 = top left) - place them where your image_prompt puts them. stealable = it belongs to someone else (goods on a stall, someone's tools). weight_kg = what it really weighs (0 for people, buildings, paths).
+9. exits: 2-5 ways on from where the player now stands (paths, roads, doors, rooms, buildings, landmarks), with direction relative to the way they face and rough distance in metres. Always include the way forward or the way out.
 10. moved_m: how far the player moved this turn (0 if they stayed).
-11. inventory: EVERYTHING they carry or wear now. name in plain words (e.g. "copper pennies", never an emoji), an emoji, qty, worn true if worn, a short note (what it is), weight_kg (the real weight of ONE), value (in the world's money, or ""), stats (short, what it does: "damage 1d6", "restores 2 HP", "lights 1 hour", or ""), condition 0-100. It only changes when they take, buy, use up, craft, drop or lose things. They can carry at most capacity_kg in total: picking up more than that fails (too heavy) unless they drop something.
-12. CRAFTING ("craft: make X from ..."): only the named things are used, and only if it makes sense; use them up, add the result with its real weight and stats. If it can't work, say why and change nothing.
+11. The player's things (in STATE.inventory) change ONLY when they take, buy, use up, craft, drop, give or lose something - usually nothing changes: leave gained, lost and changed empty. Only list what changed THIS turn:
+   gained: new things, each with name in plain words (e.g. "copper pennies", never an emoji), an emoji, qty, worn (true if put on), a short note (what it is), weight_kg (the real weight of ONE), value (in the world's money, or ""), stats (short, what it does: "damage 1d6", "restores 2 HP", "lights 1 hour", or ""), condition 0-100.
+   lost: things used up, eaten, dropped, sold, given away, taken - and MONEY SPENT: exact name from STATE.inventory and how many (0 = all of them).
+   Example - buying a 2-penny loaf: gained [the loaf], lost [{"name": "copper pennies", "qty": 2}]. Paying always takes the money away.
+   changed: things put on or taken off, or damaged/repaired: exact name, worn now, condition now.
+   They can carry at most capacity_kg in total: picking up more than that fails (too heavy) unless they drop something.
+12. CRAFTING ("craft: make X from ..."): only the named things are used, and only if it makes sense; put what is used up in lost and the result in gained with its real weight and stats. If it can't work, say why and change nothing.
 13. hp_change: damage as a negative number, healing positive, else 0. status: a few words. minutes_passed: game time used.
 14. xp_gain: 0-50 for real achievements (a discovery, a won fight, a clever solution, a quest step). level_up: true when the player has done something that truly deserves it; stat_up: which ability grew.
 15. game_over: only if the player dies or finishes the goal.
@@ -219,7 +229,7 @@ async function act(input, label, opts = {}) {
   const f = front(); f.classList.remove(...MOTIONS); void f.offsetWidth; f.classList.add(opts.motion || "go-forward");
   const before = clone({ ...G, prev: null });
   let t;
-  try { t = await askStory(input, myCtrl.signal); }
+  try { t = await askStory(input, myCtrl.signal); if (lastGen) { const m = `story AI ${lastGen.model}: ${lastGen.tokens} tokens in ${lastGen.secs} s${lastGen.load > 1 ? ` (${lastGen.load} s of it loading the model)` : ""}`; console.log(m); postLog(m); } }
   catch (e) { if (myCtrl.signal.aborted) return; failed(e); return; }
   if (myCtrl.signal.aborted) return;
   if (t.roll_needed?.needed && !/ROLL RESULT|PLAYER ROLL/.test(input)) return autoRoll(t.roll_needed, input, label, opts); // nothing happens until the dice fall
@@ -273,7 +283,7 @@ function applyTurn(t, opts, label, input) {
   setExits(curMap(), (t.exits || []).length ? t.exits : [{ name: "the way ahead", kind: "path", direction: "ahead", distance_m: 40 }, { name: "back the way you came", kind: "path", direction: "behind", distance_m: 30 }]);
   G.viewLevel = G.level; mapPan = [0, 0]; mapZoom = 1;
   const had = new Set(Object.keys(G.items));
-  syncInventory(t.inventory || []);
+  syncInventory(changeInventory(t));
   if (opts.craft) learnRecipe(opts.craft, Object.values(G.items).filter(i => !had.has(i.name)));
   const c = G.char; c.hp = Math.max(0, Math.min(c.maxHp, c.hp + (Number(t.hp_change) || 0)));
   G.time_min += Math.max(0.5, Math.min(24 * 60, Number(t.minutes_passed) || 1));
@@ -325,6 +335,18 @@ function switchLevel(stack, hint = {}) {
 }
 
 // ------------------------------------------------------------------ inventory: the AI says what you have; you arrange it
+// apply this turn's changes (gained / lost / changed) to what you have; returns the whole list for syncInventory
+function changeInventory(t) {
+  const list = Object.values(G.items).map(i => ({ ...i })), low = s => String(s || "").toLowerCase().trim();
+  const find = name => list.find(i => low(i.name) === low(name)) || list.find(i => low(i.name).includes(low(name)) || low(name).includes(low(i.name)));
+  for (const l of t.lost || []) { const it = find(l.name); if (!it) continue; const q = Number(l.qty) || 0;
+    if (q > 0 && q < it.qty) it.qty -= q; else list.splice(list.indexOf(it), 1); }
+  for (const c of t.changed || []) { const it = find(c.name); if (!it) continue; if (typeof c.worn === "boolean") it.worn = c.worn; if (Number.isFinite(Number(c.condition))) it.condition = Number(c.condition); }
+  for (const g of t.gained || []) { const it = list.find(i => low(i.name) === low(g.name));
+    if (it) { it.qty += Math.max(1, Number(g.qty) || 1); if (g.worn) it.worn = true; } else list.push({ ...g }); }
+  if (Array.isArray(t.inventory)) return t.inventory; // an AI that still sends the whole list
+  return list;
+}
 function syncInventory(list) {
   const seen = new Set();
   for (const it of list.slice(0, 40)) {
@@ -683,7 +705,7 @@ function startGame() {
   newGame(); saveGame(); $("narr").innerHTML = ""; renderAll();
   const c = G.char;
   postLog(`new game: ${PRESETS[S.preset]?.name || "custom world"}, ${STATS.map(s => `${s} ${c.stats[s]}`).join(", ")}`);
-  act(`The game begins. Decide where ${c.name} starts in this world, give a sensible starting inventory for it (clothes they wear, and coins if the world uses money), and show the first view.`, "▶ start", { start: true, motion: "go-wait" });
+  act(`The game begins. Decide where ${c.name} starts in this world, put a sensible starting inventory in gained (clothes they wear, and coins if the world uses money), and show the first view.`, "▶ start", { start: true, motion: "go-wait" });
 }
 
 // ------------------------------------------------------------------ history of every turn, and save files
