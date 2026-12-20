@@ -45,7 +45,8 @@
   <!-- bottom screen: the map, and the text box -->
   <section id="bottom">
     <canvas id="map"></canvas>
-    <div id="mapNav"><button id="mapUp" class="hidden" title="See the map of the place around this one">⬑ <span></span></button><button id="mapHere" class="hidden" title="Back to where you are">⌖ where I am</button></div>
+    <div id="mapNav"><button id="mapUp" class="hidden" title="Step out: the map of the place around this one">◀ <span></span></button><button id="mapIn" class="hidden" title="Step back in">▶ <span></span></button><button id="mapHere" class="hidden" title="Back to where you are">⌖ where I am</button><b id="mapTitle"></b></div>
+    <div id="mapLoad" class="loader hidden"><div class="ring-spin"></div><small id="mapLoadText"></small></div>
     <div id="mapTip"></div>
     <form id="cmd" autocomplete="off">
       <button type="button" id="mode" title="Do something, or ask the story a question (no time passes)">Do</button>
