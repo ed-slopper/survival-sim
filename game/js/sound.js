@@ -7,7 +7,9 @@
 let ctx = null, master = null, musicGain = null;
 export function audio() {
   if (!ctx) {
-    ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = Number(localStorage.getItem("volume") ?? 0.8); master.connect(ctx.destination);
+    ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = Number(localStorage.getItem("volume") ?? 0.8);
+    const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -10; limit.knee.value = 6; limit.ratio.value = 12; limit.attack.value = 0.003; limit.release.value = 0.25; // a limiter: nothing can blast
+    master.connect(limit).connect(ctx.destination);
     musicGain = ctx.createGain(); musicGain.gain.value = Number(localStorage.getItem("music_volume") ?? 0.35); musicGain.connect(master);
   }
   if (ctx.state === "suspended") ctx.resume();
@@ -88,9 +90,10 @@ export function ambience(kind) {
     const surfF = mk("lowpass", 500), surfG = c.createGain(); surfG.gain.value = 0.02; surfF.connect(surfG);
     const shoreG = c.createGain(); shoreG.gain.value = 0.5; surfG.connect(shoreG).connect(master);
     const windF = mk("highpass", 2200), windG = c.createGain(); windG.gain.value = 0.006; windF.connect(windG).connect(master);
-    const bugs = c.createOscillator(), bugsAm = c.createOscillator(), bugsAmG = c.createGain(), bugsG = c.createGain();
-    bugs.frequency.value = 4300; bugsAm.type = "square"; bugsAm.frequency.value = 28; bugsAmG.gain.value = 0.5;
-    bugsG.gain.value = 0; bugsAm.connect(bugsAmG).connect(bugsG.gain); bugs.connect(bugsG).connect(master); bugs.start(); bugsAm.start(); nodes.push(bugs, bugsAm);
+    // night insects: a narrow band of noise, softly pulsing (the pulse shapes a separate stage, so it never adds to the volume)
+    const bugsF = mk("bandpass", 4600); bugsF.Q.value = 9; const bugsPulse = c.createGain(); bugsPulse.gain.value = 0.5;
+    const bugsAm = c.createOscillator(), bugsAmG = c.createGain(); bugsAm.frequency.value = 22; bugsAmG.gain.value = 0.45; bugsAm.connect(bugsAmG).connect(bugsPulse.gain); bugsAm.start(); nodes.push(bugsAm);
+    const bugsG = c.createGain(); bugsG.gain.value = 0; bugsF.connect(bugsPulse).connect(bugsG).connect(master);
     let alive = true;
     const wave = () => { if (!alive) return; const t = c.currentTime, big = 0.05 + Math.random() * 0.06;
       surfG.gain.setTargetAtTime(big, t, 0.9); surfF.frequency.setTargetAtTime(1500 + Math.random() * 900, t, 0.8); // the wave breaks
@@ -105,7 +108,7 @@ export function ambience(kind) {
       if (Math.random() < islandMix.day * islandMix.shore * 0.35) tone(0.55, { type: "triangle", f0: 1500, f1: 820, vol: 0.02, delay: 0.2 }); // a gull
       setTimeout(chirp, (1.5 + Math.random() * 5) * 1000); };
     setTimeout(wave, 500); setTimeout(gust, 2000); setTimeout(chirp, 3000);
-    islandMix.apply = () => { const t = c.currentTime; shoreG.gain.setTargetAtTime(0.15 + 0.85 * islandMix.shore, t, 1.5); bugsG.gain.setTargetAtTime(0.004 * (1 - islandMix.day), t, 3); };
+    islandMix.apply = () => { const t = c.currentTime; shoreG.gain.setTargetAtTime(0.15 + 0.85 * islandMix.shore, t, 1.5); bugsG.gain.setTargetAtTime(0.05 * (1 - islandMix.day), t, 3); };
     islandMix.apply();
     nodes.push({ stop: () => { alive = false; islandMix.apply = null; } });
   }

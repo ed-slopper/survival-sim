@@ -3,7 +3,7 @@ import { newWorld, discover, timeLabel, isDaylight, reachableIds, addLog, wornId
 import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld, quickAction, directMove, swapItems, loadInfo, whereText, wearSlotFor, gearEffects, EFFECT_KEYS } from "./sim.js";
 import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall, aiAbort, kevJudge, kevState, setKev, warmUp, classifyMade, planShot } from "./ai.js";
 import { loadEmojiIndex } from "./emoji.js";
-import { iconFor, imageStatus, imagePause, regenIcon, undoIcon, resetImages, bgModel } from "./imagegen.js";
+import { iconFor, imageStatus, imagePause, regenIcon, undoIcon, resetImages, bgModel, imageBusy } from "./imagegen.js";
 import { audio, ambience, music, sfx, setIslandMix } from "./sound.js";
 import { speak as sayLine, setVoiceEngine, voiceEngine, onVoiceStatus, configureVoice } from "./voice.js";
 import { newDesertWorld, DesertView, desertStep, heightAt, initDesertMap, openDesertMap, closeDesertMap, desertMapOpen, drawDesertMap, roadDistance, spriteKeysFor, featuresNear, materializeAt, setBiome } from "./desert.js";
@@ -33,7 +33,9 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(40, 80, 20);
 scene.add(hemi, sun);
 
-function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, Math.max(0.75, Math.sqrt(2.4e6 / (innerWidth * innerHeight))))); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+let lightMode = false; // while the AI or image model has the graphics card, draw at lower resolution so the game stays smooth
+const pixelRatio = () => Math.min(devicePixelRatio, 1.5, Math.max(0.75, Math.sqrt(2.4e6 / (innerWidth * innerHeight)))) * (lightMode ? 0.6 : 1);
+function resize() { renderer.setPixelRatio(pixelRatio()); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener("resize", resize); resize();
 if (ISLAND) { // a light colour grade and a soft vignette: warm, saturated, like a holiday photo
   $("view").style.filter = "saturate(1.12) contrast(1.04) brightness(1.02)";
@@ -327,6 +329,18 @@ function swapHands() {
   h.left = R; h.right = L; world.version++; persist();
 }
 // consume = true: held right click (eat / drink). false: left click (pick up, scoop / fill).
+// Holding a bow, gun, sling…: left click fires it where you look (the shot plan is remembered after the first time)
+const LAUNCHER = /\b(bow|crossbow|gun|rifle|pistol|revolver|shotgun|musket|sling|slingshot|catapult|blowgun|blowpipe|harpoon|speargun|spear gun|flare gun|atlatl)\b/i;
+const AMMO = /\b(arrow|bolt|bullet|round|cartridge|shell|pellet|stone|rock|pebble|dart|harpoon|spear|flare)s?\b/i;
+function launcherHeld() {
+  for (const h of ["right", "left"]) { const e = world.entities[world.player.hands[h]]; if (e && LAUNCHER.test(e.name) && !/\b(bowl|elbow|rainbow)\b/i.test(e.name)) return { e, h }; }
+  return null;
+}
+function fireHeld(L) {
+  const other = world.entities[world.player.hands[L.h === "right" ? "left" : "right"]];
+  const ammo = other && AMMO.test(other.name) ? other : carriedIds(world).map(i => world.entities[i]).find(e => e && e.id !== L.e.id && AMMO.test(e.name));
+  submit(ammo ? `shoot the ${ammo.name} with the ${L.e.name}` : `fire the ${L.e.name}`);
+}
 function interact(consume, held = null) {
   if (busy || !world.player.alive || world.player.rescued) return;
   const t = target && world.entities[target];
@@ -337,11 +351,12 @@ function interact(consume, held = null) {
     if (use?.a.kind === "fill") use = null;
     if (!use && t && reachableIds(world).has(t.id)) { const a = quickAction(world, t); if (a && a.kind !== "fill") use = { hand: null, e: t, a }; }
   } else {
+    { const L = launcherHeld(); if (L) { fireHeld(L); return; } } // a ranged weapon in hand: left click shoots
     const fill = heldAction();
     if (fill?.a.kind === "fill") use = fill;
     else if (t && reachableIds(world).has(t.id) && learnedFor(t)) { const k = learnedFor(t); if (k.newPrompt) askUse(t); else startSwing(k); return; } // a known swing: hold for its time, then it happens
     else if (t && reachableIds(world).has(t.id) && (t.fixed || t.immovable) && t.id !== "ground_sand" && toolItem()) { askUse(t); return; } // first time: the AI works out what happens
-    else if (t && reachableIds(world).has(t.id) && !t.fixed) { if (world.player.hands.left && world.player.hands.right && !t.fixed) { const before = placesOf([t.id]), m = stowAway(t.id); say("sys", m || "Both hands are full and your pockets have no room for it.", true); if (m) { logHandMove([t.id], before); syncScene(); } return; } // hands full: next pocket with room
+    else if (t && reachableIds(world).has(t.id) && !t.fixed) { if (world.player.hands.left && world.player.hands.right && !t.fixed) { const before = placesOf([t.id]), m = wearIfFree(t.id) || stowAway(t.id); say("sys", m || "Both hands are full and your pockets have no room for it.", true); if (m) { logHandMove([t.id], before); syncScene(); } return; } // hands full: next pocket with room
       say("sys", pickUp(world, t.id), true); return; }
   }
   if (!use) return;
@@ -1083,6 +1098,11 @@ const invFailed = msg => msg && /can't|full|too |taken|isn't|out of reach|alread
 function invMove(id, dest) {
   const before = placesOf([id]);
   const msg = directMove(world, id, dest);
+  if (dest.to === "worn" && /can't simply wear/.test(msg) && !world.entities[id]?.wearAsked) { // not sure it's clothing: ask once, then try again
+    world.entities[id].wearAsked = true; $("invMsg").textContent = "Working out how that is worn…";
+    classifyNew([id]).then(() => { const e = world.entities[id]; if (e && wearSlotFor(e)) invMove(id, dest); else $("invMsg").textContent = msg; });
+    return false;
+  }
   $("invMsg").textContent = msg;
   logHandMove([id], before);
   persist(); syncScene(); renderInv();
@@ -1104,6 +1124,12 @@ function storageSpots(id) {
   const worn = wornIds(world).map(E).filter(ok).sort((x, y) => (storageOf(x).label === "pocket" ? 0 : 1) - (storageOf(y).label === "pocket" ? 0 : 1));
   return [...new Set([...[...inv.open].map(E).filter(ok), ...worn, ...Object.values(world.player.hands).map(E).filter(ok)])];
 }
+// hands full and you pick up something you can wear: put it on, if nothing is already there
+function wearIfFree(id) {
+  const e = world.entities[id], slot = e && wearSlotFor(e); if (!slot) return null;
+  const msg = directMove(world, id, { to: "worn" });
+  return invFailed(msg) ? null : `Your hands are full, so you put on the ${e.name} (${slot}).`;
+}
 function stowAway(id) { // -> message, or null if nothing had room
   for (const c of storageSpots(id)) { const m = directMove(world, id, { to: "inside", container: c.id }); if (!invFailed(m)) return m || `You put it in the ${c.name}.`; }
   return null;
@@ -1114,7 +1140,7 @@ function invQuick(id) {
     const h = ["right", "left"].find(h => !world.player.hands[h]);
     if (!h && e.place.kind === "boat") { // from the ground: hands are full, so a pocket or the pack
       const before = placesOf([id]); let msg = "Both hands are full and nothing you wear has room.";
-      { const m = stowAway(id); if (m) msg = m; }
+      { const m = wearIfFree(id) || stowAway(id); if (m) msg = m; }
       $("invMsg").textContent = msg; logHandMove([id], before); persist(); syncScene(); renderInv(); return;
     }
     if (!h) { invMove(id, { to: "boat" }); if (!$("invMsg").textContent) $("invMsg").textContent = DESERT ? "Hands full - you set it on the ground." : "Hands full - you put it down."; return; }
@@ -1464,6 +1490,7 @@ function frame() {
   }
   if (world.version !== lastVersion) { lastVersion = world.version; syncScene(); }
   updateTarget();
+  { const want = busy || imageBusy(); if (want !== lightMode) { lightMode = want; resize(); } }
   renderer.render(scene, camera);
 }
 
@@ -1669,7 +1696,7 @@ function crumb(s) { // tiny particle so eating reads as eating
 }
 
 // Dev console hook: adrift.world, adrift.look(yaw, pitch)
-window.adrift = { get world() { return world; }, set world(w) { world = w; lastVersion = -1; }, look(y, p) { yaw = y; pitch = p; }, get target() { return target; }, set target(id) { target = id; }, stepShots: dt => stepShots(dt), get flights() { return flights; }, submit, audit, traces };
+window.adrift = { get world() { return world; }, set world(w) { world = w; lastVersion = -1; }, look(y, p) { yaw = y; pitch = p; }, get target() { return target; }, set target(id) { target = id; }, stepShots: dt => stepShots(dt), click: () => interact(false), get flights() { return flights; }, submit, audit, traces };
 
 // ------------------------------------------------------------------ boot
 (async function boot() {
@@ -2234,3 +2261,52 @@ async function damageChange(id, projName) {
     pendingDamage.shift();
   }
 }
+
+// ------------------------------------------------------------------ goals: what to aim for, with a hint for the next one
+// Ticked off from what actually happens in the world (no AI). Shown top-left; click to fold.
+const GOALS = {
+  island: [
+    ["water", "💧", "Drink fresh water", "Coconuts hold sweet water: pick one up and hold right click. Inland there are springs; the raft's pouches help for now."],
+    ["food", "🍌", "Eat something", "Coconuts, bananas in the jungle, crabs and shellfish on the beach. Hold right click on food to eat."],
+    ["fire", "🔥", "Make a fire", "Gather dry driftwood and dead palm fronds, then type how you light it (T) - friction, a lens, sparks…"],
+    ["shelter", "🏕️", "Make a shelter", "Lean palm fronds or the raft's canopy over a frame of wood: type what you build (T)."],
+    ["signal", "🆘", "Signal for rescue", "Keep a fire burning on the beach, or write a big SOS in the sand. Something shiny flashes in the sun."],
+    ["rescued", "🚢", "Get rescued", "Ships pass now and then. Be on the beach with a fire or a flash when one does."]],
+  desert: [
+    ["water", "💧", "Find water", "Look for green plants, rock hollows (tinajas) and cactus. Your bottle is nearly empty."],
+    ["shelter", "⛱️", "Get out of the sun", "Rest in shade at midday; build a shade or shelter (T)."],
+    ["fire", "🔥", "Make a fire", "Dry brush and dead wood burn well: type how you light it (T)."],
+    ["food", "🌵", "Eat something", "Cactus fruit, seeds, small animals. Hold right click on food to eat."],
+    ["road", "🛣️", "Find the road", "Your map (M) shows what you have seen. Climb high and look for a straight line."],
+    ["rescued", "🚗", "Get out alive", "On the road, a car will come along sooner or later."]],
+  sea: [
+    ["water", "💧", "Find drinking water", "Rain can be caught; seawater makes it worse. Type what you try (T)."],
+    ["food", "🐟", "Eat something", "Fish bite on a hook and line. Hold right click on food to eat."],
+    ["signal", "🆘", "Signal for help", "Anything bright or shiny, waved or flashed, can be seen from far off."],
+    ["rescued", "🚢", "Get rescued", "Ships and planes pass now and then."]],
+};
+let goalPrev = null, goalV = -1;
+function goalChecks() {
+  world.relaxed = localStorage.getItem("adrift_relaxed") !== "0"; // on unless you turn it off
+  const w = world, g = (w.goals ||= {}), v = w.player.vitals, ents = Object.values(w.entities);
+  if (goalPrev) { if (v.hydration > goalPrev.h + 2) g.water = 1; if (v.energy > goalPrev.e + 2) g.food = 1; }
+  goalPrev = { h: v.hydration, e: v.energy };
+  if (ents.some(e => e.tags?.includes("burning"))) g.fire = 1;
+  if (ents.some(e => e.id.startsWith("item_") && (e.tags?.includes("shelter") || /shelter|lean-?to|hut|tent|shade|canopy|bivouac/i.test(e.name)))) g.shelter = 1;
+  if (ents.some(e => /\b(sos|help)\b|signal (fire|pyre)/i.test(e.name)) || (ISLAND && ents.some(e => e.tags?.includes("burning") && e.place.kind === "boat" && heightAt(w.seed, e.place.pos[0], e.place.pos[2]) < 4))) g.signal = 1;
+  if (DESERT && !ISLAND && roadDistance(w) < 15) g.road = 1;
+  if (w.player.rescued) g.rescued = 1;
+}
+function renderGoals() {
+  const list = GOALS[SCEN]; if (!list || !world) return;
+  const before = JSON.stringify(world.goals || {}); goalChecks(); const g = world.goals;
+  for (const [k, ic, label] of list) if (g[k] && !JSON.parse(before)[k]) say("sys", `✅ Goal done: ${ic} ${label}`, true);
+  let el = $("goals"); if (!el) { el = document.createElement("div"); el.id = "goals"; document.body.appendChild(el); el.addEventListener("click", () => { el.classList.toggle("folded"); localStorage.setItem("goals_folded", el.classList.contains("folded") ? "1" : "0"); }); if (localStorage.getItem("goals_folded") === "1") el.classList.add("folded"); }
+  const next = list.find(([k]) => !g[k]);
+  el.innerHTML = `<b>Goals ${list.filter(([k]) => g[k]).length}/${list.length}</b>` + list.map(([k, ic, label]) => `<div class="goal${g[k] ? " done" : ""}${next?.[0] === k ? " next" : ""}">${g[k] ? "✅" : ic} ${label}</div>`).join("")
+    + (next ? `<div class="hint">💡 ${next[3]}</div>` : `<div class="hint">You made it. 🎉</div>`)
+    + `<label class="relax" title="Thirst, hunger, tiredness and sunburn build at half speed"><input type="checkbox" id="relaxToggle"${world.relaxed ? " checked" : ""}> relaxed survival</label>`;
+  el.querySelector(".relax").addEventListener("click", ev => ev.stopPropagation());
+  $("relaxToggle").onchange = ev => { localStorage.setItem("adrift_relaxed", ev.target.checked ? "1" : "0"); world.relaxed = ev.target.checked; persist(); };
+}
+setInterval(() => { if (world && world.version !== goalV) { goalV = world.version; renderGoals(); } }, 700);

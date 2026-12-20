@@ -21,6 +21,7 @@ function enqueue(fn, urgent) {
   });
 }
 // set while the AI is answering; pictures wait and start again afterwards
+export const imageBusy = () => running;
 export const imagePause = { on: false, set(v) { this.on = v; if (!v) pump(); } };
 async function pump() {
   if (running || imagePause.on) return; // the AI is answering: don't fight it for the graphics card
@@ -73,8 +74,26 @@ function loadRmbg() {
   })().catch(e => { console.warn("background model failed to load:", e.message); bgModel.state = "failed: " + e.message; return null; });
   return rmbg;
 }
-// alpha mask (Uint8Array, s*s) for the picture drawn at size s, or null
+// alpha mask (Uint8Array, s*s) for the picture drawn at size s, or null. Runs in a worker (no frame drops);
+// if workers can't load the model, falls back to running it here.
+let bgw = null, bgwId = 0, bgwDead = false; const bgwWait = new Map();
+function worker() {
+  if (bgw || bgwDead) return bgw;
+  try {
+    bgw = new Worker(new URL("./bgworker.js", import.meta.url), { type: "module" });
+    bgw.onmessage = ev => { const w = bgwWait.get(ev.data.id); bgwWait.delete(ev.data.id); if (!w) return;
+      if (ev.data.error) { console.warn("background model failed:", ev.data.error); bgModel.state = "failed: " + ev.data.error; w(null); } else { bgModel.state = "ready"; w(ev.data.mask); } };
+    bgw.onerror = e => { console.warn("background worker died:", e.message); bgwDead = true; bgw = null; for (const w of bgwWait.values()) w(undefined); bgwWait.clear(); };
+  } catch { bgwDead = true; bgw = null; }
+  return bgw;
+}
 function maskFor(img, s) {
+  if (!bgModel.on) return Promise.resolve(null);
+  const w = worker();
+  if (w) return new Promise(res => { const id = ++bgwId; bgwWait.set(id, m => res(m === undefined ? maskHere(img, s) : m)); bgModel.state = bgModel.state === "ready" ? "ready" : "loading"; w.postMessage({ id, src: img.src, s }); });
+  return maskHere(img, s);
+}
+function maskHere(img, s) {
   if (!bgModel.on) return Promise.resolve(null);
   const job = rmbgChain.then(async () => {
     const m = await loadRmbg(); if (!m) return null;

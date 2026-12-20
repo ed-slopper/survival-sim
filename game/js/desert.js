@@ -86,7 +86,7 @@ const FLOTSAM = [
   { name: "orange fishing buoy", emoji: "🟠", materials: ["plastic"], mass_g: 600, tags: ["container"], desc: "A hard orange plastic float the size of a football with a rope eye. Hollow." },
   { name: "broken plank", emoji: "🪵", materials: ["wood"], mass_g: 2500, tags: ["lever"], desc: "A 1 m length of painted boat plank, splintered at one end, with two rusty nails still in it." },
   { name: "glass fishing float", emoji: "🔮", materials: ["glass"], mass_g: 350, tags: ["container", "reflective"], desc: "A green blown-glass float, the size of a grapefruit, in a rotten rope net. It catches the sun." },
-  { name: "rubber flip-flop", emoji: "🩴", materials: ["rubber"], mass_g: 120, tags: [], desc: "A single faded rubber sandal, washed up. The strap still holds." },
+  { name: "rubber flip-flop", emoji: "🩴", materials: ["rubber"], mass_g: 120, tags: ["clothing"], worn_slot: "feet", desc: "A single faded rubber sandal, washed up. The strap still holds." },
 ];
 // the island's own things; weights and where on the island they grow / wash up
 const ISLAND_FEATURES = {
@@ -132,7 +132,7 @@ export function featuresNear(seed, x, z, r) {
 export function featureItem(f) {
   const d = FEATURES[f.kind];
   const t = isTrash(f.kind) ? trashOf(f) : f.kind === "monument" ? { ...MONUMENTS[f.v % MONUMENTS.length], mass_g: 2000000, tags: ["shade"] } : d;
-  return { name: t.name, emoji: t.emoji, materials: [...(t.materials || [])], mass_g: t.mass_g, tags: [...(t.tags || [])], desc: t.desc, ...(t.contents ? { contents: structuredClone(t.contents) } : {}), fixed: !d.loose && !(isTrash(f.kind) && t.mass_g < 20000) };
+  return { name: t.name, emoji: t.emoji, materials: [...(t.materials || [])], mass_g: t.mass_g, tags: [...(t.tags || [])], desc: t.desc, ...(t.worn_slot ? { worn_slot: t.worn_slot } : {}), ...(t.contents ? { contents: structuredClone(t.contents) } : {}), fixed: !d.loose && !(isTrash(f.kind) && t.mass_g < 20000) };
 }
 export const featureName = f => isTrash(f.kind) ? trashOf(f).name : f.kind === "monument" ? MONUMENTS[f.v % MONUMENTS.length].name : FEATURES[f.kind].name;
 export const featureEmoji = f => isTrash(f.kind) ? trashOf(f).emoji : f.kind === "monument" ? MONUMENTS[f.v % MONUMENTS.length].emoji : FEATURES[f.kind].emoji;

@@ -124,8 +124,9 @@ export function drop(w, hand) {
 }
 
 // The inventory screen moves things directly (no AI): between hands, pockets, a backpack, being worn, and the ground.
-const WEAR_SLOT = [[/purse|sling|satchel|shoulder bag|messenger bag|quiver/, "across the body"], [/backpack|rucksack|daypack|\bpack\b|knapsack/, "on your back"], [/cap|hat|bandana|hood/, "head"], [/shirt|jacket|coat|hoodie|vest|sweater/, "torso"],
-  [/jeans|pants|trousers|shorts|skirt/, "legs"], [/sneaker|shoe|boot|sandal/, "feet"], [/sock/, "feet"], [/glove/, "hands"], [/belt/, "waist"], [/watch|bracelet/, "wrist"], [/necklace|scarf/, "neck"]];
+const WEAR_SLOT = [[/purse|sling|satchel|shoulder bag|messenger bag|quiver/, "across the body"], [/backpack|rucksack|daypack|\bpack\b|knapsack/, "on your back"], [/\bcap\b|hat\b|bandana|hood\b|helmet|beanie|visor|crown|wig|headband/, "head"], [/sunglass|goggle|glasses|\bmask\b/, "face"],
+  [/life ?jacket|lifejacket|life vest|shirt|jacket|coat|hoodie|vest|sweater|poncho|cloak|cape|robe|tunic|dress|blouse|bikini|swimsuit|wetsuit|tank top|t-shirt/, "torso"], [/flip.?flop|thong sandal|slipper|crocs|clog|moccasin|flipflop/, "feet"], [/fanny pack|bum bag|holster|sheath|sarong/, "waist"],
+  [/jeans|pants|trousers|shorts|skirt|legging|swim ?trunks/, "legs"], [/sneaker|shoe|boot|sandal/, "feet"], [/sock/, "feet"], [/glove|mitten|gauntlet/, "hands"], [/belt/, "waist"], [/watch|bracelet|bangle|\bring\b/, "wrist"], [/necklace|scarf|pendant|amulet|lei\b/, "neck"]];
 export function wearSlotFor(e) { if (e.worn_slot) return e.worn_slot; const n = e.name.toLowerCase(); return (WEAR_SLOT.find(([re]) => re.test(n)) || [0, null])[1]; }
 export function directMove(w, id, dest) {
   const e = w.entities[id]; if (!e) return "Nothing there.";
@@ -972,7 +973,7 @@ export function advanceTime(w, minutes, out = { lines: [] }, activity = "none") 
     const shaded = wornIds(w).some(id => w.entities[id].tags.includes("shade")) || (DESERT(w) && inShade(w));
     const resting = activity === "rest";
 
-    const load = loadInfo(w), gx = gearEffects(w), h0 = v.hydration, f0 = v.fatigue;
+    const load = loadInfo(w), gx = gearEffects(w), h0 = v.hydration, f0 = v.fatigue, e0 = v.energy, s0 = v.sunburn;
     if (DESERT(w)) { // desert heat: ~6%/h in the sun (less in shade), more while walking; cold nights cost little water. Carrying more costs more.
       const walkedKm = (w.player.walk_m || 0) / 1000; w.player.walk_m = 0;
       v.hydration = clamp(v.hydration - (sunny ? (shaded ? 0.06 : 0.1) : day ? 0.06 : 0.025) * (resting ? 0.8 : 1) * (1 + (load.drain - 1) * 0.3) - walkedKm * (sunny ? 2.2 : 1.2) * load.drain, 0, 100);
@@ -985,10 +986,13 @@ export function advanceTime(w, minutes, out = { lines: [] }, activity = "none") 
     // gear: water = how fast you lose water, heat = how much of the sun's heat reaches you, stamina = how long you last
     if (v.hydration < h0) v.hydration = clamp(h0 - (h0 - v.hydration) * gx.water * (sunny ? gx.heat : 1), 0, 100);
     if (v.fatigue > f0) v.fatigue = clamp(f0 + (v.fatigue - f0) / gx.stamina, 0, 100);
+    if (w.relaxed) { // relaxed survival (default): thirst, hunger, tiredness and sunburn build at half speed
+      if (v.hydration < h0) v.hydration = h0 - (h0 - v.hydration) * 0.5; if (v.energy < e0) v.energy = e0 - (e0 - v.energy) * 0.5; if (v.fatigue > f0) v.fatigue = f0 + (v.fatigue - f0) * 0.5; }
     v.nausea = clamp(v.nausea - 0.03, 0, 100);
     v.intoxication = clamp(v.intoxication - 0.05, 0, 100);
     if (sunny && !shaded) v.sunburn = clamp(v.sunburn + (shirt ? 0.015 : 0.06), 0, 100);
     else if (!day) v.sunburn = clamp(v.sunburn - 0.01, 0, 100);
+    if (w.relaxed && v.sunburn > s0) v.sunburn = s0 + (v.sunburn - s0) * 0.5;
     v.body_temp_c = DESERT(w) ? +(36.8 + (sunny && !shaded ? 0.9 * gx.heat : 0) - (!day ? 0.6 : 0) + (v.hydration < 25 ? 0.9 : 0)).toFixed(1) : +(36.8 + (sunny ? 0.6 : 0) - (w.env.weather === "storm" ? 0.8 : 0) + (v.hydration < 20 ? 0.7 : 0)).toFixed(1);
     passiveBody(w, out, { sunny, shirt, shaded, resting });
     if (v.hydration <= 0) { w.player.alive = false; out.lines.push("Your body gives out. You have died of dehydration."); }

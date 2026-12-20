@@ -191,3 +191,10 @@ body { user-select: none; -webkit-user-select: none; }
 .qbar > div { height: 100%; background: #e0b050; transition: width .1s linear; }
 #craftQueue button { padding: 0 4px; font-size: 11px; line-height: 14px; }
 #vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(20, 30, 40, 0.28) 100%); }
+#goals { position: fixed; top: 64px; left: 12px; z-index: 5; max-width: 260px; padding: 8px 10px; border-radius: 10px; background: rgba(10, 20, 30, 0.55); color: #e8f0f4;
+  font: 13px/1.35 system-ui, sans-serif; cursor: pointer; backdrop-filter: blur(4px); user-select: none; }
+#goals b { display: block; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.8; margin-bottom: 3px; }
+#goals .goal { opacity: 0.7; } #goals .goal.done { opacity: 0.45; text-decoration: line-through; } #goals .goal.next { opacity: 1; font-weight: 600; }
+#goals .hint { margin-top: 6px; font-size: 12px; color: #ffe7a8; }
+#goals.folded .goal:not(.next), #goals.folded .hint { display: none; }
+#goals .relax { display: block; margin-top: 6px; font-size: 11px; opacity: 0.75; cursor: pointer; } #goals.folded .relax { display: none; }
