@@ -21,6 +21,12 @@
     { "model": "gemma3:12b",  "sizeGB": 8.1, "why": "Rich world-building, needs 12+ GB graphics memory" },
     { "model": "qwen3:14b",   "sizeGB": 9.3, "why": "Strong reasoning, needs 12+ GB graphics memory" }
   ],
+  "_visionComment": "Models that can look at a picture (Ollama). Dreamwalk uses one to find the clickable things in each new view. Downloaded with 'ollama pull' when you choose them.",
+  "visionCatalog": [
+    { "model": "qwen2.5vl:3b", "sizeGB": 3.2, "why": "Finds and names things in the picture, with good positions" },
+    { "model": "gemma3:4b",    "sizeGB": 3.3, "why": "Can also be the story AI: one model for both jobs, no swapping" },
+    { "model": "moondream",    "sizeGB": 1.7, "why": "Tiny and quick, rougher positions" }
+  ],
   "_imageComment": "Local image generation (stable-diffusion.cpp). Checked top to bottom like the text tiers ('auto': false = only offered in the picker, never chosen automatically for the item pictures). All files are openly downloadable with no Hugging Face login. 'args' is passed to sd-server; {dir} = launcher\\imagegen\\models. steps / cfg / sampler / promptSuffix / native are how pictures are asked for.",
   "imageTiers": [
     { "id": "zimage", "minVramGB": 12, "minRamGB": 16, "sizeGB": 5.7, "steps": 8, "cfg": 1.0, "iconSize": 512, "sceneW": 1024, "sceneH": 512, "native": 1024, "sampler": "",

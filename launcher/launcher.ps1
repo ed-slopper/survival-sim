@@ -305,7 +305,7 @@ if (-not $sdOk -and $sdExe -and -not $missing.Count) {
   if ($sdArgs -notmatch "offload-to-cpu") { $sdArgs += " --offload-to-cpu" } # weights wait in RAM, so the AI keeps the graphics card when no picture is being made
   $sdLog = Join-Path $SdDir "server.log"
   Write-Host "  Starting image server (first start loads the model, can take a minute)..."
-  $script:sdProc = Start-Process -PassThru -FilePath $sdExe -ArgumentList "--listen-ip 127.0.0.1 --listen-port $SdPort $sdArgs" -WindowStyle Hidden -WorkingDirectory (Split-Path $sdExe) -RedirectStandardOutput $sdLog -RedirectStandardError "$sdLog.err"
+  $script:sdProc = Start-Process -PassThru -FilePath $sdExe -ArgumentList "--listen-ip 127.0.0.1 --listen-port $SdPort --cors-origins http://localhost:$Port $sdArgs" -WindowStyle Hidden -WorkingDirectory (Split-Path $sdExe) -RedirectStandardOutput $sdLog -RedirectStandardError "$sdLog.err"
   for ($i = 0; $i -lt 240 -and -not (Test-Sd); $i++) { Start-Sleep -Milliseconds 500 }
   $sdOk = Test-Sd
 }
@@ -402,15 +402,25 @@ while ($listener.IsListening) {
       if (Test-Path $f) { Send-Bytes $ctx ([System.IO.File]::ReadAllBytes($f)) "application/json; charset=utf-8" }
       else { Send-Text $ctx '{"error":"no save"}' "application/json" 404 }
     }
+    elseif ($path -eq "/api/log" -and $ctx.Request.HttpMethod -eq "POST") {
+      # the game reports what it is doing with the models (switching, loading) so it shows in this window too
+      $msg = [System.Text.Encoding]::UTF8.GetString((Read-Body $ctx)) -replace "[\r\n]+", " "
+      if ($msg.Length -gt 300) { $msg = $msg.Substring(0, 300) }
+      Write-Host "  [game] $msg" -ForegroundColor Cyan
+      Send-Text $ctx '{"ok":true}'
+    }
     elseif ($path -eq "/api/models") {
       # the model picker: chat models (Ollama) and image models (models.json), what is installed, downloading, active
-      $inst = @(); try { $inst = @((Invoke-RestMethod "$OllamaUrl/api/tags").models | ForEach-Object { $_.name }) } catch {}
+      $inst = @(); $caps = @{}; try { foreach ($mm in (Invoke-RestMethod "$OllamaUrl/api/tags").models) { $inst += $mm.name; $caps[$mm.name] = @($mm.capabilities) } } catch {}
+      if ($script:switching -and (Test-Sd)) { Write-Host "  [models] image model $($script:switching) is loaded and ready" -ForegroundColor Green; $script:switching = $null }
       $pulls = @{}
       foreach ($k in @($script:pullJobs.Keys)) {
         $j = $script:pullJobs[$k]; $pct = 0
         try { $txt = Get-Content $j.log -Raw -ErrorAction SilentlyContinue; $m = [regex]::Matches("$txt", "(\d{1,3})%"); if ($m.Count) { $pct = [int]$m[$m.Count - 1].Groups[1].Value } } catch {}
         $done = $inst -contains $k -or $inst -contains "$k`:latest"
         $err = if ($j.proc.HasExited -and -not $done) { "download stopped - is the name right?" } else { "" }
+        if ($done -and -not $j.reported) { $j.reported = $true; Write-Host "  [models] chat model $k downloaded" -ForegroundColor Green }
+        if ($pct -ne $j.lastPct -and -not $done) { $j.lastPct = $pct; Write-Host ("  [models] downloading {0}: {1}%" -f $k, $pct) }
         $pulls[$k] = @{ pct = $pct; done = $done; error = $err }
       }
       $imgs = @()
@@ -421,7 +431,7 @@ while ($listener.IsListening) {
         $imgs += [ordered]@{ id = $t.id; why = $t.why; sizeGB = $t.sizeGB; minVramGB = $t.minVramGB; state = $state; pct = [math]::Min(100, [math]::Round(100 * $bytes / ($t.sizeGB * 1GB))) }
       }
       $recImg = if ($hw.vramGB -ge 12) { "zimage" } elseif ($hw.vramGB -ge 4) { "dreamshaper-lcm" } else { "sdxs" }
-      Send-Text $ctx ([ordered]@{ hardware = $hw; llm = [ordered]@{ recommended = $choice.model; installed = $inst; catalog = $cfg.llmCatalog; pulls = $pulls };
+      Send-Text $ctx ([ordered]@{ hardware = $hw; llm = [ordered]@{ recommended = $choice.model; installed = $inst; caps = $caps; catalog = $cfg.llmCatalog; visionCatalog = $cfg.visionCatalog; pulls = $pulls };
         image = [ordered]@{ recommended = $recImg; active = $imgTier.id; ready = (Test-Sd); serverInstalled = [bool]$sdExe; info = $imageInfo; tiers = $imgs } } | ConvertTo-Json -Depth 6)
     }
     elseif ($path -eq "/api/models/get" -and $ctx.Request.HttpMethod -eq "POST") {
@@ -433,10 +443,12 @@ while ($listener.IsListening) {
           $log = Join-Path $PSScriptRoot ("pull-" + ($name -replace '[^a-zA-Z0-9]', '_') + ".log")
           $p = Start-Process -PassThru -FilePath $ollamaExe -ArgumentList "pull $name" -WindowStyle Hidden -RedirectStandardError $log -RedirectStandardOutput "$log.out"
           $script:pullJobs[$name] = @{ proc = $p; log = $log }
+          Write-Host "  [models] downloading chat model $name (ollama pull)..." -ForegroundColor Cyan
         }
       } else {
         $t = $imgTiers | Where-Object { $_.id -eq $name } | Select-Object -First 1; if (-not $t) { throw "no image model '$name'" }
         if (-not $script:dlJobs[$name] -or $script:dlJobs[$name].HasExited) {
+          Write-Host "  [models] downloading image model $name (~$($t.sizeGB) GB)..." -ForegroundColor Cyan
           $script:dlJobs[$name] = Start-Process -PassThru -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'dl-files.ps1')`" -Id $name" -WindowStyle Hidden
         }
       }
@@ -455,8 +467,9 @@ while ($listener.IsListening) {
         $sdArgs = $t.args.Replace("{dir}", $SdModels); if ($sdArgs -notmatch "offload-to-cpu") { $sdArgs += " --offload-to-cpu" }
         $sdLog = Join-Path $SdDir "server.log"
         Start-Sleep -Milliseconds 500
-        $script:sdProc = Start-Process -PassThru -FilePath $sdExe -ArgumentList "--listen-ip 127.0.0.1 --listen-port $SdPort $sdArgs" -WindowStyle Hidden -WorkingDirectory (Split-Path $sdExe) -RedirectStandardOutput $sdLog -RedirectStandardError "$sdLog.err"
+        $script:sdProc = Start-Process -PassThru -FilePath $sdExe -ArgumentList "--listen-ip 127.0.0.1 --listen-port $SdPort --cors-origins http://localhost:$Port $sdArgs" -WindowStyle Hidden -WorkingDirectory (Split-Path $sdExe) -RedirectStandardOutput $sdLog -RedirectStandardError "$sdLog.err"
         $imgTier = $t; Set-Content $tierFile $t.id; $imageInfo = Image-Info $t; $status.image = $imageInfo
+        $script:switching = $t.id; Write-Host "  [models] switching the image model to $($t.id) - loading..." -ForegroundColor Cyan
       }
       Send-Text $ctx '{"ok":true}'
     }

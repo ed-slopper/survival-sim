@@ -6,38 +6,73 @@
 <title>Dreamwalk - a world drawn by AI</title>
 <link rel="stylesheet" href="css/dream.css">
 </head>
-<body>
-<div id="stage">
-  <img id="frameA" class="frame show" alt="">
-  <img id="frameB" class="frame" alt="">
-  <div id="empty">Press <b>Start</b> (or W) to wake up in your world.</div>
-  <div id="busy" class="hidden"><span class="spin"></span><span id="busyText">thinking…</span></div>
+<body class="sheet-open">
+
+<!-- left: the character sheet, always there (☰ folds it) -->
+<aside id="sheet">
+  <div class="sheet-head"><b id="charName">Wanderer</b> <span id="charLevel"></span></div>
+  <div class="bar hp"><i id="hpBar"></i><span id="hpText"></span></div>
+  <div class="bar xp"><i id="xpBar"></i><span id="xpText"></span></div>
+  <div id="statusLine"></div>
+  <h4>Abilities</h4>
+  <div id="stats"></div>
+  <h4>Dice <small>(truly random)</small></h4>
+  <div id="dice"></div>
+  <div id="rollOut"></div>
+  <h4>Wearing</h4>
+  <div id="wornList" class="slots worn"></div>
+  <h4>Carrying <button id="invOpen" title="Open the full inventory">⤢</button></h4>
+  <div id="carry" class="slots"></div>
+  <h4>Around you</h4>
+  <div id="ground" class="slots ground"></div>
+</aside>
+<button id="sheetBtn" title="Character sheet">☰</button>
+
+<main id="main">
+  <!-- top screen: what you see -->
+  <section id="top">
+    <img id="frameA" class="frame show" alt="">
+    <img id="frameB" class="frame" alt="">
+    <div id="pois"></div>
+    <div id="empty"><div>Choose a world in ⚙ and press <b>Start</b>.</div></div>
+    <div id="busy" class="hidden"><span class="spin"></span><span id="busyText">thinking…</span></div>
+    <div id="story"><div id="narr"></div></div>
+    <div id="accept" class="hidden"><div id="acceptText"></div><div class="btns"><button id="acceptYes" class="ok">✓ Accept</button><button id="acceptNo" class="no">✕</button></div></div>
+    <div id="rollAsk" class="hidden"><div id="rollAskText"></div><button id="rollAskBtn">🎲 Roll</button></div>
+  </section>
+  <!-- bottom screen: the map, and the text box -->
+  <section id="bottom">
+    <canvas id="map"></canvas>
+    <div id="mapTip"></div>
+    <form id="cmd" autocomplete="off">
+      <button type="button" id="mode" title="Do something, or ask the story a question (no time passes)">Do</button>
+      <input id="cmdInput" placeholder="Click a place on the map or a ring in the picture - or type what you do…">
+      <span id="rollChip" class="hidden"></span>
+      <button type="button" id="cancel" title="Cancel">✕</button>
+      <button type="submit" id="submit" class="hidden" title="Go">✓</button>
+    </form>
+  </section>
+</main>
+
+<div id="topbar">
+  <button id="modelChip" title="Models in use - click for settings"></button>
+  <button id="gear" title="Settings">⚙</button>
+  <a id="home" href="/" title="Choose another situation">⌂</a>
 </div>
+<div id="modelPop" class="hidden"></div>
 
-<div id="hud">
-  <div id="place">—</div>
-  <div id="vitals"></div>
-  <div id="inv"></div>
-</div>
-
-<div id="story"><div id="narr"></div></div>
-
-<form id="cmd" autocomplete="off">
-  <input id="cmdInput" placeholder="Type anything you do or say (Enter)…   W walk · A/D turn · S go back · E use what's ahead · Space jump · F strike · R wait · click a spot">
-</form>
-
-<a id="home" href="/" title="Choose another situation">☰</a>
-<button id="gear" title="Settings (Tab)">⚙</button>
 <aside id="panel" class="hidden">
   <h3>World</h3>
   <select id="preset"></select>
   <textarea id="worldText" rows="5" placeholder="Describe the world, its rules and the goal…"></textarea>
   <label class="row">Picture style <input id="styleText"></label>
+  <label class="row">Your name <input id="nameText"></label>
   <button id="startBtn" class="primary">Start / restart this world</button>
 
-  <h3>Time per key press</h3>
-  <label class="row">Skip <input type="range" id="skip" min="1" max="120" step="1"> <b id="skipVal"></b></label>
-  <small>Each press of W walks on for this long; the AI shows where you are at the end of it.</small>
+  <h3>Playing</h3>
+  <label class="row"><input type="checkbox" id="needAccept"> Ask me to accept each action first</label>
+  <label class="row">Walk on for <input type="range" id="skip" min="5" max="300" step="5"> <b id="skipVal"></b></label>
+  <small>How long "follow the path" lasts when you click on it; the AI shows where you are at the end.</small>
 
   <h3>Picture</h3>
   <label class="row">Resolution <input type="range" id="res" min="256" max="1024" step="64"> <b id="resVal"></b></label>
@@ -50,9 +85,25 @@
   <div id="llmNote" class="note"></div>
   <label class="row">Image AI <select id="img"></select></label>
   <div id="imgNote" class="note"></div>
-  <small>★ = picked for your PC. ⬇ = not downloaded yet: choose it to download it, it switches over when ready.</small>
+  <label class="row">Vision AI <select id="vis"></select></label>
+  <div id="visNote" class="note"></div>
+  <small>★ = picked for your PC. ⬇ = not downloaded yet: choose it to download it; it switches over when ready. The vision AI looks at each picture to place the clickable rings exactly (without one, the story AI guesses where things are).</small>
 </aside>
 
+<!-- the full inventory: carrying, wearing, the ground around you, crafting -->
+<div id="invWin" class="hidden">
+  <div class="inv-box">
+    <div class="inv-head"><b>Inventory</b> <small>drag things to move them; dropping on the ground, wearing or picking up is an action</small><button id="invClose">✕</button></div>
+    <div class="inv-cols">
+      <div><h4>Wearing</h4><div id="wornBig" class="slots worn big"></div></div>
+      <div><h4>Crafting</h4><div id="craftGrid" class="slots craft"></div><div class="craft-out"><span>➜</span><input id="craftWant" placeholder="what to make (optional)"><button id="craftBtn">Craft</button></div></div>
+    </div>
+    <h4>Carrying</h4><div id="carryBig" class="slots big"></div>
+    <h4>On the ground / around you <small>🖐 = belongs to someone (taking it is stealing)</small></h4><div id="groundBig" class="slots big ground"></div>
+  </div>
+</div>
+
+<div id="tip" class="hidden"></div>
 <script type="module" src="js/dream.js"></script>
 </body>
 </html>
