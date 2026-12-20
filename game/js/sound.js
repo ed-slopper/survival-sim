@@ -182,3 +182,4 @@ function generative(mood, m) {
 // The island soundscape follows where you are: shore = 0 (deep inland) .. 1 (at the water), day = 0 (night) .. 1
 const islandMix = { shore: 0.5, day: 1, apply: null };
 export function setIslandMix(shore, day) { islandMix.shore = shore; islandMix.day = day; islandMix.apply?.(); }
+export function stopMusic() { if (mus) { fadeOut(mus); mus = null; } }

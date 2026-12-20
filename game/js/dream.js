@@ -1,4 +1,4 @@
-// Dreamwalk: a game whose only view is AI pictures, played by clicking.
+// AI RPG (was Dreamwalk): a game whose only view is AI pictures, played by clicking.
 // Top: the picture, with clickable rings on the things in it. Middle: the story. Bottom: an old parchment map of where
 // you have been and the ways on (a map per building or room you go into); click a place or a ring to choose what to do,
 // type to add to it or do something else, then ✓. The story AI (an Ollama chat model) is the game master; the image AI
@@ -7,6 +7,7 @@
 import { makeLayer, moveTo, standBy, findFeature, findAnything, surroundings, compass, drawLayer, FEATURE_KINDS } from "./dreammap.js";
 import { iconFor, imagePause } from "./imagegen.js";
 import { configureVoice, setVoiceEngine, speak, stopSpeaking, voiceEngine, onVoiceStatus } from "./voice.js";
+import { EFFECT_NAMES, BACKGROUNDS, MOODS, playEffects, background, setMood, toggleMusic, musicEnabled } from "./dreamsound.js";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -31,7 +32,7 @@ const mod = v => Math.floor((v - 10) / 2), sgn = n => (n >= 0 ? "+" : "") + n;
 
 // ------------------------------------------------------------------ settings (kept between visits, models included)
 const S = Object.assign({ preset: "temple", world: PRESETS.temple.world, style: PRESETS.temple.style, name: "Wanderer", skip: 30, res: 512, cont: 0.55,
-  llm: "", vis: "", visChosen: false, img: "", needAccept: true, typeSpeed: 220, voiceLast: "system" }, JSON.parse(localStorage.getItem("dream_settings") || "{}"));
+  llm: "", vis: "", visChosen: false, img: "", needAccept: true, pics: true, sfx: true, typeSpeed: 220, voiceLast: "system" }, JSON.parse(localStorage.getItem("dream_settings") || "{}"));
 const saveSettings = () => localStorage.setItem("dream_settings", JSON.stringify(S));
 
 // ------------------------------------------------------------------ dice: the computer rolls, never the AI
@@ -40,7 +41,13 @@ export function roll(sides) { // uniform 1..sides from the browser's cryptograph
   do crypto.getRandomValues(a); while (a[0] >= lim);
   return (a[0] % sides) + 1;
 }
-const rollStat = () => { const r = [roll(6), roll(6), roll(6), roll(6)].sort((a, b) => a - b); return r[1] + r[2] + r[3]; }; // 4 dice, best 3
+const rollStat = (rnd = () => roll(6)) => { const r = [rnd(), rnd(), rnd(), rnd()].sort((a, b) => a - b); return r[1] + r[2] + r[3]; }; // 4 dice, best 3
+// seeds: the same seed with the same AI models makes the same world (the same start, the same maps, the same pictures)
+const mixSeed = (...parts) => { let h = 2166136261; for (const c of parts.join("|")) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) % 2147483647; };
+const seededRng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+let salt = 0; // retell / redraw: a fresh variation of the same moment
+const THEME_WORDS = "ancient,windswept,crowded,quiet,rich,poor,haunted,festive,flooded,ruined,golden,grey,mossy,smoky,frozen,sunlit,rain-soaked,walled,crooked,grand,humble,secretive,noisy,holy,cursed,merchant,river,hill,forest,marsh,cliff,harbour,mine,orchard,vineyard,quarry,crossroads,bridge,tower,shrine,guild,smugglers,soldiers,pilgrims,nomads,scholars,farmers,fishers,miners,thieves,nobles,witches,wolves,ravens,bees,horses,lanterns,bells,banners,statues,fountains,tunnels,graves,gardens,storms,mist,ash,salt,copper,amber,jade,bone,glass,clay,oak,stone".split(",");
+const inspire = (...key) => { const r = seededRng(mixSeed(...key)); return [0, 1, 2, 3].map(() => THEME_WORDS[Math.floor(r() * THEME_WORDS.length)]).join(", "); };
 let diceMod = null;
 async function showDice(sides, result, text, good) { // the 3D dice; never decides anything, only shows the number
   try { diceMod ||= await import("./dreamdice.js"); await diceMod.showRoll(sides, result, esc(text), good); } catch (e) { console.warn("dice animation:", e.message); }
@@ -61,9 +68,10 @@ function saveGame() {
   try { localStorage.setItem("dream_save", JSON.stringify(G)); }
   catch { const g = clone(G); if (g.prev) g.prev.image = null; if (g.lastDraw) g.lastDraw.init = null; try { localStorage.setItem("dream_save", JSON.stringify(g)); } catch {} }
 }
-function newGame() {
-  const stats = Object.fromEntries(STATS.map(s => [s, rollStat()])), maxHp = 10 + mod(stats.Endurance) * 2 + 4;
-  G = { place: "", memory: "", things: [], log: [], hist: [], turn: 0, time_min: 8 * 60, status: "", over: false, seed: roll(2 ** 30),
+function newGame(seed) {
+  seed ??= roll(2 ** 30); const rnd = seededRng(mixSeed(seed, "stats")), d6 = () => 1 + Math.floor(rnd() * 6);
+  const stats = Object.fromEntries(STATS.map(s => [s, rollStat(d6)])), maxHp = 10 + mod(stats.Endurance) * 2 + 4;
+  G = { place: "", memory: "", things: [], log: [], hist: [], turn: 0, time_min: 8 * 60, status: "", over: false, seed,
     char: { name: S.name || "Wanderer", level: 1, xp: 0, hp: maxHp, maxHp, stats },
     items: {}, slots: Array(27).fill(null), craft: [null, null, null, null], layers: {}, lid: null, viewLid: null,
     image: null, lastDraw: null, prev: null, lastInput: null };
@@ -115,11 +123,12 @@ const TURN_SCHEMA = { type: "object", properties: {
     weight_kg: { type: "number" }, value: { type: "string" }, stats: { type: "string" }, condition: { type: "integer" } }, required: ["name", "emoji", "qty", "worn", "note", "weight_kg", "value", "stats", "condition"] } },
   lost: { type: "array", items: { type: "object", properties: { name: { type: "string" }, qty: { type: "integer" } }, required: ["name", "qty"] } },
   changed: { type: "array", items: { type: "object", properties: { name: { type: "string" }, worn: { type: "boolean" }, condition: { type: "integer" } }, required: ["name", "worn", "condition"] } },
+  sounds: { type: "array", items: { type: "string", enum: EFFECT_NAMES } }, background: { type: "string", enum: BACKGROUNDS }, music: { type: "string", enum: MOODS },
   hp_change: { type: "integer" }, status: { type: "string" }, minutes_passed: { type: "number" },
   xp_gain: { type: "integer" }, level_up: { type: "boolean" }, stat_up: { type: "string", enum: [...STATS, ""] },
   roll_needed: { type: "object", properties: { needed: { type: "boolean" }, die: { type: "string", enum: ["d4", "d6", "d8", "d10", "d12", "d20", "d100"] }, stat: { type: "string", enum: [...STATS, ""] }, difficulty: { type: "integer" }, reason: { type: "string" } }, required: ["needed", "die", "stat", "difficulty", "reason"] },
   game_over: { type: "boolean" } },
-  required: ["narration", "place", "scene_memory", "now_in", "now_in_name", "at", "revealed", "image_prompt", "view", "things", "gained", "lost", "changed", "hp_change", "status", "minutes_passed", "xp_gain", "level_up", "stat_up", "roll_needed", "game_over"] };
+  required: ["narration", "place", "scene_memory", "now_in", "now_in_name", "at", "revealed", "image_prompt", "view", "things", "sounds", "background", "music", "gained", "lost", "changed", "hp_change", "status", "minutes_passed", "xp_gain", "level_up", "stat_up", "roll_needed", "game_over"] };
 
 function systemPrompt() {
   return `You are the game master of a first-person adventure game. Its ONLY view is a picture of what the player sees (made from your image_prompt), a map, and one or two sentences of story.
@@ -149,6 +158,7 @@ EVERY TURN you get the game state and the player's input: where they clicked (a 
 13. hp_change: damage as a negative number, healing positive, else 0. status: a few words. minutes_passed: game time used.
 14. xp_gain: 0-50 for real achievements (a discovery, a won fight, a clever solution, a quest step). level_up: true when the player has done something that truly deserves it; stat_up: which ability grew.
 15. game_over: only if the player dies or finishes the goal.
+16. SOUND: sounds = 0-3 sound effects for what happened this turn (a door opening, coins, a sword clash - [] if nothing makes a sound). background = the ambient sound of where they are now (tavern in an inn, market among stalls, forest, cave, dungeon in a cellar, rain or storm in bad weather - "none" only if it is really silent). music = the mood of the moment.
 Never refuse: if something is impossible, say what happens when they try.`;
 }
 const stateForAI = () => ({ place: G.place, scene_memory: G.memory,
@@ -161,7 +171,7 @@ const stateForAI = () => ({ place: G.place, scene_memory: G.memory,
 const clock = () => `day ${Math.floor(G.time_min / 1440) + 1}, ${String(Math.floor(G.time_min / 60) % 24).padStart(2, "0")}:${String(Math.round(G.time_min % 60)).padStart(2, "0")}`;
 
 async function askStory(input, signal) {
-  return chat({ model: LLM(), format: TURN_SCHEMA, options: { temperature: 0.75, num_ctx: 8192, num_predict: 1400 },
+  return chat({ model: LLM(), format: TURN_SCHEMA, options: { temperature: G.turn || salt ? 0.75 : 0, num_ctx: 8192, num_predict: 1400, seed: mixSeed(G.seed, "story", G.turn, input, salt) },
     messages: [{ role: "system", content: systemPrompt() }, { role: "user", content: `STATE:\n${JSON.stringify(stateForAI())}\n\nINPUT: ${input}` }] }, signal);
 }
 async function askQuestion(q, signal) {
@@ -181,7 +191,7 @@ async function draw(prompt, view, init, signal) {
   const strength = Math.min(0.92, Math.max(0.2, (base ?? 1) + (0.55 - S.cont) * 0.6));
   const useInit = init && S.cont > 0 && base != null && strength < 0.9;
   const p = { prompt: `${prompt}, ${S.style}`.replace(/,\s*$/, "") + (info.promptSuffix || ""), negative_prompt: NEG, width: w, height: h,
-    cfg_scale: info.cfg, seed: (G.seed + G.turn * 7919) % 2147483647, batch_size: 1, steps: info.steps, ...(info.sampler ? { sampler_name: info.sampler } : {}) };
+    cfg_scale: info.cfg, seed: mixSeed(G.seed, "picture", G.lid, G.turn, salt), batch_size: 1, steps: info.steps, ...(info.sampler ? { sampler_name: info.sampler } : {}) };
   let url = SD + "/sdapi/v1/txt2img";
   if (useInit) { url = SD + "/sdapi/v1/img2img"; p.init_images = [init.split(",")[1]]; p.denoising_strength = strength; p.steps = Math.max(2, Math.ceil(info.steps / strength)); }
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p), signal });
@@ -232,6 +242,7 @@ const MOTIONS = ["go-forward", "go-left", "go-right", "go-wait"];
 // ------------------------------------------------------------------ a turn
 let retellEntry = null;
 async function act(input, label, opts = {}) {
+  if (!opts.retell) salt = 0;
   if (!LLM()) { sayNow("No story AI yet: choose or download one in ⚙ (Ollama must be running)."); openPanel(true); return; }
   if (G.over && !opts.start) { sayNow("This story has ended. Open ⚙ and press Start to play again."); return; }
   if (["story", "roll", "ask", "chart"].includes(stage)) { queued = [input, label, opts]; return; }
@@ -256,7 +267,7 @@ async function act(input, label, opts = {}) {
     if (myCtrl.signal.aborted) return;
   }
   if (queued) { const q = queued; queued = null; setStage(null); act(...q); return; } // you already chose the next move: skip this picture
-  if (!M?.image?.ready) { setStage(null); imagePause.set(false); return; }
+  if (!S.pics || !M?.image?.ready) { setStage(null); imagePause.set(false); return; } // pictures off: story and map only
   const seq = ++drawSeq;
   setStage("draw", "drawing what you see… (you can choose your next move)");
   try {
@@ -287,6 +298,7 @@ async function autoRoll(req, input, label, opts) {
   $("rollOut").textContent = `🎲 ${text}`; postLog(`roll: ${text}`);
   await showDice(sides, r, `${stat ? stat + " " : ""}${r} ${sgn(m)} = ${total} vs ${req.difficulty} · ${ok ? "success" : "failure"}`, ok);
   if (drawSeq !== s0) return; // cancelled
+  playSound([ok ? "success" : "failure"]);
   setStage(null);
   act(`ROLL RESULT for "${input}": ${text}. This outcome is decided by real dice - narrate exactly this ${ok ? "success" : "failure"} and its consequences.`,
     `${label || ""}  🎲 ${total} ${ok ? "✓" : "✗"}`, { ...opts, rolled: text });
@@ -301,6 +313,7 @@ function applyTurn(t, opts, label, input) {
   G.viewLid = G.lid; mapPan = [0, 0]; mapZoom = 1;
   const had = new Set(Object.keys(G.items));
   syncInventory(changeInventory(t));
+  if (opts.steal) for (const i of Object.values(G.items)) if (!had.has(i.name)) i.stolen = true;
   if (opts.craft) learnRecipe(opts.craft, Object.values(G.items).filter(i => !had.has(i.name)));
   const c = G.char; c.hp = Math.max(0, Math.min(c.maxHp, c.hp + (Number(t.hp_change) || 0)));
   G.time_min += Math.max(0.5, Math.min(24 * 60, Number(t.minutes_passed) || 1));
@@ -316,6 +329,8 @@ function applyTurn(t, opts, label, input) {
   if (opts.retell && retellEntry) { const e = retellEntry; retellEntry = null; e.vers.push(ver); e.v = e.vers.length - 1; G.hist.push(e); }
   else G.hist.push({ turn: G.turn, label: label || "", input, place: G.place, level: G.lid || "", clock: clock(), vers: [ver], v: 0 });
   sayTyped(t.narration, label, lines.length ? `  <span class="roll">${esc(lines.join("  ·  "))}</span>` : "");
+  G.sound = { bg: t.background || G.sound?.bg || "none", mood: t.music || G.sound?.mood || "calm" };
+  playSound([...(t.sounds || []), ...(lines.some(l => l.startsWith("⬆")) ? ["level_up"] : []), ...(t.hp_change < 0 ? ["hurt"] : [])]);
   renderAll(); return toChart;
 }
 const where = (level, place) => { const l = level ? level.split(" › ") : []; if (place && l.at(-1)?.toLowerCase() !== String(place).toLowerCase()) l.push(place); return l.join(" › ") || "—"; };
@@ -354,17 +369,21 @@ async function chartLayer(meta, t, signal) {
   const prompt = `Draw up the plan of ${meta.name} for a first-person adventure game: ${LAYOUT_GUIDE[kind]}
 THE WORLD: ${S.world || "an open world"}
 ${parent ? `It is inside / under ${parent.name} (${parent.kind})${via ? `, entered through "${via.name}" (${via.kind}${via.note ? ": " + via.note : ""}${kind === "building" ? `, outside size ${Math.round(via.w)}x${Math.round(via.h)} m` : ""})` : ""}.` : ""}
-WHAT IS HAPPENING: ${t.narration} ${t.scene_memory || ""}
-WHAT THE PLAYER SEES RIGHT NOW (the plan must agree with it): ${t.image_prompt}
+THEMES FOR THIS PLACE (let them flavour names, details and layout): ${inspire(G.seed, "map", meta.id)}
 RULES: a top-down plan in metres, north up: x goes east 0..width_m, y goes south 0..height_m. Every feature is a box x,y (top-left corner), w,h inside the plan. Big things first. The plan itself is the floor or ground: never list the floor, the outer walls or the sky as features. Names short and specific, invented to fit this world (a trade + "stall", a proper name for an inn, the wood or make of a chest). note: 0-6 words ("" if obvious). Keep it compact: no long text.
 enterable: true for buildings, rooms, doors and passages you can go into (not for stalls, furniture, trees). hidden: true only for secret things nobody would notice at first.
 people: 0-6 who are here now (a name and a role, or a short description; invent fresh names), standing where they would be. items: 2-8 loose things lying about that could be taken (stealable if they belong to someone), not things inside containers.
 exits: 1-4 ways out at the edges (side + pos 0..1 along that side): roads leaving the area, the door back outside, a passage onward.
 start: where the player is standing right now${parent ? " (just inside where they came in)" : ""}.`;
-  const L = await chat({ model: LLM(), format: LAYOUT_SCHEMA, options: { temperature: 0.6, num_ctx: 8192, num_predict: 3200 }, messages: [{ role: "user", content: prompt }] }, signal);
+  const L = await chat({ model: LLM(), format: LAYOUT_SCHEMA, options: { temperature: 0, top_k: 1, num_ctx: 8192, num_predict: 3200, seed: mixSeed(G.seed, "map", meta.id) }, messages: [{ role: "user", content: prompt }] }, signal);
   if (lastGen) postLog(`map AI ${lastGen.model}: charted ${meta.name}, ${lastGen.tokens} tokens in ${lastGen.secs} s`);
+  if (kind === "building" && via && L.width_m > 0 && L.height_m > 0) { // the inside fills the building you saw from outside
+    const sx = via.w / L.width_m, sy = via.h / L.height_m, sc = o => o && ({ ...o, x: num0(o.x) * sx, y: num0(o.y) * sy, ...(o.w != null ? { w: num0(o.w) * sx, h: num0(o.h) * sy } : {}) });
+    Object.assign(L, { width_m: via.w, height_m: via.h, start: sc(L.start), features: (L.features || []).map(sc), people: (L.people || []).map(sc), items: (L.items || []).map(sc) });
+  }
   return makeLayer({ ...L, name: meta.name, kind }, meta);
 }
+const num0 = v => Number(v) || 0;
 const KID = { area: "building", building: "room", room: "room", cave: "cave" };
 function kindFor(f, parent) {
   if (!f) return parent ? KID[parent.kind] || "room" : "area";
@@ -378,6 +397,9 @@ function moveOnMap(t, opts) {
   const name = String(t.now_in_name || "").trim();
   let go = t.now_in;
   if (!L) go = "new_area";
+  // you clicked something you can go into and the story says you went in (or doesn't say otherwise): you're inside
+  const blocked = /\b(locked|barred|bolted|won't open|will not open|refuses?|refused|can't|cannot|blocked|stops? you|turns? you away|too dark to)\b/i.test(t.narration || "");
+  if (opts.enter && (opts.layer ?? G.lid) === G.lid && go === "same" && !blocked) go = "entered";
   // you clicked a place on another layer and the story went along with it
   if (opts.layer && opts.layer !== G.lid && G.layers[opts.layer] && go !== "same" || opts.layer && opts.layer !== G.lid && G.layers[opts.layer] && go === "same" && t.at) { G.lid = opts.layer; L = curLayer(); go = "same"; }
   if (go === "left" && L) {
@@ -402,9 +424,11 @@ function moveOnMap(t, opts) {
   }
   // still here: walk to what you went to
   for (const r of t.revealed || []) { const f = findFeature(L, r); if (f) f.revealed = true; }
-  const there = findAnything(L, t.at) || (opts.at && findAnything(L, opts.at));
+  // where you clicked wins: the story only decides when you typed where to go
+  const clicked = opts.target && (opts.layer ?? G.lid) === G.lid;
+  const there = clicked ? (opts.at && findAnything(L, opts.at)) : findAnything(L, t.at);
   if (there) moveTo(L, ...standBy(L, there.x, there.y, there.f));
-  else if (opts.target && (opts.layer ?? G.lid) === G.lid) moveTo(L, ...opts.target);
+  else if (clicked) moveTo(L, ...opts.target);
   return null;
 }
 function afterCharted(layer, meta) {
@@ -463,7 +487,7 @@ function picOf(name) { const it = G.items[name]; if (it) return iconUrl.get(name
 function slotHtml(name, box, i) {
   const it = name && G.items[name], g = !it && name ? G.things.find(t => t.name === name) : null;
   if (!it && !g) return `<div class="slot" data-box="${box}" data-i="${i}"></div>`;
-  return `<div class="slot full${g?.stealable ? " steal" : ""}" data-box="${box}" data-i="${i}" data-name="${esc(name)}">${picOf(name)}${it && it.qty > 1 ? `<span class="q">${it.qty}</span>` : ""}</div>`;
+  return `<div class="slot full${g?.stealable || it?.stolen ? " steal" : ""}" data-box="${box}" data-i="${i}" data-name="${esc(name)}">${picOf(name)}${it && it.qty > 1 ? `<span class="q">${it.qty}</span>` : ""}</div>`;
 }
 const groundThings = () => G.things.filter(t => ["item", "container"].includes(t.kind)).map(t => t.name);
 function renderInv() {
@@ -532,7 +556,7 @@ function tipFor(ev) {
   const s = ev.target.closest?.(".slot.full"), tip = $("tip");
   if (!s) { tip.classList.add("hidden"); return; }
   const it = G.items[s.dataset.name], g = G.things.find(t => t.name === s.dataset.name);
-  tip.innerHTML = it ? `<b>${esc(it.name)}</b>${it.qty > 1 ? ` ×${it.qty}` : ""}${it.note ? `<br>${esc(it.note)}` : ""}<br><span class="st">⚖ ${it.weight_kg} kg${it.qty > 1 ? ` each` : ""}${it.value ? ` · 💰 ${esc(it.value)}` : ""} · ${it.condition}% condition${it.stats ? `<br>${esc(it.stats)}` : ""}</span>`
+  tip.innerHTML = it ? `<b>${esc(it.name)}</b>${it.stolen ? ` <span style="color:#ff6b60">stolen</span>` : ""}${it.qty > 1 ? ` ×${it.qty}` : ""}${it.note ? `<br>${esc(it.note)}` : ""}<br><span class="st">⚖ ${it.weight_kg} kg${it.qty > 1 ? ` each` : ""}${it.value ? ` · 💰 ${esc(it.value)}` : ""} · ${it.condition}% condition${it.stats ? `<br>${esc(it.stats)}` : ""}</span>`
     : `<b>${esc(g?.name)}</b><br><span class="st">⚖ about ${g?.weight_kg ?? "?"} kg</span>${g?.stealable ? `<br><span class="bad">Belongs to someone: taking it is stealing</span>` : ""}`;
   tip.style.left = ev.clientX + 14 + "px"; tip.style.top = ev.clientY + 12 + "px"; tip.classList.remove("hidden");
 }
@@ -752,7 +776,6 @@ function playerDie(n, stat) {
   showDice(n, r, stat ? `${stat} ${r} ${sgn(m)} = ${total}` : `d${n}`, nat ? r === 20 : null);
 }
 $("rollChip").onclick = () => { playerRoll = null; $("rollChip").classList.add("hidden"); };
-$("stats").addEventListener("click", ev => { const s = ev.target.closest(".stat"); if (s && G) playerDie(20, s.dataset.stat); });
 // fold any part of the sheet by clicking its heading
 const folds = JSON.parse(localStorage.getItem("dream_fold") || "{}");
 for (const sec of document.querySelectorAll(".fold")) {
@@ -774,10 +797,12 @@ function sayTyped(text, you, extraHtml = "", cls = "") {
     span.textContent = text.slice(0, i); el.scrollTop = el.scrollHeight; if (i >= text.length) { clearInterval(typing.timer); done(); } }, 16) };
 }
 function finishTyping() { if (typing) { clearInterval(typing.timer); typing.done(); } }
-$("narr").addEventListener("click", finishTyping);
+$("narr").addEventListener("click", () => { if (typing) return finishTyping(); if (lastSaid && voiceEngine() !== "off") narrate(lastSaid); }); // click the story again to hear it again
+$("narr").title = "Click to hear it again";
 // the narrator: a deep, slow, old British storyteller
 const NARRATOR = { voice: "bm_george", playback: 0.86, deep: true, rate: 0.95, sysVoice: /George|Ryan|Thomas|Oliver|Alfie|Elliot|Brian|UK|United Kingdom/i, pitch: 0.55, maxMs: 40000 };
-function narrate(text) { if (voiceEngine() !== "off") { stopSpeaking(); speak(text, NARRATOR); } }
+let lastSaid = "";
+function narrate(text) { lastSaid = text; if (voiceEngine() !== "off") { stopSpeaking(); speak(text, NARRATOR); } }
 configureVoice("dream_voice", "system");
 onVoiceStatus(s => { $("voiceNote").textContent = s; });
 function voiceUi() { const e = voiceEngine(); $("voiceSel").value = e; $("voiceBtn").textContent = e === "off" ? "🔇" : "🔊"; $("voiceBtn").classList.toggle("off", e === "off");
@@ -800,17 +825,17 @@ function renderSheet() {
   $("hpBar").style.width = `${100 * c.hp / c.maxHp}%`; $("hpText").textContent = `HP ${c.hp} / ${c.maxHp}`;
   $("xpBar").style.width = `${Math.min(100, 100 * c.xp / (c.level * 100))}%`; $("xpText").textContent = `XP ${c.xp} / ${c.level * 100}`;
   $("statusLine").textContent = `📍 ${where(G.lid, G.place)} · 🕒 ${clock()}${G.status ? " · " + G.status : ""}`;
-  $("stats").innerHTML = STATS.map(s => `<div class="stat" data-stat="${s}" title="Click: roll a ${s} check (d20 ${sgn(mod(c.stats[s]))}) for your next action">${STAT_ICON[s]}<small>${s}</small><b>${c.stats[s]}</b><em>${sgn(mod(c.stats[s]))}</em></div>`).join("");
+  $("stats").innerHTML = STATS.map(s => `<div class="stat" data-stat="${s}" title="${s} ${c.stats[s]}: adds ${sgn(mod(c.stats[s]))} to ${s} rolls">${STAT_ICON[s]}<small>${s}</small><b>${c.stats[s]}</b><em>${sgn(mod(c.stats[s]))}</em></div>`).join("");
 }
 function renderAll() { renderSheet(); renderInv(); redrawMap(); renderPois(); }
 const fmtSecs = s => s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? " " + (s % 60) + " s" : ""}` : `${s} s`;
 
-function startGame() {
+function startGame(seed) {
   if (stage) return;
-  newGame(); saveGame(); $("narr").innerHTML = ""; renderAll();
+  newGame(seed); saveGame(); $("narr").innerHTML = ""; renderAll(); showSeed();
   const c = G.char;
   postLog(`new game: ${PRESETS[S.preset]?.name || "custom world"}, ${STATS.map(s => `${s} ${c.stats[s]}`).join(", ")}`);
-  act(`The game begins. Decide where ${c.name} starts in this world, put a sensible starting inventory in gained (clothes they wear, and coins if the world uses money), and show the first view.`, "▶ start", { start: true, motion: "go-wait" });
+  act(`The game begins. Themes for this world: ${inspire(G.seed, "world")}. Decide where ${c.name} starts in this world, put a sensible starting inventory in gained (clothes they wear, and coins if the world uses money), and show the first view.`, "▶ start", { start: true, motion: "go-wait" });
 }
 
 // ------------------------------------------------------------------ history of every turn, and save files
@@ -843,9 +868,9 @@ $("saveFile").onclick = async () => {
   const file = { format: "dreamwalk-save", version: 1, saved_at: new Date().toISOString(),
     world: { preset: S.preset, world: S.world, style: S.style }, models: { story: LLM(), image: M?.image?.active || "", vision: VIS(), voice: voiceEngine() },
     recipes: recipes(), game: G, images };
-  const text = JSON.stringify(file), d = new Date(), name = `dreamwalk-${(G.place || "start").replace(/[^\w]+/g, "-").toLowerCase()}-turn${G.turn}-${d.toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`;
+  const text = JSON.stringify(file), d = new Date(), name = `ai-rpg-${(G.place || "start").replace(/[^\w]+/g, "-").toLowerCase()}-turn${G.turn}-${d.toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`;
   try {
-    if (window.showSaveFilePicker) { const h = await showSaveFilePicker({ suggestedName: name, types: [{ description: "Dreamwalk save", accept: { "application/json": [".json"] } }] }); const w = await h.createWritable(); await w.write(text); await w.close(); }
+    if (window.showSaveFilePicker) { const h = await showSaveFilePicker({ suggestedName: name, types: [{ description: "AI RPG save", accept: { "application/json": [".json"] } }] }); const w = await h.createWritable(); await w.write(text); await w.close(); }
     else { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
     postLog(`saved ${name} (${Math.round(text.length / 1024)} KB)`);
   } catch (e) { if (e.name !== "AbortError") alert("Couldn't save: " + e.message); }
@@ -855,7 +880,7 @@ $("loadFile").onclick = () => {
   inp.onchange = async () => {
     try {
       const f = JSON.parse(await inp.files[0].text());
-      if (f.format !== "dreamwalk-save" || !f.game) throw new Error("this isn't a Dreamwalk save file");
+      if (f.format !== "dreamwalk-save" || !f.game) throw new Error("this isn't an AI RPG save file");
       if (!confirm(`Load "${f.game.place}" (turn ${f.game.turn}, saved ${String(f.saved_at).slice(0, 16).replace("T", " ")})?\nMade with: story ${f.models?.story}, pictures ${f.models?.image}.\nThis replaces the game you have now.`)) return;
       await idb.clear(); for (const [k, v] of Object.entries(f.images || {})) if (v) await idb.put(k, v);
       Object.assign(S, f.world || {}); saveSettings();
@@ -867,7 +892,7 @@ $("loadFile").onclick = () => {
 };
 
 // ------------------------------------------------------------------ settings panel
-function openPanel(force) { $("panel").classList.toggle("hidden", force ? false : !$("panel").classList.contains("hidden")); $("modelPop").classList.add("hidden"); if (!$("panel").classList.contains("hidden")) refreshModels(); }
+function openPanel(force) { showSeed(); $("panel").classList.toggle("hidden", force ? false : !$("panel").classList.contains("hidden")); $("modelPop").classList.add("hidden"); if (!$("panel").classList.contains("hidden")) refreshModels(); }
 $("gear").onclick = () => openPanel();
 $("sheetBtn").onclick = () => { document.body.classList.toggle("sheet-open"); localStorage.setItem("dream_sheet", document.body.classList.contains("sheet-open") ? "1" : "0"); setTimeout(() => { redrawMap(); renderPois(); }, 50); };
 if (localStorage.getItem("dream_sheet") === "0") document.body.classList.remove("sheet-open");
@@ -876,8 +901,22 @@ $("preset").value = S.preset; $("worldText").value = S.world; $("styleText").val
 $("preset").onchange = () => { S.preset = $("preset").value; const p = PRESETS[S.preset]; if (S.preset !== "custom") { S.world = p.world; S.style = p.style; } $("worldText").value = S.world; $("styleText").value = S.style; saveSettings(); };
 $("worldText").oninput = () => { S.world = $("worldText").value; saveSettings(); };
 $("styleText").oninput = () => { S.style = $("styleText").value; saveSettings(); };
+// picture styles: the story AI suggests some that suit this world; click one to use it
+$("styleIdeas").onclick = async () => {
+  if (!LLM()) return; const b = $("styleIdeas"); b.disabled = true; b.textContent = "⏳ thinking…"; $("styleList").innerHTML = "";
+  try {
+    const r = await chat({ model: LLM(), format: { type: "object", properties: { styles: { type: "array", items: { type: "object", properties: { name: { type: "string" }, prompt: { type: "string" } }, required: ["name", "prompt"] } } }, required: ["styles"] },
+      options: { temperature: 1, num_predict: 700, seed: roll(1e9) },
+      messages: [{ role: "user", content: `Suggest 6 different visual styles for the pictures of an adventure game set in this world: ${S.world}\nMix them: painterly, photographic, illustrated, moody, bright, unusual. For each: name (2-4 words) and prompt (12-25 words of style keywords for an image AI: medium, technique, lighting, colour, mood, detail level - no story, no characters).` }] });
+    for (const s of (r.styles || []).slice(0, 8)) { const c = document.createElement("button"); c.type = "button"; c.className = "styleChip"; c.textContent = s.name; c.title = s.prompt;
+      c.onclick = () => { S.style = $("styleText").value = s.prompt; saveSettings(); [...$("styleList").children].forEach(x => x.classList.toggle("on", x === c)); };
+      $("styleList").appendChild(c); }
+  } catch (e) { $("styleList").textContent = `Couldn't get ideas: ${e.message}`; }
+  b.disabled = false; b.textContent = "✨ More ideas";
+};
 $("nameText").oninput = () => { S.name = $("nameText").value.trim() || "Wanderer"; saveSettings(); if (G) { G.char.name = S.name; renderSheet(); } };
 $("needAccept").onchange = () => { S.needAccept = $("needAccept").checked; saveSettings(); };
+$("pics").checked = S.pics; $("pics").onchange = () => { S.pics = $("pics").checked; saveSettings(); renderChip(); };
 $("startBtn").onclick = () => { $("panel").classList.add("hidden"); startGame(); };
 const slider = (id, key, fmt) => { const el = $(id), show = () => $(id + "Val").textContent = fmt(S[key]); el.value = S[key]; show(); el.oninput = () => { S[key] = Number(el.value); show(); saveSettings(); }; };
 slider("skip", "skip", fmtSecs);
@@ -960,7 +999,7 @@ $("img").onchange = async () => {
 function renderChip() {
   if (!M) { $("modelChip").innerHTML = "models…"; return; }
   const story = stage === "story" || stage === "ask" ? `<span class="load">⏳ ${esc(LLM())}</span>` : wantLlm ? `<span class="load">⬇ ${esc(wantLlm)}</span>` : esc(LLM() || "no story AI");
-  const img = wantImg ? `<span class="load">⏳ ${esc(wantImg)}</span>` : stage === "draw" ? `<span class="load">🖌 ${esc(M.image.active)}</span>` : M.image.ready ? esc(M.image.active) : `<span class="bad">off</span>`;
+  const img = !S.pics ? "pictures off" : wantImg ? `<span class="load">⏳ ${esc(wantImg)}</span>` : stage === "draw" ? `<span class="load">🖌 ${esc(M.image.active)}</span>` : M.image.ready ? esc(M.image.active) : `<span class="bad">off</span>`;
   const vis = wantVis ? `<span class="load">⬇ ${esc(wantVis)}</span>` : stage === "look" ? `<span class="load">👁 ${esc(VIS())}</span>` : esc(VIS() || "off");
   $("modelChip").innerHTML = `🧠 ${story} · 🎨 ${img} · 👁 ${vis}`;
 }
@@ -977,7 +1016,7 @@ function showModelPop(focus) {
 }
 async function redraw() { // same moment, same prompt, the image model you just picked; kept in the history beside the first picture
   $("modelPop").classList.add("hidden"); if (stage || !G?.lastDraw) return;
-  const seq = ++drawSeq, c = ctrl = new AbortController(); setStage("draw", `redrawing with ${M.image.active}…`); postLog(`redrawing the view with ${M.image.active}`);
+  salt = 1 + roll(1e6);   const seq = ++drawSeq, c = ctrl = new AbortController(); setStage("draw", `redrawing with ${M.image.active}…`); postLog(`redrawing the view with ${M.image.active}`);
   try { const img = await draw(G.lastDraw.prompt, G.lastDraw.view, G.lastDraw.init, c.signal); if (seq === drawSeq) { G.image = img; showImage(img); keepImage(img, "redrawn"); saveGame(); } }
   catch (e) { if (!c.signal.aborted) sayNow(`Redraw failed: ${e.message}`); }
   finally { if (seq === drawSeq) setStage(null); }
@@ -985,9 +1024,72 @@ async function redraw() { // same moment, same prompt, the image model you just 
 function retell() { // undo the last turn and play it again with the story AI you just picked; both versions stay in the history
   $("modelPop").classList.add("hidden"); if (stage || !G?.prev || !G.lastInput) return;
   const { input, label, opts } = G.lastInput; postLog(`retelling the last turn with ${LLM()}`);
-  retellEntry = G.hist.at(-1); G = G.prev; G.viewLid = G.lid; renderAll(); if (G.image) showImage(G.image);
+  salt = 1 + roll(1e6);   retellEntry = G.hist.at(-1); G = G.prev; G.viewLid = G.lid; renderAll(); if (G.image) showImage(G.image);
   act(input, `${label} (retold by ${LLM()})`, { ...opts, retell: true });
 }
+
+// ------------------------------------------------------------------ sound: the effects, background and music the story AI picked
+function playSound(effects = []) {
+  try { if (S.sfx) { playEffects(effects); background(G?.sound?.bg || "none"); } else background("none"); if (G?.sound?.mood) setMood(G.sound.mood); } catch (e) { console.warn("sound:", e); }
+}
+addEventListener("pointerdown", () => { if (G?.sound) playSound(); }, { once: true }); // browsers only allow sound after a click
+$("musicBtn").textContent = musicEnabled() ? "🎵" : "🔇"; $("musicBtn").classList.toggle("off", !musicEnabled());
+$("musicBtn").onclick = () => { const on = toggleMusic(); $("musicBtn").textContent = on ? "🎵" : "🔇"; $("musicBtn").classList.toggle("off", !on); if (on && G?.sound?.mood) setMood(G.sound.mood); };
+$("sfx").checked = S.sfx; $("sfx").onchange = () => { S.sfx = $("sfx").checked; saveSettings(); playSound(); };
+
+// ------------------------------------------------------------------ resizable panels: drag the bars between the picture, the story and the map, and the sheet's edge
+const LAY = JSON.parse(localStorage.getItem("dream_layout") || "{}");
+function applyLayout() {
+  const mainH = $("main").clientHeight || innerHeight;
+  if (LAY.top) $("top").style.flex = `0 0 ${Math.max(80, Math.min(LAY.top, mainH - (LAY.story || 92) - 110))}px`; else $("top").style.flex = "";
+  if (LAY.story) $("story").style.height = `${Math.max(40, LAY.story)}px`; else $("story").style.height = "";
+  document.documentElement.style.setProperty("--sheetW", `${Math.max(220, Math.min(LAY.sheet || 300, innerWidth * 0.6))}px`);
+}
+function dragBar(bar, rows, move) {
+  bar.addEventListener("pointerdown", ev => {
+    if (ev.button !== 0) return; ev.preventDefault();
+    const start = rows ? ev.clientY : ev.clientX, base = move.begin();
+    bar.classList.add("on"); document.body.classList.add("resizing", rows ? "rows" : "cols");
+    const mv = e => { move.to(base + ((rows ? e.clientY : e.clientX) - start)); applyLayout(); redrawMap(); renderPois(); };
+    const up = () => { bar.classList.remove("on"); document.body.classList.remove("resizing", "rows", "cols"); removeEventListener("pointermove", mv); removeEventListener("pointerup", up);
+      localStorage.setItem("dream_layout", JSON.stringify(LAY)); redrawMap(); };
+    addEventListener("pointermove", mv); addEventListener("pointerup", up);
+  });
+  bar.addEventListener("dblclick", () => { move.reset(); applyLayout(); localStorage.setItem("dream_layout", JSON.stringify(LAY)); redrawMap(); renderPois(); });
+}
+dragBar($("gutTop"), true, { begin: () => $("top").offsetHeight, to: v => { LAY.top = Math.max(80, Math.min(v, $("main").clientHeight - $("story").offsetHeight - 110)); }, reset: () => delete LAY.top });
+dragBar($("gutStory"), true, { begin: () => { LAY.top ||= $("top").offsetHeight; return $("story").offsetHeight; }, to: v => { LAY.story = Math.max(40, Math.min(v, $("main").clientHeight - $("top").offsetHeight - 110)); }, reset: () => delete LAY.story });
+dragBar($("gutSheet"), false, { begin: () => $("sheet").offsetWidth, to: v => { LAY.sheet = Math.max(220, Math.min(v, innerWidth * 0.6)); }, reset: () => delete LAY.sheet });
+applyLayout(); addEventListener("resize", applyLayout);
+
+// ------------------------------------------------------------------ world seeds: share a code, get the same world (with the same AI models)
+const SEED_TAG = "AIRPG1-";
+function seedCode() {
+  if (!G) return "";
+  const p = PRESETS[S.preset], w = { s: G.seed, p: S.preset, st: S.style, n: G.char.name, m: { story: LLM(), image: M?.image?.active || S.img || "" } };
+  if (!p || p.world !== S.world) w.w = S.world; // only a world of your own needs its text in the code
+  return SEED_TAG + btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(w)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function readSeed(code) {
+  const b = String(code).trim().replace(SEED_TAG, "").replace(/-/g, "+").replace(/_/g, "/");
+  try { const w = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), c => c.charCodeAt(0)))); if (Number.isFinite(w.s)) return w; } catch {}
+  if (/^\d+$/.test(String(code).trim())) return { s: Number(code) }; // a bare number: this world, these models
+  return null;
+}
+function showSeed() { $("seedCode").value = seedCode(); }
+$("seedCopy").onclick = async () => { showSeed(); try { await navigator.clipboard.writeText($("seedCode").value); $("seedNote").textContent = "Copied. Whoever plays it with the same AI models gets the same world."; } catch { $("seedCode").select(); } };
+$("seedPlay").onclick = async () => {
+  const w = readSeed($("seedIn").value); if (!w) { $("seedNote").textContent = "That isn't a seed code."; return; }
+  if (w.p && PRESETS[w.p]) { S.preset = w.p; S.world = PRESETS[w.p].world; }
+  if (w.w) { S.preset = "custom"; S.world = w.w; }
+  if (w.st) S.style = w.st; if (w.n) S.name = w.n;
+  const notes = [];
+  if (w.m?.story && w.m.story !== LLM()) { if (has(w.m.story)) { S.llm = w.m.story; notes.push(`story AI set to ${w.m.story}`); } else notes.push(`this seed was made with the story AI ${w.m.story}, which you don't have - the world will come out differently (choose it under Models to download it)`); }
+  if (w.m?.image && M?.image && w.m.image !== M.image.active) { const t = M.image.tiers.find(t => t.id === w.m.image); if (t?.state === "installed") { notes.push(`image AI set to ${w.m.image}`); wantImg = w.m.image; await fetch(`/api/models/use?name=${encodeURIComponent(w.m.image)}`, { method: "POST" }); } else notes.push(`the pictures were made with ${w.m.image}, which you don't have - they will look different`); }
+  saveSettings(); $("preset").value = S.preset; $("worldText").value = S.world; $("styleText").value = S.style; $("nameText").value = S.name;
+  $("panel").classList.add("hidden"); startGame(w.s);
+  if (notes.length) setTimeout(() => sayNow(`Playing seed ${w.s}: ${notes.join("; ")}.`), 50);
+};
 
 // ------------------------------------------------------------------ boot
 await probe();

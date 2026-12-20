@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dreamwalk - a world drawn by AI</title>
+<title>AI RPG - a world drawn by AI</title>
 <link rel="stylesheet" href="css/dream.css">
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
@@ -27,6 +27,7 @@
 </aside>
 <button id="sheetBtn" title="Character sheet">☰</button>
 
+<div id="gutSheet" title="Drag to resize the character sheet"></div>
 <main id="main">
   <!-- top screen: what you see -->
   <section id="top">
@@ -37,12 +38,14 @@
     <div id="picLoad" class="loader hidden"><span class="ring-spin"></span><small id="picLoadText">drawing…</small></div>
     <div id="accept" class="hidden"><div id="acceptText"></div><div class="btns"><button id="acceptYes" class="ok">✓ Accept</button><button id="acceptNo" class="no">✕</button></div></div>
   </section>
+  <div class="gutter" id="gutTop" title="Drag to resize the picture and the story"></div>
   <!-- the story, between the screens -->
   <section id="story">
     <div id="narr"></div>
     <div id="storyLoad" class="loader hidden"><span class="ring-spin"></span><small id="storyLoadText">thinking…</small></div>
   </section>
   <!-- bottom screen: the map, and the text box -->
+  <div class="gutter" id="gutStory" title="Drag to resize the story and the map"></div>
   <section id="bottom">
     <canvas id="map"></canvas>
     <div id="mapNav"><button id="mapUp" class="hidden" title="Step out: the map of the place around this one">◀ <span></span></button><button id="mapIn" class="hidden" title="Step back in">▶ <span></span></button><button id="mapHere" class="hidden" title="Back to where you are">⌖ where I am</button><b id="mapTitle"></b></div>
@@ -60,6 +63,7 @@
 
 <div id="topbar">
   <button id="modelChip" title="Models in use - click to redraw or retell with them"></button>
+  <button id="musicBtn" title="Music on/off (your own tracks in game/music/dream, or a generated score)">🎵</button>
   <button id="voiceBtn" title="Narrator voice on/off">🔊</button>
   <button id="histBtn" title="History and save files">📜</button>
   <button id="gear" title="Settings">⚙</button>
@@ -71,12 +75,18 @@
   <h3>World</h3>
   <select id="preset"></select>
   <textarea id="worldText" rows="5" placeholder="Describe the world, its rules and the goal…"></textarea>
-  <label class="row">Picture style <input id="styleText"></label>
+  <label class="row">Picture style <input id="styleText"> <button id="styleIdeas" type="button" title="The story AI suggests picture styles that suit this world">✨ Ideas</button></label>
+  <div id="styleList"></div>
   <label class="row">Your name <input id="nameText"></label>
   <button id="startBtn" class="primary">Start / restart this world</button>
+  <label class="row" title="The same seed with the same AI models makes the same world: the same start, maps and pictures">World seed <input id="seedCode" readonly placeholder="start a game to get one"> <button id="seedCopy" type="button">📋 Copy</button></label>
+  <label class="row">Play a seed <input id="seedIn" placeholder="paste a seed code someone shared"> <button id="seedPlay" type="button">▶ Play</button></label>
+  <div class="note" id="seedNote"></div>
 
   <h3>Playing</h3>
   <label class="row"><input type="checkbox" id="needAccept"> Ask me to accept each action first</label>
+  <label class="row"><input type="checkbox" id="sfx"> Sound effects and background sounds (the story AI picks them)</label>
+  <label class="row"><input type="checkbox" id="pics"> Draw pictures (off = story and map only, much faster)</label>
   <label class="row">Walk on for <input type="range" id="skip" min="5" max="300" step="5"> <b id="skipVal"></b></label>
   <small>How long "follow the path" lasts when you click on it.</small>
   <label class="row">Text speed <input type="range" id="typeSpeed" min="0" max="400" step="20"> <b id="typeSpeedVal"></b></label>

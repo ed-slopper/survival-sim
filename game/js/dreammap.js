@@ -20,7 +20,8 @@ export function makeLayer(L, meta) {
   const cell = Math.max(1, Math.round(Math.max(w, h) / 28));
   const inside = (x, y) => [clamp(num(x, w / 2), 0, w), clamp(num(y, h / 2), 0, h)];
   const others = new Set([...(L.people || []), ...(L.items || [])].map(p => low(p.name)));
-  const features = (L.features || []).filter(f => !others.has(low(f.name)) && num(f.w) > 0 && num(f.h) > 0).slice(0, 40).map((f, i) => {
+  const isOther = f => others.has(low(f.name)) || ["door", "stairs", "furniture", "landmark", "container"].includes(f.kind) && [...others].some(o => o.length > 2 && (low(f.name).includes(o) || o.includes(low(f.name))));
+  const features = (L.features || []).filter(f => !isOther(f) && num(f.w) > 0 && num(f.h) > 0).slice(0, 40).map((f, i) => {
     const fw = clamp(num(f.w, cell), 0.4, w), fh = clamp(num(f.h, cell), 0.4, h), x = clamp(num(f.x), 0, w - fw), y = clamp(num(f.y), 0, h - fh);
     return { id: "f" + i, name: String(f.name || f.kind || "thing").slice(0, 40), kind: FEATURE_KINDS.includes(f.kind) ? f.kind : "landmark", x, y, w: fw, h: fh,
       enterable: !!f.enterable, hidden: !!f.hidden, revealed: false, note: String(f.note || "").slice(0, 160) };
