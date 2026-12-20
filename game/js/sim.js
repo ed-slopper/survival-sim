@@ -8,7 +8,7 @@ import {
 import { emojiFor } from "./emoji.js";
 import { desertTick, inShade, featuresNear, featureName, materializeAt, FEATURES } from "./desert.js";
 // Scenario words: in the desert, the "boat" place is simply the ground around you and there is no sea
-const DESERT = w => w.scenario === "desert";
+const DESERT = w => w.scenario === "desert" || w.scenario === "island"; // the island runs on the desert engine
 const DOWN = w => DESERT(w) ? "on the ground" : "in the boat";
 
 const BODY_MATERIALS = ["hair", "blood", "saliva", "skin", "nail", "sweat", "urine", "flesh", "bone", "tooth"];

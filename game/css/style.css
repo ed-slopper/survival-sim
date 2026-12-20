@@ -180,3 +180,13 @@ body { user-select: none; -webkit-user-select: none; }
 #craftWant { width: 100%; box-sizing: border-box; padding: 5px 7px; } .makes { font-size: 13px; }
 .bookHead { font-weight: 600; margin: 4px 0 2px; } .bookGroup summary { cursor: pointer; margin: 6px 0 2px; font-weight: 600; } .recipe .miss { color: #e88; }
 .slot.stuck { opacity: .7; outline: 1px dashed #fff6; outline-offset: -4px; }
+#devHist { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; max-height: 70px; overflow-y: auto; }
+#devHist button { font: 12px Consolas, monospace; background: #221800; color: #fd9; border: 1px solid #a806; border-radius: 4px; padding: 2px 6px; cursor: pointer; }
+#devHist button:hover { background: #3a2a00; }
+.slot.ingrid { outline: 1px dashed #c9a24a88; outline-offset: -4px; }
+#craftQueue { margin: 4px 0 8px; }
+#craftQueue .qrow { display: grid; grid-template-columns: 1fr 70px 18px; gap: 6px; align-items: center; font-size: 12px; margin: 2px 0; }
+#craftQueue .qrow span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qbar { height: 7px; background: #fff2; border-radius: 4px; overflow: hidden; }
+.qbar > div { height: 100%; background: #e0b050; transition: width .1s linear; }
+#craftQueue button { padding: 0 4px; font-size: 11px; line-height: 14px; }

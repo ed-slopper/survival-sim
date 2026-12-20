@@ -152,7 +152,7 @@ export function carriedMass(w) { return carriedIds(w).reduce((s, id) => s + full
 // Things the player can touch right now. In the desert that is everything within ~3 m (a 6 m circle).
 export function reachableIds(w) {
   const out = new Set([...heldIds(w), ...wornIds(w), "boat_01"]);
-  const R = w.scenario === "desert" ? 3 : 1.6;
+  const R = w.scenario === "desert" || w.scenario === "island" ? 3 : 1.6;
   for (const e of Object.values(w.entities)) {
     if (e.place.kind === "boat" && distToPlayer(w, e) <= R) out.add(e.id);
     if (e.place.kind === "ocean" && distToPlayer(w, e) <= 1.4) out.add(e.id); // floating right beside the hull

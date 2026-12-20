@@ -1,16 +1,20 @@
 import * as THREE from "three";
-import { newWorld, discover, timeLabel, isDaylight, reachableIds, addLog, wornIds, childrenOf, storageOf, outermost, distToPlayer } from "./world.js";
+import { newWorld, discover, timeLabel, isDaylight, reachableIds, addLog, wornIds, childrenOf, storageOf, outermost, distToPlayer, carriedIds } from "./world.js";
 import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overallHealth, spawnShip, spawnDebris, migrateWorld, quickAction, directMove, swapItems, loadInfo, whereText, wearSlotFor, gearEffects, EFFECT_KEYS } from "./sim.js";
-import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall, aiAbort, kevJudge, kevState, setKev, warmUp, classifyMade } from "./ai.js";
+import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall, aiAbort, kevJudge, kevState, setKev, warmUp, classifyMade, planShot } from "./ai.js";
 import { loadEmojiIndex } from "./emoji.js";
 import { iconFor, imageStatus, imagePause, regenIcon, undoIcon, resetImages, bgModel } from "./imagegen.js";
 import { audio, ambience, music, sfx } from "./sound.js";
 import { speak as sayLine, setVoiceEngine, voiceEngine, onVoiceStatus, configureVoice } from "./voice.js";
-import { newDesertWorld, DesertView, desertStep, heightAt, initDesertMap, openDesertMap, closeDesertMap, desertMapOpen, drawDesertMap, roadDistance, spriteKeysFor } from "./desert.js";
+import { newDesertWorld, DesertView, desertStep, heightAt, initDesertMap, openDesertMap, closeDesertMap, desertMapOpen, drawDesertMap, roadDistance, spriteKeysFor, featuresNear, materializeAt, setBiome } from "./desert.js";
 import { units, setUnits, mass as fmtMass, kg as fmtKg, dist as fmtDist, temp as fmtTemp, tempDelta, imperialText as U } from "./units.js";
 // Which situation this page is: the sea (index.html) or the desert (desert.html). Same rules, same referee.
-const DESERT = document.body.dataset.scenario === "desert";
-const SAVE_KEY = DESERT ? "desert_save" : "adrift_save";
+const ISLAND = document.body.dataset.scenario === "island"; // the deserted island runs on the desert engine
+const DESERT = document.body.dataset.scenario === "desert" || ISLAND;
+if (ISLAND) setBiome("island");
+const wadeMsg = {};
+const SCEN = ISLAND ? "island" : DESERT ? "desert" : "sea";
+const SAVE_KEY = ISLAND ? "island_save" : DESERT ? "desert_save" : "adrift_save";
 let desertView = null, desertT = 9;
 
 const $ = id => document.getElementById(id);
@@ -184,7 +188,7 @@ function animateFires(t) {
 let yaw = 0, pitch = 0;
 const keys = {};
 const canvas = $("view");
-canvas.addEventListener("click", () => { if (!typing() && document.pointerLockElement !== canvas) { goFullscreen(); canvas.requestPointerLock(); } startSound(); });
+canvas.addEventListener("click", () => { if (invOpen()) return; /* dropping something off the inventory keeps your cursor */ if (!typing() && document.pointerLockElement !== canvas) { goFullscreen(); canvas.requestPointerLock(); } startSound(); });
 // Like Minecraft: left click picks up (or scoops); HOLD right click to eat / drink, so a stray click never eats anything
 const jump = { y: 0, v: 0 }, run = { on: false, lastW: 0 };
 let useHold = null;
@@ -391,7 +395,7 @@ $("cmd").addEventListener("submit", ev => { ev.preventDefault(); submit($("cmdIn
 // ------------------------------------------------------------------ instant answers for repeated commands
 // Same words + same things in your hands + the same kinds of things to use = reuse the AI's earlier answer (no model call).
 // Ids are stored as names and matched to what's here now: hands first, then what you look at, then the nearest one in reach.
-const AI_CACHE_KEY = `adrift_cache2_${DESERT ? "desert" : "sea"}`; // v2: old caches could hold "search the cabin" answers
+const AI_CACHE_KEY = `adrift_cache2_${SCEN}`; // v2: old caches could hold "search the cabin" answers
 const aiCache = (() => { try { return JSON.parse(localStorage.getItem(AI_CACHE_KEY)) || {}; } catch { return {}; } })();
 const cacheKey = text => [norm(text), ...(isUseText(text) ? ["right"] : ["left", "right"]).map(h => norm(world.entities[world.player.hands[h]]?.name))].join("|"); // a learned hit / throw only cares about the right hand
 function idsIn(o, out = new Set()) {
@@ -570,6 +574,7 @@ async function submit(text, preset = null, show = null) { // show: what the log 
   let forceLearn = false, learnMsg = null; { const m = /^\s*learn(?: tool)?\s*:\s*(.+)$/i.exec(text || ""); if (m && !preset) { text = m[1].trim(); forceLearn = true; } } // preset: a learned answer to apply without asking the AI
   text = text.trim();
   if (!text || busy || !world.player.alive || world.player.rescued) return;
+  if (!preset && SHOT_WORDS.test(text) && !NOT_SHOT.test(text) && !/^\s*\(/.test(text) && await shoot(text, show)) return; // throw / shoot: flies for real
   $("cmdInput").value = "";
   closeChat(true);
   say("you", show || text);
@@ -626,7 +631,7 @@ async function submit(text, preset = null, show = null) { // show: what the log 
     if (res.ok && SEARCH_WORDS.test(text)) for (const c of proposal.create || []) for (const id of c.from || []) { const s = world.entities[id]; if (s?.fixed && !s.searched) { s.searched = true; s.desc = (s.desc || "") + " (Already searched: whatever was loose inside has been taken.)"; } }
     if (!cached && !complaint && !vetoed && res.ok && !noChange && safeToRepeat(text, proposal)) cacheStore(text, proposal);
     if (craftNow && !cached && !complaint && !vetoed) learnMsg = learnRecipe(craftNow, text, proposal, res);
-    else     if ((!cached || forceLearn) && !complaint && !vetoed) { lastLearned = null;
+    else     if ((!cached || forceLearn) && !complaint && !vetoed && !skipLearn) { lastLearned = null;
       const why = learnUse(text, proposal, res, tgt0, tool0, tSnap, forceLearn);
       if (forceLearn && why) learnMsg = `(Couldn't learn that as a use: ${why}.)`;
       else if (why && tool0 && !/^(look at|nothing|the .* is something you can pick up|it didn't work)/.test(why)) learnMsg = `(Not saved as a use of the ${world.entities[tool0]?.name || "tool"}: ${why}. Start with "learn tool:" to save it anyway.)`;
@@ -1013,11 +1018,14 @@ document.body.insertAdjacentHTML("beforeend", `<div id="inv" class="hidden"><div
   <div id="invBody"></div><div id="invMsg"></div></div><div id="invCursor"></div><div id="invTip" class="hidden"></div>`);
 const invOpen = () => !$("inv").classList.contains("hidden");
 function openInv() { inv.held = null; inv.open.clear(); $("inv").classList.remove("hidden"); $("invMsg").textContent = ""; document.exitPointerLock(); renderInv(); }
-function closeInv() { inv.held = null; $("inv").classList.add("hidden"); $("invCursor").innerHTML = ""; $("invTip").classList.add("hidden"); lockMouse(); }
+function closeInv() { inv.held = null; inv.craft = [null, null, null, null]; // like a crafting table: what you left in the grid goes back where it came from
+  $("inv").classList.add("hidden"); $("invCursor").innerHTML = ""; $("invTip").classList.add("hidden"); lockMouse(); }
 $("invClose").onclick = closeInv;
 function slotHtml(e, dest, label = "") {
   const d = Object.entries(dest).map(([k, v]) => `data-${k}="${escapeHtml(String(v))}"`).join(" ");
   if (!e) return `<div class="slot empty" ${d}>${label ? `<span class="lbl">${escapeHtml(label)}</span>` : ""}</div>`;
+  // it sits in the crafting grid now: its old place shows empty (click to take it back out of the grid)
+  if (inv.craft.includes(e.id)) return `<div class="slot empty ingrid" data-ingrid="${e.id}" title="The ${escapeHtml(e.name)} is in the crafting grid - click to take it back">${label ? `<span class="lbl">${escapeHtml(label)}</span>` : ""}</div>`;
   wantIcon(e);
   const kids = childrenOf(world, e.id).length, lit = e.tags?.includes("burning") || e.tags?.includes("embers");
   return `<div class="slot${lit ? " fire" : ""}${e.fixed ? " stuck" : ""}${inv.open.has(e.id) ? " open" : ""}${inv.held === e.id ? " empty" : ""}" data-id="${e.id}" ${d}>${inv.held === e.id ? "" : iconHtml(e)}${kids ? `<span class="cnt">${kids}</span>` : ""}<span class="lbl">${escapeHtml(label || e.name)}</span></div>`;
@@ -1046,7 +1054,7 @@ function renderInv() {
   const fold = (key, title, list) => list.length ? `<details class="bookGroup" data-fold="${key}"${inv.fold?.[key] ? " open" : ""}><summary>${title} (${list.length})</summary>${list.join("")}</details>` : "";
   const book = (groups.ready.length ? `<div class="bookGroup"><div class="bookHead">Can make now (${groups.ready.length})</div>${groups.ready.join("")}</div>` : `<p class="dim">Nothing you can make right now.</p>`)
     + fold("some", "Have some of the parts", groups.some) + fold("none", "Missing everything", groups.none);
-  const craftHtml = (`<h5>🔨 Crafting</h5><p class="dim small">Put things in the grid, then Craft. The AI decides what they make, and it is learned for next time.</p>
+  const craftHtml = (`<h5>🔨 Crafting</h5>${craftQueueHtml()}<p class="dim small">Put things in the grid, then Craft. The AI decides what they make, and it is learned for next time.</p>
     <div class="craftRow"><div class="craftGrid" title="Right click: switch between what these make">${cells}</div>${gridRecipes().length ? `<div class="makes">Makes: <b>${escapeHtml(pickedRecipe().outputs.join(", "))}</b>${gridRecipes().length > 1 ? ` <span class="dim">(${inv.pick + 1}/${gridRecipes().length} · right click the grid to switch)</span>` : ""}</div>` : ""}<input id="craftWant" autocomplete="off" placeholder="what to make (optional), e.g. a knife" value="${escapeHtml(inv.want || "")}"><div><button id="craftBtn">🔨 Craft</button> <button id="craftClear">Clear</button> <button id="bookBtn">📖 Crafting book (${(W.recipes || []).length})</button></div></div>
     ${inv.book ? `<div class="book">${(W.recipes || []).length ? book : `<p class="dim">Nothing learned yet. Craft something first.</p>`}</div>` : ""}`);
   const worn = wornIds(W).map(E);
@@ -1198,7 +1206,7 @@ function renderCoords() {
   const p = world.player.pos || [0, 0, 0], deg = ((-yaw * 180 / Math.PI) % 360 + 360) % 360;
   const dir = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(deg / 45) % 8];
   const ld = loadInfo(world);
-  $("coords").innerHTML = [`Adrift (${DESERT ? "desert" : "sea"}) · ${fps} fps`, `XYZ: ${p[0].toFixed(2)} / ${(p[1] || 0).toFixed(2)} / ${p[2].toFixed(2)}`,
+  $("coords").innerHTML = [`Adrift (${SCEN}) · ${fps} fps`, `XYZ: ${p[0].toFixed(2)} / ${(p[1] || 0).toFixed(2)} / ${p[2].toFixed(2)}`,
     `Facing: ${dir} (${deg.toFixed(1)}°) · pitch ${(pitch * 180 / Math.PI).toFixed(1)}°`, `Time: ${timeLabel(world.time_min)} · weather ${world.env.weather}`,
     `Carrying: ${fmtKg(ld.kg)} · speed ${Math.round(ld.speed * 100)}%`, `Looking at: ${world.entities[target]?.name || "-"}`,
     `Kev: ${!kevState.available ? "not running (create launcher\\kev\\.enabled and restart the launcher)" : kevState.on ? "running and judging" : "running, judging off (F4)"}`,
@@ -1301,21 +1309,23 @@ $("hudModel").onchange = ev => { pickModel(ev.target.value); ev.target.blur(); }
 let saveTimer = 0;
 function persist() {
   localStorage.setItem(SAVE_KEY, JSON.stringify(world));
+  saveKnown();
   if (DESERT) return; // the desert keeps its save in the browser; saves/save.json is the sea game's
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => fetch("/api/save", { method: "POST", body: JSON.stringify(world, null, 2) }).catch(() => {}), 500);
 }
 async function loadSave() {
   if (!DESERT) try { const r = await fetch("/api/load"); if (r.ok) { const w = await r.json(); if (w.save_format === 1) return w; } } catch {}
-  try { const w = JSON.parse(localStorage.getItem(SAVE_KEY)); if (w?.save_format === 1 && (w.scenario === "desert") === DESERT) return w; } catch {}
+  try { const w = JSON.parse(localStorage.getItem(SAVE_KEY)); if (w?.save_format === 1 && (w.scenario || "sea") === SCEN) return w; } catch {}
   return null;
 }
 function newGame() {
   for (const s of sprites.values()) s.removeFromParent(); sprites.clear();
   if (desertView) { desertView.dispose?.(); }
   world = DESERT ? newDesertWorld() : newWorld();
+  mergeKnown(world); // a new world still knows what you learned
   if (DESERT) { for (const ch of desertView?.chunks.values() || []) { scene.remove(ch.mesh); if (ch.feats) scene.remove(ch.feats); } if (desertView?.road) scene.remove(desertView.road); for (const b of desertView?.beams || []) scene.remove(b); desertView = null; }
-  addLog(world, "world", DESERT ? "You wake up face-down in hot sand. Your head pounds. Rolling desert in every direction - Joshua trees, cactus, rocks. No car, no road, no one. Someone left you here. A crumpled water bottle lies beside you. (📜 / M: your map)" : "You wake up in a small boat. Water in every direction. You don't remember how you got here. Your mouth is dry.");
+  addLog(world, "world", ISLAND ? "Salt water in your mouth. You drag yourself out of the surf onto white sand, still in a torn life jacket. The ship is gone. Palms lean over the beach, jungle climbs a green hill behind them, and the sea is empty to the horizon. Nobody knows you are here. (📜 / M: your map)" : DESERT ? "You wake up face-down in hot sand. Your head pounds. Rolling desert in every direction - Joshua trees, cactus, rocks. No car, no road, no one. Someone left you here. A crumpled water bottle lies beside you. (📜 / M: your map)" : "You wake up in a small boat. Water in every direction. You don't remember how you got here. Your mouth is dry.");
   lastVersion = -1; persist(); renderLog();
 }
 
@@ -1340,6 +1350,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.1), t = clock.elapsedTime;
   if (!world) return;
   renderCoords();
+  if (flights.length) stepShots(dt);
 
   if (!(t - (loadCache.t ?? -9) < 0.5)) { loadCache.t = t; loadCache.v = loadInfo(world); loadCache.g = gearEffects(world); } // carried weight slows you (checked twice a second)
   // walk inside the boat
@@ -1353,7 +1364,10 @@ function frame() {
       const sprint = run.latched || run.on && keys.KeyW, crouch = keys.ShiftLeft || keys.ShiftRight;
       const len = Math.hypot(fwd, side) || 1, sp = (crouch ? 0.6 : sprint ? 3.2 * (loadCache.g?.sprint ?? 1) : 1.5) * dt * abilities(world).move_speed * loadCache.v.speed;
       const dx = (Math.cos(yaw) * side - Math.sin(yaw) * fwd) / len * sp, dz = (-Math.sin(yaw) * side - Math.cos(yaw) * fwd) / len * sp;
-      p[0] += dx; p[2] += dz; world.player.walk_m = (world.player.walk_m || 0) + Math.hypot(dx, dz) * (sprint ? 1.8 : 1);
+      // the island: you can wade out to about chest depth, no further (swimming isn't in the game yet)
+      if (ISLAND && heightAt(world.seed, p[0] + dx, p[2] + dz) < -1.1 && heightAt(world.seed, p[0] + dx, p[2] + dz) < heightAt(world.seed, p[0], p[2])) { if (!(t - (wadeMsg.t ?? -9) < 6)) { wadeMsg.t = t; say("sys", "The water gets too deep here - you'd have to swim, and the current pulls hard past the reef."); } }
+      else { p[0] += dx; p[2] += dz; }
+      world.player.walk_m = (world.player.walk_m || 0) + Math.hypot(dx, dz) * (sprint ? 1.8 : 1);
     } else {
       const crouch = keys.ShiftLeft || keys.ShiftRight, k = crouch ? 0.45 : 1;
       p[0] += (Math.cos(yaw) * side - Math.sin(yaw) * fwd) * speed * k;
@@ -1477,15 +1491,67 @@ function toggleDev() {
   if (devOpen()) { document.exitPointerLock(); setTimeout(() => $("devInput").focus(), 0); } else $("devInput").blur();
 }
 function devLog(t) { const el = $("devOut"); el.textContent += t + "\n"; el.scrollTop = el.scrollHeight; }
+// "set water 50", "set health to 30", "set left arm 0, fatigue 80": set stats straight away, no AI
+const STAT_ALIAS = { water: "hydration", thirst: "hydration", hydration: "hydration", food: "energy", hunger: "energy", energy: "energy", fatigue: "fatigue",
+  tired: "fatigue", tiredness: "fatigue", sleep: "fatigue", sunburn: "sunburn", burn: "sunburn", nausea: "nausea", sick: "nausea", intoxication: "intoxication",
+  drunk: "intoxication", temp: "body_temp_c", temperature: "body_temp_c", "body temp": "body_temp_c" };
+function setStats(text) {
+  const parts = text.replace(/^\s*(set|make)\s+/i, "").split(/\s*(?:,|\band\b)\s*/i).filter(Boolean), done = [];
+  if (!/^\s*(set|make)\b/i.test(text) && !/^\s*[a-z ]+\s*(?:=|to)?\s*-?\d/i.test(text)) return false;
+  for (const s of parts) {
+    const m = s.match(/^(?:my\s+)?([a-z _]+?)\s*(?:to|=|at)?\s*(-?\d+(?:\.\d+)?)\s*%?$/i); if (!m) return false;
+    const name = m[1].trim().toLowerCase().replace(/_/g, " "), val = Number(m[2]), v = world.player.vitals, b = world.player.body;
+    const part = Object.keys(b).find(k => k.replace(/_/g, " ") === name);
+    if (STAT_ALIAS[name]) { const k = STAT_ALIAS[name]; v[k] = k === "body_temp_c" ? val : Math.max(0, Math.min(100, val)); done.push(`${k} ${v[k]}`); }
+    else if (part) { b[part] = Math.max(0, Math.min(100, val)); done.push(`${name} ${b[part]}`); }
+    else if (/^(health|body|hp|all body|whole body)$/.test(name)) { for (const k in b) b[k] = Math.max(0, Math.min(100, val)); done.push(`every body part ${val}`); }
+    else return false;
+  }
+  if (!done.length) return false;
+  setStats.last = "Set: " + done.join(", ") + "."; updateHud?.(); return true;
+}
+// what you've learned (tool uses, crafts, cheat spawns) is kept apart from the world, so a new world still knows it
+const KNOWN_KEY = `adrift_known_${SCEN}`;
+const known = (() => { try { return JSON.parse(localStorage.getItem(KNOWN_KEY)) || {}; } catch { return {}; } })();
+const devCache = (known.dev ||= {});
+function saveKnown() {
+  if (world) { known.toolUses = world.toolUses || {}; known.toolDefault = world.toolDefault || {}; known.recipes = world.recipes || []; }
+  try { localStorage.setItem(KNOWN_KEY, JSON.stringify(known)); } catch {}
+}
+function mergeKnown(w) {
+  const uses = (w.toolUses ||= {});
+  for (const [tool, list] of Object.entries(known.toolUses || {})) {
+    const mine = (uses[tool] ||= []);
+    for (const u of list) if (!mine.some(x => x.target === u.target && norm(x.label) === norm(u.label))) mine.push(u);
+  }
+  w.toolDefault = { ...(known.toolDefault || {}), ...(w.toolDefault || {}) };
+  const rec = (w.recipes ||= []);
+  for (const r of known.recipes || []) if (!rec.some(x => x.key === r.key && x.outputs.join() === r.outputs.join())) rec.push(r);
+}
+// cheat console history: ↑ / ↓ in the box, or click one
+const devHist = (known.devHist ||= []);
+let devHistIdx = -1;
+function renderDevHist() {
+  let el = $("devHist"); if (!el) { el = document.createElement("div"); el.id = "devHist"; $("devForm").after(el); }
+  el.innerHTML = devHist.slice(-12).reverse().map(t => `<button type="button" data-dev="${escapeHtml(t)}"${devCache[norm(t)] ? ' title="remembered - runs with no AI"' : ""}>${devCache[norm(t)] ? "⚡ " : ""}${escapeHtml(t)}</button>`).join("");
+}
+document.addEventListener("click", ev => { const b = ev.target.closest?.("#devHist [data-dev]"); if (!b) return; $("devInput").value = b.dataset.dev; $("devInput").focus(); if (ev.detail >= 2 || ev.shiftKey) $("devForm").requestSubmit(); });
+document.addEventListener("dblclick", ev => { const b = ev.target.closest?.("#devHist [data-dev]"); if (b) { $("devInput").value = b.dataset.dev; $("devForm").requestSubmit(); } });
+$("devInput").addEventListener("keydown", ev => {
+  if (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") return; ev.preventDefault();
+  devHistIdx = ev.key === "ArrowUp" ? Math.min(devHist.length - 1, devHistIdx + 1) : Math.max(-1, devHistIdx - 1);
+  $("devInput").value = devHistIdx < 0 ? "" : devHist[devHist.length - 1 - devHistIdx];
+});
+renderDevHist();
 $("devForm").addEventListener("submit", async ev => {
   ev.preventDefault();
   const text = $("devInput").value.trim(); if (!text) return;
   $("devInput").value = "";
-  devLog("> " + text);
+  devLog("> " + text); devHistIdx = -1; { const i = devHist.indexOf(text); if (i >= 0) devHist.splice(i, 1); devHist.push(text); if (devHist.length > 60) devHist.shift(); saveKnown(); }
   const [cmd, ...rest] = text.split(/\s+/), arg = rest.join(" ");
   const v = world.player.vitals;
   const quick = {
-    help: () => "Quick commands: heal · water · food · rest · time <+minutes> · weather <clear|cloudy|rain|storm> · ship · debris · island · god · kill · clear\nAnything else goes to the AI with NO realism check, e.g. 'give me a knife', 'spawn a fishing rod in the boat', 'hurt my left hand badly'.",
+    help: () => "Quick commands: set <stat> <0-100> (water, food, fatigue, sunburn, nausea, drunk, health, left arm ...; several with commas) · heal · water · food · rest · time <+minutes> · weather <clear|cloudy|rain|storm> · ship · debris · island · god · kill · clear\nAnything else goes to the AI with NO realism check, e.g. 'give me a knife', 'spawn a fishing rod in the boat', 'hurt my left hand badly'.",
     heal: () => { for (const k in world.player.body) world.player.body[k] = 100; world.player.injuries = []; v.sunburn = 0; v.nausea = 0; return "Body fully healed."; },
     water: () => { v.hydration = 100; return "Hydration 100."; },
     food: () => { v.energy = 100; return "Energy 100."; },
@@ -1502,19 +1568,33 @@ $("devForm").addEventListener("submit", async ev => {
   };
   try {
     if (quick[cmd.toLowerCase()]) { const r = quick[cmd.toLowerCase()](); if (r) devLog(r); }
+    else if (setStats(text)) devLog(setStats.last);
+    else if (devCache[norm(text)]) {
+      // the same spawn command as before: make it again straight away, no AI
+      const c = devCache[norm(text)], before = new Set(Object.keys(world.entities));
+      const res = applyProposal(world, structuredClone(c.p), text, { cheat: true });
+      for (const id of Object.keys(world.entities)) if (!before.has(id)) applyMadeProps(world.entities[id], c.props?.[norm(world.entities[id].name)], true);
+      devLog("(remembered - no AI)\n" + ([...res.lines, ...res.changes].join("\n") || "(nothing changed)"));
+      addLog(world, "sys", `[dev] ${text}`); if (res.changes.length) addLog(world, "chg", res.changes.join("   ·   "));
+    }
     else {
       devLog("…asking the AI (no realism checks)");
       const p = await devPropose(aiContext(world, target), text);
       const before = new Set(Object.keys(world.entities)), nameBefore = Object.fromEntries(Object.values(world.entities).map(e => [e.id, e.name]));
-      const res = applyProposal(world, p, text, { cheat: true });
+      const res = applyProposal(world, structuredClone(p), text, { cheat: true });
       const fresh = Object.keys(world.entities).filter(id => !before.has(id) || (p.modify || []).some(m => m.id === id && m.name && norm(m.name) !== norm(nameBefore[id] || "")));
-      if (fresh.length) { devLog("…working out its real size, weight and effects"); await classifyNew(fresh, null, true); devLog(fresh.map(id => world.entities[id]).filter(Boolean).map(e => `${e.name}: ${fmtMass(e.mass_g)}${e.size_m ? `, ${e.size_m} m` : ""}${e.effects ? " · " + effectText(e) : ""}`).join("\n")); }
+      const rec = {};
+      if (fresh.length) { devLog("…working out its real size, weight and effects"); await classifyNew(fresh, rec, true); devLog(fresh.map(id => world.entities[id]).filter(Boolean).map(e => `${e.name}: ${fmtMass(e.mass_g)}${e.size_m ? `, ${e.size_m} m` : ""}${e.effects ? " · " + effectText(e) : ""}`).join("\n")); }
       devLog([...res.lines, ...res.changes].join("\n") || "(nothing changed)");
+      // a pure spawn ("give me magic speed boots") is remembered: the same command later makes it again with no AI
+      if ((p.create || []).length && /\b(give|spawn|make|create|add|summon|drop|put|need|want|get)\b/i.test(text)) { // keep only what it made: the same command makes the same things again
+        devCache[norm(text)] = { p: { verdict: "success", narration: p.narration || "", create: p.create.map(c => ({ ...c, from: [], container: "" })) }, props: rec.props || {} }; saveKnown();
+      }
       addLog(world, "sys", `[dev] ${text}`);
       if (res.changes.length) addLog(world, "chg", res.changes.join("   ·   "));
     }
   } catch (err) { devLog("error: " + err.message); }
-  world.version++; renderLog(); persist();
+  world.version++; renderLog(); persist(); renderDevHist();
 });
 
 // ------------------------------------------------------------------ sitting (C)
@@ -1558,14 +1638,14 @@ function crumb(s) { // tiny particle so eating reads as eating
 }
 
 // Dev console hook: adrift.world, adrift.look(yaw, pitch)
-window.adrift = { get world() { return world; }, set world(w) { world = w; lastVersion = -1; }, look(y, p) { yaw = y; pitch = p; }, get target() { return target; }, set target(id) { target = id; }, submit, audit, traces };
+window.adrift = { get world() { return world; }, set world(w) { world = w; lastVersion = -1; }, look(y, p) { yaw = y; pitch = p; }, get target() { return target; }, set target(id) { target = id; }, stepShots: dt => stepShots(dt), get flights() { return flights; }, submit, audit, traces };
 
 // ------------------------------------------------------------------ boot
 (async function boot() {
   loadEmojiIndex();
   if (DESERT) { initDesertMap(() => world); $("mapBtn").onclick = () => openDesertMap(); }
   world = await loadSave();
-  if (world) { migrateWorld(world); for (const e of Object.values(world.entities)) if (!e.effects && /magic|enchant/i.test(e.name)) { const fx = magicBoost(e, {}); if (EFFECT_KEYS.some(k => fx[k])) e.effects = { when: /boot|shoe|sandal|hat|cloak|ring|amulet|belt|glove|goggle|glasses|cape|vest|suit/i.test(e.name) ? "worn" : "held", note: "magic", ...fx }; if (e.fixed && e.mass_g < 30000 && !e.feature) { e.fixed = false; delete e.immovable; } } }
+  if (world) { migrateWorld(world); mergeKnown(world); for (const e of Object.values(world.entities)) if (!e.effects && /magic|enchant/i.test(e.name)) { const fx = magicBoost(e, {}); if (EFFECT_KEYS.some(k => fx[k])) e.effects = { when: /boot|shoe|sandal|hat|cloak|ring|amulet|belt|glove|goggle|glasses|cape|vest|suit/i.test(e.name) ? "worn" : "held", note: "magic", ...fx }; if (e.fixed && e.mass_g < 30000 && !e.feature) { e.fixed = false; delete e.immovable; } } }
   if (!world) newGame();
   renderLog(); syncScene(); checkEnd();
   frame();
@@ -1660,6 +1740,7 @@ addEventListener("keydown", ev => { if (ev.ctrlKey) run.lastCtrl = performance.n
 // holding an item on the cursor and clicking outside the inventory window: drop it on the ground
 addEventListener("mousedown", ev => {
   if (!invOpen() || !inv.held || ev.button !== 0 || ev.target.closest("#inv")) return;
+  ev.preventDefault(); ev.stopImmediatePropagation();
   const id = inv.held; inv.held = null; $("invCursor").innerHTML = "";
   if (world.entities[id]?.place.kind !== "boat") invMove(id, { to: "boat" }); else renderInv();
   if (!$("invMsg").textContent) $("invMsg").textContent = DESERT ? "You drop it on the sand." : "You put it down.";
@@ -1670,11 +1751,11 @@ $("unitsToggle").onchange = ev => { setUnits(ev.target.checked); renderLog(); re
 
 // ------------------------------------------------------------------ save backups (Settings)
 // Save As window (pick where it goes), a dated copy in saves\backups, load from a file, open the folder in Explorer.
-const saveName = () => `adrift-${DESERT ? "desert" : "sea"}-day${Math.floor(world.time_min / 1440) + 1}-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-")}.json`;
+const saveName = () => `adrift-${SCEN}-day${Math.floor(world.time_min / 1440) + 1}-${new Date().toISOString().slice(0, 16).replace(/[T:]/g, "-")}.json`;
 $("saveBackup").onclick = async () => {
   const text = JSON.stringify(world, null, 2), msg = $("saveMsg");
   let folderCopy = null;
-  try { folderCopy = await (await fetch(`/api/backup?scenario=${DESERT ? "desert" : "sea"}`, { method: "POST", body: text })).json(); } catch {}
+  try { folderCopy = await (await fetch(`/api/backup?scenario=${SCEN}`, { method: "POST", body: text })).json(); } catch {}
   try {
     if (window.showSaveFilePicker) {
       const h = await showSaveFilePicker({ suggestedName: saveName(), types: [{ description: "Adrift save", accept: { "application/json": [".json"] } }] });
@@ -1695,7 +1776,7 @@ $("loadBackup").onclick = async () => {
   try {
     const w = JSON.parse(await readSaveFile());
     if (w?.save_format !== 1) throw new Error("that isn't an Adrift save");
-    if ((w.scenario === "desert") !== DESERT) throw new Error(`that save is from the ${w.scenario === "desert" ? "desert" : "sea"} game - open that one first`);
+    if ((w.scenario || "sea") !== SCEN) throw new Error(`that save is from the ${w.scenario || "sea"} game - open that one first`);
     if (!confirm("Load this save? Your current game will be replaced (save a backup first if you want to keep it).")) return;
     localStorage.setItem(SAVE_KEY, JSON.stringify(w));
     if (!DESERT) await fetch("/api/save", { method: "POST", body: JSON.stringify(w, null, 2) }).catch(() => {});
@@ -1821,7 +1902,7 @@ async function craftFromGrid() {
   const L = gridRecipes();
   // typed what to make: a learned one with that name, else ask the AI for it. Nothing typed: the picked learned one
   const known = want ? L.find(r => r.outputs.some(o => norm(o).includes(norm(want)) || norm(want).includes(norm(o)))) : pickedRecipe();
-  if (known) { await craftRecipe(known); return; }
+  if (known) { craftRecipe(known); return; }
   const list = names.map(n => `the ${n}`), all = list.length > 1 ? list.slice(0, -1).join(", ") + " and " + list.at(-1) : list[0];
   const text = want ? `craft: make ${/^(a|an|some|the)\b/i.test(want) ? want : "a " + want} from ${all} (crafting with my hands - only these things are used, they are right here)`
     : `craft: combine ${all} into something useful (crafting with my hands - only these things are used, they are right here)`;
@@ -1833,25 +1914,51 @@ async function craftFromGrid() {
   if (made.length && lastSubmitOk) await classifyNew(made, (world.recipes || []).length > nRec || (world.recipes || []).length ? world.recipes.at(-1) : null);
   inv.craft = [null, null, null, null]; inv.want = ""; renderInv();
 }
-async function craftRecipe(r) {
-  const have = recipeHave(r); if (!have) { $("invMsg").textContent = "You don't have everything for that here."; return; }
+// Known crafts run from a queue with progress bars - no AI: the learned answer is replayed on what you have now
+const craftQueue = []; let crafting = false;
+function craftRecipe(r) {
+  if (!recipeHave(r)) { $("invMsg").textContent = "You don't have everything for that here."; return; }
+  craftQueue.push({ r, key: Math.random().toString(36).slice(2) });
+  $("invMsg").textContent = craftQueue.length > 1 ? `Queued: ${r.outputs.join(", ")} (${craftQueue.length - 1} ahead).` : "";
+  renderInv(); runCraftQueue();
+}
+async function runCraftQueue() {
+  if (crafting) return; crafting = true;
+  try {
+    while (craftQueue.length) {
+      const job = craftQueue[0];
+      if (!recipeHave(job.r)) { $("invMsg").textContent = `Skipped ${job.r.outputs.join(", ")}: the parts aren't here any more.`; craftQueue.shift(); renderInv(); continue; }
+      job.t0 = performance.now(); job.dur = Math.max(300, job.r.seconds * 1000); renderInv();
+      await new Promise(res => setTimeout(res, job.dur));
+      while (busy) await new Promise(res => setTimeout(res, 200));
+      await doCraft(job.r);
+      craftQueue.shift(); renderInv();
+    }
+  } finally { crafting = false; }
+}
+async function doCraft(r) {
+  const have = recipeHave(r); if (!have) return;
   const map = {};
   // the old input ids -> what you have now, by name, one each
   const oldIds = Object.keys(r.names).filter(id => r.inputs.map(norm).includes(norm(r.names[id]))), used = new Set();
   for (const id of oldIds) { const i = have.findIndex((h, k) => !used.has(k) && norm(world.entities[h].name) === norm(r.names[id])); if (i >= 0) { used.add(i); map[id] = have[i]; } }
   const preset = remapHit({ proposal: r.proposal, names: r.names }, map);
-  for (const c of preset?.create || []) if (!/\b(hole|pit|trench|shelter|lean-to|windbreak|campsite)s?\b/i.test(c.name || "")) c.can_pick_up = true;
   if (!preset) { $("invMsg").textContent = "You don't have everything for that here."; return; }
-  $("invMsg").textContent = `Crafting… (${r.seconds}s)`;
-  await new Promise(res => setTimeout(res, r.seconds * 1000));
+  for (const c of preset.create || []) if (!/\b(hole|pit|trench|shelter|lean-to|windbreak|campsite)s?\b/i.test(c.name || "")) c.can_pick_up = true;
+  inv.craft = inv.craft.map(id => Object.values(map).includes(id) ? null : id);
   const before = new Set(Object.keys(world.entities));
   await submit(r.text, preset, `craft: ${r.inputs.join(" + ")} → ${r.outputs.join(", ")}`);
   for (const id of Object.keys(world.entities)) if (!before.has(id)) applyMadeProps(world.entities[id], r.props?.[norm(world.entities[id].name)]);
-  if (!r.props) { const made = Object.keys(world.entities).filter(id => !before.has(id)); if (made.length) await classifyNew(made, r); }
   $("invMsg").textContent = lastSubmitOk ? `Made: ${r.outputs.join(", ")}.` : "That didn't work this time.";
-  inv.craft = [null, null, null, null]; renderInv();
 }
+function craftQueueHtml() {
+  if (!craftQueue.length) return "";
+  return `<div id="craftQueue">${craftQueue.map((j, i) => `<div class="qrow"><span>${i ? "⏳" : "🔨"} ${escapeHtml(j.r.outputs.join(", "))}</span><div class="qbar"><div data-q="${j.key}" style="width:${i ? 0 : 2}%"></div></div>${i ? "" : ""}<button data-unq="${j.key}" title="Remove from the queue">×</button></div>`).join("")}</div>`;
+}
+setInterval(() => { const j = craftQueue[0]; if (!j?.t0) return; const b = document.querySelector(`[data-q="${j.key}"]`); if (b) b.style.width = Math.min(100, (performance.now() - j.t0) / j.dur * 100) + "%"; }, 100);
+document.addEventListener("click", ev => { const b = ev.target.closest?.("[data-unq]"); if (!b) return; ev.stopImmediatePropagation(); const i = craftQueue.findIndex(j => j.key === b.dataset.unq); if (i > 0) { craftQueue.splice(i, 1); renderInv(); } }, true);
 $("inv").addEventListener("click", ev => {
+  const back = ev.target.closest("[data-ingrid]"); if (back && !inv.held) { ev.stopImmediatePropagation(); inv.craft = inv.craft.map(x => x === back.dataset.ingrid ? null : x); renderInv(); return; }
   const cell = ev.target.closest("[data-craft]"), btn = ev.target.closest("button");
   if (cell) {
     ev.stopImmediatePropagation(); const i = Number(cell.dataset.craft);
@@ -1863,7 +1970,7 @@ $("inv").addEventListener("click", ev => {
   if (btn.id === "craftBtn") { ev.stopImmediatePropagation(); if (!busy) craftFromGrid(); }
   else if (btn.id === "craftClear") { ev.stopImmediatePropagation(); inv.craft = [null, null, null, null]; renderInv(); }
   else if (btn.id === "bookBtn") { ev.stopImmediatePropagation(); inv.book = !inv.book; renderInv(); }
-  else if (btn.dataset.recipe != null) { ev.stopImmediatePropagation(); const r = world.recipes?.[Number(btn.dataset.recipe)]; if (r && !busy) craftRecipe(r); }
+  else if (btn.dataset.recipe != null) { ev.stopImmediatePropagation(); const r = world.recipes?.[Number(btn.dataset.recipe)]; if (r) craftRecipe(r); }
 }, true);
 
 // ------------------------------------------------------------------ first use of a tool on a thing: ask what to do
@@ -1967,3 +2074,130 @@ async function classifyNew(newIds, recipe, spawned = false) {
 }
 // the book's folded groups stay as you left them
 $("inv").addEventListener("toggle", ev => { const d = ev.target.closest?.("[data-fold]"); if (d) (inv.fold ||= {})[d.dataset.fold] = d.open; }, true);
+
+// ------------------------------------------------------------------ projectiles: throw / shoot / toss / launch
+// One short AI call (remembered per command) says what flies, what launches it, how fast and how hard it hits.
+// The game flies it with real gravity and takes the damage off what it hits; the AI only comes back in when the
+// thing hit is damaged enough to turn into something else.
+const SHOT_WORDS = /\b(throw|shoot|fire|toss|launch|hurl|fling|lob|chuck|pitch|sling)\b/i;
+const NOT_SHOT = /\b(throw|toss|chuck|fling)\s+(it\s+|them\s+)?(away|out)\b|\b(in|into)\s+(the\s+)?(fire|pot|can|bag|pocket|water)\b|\bfire\s+(up|starter|pit)\b|\b(light|start|make|build)\b.*\bfire\b/i;
+const flights = [], shotRay = new THREE.Raycaster();
+let skipLearn = false;
+// how big a desert plant / rock is for a flying thing to hit: [radius, height] in metres
+const FEAT_SIZE = { i_palm: [0.4, 11], i_jbush: [0.9, 1.6], i_bamboo: [0.7, 5], i_banana: [0.5, 2.5], i_beachrock: [1.3, 1.5], i_spring: [0.8, 0.6], joshua: [0.5, 4], boulder: [1.6, 2.2], creosote: [0.6, 1.1], cholla: [0.45, 1.1], yucca: [0.5, 1], barrel: [0.35, 0.6], rubble: [1.5, 0.8], iron: [1, 1], coal: [1, 0.8], silver: [1, 0.8] };
+function shotItems() {
+  const hands = Object.values(world.player.hands).filter(Boolean), ids = new Set([...carriedIds(world), ...[...reachableIds(world)].filter(id => !world.entities[id]?.fixed)]);
+  return [...ids].map(id => world.entities[id]).filter(e => e && e.id !== "ground_sand").slice(0, 40)
+    .map(e => ({ id: e.id, name: e.name, desc: e.desc, where: hands.includes(e.id) ? "in hand" : e.place.kind === "boat" ? "on the ground nearby" : whereText(world, e) }));
+}
+function findCarried(name, items) { const n = norm(name || ""); if (!n) return null; return (items.find(i => i.where === "in hand" && norm(i.name) === n) || items.find(i => norm(i.name) === n))?.id || null; }
+async function shoot(text, show) {
+  const items = shotItems();
+  const key = norm(text) + "|" + items.filter(i => i.where === "in hand").map(i => norm(i.name)).sort().join("+");
+  let s = known.shots?.[key], proj = null, launcher = null;
+  if (s) { proj = findCarried(s.projName, items); launcher = findCarried(s.launcherName, items); if ((s.projName && !proj) || (s.launcherName && !launcher)) s = null; }
+  if (!s) {
+    busy = true; setBusyUI();
+    let plan;
+    try { plan = await planShot(text, items); } catch (e) { console.warn("shot plan failed:", e.message); return false; } finally { busy = false; setBusyUI(); }
+    if (!plan?.is_projectile) return false;
+    const pick = v => items.some(i => i.id === v) ? v : findCarried(v, items) || items.find(i => v && norm(i.name).includes(norm(v)))?.id || null; // the model sometimes answers with the name
+    proj = pick(plan.projectile_id);
+    launcher = pick(plan.launcher_id); if (launcher === proj) launcher = null;
+    if (!proj && !(launcher && plan.ammo_name)) return false; // nothing that can fly: let the normal referee handle it
+    s = { projName: proj ? world.entities[proj].name : "", launcherName: launcher ? world.entities[launcher].name : "", ammo_name: plan.ammo_name, ammo_mass_g: plan.ammo_mass_g,
+      magazine: plan.magazine, speed: Math.max(3, Math.min(1200, Number(plan.speed_mps) || 15)), damage: Math.max(0, Math.min(100, Number(plan.damage) || 3)), after: plan.after_hit || "stays" };
+    (known.shots ||= {})[key] = s; saveKnown();
+  }
+  say("you", show || text);
+  launch(s, proj, launcher);
+  world.version++; persist(); renderLog();
+  return true;
+}
+function launch(s, projId, launcherId) {
+  const L = launcherId && world.entities[launcherId];
+  let e;
+  if (projId) {
+    e = world.entities[projId];
+    for (const h of ["left", "right"]) if (world.player.hands[h] === projId) world.player.hands[h] = null;
+    delete world.entities[projId]; // in the air until it lands
+  } else {
+    if (L.ammo == null) L.ammo = Math.max(1, Number(s.magazine) || 1);
+    if (L.ammo <= 0) { say("sys", `Click. The ${L.name} is empty.`); return; }
+    L.ammo--;
+    e = { id: `item_${world.next_id++}`, name: s.ammo_name || "projectile", emoji: "", fixed: false, materials: ["lead"], mass_g: Math.max(1, Number(s.ammo_mass_g) || 8), condition: 100, quality: 0.5, tags: [], desc: `A ${s.ammo_name} fired from the ${L.name}.` };
+  }
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  if (DESERT) dir.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)); // where you are looking, even between frames
+  const pp = world.player.pos, pos = (DESERT ? new THREE.Vector3(pp[0], groundY(pp[0], pp[2]) + 1.5, pp[2]) : camera.position.clone()).addScaledVector(dir, 0.4); pos.y -= 0.08;
+  const sp = spriteFor(e, Math.min(0.35, Math.max(0.08, sizeFor(e) * 0.5))); scene.add(sp); sp.position.copy(pos);
+  const arm = launcherId ? 1 : Math.max(0.3, abilities(world).move_speed > 0 ? 1 : 1);
+  flights.push({ e, sp, pos, vel: dir.multiplyScalar(s.speed * arm), t: 0, s, from: launcherId ? world.entities[launcherId].name : "hand" });
+  playUseAnim(toolHand(), "hit", 0.35);
+  say("sys", launcherId ? `${L.ammo != null && !projId ? `(${L.ammo} left) ` : ""}You ${/gun|rifle|pistol|revolver|shotgun/i.test(L.name) ? "fire" : "shoot"} the ${e.name} from the ${L.name}.` : `You throw the ${e.name}.`);
+}
+function groundY(x, z) { return DESERT ? heightAt(world.seed, x, z) : 0; }
+function stepShots(dt) {
+  for (let i = flights.length - 1; i >= 0; i--) {
+    const f = flights[i], prev = f.pos.clone();
+    f.t += dt; f.vel.y -= 9.81 * dt; f.pos.addScaledVector(f.vel, dt); f.sp.position.copy(f.pos);
+    const seg = f.pos.clone().sub(prev), len = seg.length(); if (!len) continue;
+    // things in the world (loose items, made things, nearby plants and rocks)
+    shotRay.camera = camera; shotRay.set(prev, seg.clone().normalize()); shotRay.far = len;
+    const hit = shotRay.intersectObjects(pickables, false).find(h => world.entities[h.object.userData.id] && h.object.userData.id !== "ground_sand");
+    if (hit) { hitThing(f, world.entities[hit.object.userData.id], hit.point); flights.splice(i, 1); continue; }
+    // desert plants and rocks further off (not loaded as things yet)
+    let feat = null;
+    if (DESERT) for (let k = 0, n = Math.min(40, Math.ceil(len / 0.4)); k <= n && !feat; k++) {
+      const p = prev.clone().addScaledVector(seg, k / n);
+      for (const fe of featuresNear(world.seed, p.x, p.z, 3.5)) {
+        const [r, h] = FEAT_SIZE[fe.kind] || [0.4, 0.6], sc = ["joshua", "boulder", "creosote", "cholla", "yucca", "i_palm", "i_jbush", "i_bamboo", "i_beachrock"].includes(fe.kind) ? fe.s || 1 : 1;
+        if (world.env.removed?.[fe.id]) continue;
+        if (Math.hypot(p.x - fe.x, p.z - fe.z) < r * sc && p.y - heightAt(world.seed, fe.x, fe.z) < h * sc) { feat = { fe, p }; break; }
+      }
+    }
+    if (feat) {
+      if (!world.env.spawned?.[feat.fe.id]) materializeAt(world, feat.fe.x, feat.fe.z, 0.05);
+      const e = Object.values(world.entities).find(x => x.feature === feat.fe.id);
+      if (e) { hitThing(f, e, feat.p); flights.splice(i, 1); continue; }
+    }
+    if (f.pos.y <= groundY(f.pos.x, f.pos.z) || f.t > 10) { land(f, f.pos, null); flights.splice(i, 1); }
+  }
+}
+function hitThing(f, e, point) {
+  const scale = Math.min(3, Math.max(0.02, Math.cbrt(20000 / Math.max(1, e.mass_g))));
+  const dmg = Math.round(f.s.damage * scale * 10) / 10, before = e.condition ?? 100;
+  e.condition = Math.max(0, +(before - dmg).toFixed(1));
+  say("sys", `🎯 The ${f.e.name} hits the ${e.name}${dmg >= 0.5 ? ` (condition ${Math.round(before)}% → ${Math.round(e.condition)}%)` : " - it barely leaves a mark"}.`);
+  land(f, point, e);
+  // only a big change needs the AI: what does it look like now?
+  if ((before > 50 && e.condition <= 50) || (before > 0 && e.condition <= 0)) damageChange(e.id, f.e.name);
+}
+function land(f, point, hitE) {
+  f.sp.removeFromParent();
+  const e = f.e, gone = f.s.after === "gone" || (!DESERT && point.y <= 0.05 && !hitE);
+  if (gone) { if (!hitE) say("sys", DESERT ? `The ${e.name} lands somewhere out there.` : `The ${e.name} splashes into the sea.`); }
+  else if (f.s.after === "breaks" && hitE) say("sys", `The ${e.name} breaks.`);
+  else {
+    // it drops where it hit (at the foot of a tree, on the sand)
+    const x = point.x, z = point.z;
+    world.entities[e.id] = { ...e, place: { kind: "boat", pos: [x, DESERT ? 0 : Math.max(0, point.y), z] } };
+    if (!hitE && Math.hypot(x - world.player.pos[0], z - world.player.pos[2]) > 4) say("sys", `The ${e.name} lands about ${fmtDist(Math.hypot(x - world.player.pos[0], z - world.player.pos[2]))} away.`);
+  }
+  world.version++; persist(); renderLog();
+}
+const pendingDamage = [];
+async function damageChange(id, projName) {
+  pendingDamage.push({ id, projName });
+  if (pendingDamage.length > 1) return;
+  while (pendingDamage.length) {
+    while (busy) await new Promise(r => setTimeout(r, 300));
+    const { id: tid, projName: pn } = pendingDamage[0], e = world.entities[tid];
+    if (e) {
+      skipLearn = true;
+      try { await submit(`(the ${e.name} (${e.id}) has been hit by thrown / shot things - last a ${pn} - and is now at ${e.condition}% condition. Say only what it looks like now: if it is badly damaged or destroyed, rename it and create the pieces that broke off. Nothing else changes and no time passes.)`, null, `🎯 the ${e.name} is ${e.condition <= 0 ? "destroyed" : "badly damaged"}`); }
+      finally { skipLearn = false; }
+    }
+    pendingDamage.shift();
+  }
+}

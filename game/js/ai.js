@@ -203,9 +203,9 @@ export const LOOK_ONLY = /^\s*(look|inspect|examine|check|search|study|feel|smel
 
 // fix = { previous: <proposal>, complaint: "<what was wrong>" } asks the model to correct itself once.
 export async function propose(context, playerText, fix = null) {
-  const desert = context.scenario === "desert";
+  const desert = context.scenario === "desert" || context.scenario === "island", island = context.scenario === "island";
   const messages = [
-    { role: "system", content: desert ? desertText(SYSTEM + "\n\n" + TAG_HELP + "\n\n" + EXAMPLES) : SYSTEM + "\n\n" + TAG_HELP + "\n\n" + EXAMPLES },
+    { role: "system", content: desert ? desertText(SYSTEM + "\n\n" + TAG_HELP + "\n\n" + EXAMPLES, island) : SYSTEM + "\n\n" + TAG_HELP + "\n\n" + EXAMPLES },
     { role: "user", content: `STATE:\n${JSON.stringify(context)}\n\nPLAYER ATTEMPTS: "${playerText.replace(/"/g, "'")}"\n\nReturn the JSON proposal.` },
   ];
   if (fix) {
@@ -235,9 +235,9 @@ export async function devPropose(context, text) {
   schema.properties.create.items.required = [...schema.properties.create.items.required, "fill_substance", "fill_ml"];
   schema.properties.vitals = { type: "object", properties: Object.fromEntries(
     ["hydration", "energy", "fatigue", "sunburn", "nausea", "intoxication"].map(k => [k, { type: "number" }])) };
-  const desert = context.scenario === "desert";
+  const desert = context.scenario === "desert" || context.scenario === "island", island = context.scenario === "island";
   const body = { model: modelName, stream: false, think: false, format: desert ? desertSchema(schema) : schema, options: { temperature: 0.1, num_ctx: 8192 },
-    messages: [{ role: "system", content: desert ? desertText(DEV_SYSTEM + "\n\n" + TAG_HELP) : DEV_SYSTEM + "\n\n" + TAG_HELP },
+    messages: [{ role: "system", content: desert ? desertText(DEV_SYSTEM + "\n\n" + TAG_HELP, island) : DEV_SYSTEM + "\n\n" + TAG_HELP },
       { role: "user", content: `STATE:\n${JSON.stringify(context)}\n\nDEV COMMAND: ${text}` }] };
   let r = await fetch("/ollama/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   if (r.status === 400) { delete body.think; r = await fetch("/ollama/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }); }
@@ -249,7 +249,12 @@ export async function devPropose(context, text) {
 
 // ---------------------------------------------------------------------------
 // DESERT: the same referee, told where it is. The place "boat" is called "ground" (sim.js maps it back), and there is no sea.
-export function desertText(s) {
+export function desertText(s, island = false) {
+  if (island) return s.replace("The player is adrift alone in a small boat in the open Pacific Ocean.", "The player is stranded alone on a small uninhabited tropical island after a shipwreck: white sand beaches, coconut palms, jungle scrub, bamboo, black volcanic rock, the warm sea all around. Fresh water only comes from containers, coconuts, rain or water sources listed in the state; the sea (id \"sea\", when the player is at the water's edge) is SALT water.")
+    .replace(/- An EMPTY container[^\n]*\n/, "- An EMPTY container has nothing to drink. Seawater comes from the thing \"sea\" (only when it is listed in the state); never use \"ocean\".\n")
+    .replace(/- Fixed parts of the boat[^\n]*\n/, "- Fixed things on the island (palms, jungle scrub, bamboo, banana plants, volcanic rock, springs) can have pieces cut, snapped, dug or knocked off if the player has what it takes; say what comes off as a create with \"from\" = that thing.\n")
+    .replace(/onto the boat floor, into the ocean/g, "onto the ground").replace(/over the side of the boat/g, "behind a bush").replace(/over the side/g, "onto the sand")
+    .replace(/"ocean" or "boat"/g, '"ground"').replace(/"boat"/g, '"ground"').replace(/\bin the boat\b/g, "on the ground").replace(/\bto the boat\b/g, "to the ground").replace(/\bthe boat\b/g, "the ground").replace(/,? ?"ocean" for water/g, "");
   return s.replace("The player is adrift alone in a small boat in the open Pacific Ocean.", "The player is stranded alone on foot in an endless, scorching high desert (Joshua trees, cactus, creosote, granite boulders, rolling sandy hills). There is no sea and no water except what the state lists.")
     .replace(/player: "scoop up some seawater[^\n]*\n[^\n]*\n/, "")
     .replace(/- An EMPTY container[^\n]*\n/, "- An EMPTY container has nothing to drink. There is NO sea and no \"ocean\" here: water only comes from containers or water sources listed in the state (fill from their id). Never use \"ocean\".\n")
@@ -294,7 +299,7 @@ export async function warmUp(desert) {
   try {
     await fetch("/ollama/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
       model: modelName, stream: false, think: false, keep_alive: "60m", options: { temperature: 0.2, num_ctx: 8192, num_predict: 1 },
-      messages: [{ role: "system", content: desert ? desertText(SYSTEM + "\n\n" + TAG_HELP + "\n\n" + EXAMPLES) : SYSTEM + "\n\n" + TAG_HELP + "\n\n" + EXAMPLES }, { role: "user", content: "ready" }] }) });
+      messages: [{ role: "system", content: desert ? desertText(SYSTEM + "\n\n" + TAG_HELP + "\n\n" + EXAMPLES, island) : SYSTEM + "\n\n" + TAG_HELP + "\n\n" + EXAMPLES }, { role: "user", content: "ready" }] }) });
   } catch {}
 }
 
@@ -323,4 +328,25 @@ export async function classifyMade(items, { magic = false } = {}) {
 5. effects = how it changes the person while worn / held / carried ("when"; "none" if it changes nothing). Each number multiplies: 1 = no change. walk and sprint speed, jump height, carry (how much load you manage), stamina (how long before you tire), water (how fast you lose water), heat (how much of the sun's heat reaches you), sight. ${magic ? "This is a CHEAT / magic spawn: if the name says it does something (magic speed boots, jump boots, cooling cloak), give it that effect strongly - e.g. speed boots walk 2.5, sprint 2.5." : "Be realistic: good boots walk 1.05 on rough ground, a heavy pack carry 1.3 (it spreads the load), a wide hat heat 0.85, a water-soaked cloth heat 0.7, sunglasses sight 1.1. Most things are 1 everywhere and when \"none\"."} note = a few words saying what it does, "" if nothing.` },
     { role: "user", content: list }], MADE_SCHEMA);
   return json.items || [];
+}
+// Throwing / shooting: one short call says what flies, what launches it, how fast and how hard it hits. The game then
+// flies it with real gravity and takes the damage off whatever it hits - no AI per hit.
+const SHOT_SCHEMA = { type: "object", properties: {
+  is_projectile: { type: "boolean" }, projectile_id: { type: "string" }, launcher_id: { type: "string" },
+  ammo_name: { type: "string" }, ammo_mass_g: { type: "number" }, magazine: { type: "integer" },
+  speed_mps: { type: "number" }, damage: { type: "number" }, after_hit: { type: "string", enum: ["stays", "breaks", "gone"] },
+  reason: { type: "string" } }, required: ["is_projectile", "projectile_id", "launcher_id", "ammo_name", "ammo_mass_g", "magazine", "speed_mps", "damage", "after_hit", "reason"] };
+export async function planShot(text, items) {
+  const list = items.map(e => `- ${e.id}: ${e.name}${e.where ? " (" + e.where + ")" : ""} - ${(e.desc || "").slice(0, 120)}`).join("\n");
+  const { json } = await chat([
+    { role: "system", content: `The player throws, shoots, tosses or launches something in a realistic survival game. Using ONLY the items listed:
+- is_projectile: true if something flies through the air at where they aim. false for "throw away", "throw it out", "toss it in the pot" and other non-flying uses.
+- projectile_id: the item that flies (a rock thrown by hand, an arrow shot from a bow, a dart). "" if it comes from inside the launcher (a gun's bullet, a sling's loaded stone) - then ammo_name (e.g. "9 mm bullet"), ammo_mass_g and magazine (rounds it holds when full, 0 if not a gun).
+- launcher_id: the bow, gun, sling or slingshot that launches it; "" if thrown by hand.
+- speed_mps: real launch speed in m/s (thrown rock 15-25, spear 20, slingshot 40, bow arrow 55-75, crossbow 90, pistol 350, rifle 850).
+- damage: condition points it would take off a 20 kg thing it hits squarely (thrown pebble 2, rock 6, spear 25, arrow 30, pistol 45, rifle 70). The game scales it for big or small targets.
+- after_hit: stays (a rock, an arrow can be picked up again), breaks, or gone (a bullet).
+- reason: a few words.` },
+    { role: "user", content: `ITEMS:\n${list || "(nothing)"}\n\nPLAYER: ${text}` }], SHOT_SCHEMA);
+  return json;
 }

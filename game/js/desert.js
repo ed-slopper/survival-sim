@@ -21,7 +21,21 @@ function vnoise(seed, x, z, salt) {
   const a = h01(seed, xi, zi, salt), b = h01(seed, xi + 1, zi, salt), c = h01(seed, xi, zi + 1, salt), d = h01(seed, xi + 1, zi + 1, salt);
   return (a + (b - a) * fx) * (1 - fz) + (c + (d - c) * fx) * fz;
 }
+// Which world the generator makes: the desert, or the deserted island (same engine, different ground and plants)
+export let BIOME = "desert";
+export function setBiome(b) { BIOME = b; }
+export const ISLAND_R = 260; // rough radius of the island (m); the sea beyond
+// The island: a beach ring around a jungle-covered hill, then the sea floor dropping away. Sea level is y = 0.
+function islandHeight(seed, x, z) {
+  const ang = Math.atan2(z, x), wob = 0.78 + vnoise(seed, Math.cos(ang) * 2 + 9, Math.sin(ang) * 2 + 9, 4) * 0.42;
+  const s = 1 - Math.hypot(x, z) / (ISLAND_R * wob); // 1 at the middle, 0 at the waterline
+  const hills = (vnoise(seed, x / 70, z / 70, 2) - 0.5) * 9 + (vnoise(seed, x / 18, z / 18, 3) - 0.5) * 1.2;
+  if (s <= 0) return Math.max(-14, s * 40 + 0.2); // under the sea, getting deeper
+  if (s < 0.17) return 0.15 + s * 7.5 + (vnoise(seed, x / 9, z / 9, 5) - 0.5) * 0.15; // a wide, flat golden beach
+  return 1.42 + Math.pow(s - 0.17, 1.2) * 30 + 0.5 * Math.min(1, (s - 0.17) * 25) + hills * Math.min(1, (s - 0.17) * 6); // a low bank, then the jungle
+}
 export function heightAt(seed, x, z) {
+  if (BIOME === "island") return islandHeight(seed, x, z);
   return (vnoise(seed, x / 160, z / 160, 1) - 0.5) * 16 + (vnoise(seed, x / 48, z / 48, 2) - 0.5) * 4.5 + (vnoise(seed, x / 11, z / 11, 3) - 0.5) * 0.5;
 }
 
@@ -63,16 +77,46 @@ export const FEATURES = {
   monument: { w: 0.002, name: "landmark", emoji: "🗿", color: "#d8d0b0" },
   pack: { w: 0.0012, loose: true, name: "old canvas daypack", emoji: "🎒", color: "#6a6a3a", materials: ["canvas", "nylon", "plastic"], mass_g: 700, tags: ["clothing"], desc: "A faded olive canvas daypack half buried in the sand. One shoulder strap is frayed but holds; the zip still works. Empty inside, about 20 litres." },
 };
-const KINDS = Object.keys(FEATURES);
-function pickKind(r) { let x = r; for (const k of KINDS) { if ((x -= FEATURES[k].w) < 0) return k; } return null; }
+// What washes up on the island's beaches (the island's "trash")
+const FLOTSAM = [
+  { name: "washed-up plastic bottle", emoji: "🧴", materials: ["plastic"], mass_g: 30, tags: ["container"], desc: "A 1.5 litre plastic bottle, sun-faded and scratched, with its cap. Empty. It holds water." },
+  { name: "tangle of fishing net", emoji: "🕸️", materials: ["nylon"], mass_g: 900, tags: ["cordage"], desc: "A knotted mass of green nylon fishing net with a few plastic floats. The twine can be cut free and used as cord." },
+  { name: "length of frayed rope", emoji: "🪢", materials: ["polypropylene"], mass_g: 400, tags: ["cordage"], desc: "About 3 m of blue ship's rope, frayed at both ends, crusted with salt. Still strong." },
+  { name: "orange fishing buoy", emoji: "🟠", materials: ["plastic"], mass_g: 600, tags: ["container"], desc: "A hard orange plastic float the size of a football with a rope eye. Hollow." },
+  { name: "broken plank", emoji: "🪵", materials: ["wood"], mass_g: 2500, tags: ["lever"], desc: "A 1 m length of painted boat plank, splintered at one end, with two rusty nails still in it." },
+  { name: "glass fishing float", emoji: "🔮", materials: ["glass"], mass_g: 350, tags: ["container", "reflective"], desc: "A green blown-glass float, the size of a grapefruit, in a rotten rope net. It catches the sun." },
+  { name: "rubber flip-flop", emoji: "🩴", materials: ["rubber"], mass_g: 120, tags: [], desc: "A single faded rubber sandal, washed up. The strap still holds." },
+];
+// the island's own things; weights and where on the island they grow / wash up
+const ISLAND_FEATURES = {
+  palm: { w: 0.2, zone: "jungle", name: "coconut palm", emoji: "🌴", color: "#4f7a2f", materials: ["wood", "fibre"], mass_g: 350000, tags: ["shade"], desc: "A tall, leaning coconut palm, about 12 m, its ringed grey trunk curving toward the sea. A cluster of green and brown coconuts hangs under the fronds far above. Dead fronds and husk fibre lie around the base." },
+  coconut: { w: 0.03, zone: "beach", loose: true, name: "fallen coconut", emoji: "🥥", color: "#7a5a32", materials: ["coconut husk", "coconut"], mass_g: 1400, tags: ["container"], contents: [{ substance: "coconut water", amount: 300, unit: "ml" }], desc: "A brown coconut in its fibrous husk, fallen from a palm. It sloshes - there is coconut water inside, and white flesh. The husk has to be torn or cut off first." },
+  driftwood: { w: 0.05, zone: "beach", loose: true, name: "piece of driftwood", emoji: "🪵", color: "#b8a88a", materials: ["wood"], mass_g: 1800, tags: ["lever", "fire_tool"], desc: "A silver-grey, sea-smoothed branch about 1.2 m long, dry on top. Salt makes it crackle in a fire." },
+  shell: { w: 0.03, zone: "beach", loose: true, name: "large clam shell", emoji: "🐚", color: "#efe6d8", materials: ["shell"], mass_g: 150, tags: ["container", "cutting_tool"], desc: "A palm-sized ridged clam shell, white inside. It holds a little water and the edge can be ground sharp." },
+  seaweed: { w: 0.025, zone: "beach", loose: true, name: "clump of seaweed", emoji: "🌿", color: "#3a4a22", materials: ["seaweed"], mass_g: 400, tags: [], desc: "A wet, salty tangle of brown kelp-like seaweed washed up at the tide line. Edible in small amounts, very salty." },
+  jbush: { w: 0.24, zone: "jungle", name: "jungle scrub", emoji: "🌿", color: "#3d6b2a", materials: ["wood", "leaves"], mass_g: 30000, tags: ["shade"], desc: "Dense, glossy-leaved tropical scrub as tall as you, laced with vines. The vines can be pulled free as rough cord; the leaves are big enough to thatch with." },
+  bamboo: { w: 0.05, zone: "inland", name: "bamboo clump", emoji: "🎋", color: "#8aa84a", materials: ["bamboo"], mass_g: 120000, tags: [], desc: "A thick clump of green bamboo, the canes 4-6 m tall and as thick as your wrist. Hollow between the joints - each section can hold water." },
+  banana: { w: 0.03, zone: "inland", name: "wild banana plant", emoji: "🍌", color: "#5f8f3a", materials: ["plant fibre"], mass_g: 60000, tags: ["shade"], desc: "A wild banana plant with huge ragged leaves and a hanging bunch of small green bananas. The leaves make good plates, wraps and roofing." },
+  beachrock: { w: 0.025, zone: "inland", name: "volcanic rock outcrop", emoji: "🪨", color: "#4a4440", materials: ["basalt"], mass_g: 6000000, tags: ["shade"], desc: "A heap of black, pitted volcanic rock, sharp-edged and hot in the sun. Loose chunks lie at the base; some break with a glassy edge." },
+  rock: { w: 0.03, zone: "jungle", loose: true, name: "lump of basalt", emoji: "🪨", color: "#4a4440", materials: ["basalt"], mass_g: 800, tags: ["lever"], desc: "A fist-sized lump of dark volcanic basalt with one sharp edge. Good for hammering." },
+  deadwood: { w: 0.03, zone: "inland", loose: true, name: "dry fallen branch", emoji: "🪵", color: "#8a7458", materials: ["wood"], mass_g: 900, tags: ["lever", "fire_tool"], desc: "A dead branch from the jungle, about 1 m long, dry under the bark. Burns well once it catches." },
+  trash: { w: 0.012, zone: "beach", loose: true, name: "flotsam", emoji: "🧴", color: "#a0a0a0" },
+  spring: { w: 0.004, zone: "inland", name: "freshwater seep", emoji: "💧", color: "#3a8aa0", materials: ["rock", "fresh water"], mass_g: 8000, tags: ["water_source"], contents: [{ substance: "fresh water", amount: 8000, unit: "ml" }], desc: "A trickle of fresh water seeping out of mossy rock into a small clear pool. It refills slowly. Probably safe, but boiling is safer." },
+  crab: { w: 0.006, zone: "beach", name: "crab burrow", emoji: "🦀", color: "#c0603a", materials: ["sand"], mass_g: 5000, tags: [], desc: "A round hole in the wet sand with scuttle tracks around it. A crab lives down there - fast, with a strong pinch." },
+};
+for (const [k, v] of Object.entries(ISLAND_FEATURES)) FEATURES[`i_${k}`] = { ...v, island: true };
+const KINDS = Object.keys(FEATURES).filter(k => !FEATURES[k].island), I_KINDS = Object.keys(FEATURES).filter(k => FEATURES[k].island);
+function pickKind(r) { let x = r; for (const k of BIOME === "island" ? I_KINDS : KINDS) { if ((x -= FEATURES[k].w) < 0) return k; } return null; }
 
+const isTrash = k => k === "trash" || k === "i_trash", trashOf = f => f.kind === "i_trash" ? FLOTSAM[f.v % FLOTSAM.length] : TRASH[f.v % TRASH.length];
 // Features in one 16 m cell, the same for a given seed
 export function featuresInCell(seed, cx, cz) {
   const out = [];
-  for (let slot = 0; slot < 3; slot++) {
+  for (let slot = 0, n = BIOME === "island" ? 6 : 3; slot < n; slot++) { // the island's jungle is thick
     const kind = pickKind(h01(seed, cx, cz, 10 + slot)); if (!kind) continue;
     const x = (cx + 0.1 + h01(seed, cx, cz, 20 + slot) * 0.8) * CELL, z = (cz + 0.1 + h01(seed, cx, cz, 30 + slot) * 0.8) * CELL;
     if (Math.hypot(x, z) < 4) continue; // keep the start clear
+    if (BIOME === "island") { const h = heightAt(seed, x, z), zone = FEATURES[kind].zone; if (h < 0.15 || (zone === "beach" && h > 1.5) || (zone === "inland" && h < 1.9) || (zone === "jungle" && h < 1.45)) continue; }
     out.push({ id: `f${cx}_${cz}_${slot}`, kind, x, z, rot: h01(seed, cx, cz, 40 + slot) * 6.283, s: 0.75 + h01(seed, cx, cz, 50 + slot) * 0.6, v: Math.floor(h01(seed, cx, cz, 60 + slot) * 1000) });
   }
   return out;
@@ -86,11 +130,11 @@ export function featuresNear(seed, x, z, r) {
 // The item a feature becomes when you reach it
 export function featureItem(f) {
   const d = FEATURES[f.kind];
-  const t = f.kind === "trash" ? TRASH[f.v % TRASH.length] : f.kind === "monument" ? { ...MONUMENTS[f.v % MONUMENTS.length], mass_g: 2000000, tags: ["shade"] } : d;
-  return { name: t.name, emoji: t.emoji, materials: [...(t.materials || [])], mass_g: t.mass_g, tags: [...(t.tags || [])], desc: t.desc, ...(t.contents ? { contents: structuredClone(t.contents) } : {}), fixed: !d.loose && !(f.kind === "trash" && t.mass_g < 20000) };
+  const t = isTrash(f.kind) ? trashOf(f) : f.kind === "monument" ? { ...MONUMENTS[f.v % MONUMENTS.length], mass_g: 2000000, tags: ["shade"] } : d;
+  return { name: t.name, emoji: t.emoji, materials: [...(t.materials || [])], mass_g: t.mass_g, tags: [...(t.tags || [])], desc: t.desc, ...(t.contents ? { contents: structuredClone(t.contents) } : {}), fixed: !d.loose && !(isTrash(f.kind) && t.mass_g < 20000) };
 }
-export const featureName = f => f.kind === "trash" ? TRASH[f.v % TRASH.length].name : f.kind === "monument" ? MONUMENTS[f.v % MONUMENTS.length].name : FEATURES[f.kind].name;
-export const featureEmoji = f => f.kind === "trash" ? TRASH[f.v % TRASH.length].emoji : f.kind === "monument" ? MONUMENTS[f.v % MONUMENTS.length].emoji : FEATURES[f.kind].emoji;
+export const featureName = f => isTrash(f.kind) ? trashOf(f).name : f.kind === "monument" ? MONUMENTS[f.v % MONUMENTS.length].name : FEATURES[f.kind].name;
+export const featureEmoji = f => isTrash(f.kind) ? trashOf(f).emoji : f.kind === "monument" ? MONUMENTS[f.v % MONUMENTS.length].emoji : FEATURES[f.kind].emoji;
 
 // ---------------------------------------------------------------- the world
 export function newDesertWorld(seed = (Math.random() * 2 ** 31) | 0) {
@@ -110,6 +154,20 @@ export function newDesertWorld(seed = (Math.random() * 2 ** 31) | 0) {
     contents: [{ substance: "water", amount: 200, unit: "ml" }], tags: ["container"] };
   w.entities.cap_01 = { id: "cap_01", name: "baseball cap", emoji: "🧢", fixed: false, materials: ["cotton", "plastic"], mass_g: 90, condition: 85,
     place: { kind: "worn", slot: "head" }, desc: "A faded black baseball cap with a curved brim. Keeps the sun off your face, not your neck.", tags: ["clothing", "shade"] };
+  if (BIOME === "island") {
+    w.scenario = "island"; w.time_min = 6 * 60 + 40; w.env.weather = "cloudy"; // soft tropical cloud over the sea
+    w.env.road = { nx: 1, nz: 0, d: 1e7 }; // no road out here
+    // wake up at the waterline, facing inland
+    let r = ISLAND_R * 1.4; while (r > 5 && heightAt(seed, Math.cos(a) * r, Math.sin(a) * r) < 0.55) r -= 1;
+    w.player.pos = [Math.cos(a) * r, 0, Math.sin(a) * r];
+    w.player.vitals.hydration = 64; w.player.vitals.fatigue = 45;
+    delete w.entities.cap_01; delete w.entities.bottle_01;
+    const [px, , pz] = w.player.pos;
+    w.entities.vest_01 = { id: "vest_01", name: "torn orange life jacket", emoji: "🦺", fixed: false, materials: ["nylon", "foam"], mass_g: 600, condition: 60,
+      place: { kind: "worn", slot: "torso" }, desc: "A ship's foam life jacket, one strap torn, still soaked. It kept you afloat. It floats, and the orange shows up from far away.", tags: ["clothing"] };
+    w.entities.bottle_01 = { id: "bottle_01", name: "washed-up plastic bottle", emoji: "🧴", fixed: false, materials: ["plastic"], mass_g: 30, condition: 85,
+      place: { kind: "boat", pos: [px + 0.6, 0, pz + 0.4] }, desc: "A 1.5 litre plastic bottle with its cap, sun-faded, lying at the tide line. Empty.", contents: [], tags: ["container"] };
+  }
   return w;
 }
 const markExplored = (w, x, z) => { for (let ix = Math.floor((x - SIGHT) / EXPLORE_CELL); ix <= Math.floor((x + SIGHT) / EXPLORE_CELL); ix++) for (let iz = Math.floor((z - SIGHT) / EXPLORE_CELL); iz <= Math.floor((z + SIGHT) / EXPLORE_CELL); iz++)
@@ -136,6 +194,15 @@ export function desertStep(w) {
   const g = (w.entities.ground_sand ||= { id: "ground_sand", name: "sand (the ground)", emoji: "🏜️", fixed: true, materials: ["sand", "gravel", "soil"], mass_g: 1e12, condition: 100, quality: 0.5, tags: ["ground"],
     desc: "Coarse, sun-baked granite sand and fine gravel underfoot, everywhere you look. A hand's depth down it is cooler and slightly damp. Easy to dig with hands or a flat tool.", place: { kind: "boat", pos: [px, 0, pz] } });
   g.place = { kind: "boat", pos: [px, 0, pz] };
+  if (BIOME === "island") {
+    if (/granite/.test(g.desc)) g.desc = "Soft pale sand near the water, packed and damp below the tide line; inland it turns to dark leaf litter over red soil. Easy to dig - water seeps into a hole dug near the sea.";
+    // the sea, when you are at the water's edge: a water source (salt water) you can wade into, fill from, fish in
+    let shore = null;
+    for (let k = 0; k < 9 && !shore; k++) { const a = k / 8 * 6.283, d = k ? 2.5 : 0, x = px + Math.cos(a) * d, z = pz + Math.sin(a) * d; if (heightAt(w.seed, x, z) < 0.05) shore = [x, 0, z]; }
+    const s = (w.entities.sea ||= { id: "sea", name: "the sea", emoji: "🌊", fixed: true, immovable: true, feature: "sea", materials: ["seawater"], mass_g: 1e15, condition: 100, quality: 0.5, tags: ["water_source"],
+      contents: [], desc: "Warm, clear turquoise water over white sand, deepening to dark blue past the reef. Salt water - drinking it makes thirst worse. Small fish dart in the shallows.", place: { kind: "boat", pos: [0, -50, 0] } });
+    s.place = { kind: "boat", pos: shore || [px + 9999, -50, pz] }; s.contents = [{ substance: "seawater", amount: 1e12, unit: "ml" }];
+  }
   return materializeAt(w, px, pz, 5);
 }
 export const roadDistance = w => { const r = w.env.road, [px, , pz] = w.player.pos; return Math.abs(px * r.nx + pz * r.nz - r.d); };
@@ -150,6 +217,7 @@ export function desertTick(w, out) {
     let acc = 0; for (const [k, p] of next) { acc += p; if (r < acc) { w.env.weather = k; break; } }
     if (w.env.weather !== cur) (out.events ||= []).push({ clear: "The clouds burn off. The sun is merciless again.", cloudy: "High clouds drift over. A little relief from the sun.", rain: "🌧️ Fat drops of rain hiss on the hot sand." }[w.env.weather]);
   }
+  if (BIOME === "island") { islandTick(w, out); return; }
   const d = roadDistance(w), seen = w.env.sightings.find(s => s.kind === "road");
   if (d < 280 && !seen) { w.env.sightings.push({ kind: "road", name: "a road (a straight grey line across the desert)", emoji: "🛣️", dist_km: +(d / 1000).toFixed(2), bearing: 0, until: Infinity }); (out.events ||= []).push("🛣️ Ahead, a straight grey line cuts across the desert. A road."); }
   if (seen) seen.dist_km = +(d / 1000).toFixed(2);
@@ -171,6 +239,10 @@ const M = {
   iron: new THREE.MeshStandardMaterial({ color: 0x8a4a32, roughness: 0.9, flatShading: true }), coal: new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.6, flatShading: true }),
   silver: new THREE.MeshStandardMaterial({ color: 0xc8ccd4, metalness: 0.6, roughness: 0.35, flatShading: true }), gold: new THREE.MeshStandardMaterial({ color: 0xe0c060, metalness: 0.7, roughness: 0.35, flatShading: true }),
   quartz: new THREE.MeshLambertMaterial({ color: 0xeeeeea, flatShading: true }), tar: new THREE.MeshStandardMaterial({ color: 0x050505, roughness: 0.1, metalness: 0.3 }),
+  palmTrunk: new THREE.MeshLambertMaterial({ color: 0x8a7a66 }), palmLeaf: new THREE.MeshLambertMaterial({ color: 0x4f8a2f, flatShading: true, side: THREE.DoubleSide }),
+  coconut: new THREE.MeshLambertMaterial({ color: 0x6a4a2a, flatShading: true }), drift: new THREE.MeshLambertMaterial({ color: 0xbab0a0 }), kelp: new THREE.MeshLambertMaterial({ color: 0x3a3a1a }),
+  jungle: new THREE.MeshLambertMaterial({ color: 0x2f6a2a, flatShading: true, side: THREE.DoubleSide }), bamboo: new THREE.MeshLambertMaterial({ color: 0x9ab04a }), bananaTrunk: new THREE.MeshLambertMaterial({ color: 0x7a8a4a }),
+  basalt: new THREE.MeshLambertMaterial({ color: 0x5e5650, flatShading: true }), buoy: new THREE.MeshLambertMaterial({ color: 0xe06a20 }),
   water: new THREE.MeshStandardMaterial({ color: 0x3a7a80, roughness: 0.15 }), asphalt: new THREE.MeshLambertMaterial({ color: 0x3a3a3c }), line: new THREE.MeshBasicMaterial({ color: 0xd8c050 }),
 };
 const G = { cyl: new THREE.CylinderGeometry(1, 1, 1, 8), cylLo: new THREE.CylinderGeometry(1, 1, 1, 6), ico: new THREE.IcosahedronGeometry(1, 0), dode: new THREE.DodecahedronGeometry(1, 0), box: new THREE.BoxGeometry(1, 1, 1), cone: new THREE.ConeGeometry(1, 1, 4) };
@@ -214,8 +286,29 @@ function model(f) {
     case "bones": for (let i = 0; i < 3; i++) part(g, G.cylLo, M.bone, [(i - 1) * 0.15, 0.03, 0], [0.025, 0.35, 0.025], [Math.PI / 2, i * 0.5, 0]); break;
     case "trash": part(g, G.box, M.rust, [0, 0.06, 0], [0.12, 0.12, 0.12]); break;
     case "pack": part(g, G.box, M.wood, [0, 0.12, 0], [0.32, 0.22, 0.42], [0.3, 0, 0.2]); break;
+    // ---- the island
+    case "i_palm": {
+      const H = 7 + r(1) * 4, lean = 0.12 + r(2) * 0.18, segs = 6; let x = 0, y = 0;
+      for (let i = 0; i < segs; i++) { const L = H / segs, a = lean * (i / segs) * 2.2; const nx = x + Math.sin(a) * L, ny = y + Math.cos(a) * L;
+        const s = part(g, G.cylLo, M.palmTrunk, [(x + nx) / 2, (y + ny) / 2, 0], [0.17 - i * 0.012, L * 1.04, 0.17 - i * 0.012]); s.rotation.z = -a; x = nx; y = ny; }
+      for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283 + r(3), d = new THREE.Vector3(Math.cos(a), -0.45 - r(20 + i) * 0.3, Math.sin(a)).normalize(), L = 2.6 + r(30 + i) * 0.8;
+        const f = part(g, G.cone, M.palmLeaf, [x + d.x * L / 2, y + d.y * L / 2 + 0.1, d.z * L / 2], [0.32, L, 0.07]); f.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); }
+      for (let i = 0; i < 4; i++) part(g, G.ico, M.coconut, [x + (r(5 + i) - 0.5) * 0.4, y - 0.35, (r(9 + i) - 0.5) * 0.4], [0.13, 0.15, 0.13]);
+      break; }
+    case "i_coconut": part(g, G.ico, M.coconut, [0, 0.1, 0], [0.13, 0.11, 0.12]); break;
+    case "i_driftwood": case "i_deadwood": part(g, G.cylLo, f.kind === "i_driftwood" ? M.drift : M.wood, [0, 0.05, 0], [0.06, 1.2, 0.06], [Math.PI / 2, 0, 0]); break;
+    case "i_shell": part(g, G.ico, M.bone, [0, 0.03, 0], [0.08, 0.03, 0.07]); break;
+    case "i_seaweed": for (let i = 0; i < 4; i++) part(g, G.ico, M.kelp, [(r(i) - 0.5) * 0.6, 0.03, (r(i + 4) - 0.5) * 0.6], [0.25, 0.04, 0.15], [0, r(i + 8) * 3, 0]); break;
+    case "i_jbush": for (let i = 0; i < 7; i++) part(g, G.ico, M.jungle, [(r(i) - 0.5) * 2.4, 0.6 + r(i + 4) * 1.4, (r(i + 7) - 0.5) * 2.4], [1.0, 0.95, 1.0]); break;
+    case "i_bamboo": for (let i = 0; i < 9; i++) { const H = 3.5 + r(i) * 2.5; part(g, G.cylLo, M.bamboo, [(r(i + 3) - 0.5) * 1.1, H / 2, (r(i + 6) - 0.5) * 1.1], [0.05, H, 0.05], [(r(i + 9) - 0.5) * 0.15, 0, (r(i + 12) - 0.5) * 0.15]); } break;
+    case "i_banana": { part(g, G.cyl, M.bananaTrunk, [0, 1.1, 0], [0.16, 2.2, 0.16]); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283; const l = part(g, G.box, M.jungle, [Math.cos(a) * 0.8, 2.3, Math.sin(a) * 0.8], [1.6, 0.03, 0.45]); l.rotation.set(0, -a, -0.35); } part(g, G.ico, M.palmLeaf, [0.2, 1.8, 0], [0.18, 0.3, 0.18]); break; }
+    case "i_beachrock": for (let i = 0; i < 4; i++) { const s = 0.7 + r(i) * 1.3; part(g, G.dode, M.basalt, [(r(i + 3) - 0.5) * 2.6, s * 0.5, (r(i + 6) - 0.5) * 2.6], [s, s * 0.7, s * 1.1], [r(i + 9) * 3, r(i + 1) * 3, 0]); } break;
+    case "i_rock": part(g, G.dode, M.basalt, [0, 0.08, 0], [0.13, 0.09, 0.11]); break;
+    case "i_trash": part(g, G.box, M.buoy, [0, 0.06, 0], [0.14, 0.12, 0.12]); break;
+    case "i_spring": part(g, G.dode, M.basalt, [0, 0.3, 0], [1.4, 0.5, 1.1]); part(g, G.cyl, M.water, [0, 0.62, 0], [0.7, 0.04, 0.5]); break;
+    case "i_crab": part(g, G.cyl, M.basalt, [0, 0.01, 0], [0.1, 0.02, 0.1]); break;
   }
-  g.rotation.y = f.rot; g.scale.setScalar(["joshua", "boulder", "creosote", "cholla", "yucca"].includes(f.kind) ? f.s : 1);
+  g.rotation.y = f.rot; g.scale.setScalar(["joshua", "boulder", "creosote", "cholla", "yucca", "i_palm", "i_jbush", "i_bamboo", "i_beachrock"].includes(f.kind) ? f.s : 1);
   return g;
 }
 
@@ -308,6 +401,17 @@ const SPRITES = {
   deadwood: { h: 0.35, n: 2, p: "a dry grey dead tree branch lying flat" },
   bones: { h: 0.3, n: 1, p: "a few sun-bleached coyote bones" },
   pack: { h: 0.45, n: 1, p: "an old faded olive canvas backpack" },
+  i_palm: { h: 11, n: 3, p: "a single tall leaning coconut palm tree with green fronds and coconuts, tropical beach" },
+  i_jbush: { h: 1.9, n: 3, p: "a dense tropical jungle shrub with big glossy green leaves and vines" },
+  i_bamboo: { h: 5, n: 2, p: "a clump of tall green bamboo canes" },
+  i_banana: { h: 3, n: 2, p: "a wild banana plant with huge ragged leaves and a bunch of green bananas" },
+  i_coconut: { h: 0.28, n: 1, p: "a single brown coconut in its husk lying on sand" },
+  i_driftwood: { h: 0.3, n: 2, p: "a silver grey piece of driftwood lying flat" },
+  i_shell: { h: 0.12, n: 1, p: "a white ridged clam shell" },
+  i_seaweed: { h: 0.18, n: 1, p: "a wet clump of brown seaweed" },
+  i_rock: { h: 0.22, n: 1, p: "a fist-sized dark grey volcanic basalt rock" },
+  i_deadwood: { h: 0.35, n: 1, p: "a dry dead tree branch lying flat" },
+  i_spring: { h: 1, n: 1, p: "a small clear freshwater pool among mossy dark rocks" },
   "monument:0": { h: 1.6, n: 1, p: "a waist-high pile of stacked stones, a survey cairn" },
   "monument:1": { h: 6, n: 1, p: "an abandoned weathered timber mine headframe tower" },
   "monument:2": { h: 2.2, n: 1, p: "the roofless ruined stone walls of an old miner's cabin" },
@@ -329,7 +433,11 @@ export class DesertView {
     this.ground = new THREE.MeshLambertMaterial({ vertexColors: true, map: this.sand });
     this.spriteMats = new Map(); // "joshua#1" -> { mat, aspect } once its picture exists
     this.asked = new Set(); this.bills = new Set();
-    cachedScene("desert-sand-ground-v1", "seamless top-down photograph of coarse tan desert sand and fine gravel, Mojave desert ground texture, even lighting, no shadows, no plants", 512, 512)
+    if (BIOME === "island") { // the sea all around, at y = 0
+      this.sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a9aa8, roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.74, depthWrite: false }));
+      this.sea.position.y = 0.02; scene.add(this.sea);
+    }
+    cachedScene(BIOME === "island" ? "island-sand-ground-v1" : "desert-sand-ground-v1", BIOME === "island" ? "seamless top-down photograph of fine pale tropical beach sand with tiny shell fragments, even lighting, no shadows" : "seamless top-down photograph of coarse tan desert sand and fine gravel, Mojave desert ground texture, even lighting, no shadows, no plants", 512, 512)
       .then(url => { if (!url) return; const img = new Image(); img.onload = () => { blendPhotoSand(this.sand, img); this.photoSand = true; }; img.src = url; })
       .catch(() => {});
   }
@@ -341,7 +449,12 @@ export class DesertView {
       const x = p.getX(i) + (cx + 0.5) * CHUNK, z = p.getZ(i) + (cz + 0.5) * CHUNK, y = this.height(x, z); p.setY(i, y);
       uv.setXY(i, x / 6, z / 6); // a 6 m texture tile, in world space so chunks line up
       const n = vnoise(this.seed, x / 6, z / 6, 9), m = vnoise(this.seed, x / 40, z / 40, 8), r = vnoise(this.seed, x / 90, z / 90, 7);
-      c.setRGB(1.02 + n * 0.08 - m * 0.12 + r * 0.06, 0.98 + n * 0.07 - m * 0.1, 0.92 + n * 0.05 - m * 0.1 - r * 0.05); col.set([c.r, c.g, c.b], i * 3);
+      c.setRGB(1.02 + n * 0.08 - m * 0.12 + r * 0.06, 0.98 + n * 0.07 - m * 0.1, 0.92 + n * 0.05 - m * 0.1 - r * 0.05);
+      if (BIOME === "island") { const g = Math.max(0, Math.min(1, (y - 1.45) / 0.6)), wet = y < 0.45 && y > 0.12 ? 1 - (y - 0.12) / 0.33 : 0, foam = Math.max(0, 1 - Math.abs(y - 0.06) / 0.16); // jungle floor, wet sand, white surf
+        c.setRGB(c.r * 1.04, c.g * 0.97, c.b * 0.78); // golden
+        c.setRGB(c.r * (1 - g * 0.72) * (1 - wet * 0.3), c.g * (1 - g * 0.35) * (1 - wet * 0.25), c.b * (1 - g * 0.75) * (1 - wet * 0.15));
+        c.lerp(new THREE.Color(1.25, 1.25, 1.22), foam * 0.85); }
+      col.set([c.r, c.g, c.b], i * 3);
     }
     geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, this.ground); mesh.position.set((cx + 0.5) * CHUNK, 0, (cz + 0.5) * CHUNK);
@@ -382,6 +495,7 @@ export class DesertView {
   }
   // turn every picture to face the camera around its upright axis only
   faceCamera(p) {
+    if (this.sea) { const t = performance.now() / 1000; this.sea.position.y = 0.02 + Math.sin(t * 0.9) * 0.05 + Math.sin(t * 0.37) * 0.04; } // the water laps up and down the sand
     for (const b of this.bills) b.rotation.y = Math.atan2(p.x - b.position.x, p.z - b.position.z);
     const t = performance.now() / 1000, wind = [Math.cos(this.seedAng ??= Math.random() * 6.28), Math.sin(this.seedAng)];
     for (const s of this.beams || []) stepSmoke(s, t, wind);
@@ -389,6 +503,7 @@ export class DesertView {
   setLight(k) { k = 0.25 + 0.75 * k; if (Math.abs(k - this.light) < 0.01) return; this.light = k; for (const v of this.spriteMats.values()) v.mat.color.setScalar(k); }
   // build what's around the player, drop what's far away
   update(px, pz, w) {
+    if (this.sea) this.sea.position.set(px, this.sea.position.y, pz);
     const ccx = Math.floor(px / CHUNK), ccz = Math.floor(pz / CHUNK), want = new Set(), removed = w.env.removed || {};
     for (let dx = -TERRAIN_R; dx <= TERRAIN_R; dx++) for (let dz = -TERRAIN_R; dz <= TERRAIN_R; dz++) {
       const key = `${ccx + dx},${ccz + dz}`; want.add(key);
@@ -405,12 +520,12 @@ export class DesertView {
       } else if (!nearF && ch.feats) { this.scene.remove(ch.feats); for (const m of ch.models) this.bills.delete(m.userData.sprite); ch.feats = null; }
       if (!ch.feats) continue;
       for (const m of ch.models) {
-        const f = m.userData.f, loose = FEATURES[f.kind].loose || f.kind === "trash";
+        const f = m.userData.f, loose = FEATURES[f.kind].loose || isTrash(f.kind);
         // gone for good (chopped, burnt), or picked up / reached: a loose thing is a real item with its own picture now
         const show = !removed[f.id] && !(loose && w.env.spawned[f.id]);
         let sp = m.userData.sprite;
         if (show && !sp) { const s = this.spriteFor(f); if (s) {
-          const size = SPRITES[spriteKey(f)].h * (["joshua", "boulder", "creosote", "cholla", "yucca"].includes(f.kind) ? f.s : 1);
+          const size = SPRITES[spriteKey(f)].h * (["joshua", "boulder", "creosote", "cholla", "yucca", "i_palm", "i_jbush", "i_bamboo", "i_beachrock"].includes(f.kind) ? f.s : 1);
           // stands upright and only turns to face you (a flat sprite would tip over and balloon when you look up at it)
           sp = new THREE.Mesh(BILLBOARD, s.mat); sp.scale.set(size * s.aspect, size, 1); sp.userData.bill = true; this.bills.add(sp);
           sp.position.copy(m.position); sp.position.y -= 0.05; ch.feats.add(sp); m.userData.sprite = sp;
@@ -419,7 +534,7 @@ export class DesertView {
       }
     }
     for (const [k, ch] of this.chunks) if (!want.has(k)) { this.scene.remove(ch.mesh); ch.mesh.geometry.dispose(); if (ch.feats) { this.scene.remove(ch.feats); for (const m of ch.models) this.bills.delete(m.userData.sprite); } this.chunks.delete(k); }
-    if (!this.road) this.buildRoad(w);
+    if (!this.road && BIOME !== "island") this.buildRoad(w);
     this.syncWaypoints(w);
   }
   // waypoints from the map: a smoke signal you can see from far off (it shows through the haze)
@@ -498,18 +613,19 @@ export function drawDesertMap(yaw = mapUI?.yaw || 0) {
   const step = Math.max(E, 4 / v.ppm);
   for (let x = Math.floor(x0 / step) * step; x < x1; x += step) for (let z = Math.floor(z0 / step) * step; z < z1; z += step) {
     const h = heightAt(w.seed, x + step / 2, z + step / 2), k = Math.max(0, Math.min(1, (h + 10) / 20));
-    g.fillStyle = `rgb(${200 + k * 40},${176 + k * 36},${128 + k * 30})`; g.fillRect(X(x), Z(z), step * v.ppm + 1, step * v.ppm + 1);
+    g.fillStyle = BIOME !== "island" ? `rgb(${200 + k * 40},${176 + k * 36},${128 + k * 30})` : h < 0 ? `rgb(${40 + Math.max(0, 14 + h) * 4},${110 + Math.max(0, 14 + h) * 6},${150 + Math.max(0, 14 + h) * 5})` : h < 1.6 ? "#e8d9a8" : `rgb(${70 - Math.min(40, h)},${120 + Math.min(40, h) * 1.5},${60})`;
+    g.fillRect(X(x), Z(z), step * v.ppm + 1, step * v.ppm + 1);
   }
   // the road (only where you've seen it - the fog covers the rest)
-  const rd = w.env.road, ux = -rd.nz, uz = rd.nx;
-  g.strokeStyle = "#444"; g.lineWidth = Math.max(2, 7 * v.ppm); g.beginPath(); g.moveTo(X(rd.nx * rd.d - ux * 5000), Z(rd.nz * rd.d - uz * 5000)); g.lineTo(X(rd.nx * rd.d + ux * 5000), Z(rd.nz * rd.d + uz * 5000)); g.stroke();
+  const rd = w.env.road, ux = -rd.nz, uz = rd.nx; if (BIOME !== "island") {
+  g.strokeStyle = "#444"; g.lineWidth = Math.max(2, 7 * v.ppm); g.beginPath(); g.moveTo(X(rd.nx * rd.d - ux * 5000), Z(rd.nz * rd.d - uz * 5000)); g.lineTo(X(rd.nx * rd.d + ux * 5000), Z(rd.nz * rd.d + uz * 5000)); g.stroke(); }
   // things you've seen
   const fs = [];
   for (let cx = Math.floor(x0 / CELL); cx <= Math.floor(x1 / CELL); cx++) for (let cz = Math.floor(z0 / CELL); cz <= Math.floor(z1 / CELL); cz++) for (const f of featuresInCell(w.seed, cx, cz)) if (isExplored(w, f.x, f.z) && !w.env.removed?.[f.id]) fs.push(f);
   const big = v.ppm >= 1.6;
   g.textAlign = "center"; g.textBaseline = "middle";
   for (const f of fs) {
-    const d = FEATURES[f.kind], important = d.ore || ["oil", "tinaja", "monument", "rubble", "joshua", "boulder", "pack"].includes(f.kind);
+    const d = FEATURES[f.kind], important = d.ore || ["oil", "tinaja", "monument", "rubble", "joshua", "boulder", "pack", "i_spring", "i_beachrock", "i_palm", "i_bamboo"].includes(f.kind);
     if (!big && !important) continue;
     if (big || important && v.ppm > 0.5) { g.font = `${Math.max(10, Math.min(22, (important ? 9 : 6) * v.ppm))}px 'Segoe UI Emoji',sans-serif`; g.globalAlpha = w.env.spawned[f.id] && (d.loose || f.kind === "trash") ? 0.25 : 1;
       g.fillText(featureEmoji(f), X(f.x), Z(f.z)); // the icon always shows; its name and description only once you have looked at it (see the hover tip)
@@ -542,4 +658,25 @@ export function drawDesertMap(yaw = mapUI?.yaw || 0) {
   const m = steps.find(m => m * v.ppm > 60) || steps[steps.length - 1];
   g.fillStyle = "#3a2a10"; g.fillRect(16, H - 22, m * v.ppm, 4); g.font = "12px system-ui"; g.textAlign = "left"; g.fillText(fmtDist(m).replace(/^(\d+(\.\d+)?) mi$/, (s, n) => `${+n} mi`).replace(/^(\d+) ft$/, (s, n) => `${Math.round(n / 5) * 5} ft`), 16, H - 32);
   { const km2 = Object.keys(w.env.explored).length * E * E / 1e6; g.fillText(`Explored: ${units.imperial ? (km2 * 0.3861).toFixed(2) + " sq mi" : km2.toFixed(2) + " km²"}`, 16, 20); }
+}
+
+// The island's way out: now and then a ship passes far offshore. A signal fire (smoke by day, flames by night) near the
+// beach, or a mirror / anything shiny flashed in the sun, can get you seen.
+function islandTick(w, out) {
+  const t = w.time_min, h = (t % 1440) / 60, day = h > 6 && h < 19.5;
+  let ship = w.env.sightings.find(s => s.kind === "ship");
+  if (ship && t > ship.until) { w.env.sightings = w.env.sightings.filter(s => s !== ship); (out.events ||= []).push("The ship slides over the horizon and is gone."); ship = null; }
+  if (!ship && t % 60 === 0 && h01(w.seed, t, 321) < 0.022) {
+    ship = { kind: "ship", name: "a ship far out on the horizon", emoji: "🚢", dist_km: +(5 + h01(w.seed, t, 322) * 9).toFixed(1), bearing: Math.round(h01(w.seed, t, 323) * 360), until: t + 70 + Math.round(h01(w.seed, t, 324) * 60) };
+    w.env.sightings.push(ship); (out.events ||= []).push(`🚢 A ship! Far out on the horizon, about ${ship.dist_km} km off. It isn't turning.`);
+  }
+  if (!ship) return;
+  const [px, , pz] = w.player.pos, nearShore = heightAt(w.seed, px, pz) < 4;
+  const fire = Object.values(w.entities).some(e => e.place.kind === "boat" && (e.tags || []).includes("burning") && Math.hypot(e.place.pos[0] - px, e.place.pos[2] - pz) < 25);
+  const shiny = [w.player.hands.left, w.player.hands.right].map(id => w.entities[id]).some(e => e && (e.tags || []).some(x => x === "reflective" || x === "signal"));
+  let chance = 0.002;
+  if (fire && nearShore) chance = day ? 0.03 : 0.045;
+  if (shiny && day && w.env.weather === "clear") chance += 0.02;
+  chance *= ship.dist_km < 8 ? 1.4 : 0.7;
+  if (h01(w.seed, t, 325) < chance) { w.player.rescued = true; out.lines.push("🚢 The ship's horn booms across the water. It's turning. A boat is lowered. You've been seen - you are rescued."); }
 }
