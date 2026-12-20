@@ -190,3 +190,4 @@ body { user-select: none; -webkit-user-select: none; }
 .qbar { height: 7px; background: #fff2; border-radius: 4px; overflow: hidden; }
 .qbar > div { height: 100%; background: #e0b050; transition: width .1s linear; }
 #craftQueue button { padding: 0 4px; font-size: 11px; line-height: 14px; }
+#vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(20, 30, 40, 0.28) 100%); }

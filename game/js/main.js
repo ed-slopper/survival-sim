@@ -4,7 +4,7 @@ import { applyProposal, advanceTime, pickUp, drop, aiContext, abilities, overall
 import { propose, devPropose, getStatus, setModel, modelName, looksEmpty, LOOK_ONLY, aiSettings, lastCall, aiAbort, kevJudge, kevState, setKev, warmUp, classifyMade, planShot } from "./ai.js";
 import { loadEmojiIndex } from "./emoji.js";
 import { iconFor, imageStatus, imagePause, regenIcon, undoIcon, resetImages, bgModel } from "./imagegen.js";
-import { audio, ambience, music, sfx } from "./sound.js";
+import { audio, ambience, music, sfx, setIslandMix } from "./sound.js";
 import { speak as sayLine, setVoiceEngine, voiceEngine, onVoiceStatus, configureVoice } from "./voice.js";
 import { newDesertWorld, DesertView, desertStep, heightAt, initDesertMap, openDesertMap, closeDesertMap, desertMapOpen, drawDesertMap, roadDistance, spriteKeysFor, featuresNear, materializeAt, setBiome } from "./desert.js";
 import { units, setUnits, mass as fmtMass, kg as fmtKg, dist as fmtDist, temp as fmtTemp, tempDelta, imperialText as U } from "./units.js";
@@ -33,8 +33,12 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(40, 80, 20);
 scene.add(hemi, sun);
 
-function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+function resize() { renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5, Math.max(0.75, Math.sqrt(2.4e6 / (innerWidth * innerHeight))))); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
 addEventListener("resize", resize); resize();
+if (ISLAND) { // a light colour grade and a soft vignette: warm, saturated, like a holiday photo
+  $("view").style.filter = "saturate(1.12) contrast(1.04) brightness(1.02)";
+  const v = document.createElement("div"); v.id = "vignette"; $("view").after(v);
+}
 
 // Ocean: one big plane, waves in a cheap vertex shader
 const oceanMat = new THREE.ShaderMaterial({
@@ -1325,7 +1329,7 @@ function newGame() {
   world = DESERT ? newDesertWorld() : newWorld();
   mergeKnown(world); // a new world still knows what you learned
   if (DESERT) { for (const ch of desertView?.chunks.values() || []) { scene.remove(ch.mesh); if (ch.feats) scene.remove(ch.feats); } if (desertView?.road) scene.remove(desertView.road); for (const b of desertView?.beams || []) scene.remove(b); desertView = null; }
-  addLog(world, "world", ISLAND ? "Salt water in your mouth. You drag yourself out of the surf onto white sand, still in a torn life jacket. The ship is gone. Palms lean over the beach, jungle climbs a green hill behind them, and the sea is empty to the horizon. Nobody knows you are here. (📜 / M: your map)" : DESERT ? "You wake up face-down in hot sand. Your head pounds. Rolling desert in every direction - Joshua trees, cactus, rocks. No car, no road, no one. Someone left you here. A crumpled water bottle lies beside you. (📜 / M: your map)" : "You wake up in a small boat. Water in every direction. You don't remember how you got here. Your mouth is dry.");
+  addLog(world, "world", ISLAND ? "Salt water in your mouth. You drag yourself out of the surf onto white sand, still in a torn life jacket. The ship is gone. A few steps along the sand, the orange life raft that carried you here lies half-deflated in the wash. Palms lean over the beach, jungle climbs a green hill behind them, and the sea is empty to the horizon. Nobody knows you are here. Water first, then shade, then something a passing ship could see. (📜 / M: your map)" : DESERT ? "You wake up face-down in hot sand. Your head pounds. Rolling desert in every direction - Joshua trees, cactus, rocks. No car, no road, no one. Someone left you here. A crumpled water bottle lies beside you. (📜 / M: your map)" : "You wake up in a small boat. Water in every direction. You don't remember how you got here. Your mouth is dry.");
   lastVersion = -1; persist(); renderLog();
 }
 
@@ -1335,13 +1339,26 @@ const loadCache = {};
 let idleAcc = 0;
 const REAL_SECONDS_PER_GAME_MINUTE = 4;
 const skyDay = new THREE.Color(DESERT ? 0xc9dbe8 : 0x9cc6e6), skyNight = new THREE.Color(0x05080f), skyStorm = new THREE.Color(0x4a5560);
-// Desert sky: deep blue overhead fading to a dusty, pale haze at the horizon, like real desert air
-const hazeDay = new THREE.Color(0xe6dac4), skyHigh = new THREE.Color(0x7fa9d6), hazeTmp = new THREE.Vector3();
-const hazeDome = DESERT ? new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.ShaderMaterial({
+// Desert sky: deep blue overhead fading to a dusty, pale haze at the horizon, like real desert air.
+// Island sky: clear tropical blue to a bright humid horizon, a sun glow, and soft drifting cumulus.
+const hazeDay = new THREE.Color(ISLAND ? 0xd9eef3 : 0xe6dac4), skyHigh = new THREE.Color(ISLAND ? 0x3d82c8 : 0x7fa9d6), hazeTmp = new THREE.Vector3();
+const hazeDome = DESERT ? new THREE.Mesh(new THREE.SphereGeometry(600, 48, 24), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { uTop: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() } },
+  uniforms: { uTop: { value: new THREE.Color() }, uHaze: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3(0.4, 0.8, 0.2).normalize() },
+    uCloud: { value: ISLAND ? 0.45 : 0 }, uTime: { value: 0 }, uDay: { value: 1 } },
   vertexShader: `varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform vec3 uTop; uniform vec3 uHaze; varying vec3 vDir; void main() { float h = smoothstep(-0.03, 0.32, vDir.y); gl_FragColor = vec4(mix(uHaze, uTop, pow(h, 0.7)), 1.0); }`,
+  fragmentShader: `uniform vec3 uTop; uniform vec3 uHaze; uniform vec3 uSun; uniform float uCloud, uTime, uDay; varying vec3 vDir;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
+    float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += vn(p) * a; p = p * 2.03 + 7.1; a *= 0.5; } return s; }
+    void main() { vec3 d = normalize(vDir); float h = smoothstep(-0.03, 0.32, d.y); vec3 c = mix(uHaze, uTop, pow(h, 0.7));
+      float sd = max(dot(d, normalize(uSun)), 0.0);
+      c += vec3(1.0, 0.92, 0.75) * (pow(sd, 8.0) * 0.18 + pow(sd, 400.0) * 1.2) * uDay; // sun glow and disc
+      if (uCloud > 0.0 && d.y > 0.0) { vec2 uv = d.xz / (d.y + 0.12) * 1.4 + vec2(uTime * 0.004, uTime * 0.0015);
+        float n = fbm(uv), cov = smoothstep(1.0 - uCloud, 1.05 - uCloud * 0.55, n) * smoothstep(0.0, 0.18, d.y);
+        vec3 lit = mix(vec3(0.72, 0.76, 0.82), vec3(1.0), smoothstep(0.35, 0.8, fbm(uv * 1.7 + 3.0))) * mix(0.25, 1.0, uDay);
+        c = mix(c, lit + vec3(0.12, 0.1, 0.06) * pow(sd, 6.0) * uDay, cov * 0.9); }
+      gl_FragColor = vec4(c, 1.0); }`,
 })) : null;
 if (hazeDome) { hazeDome.renderOrder = -1; hazeDome.frustumCulled = false; scene.add(hazeDome); }
 
@@ -1351,6 +1368,12 @@ function frame() {
   if (!world) return;
   renderCoords();
   if (flights.length) stepShots(dt);
+  if (ISLAND && soundOn && (islandMixT -= dt) < 0) { // how close is the water? the surf gets louder as you walk down to it
+    islandMixT = 0.6; const [px, , pz] = world.player.pos; let near = 99;
+    for (const r of [4, 8, 14, 22, 34, 50, 75]) { for (let k = 0; k < 12; k++) if (heightAt(world.seed, px + Math.cos(k * 0.5236) * r, pz + Math.sin(k * 0.5236) * r) < 0) { near = r; break; } if (near < 99) break; }
+    const hr = (world.time_min % 1440) / 60;
+    setIslandMix(Math.max(0, Math.min(1, 1 - (near - 4) / 70)), Math.max(0, Math.min(1, Math.sin(((hr - 6) / 12.5) * Math.PI) * 1.5)));
+  }
 
   if (!(t - (loadCache.t ?? -9) < 0.5)) { loadCache.t = t; loadCache.v = loadInfo(world); loadCache.g = gearEffects(world); } // carried weight slows you (checked twice a second)
   // walk inside the boat
@@ -1394,7 +1417,7 @@ function frame() {
   const eyeY = ({ sitting: 1.0, floor: 0.75 }[world.player.posture] ?? (crouching ? 1.05 : 1.55)) + jump.y;
   camera.position.y += (eyeY - camera.position.y) * Math.min(1, dt * (jump.y > 0 ? 30 : 8));
   animateUse(dt); animateFires(t);
-  camera.rotation.set(pitch, yaw, 0, "YXZ");
+  kick *= Math.exp(-dt * 9); camera.rotation.set(pitch + kick, yaw, 0, "YXZ"); // recoil settles back
 
   // waves and bobbing
   const rough = { clear: 1, cloudy: 1.3, rain: 1.8, storm: 3.2 }[world.env.weather];
@@ -1411,11 +1434,19 @@ function frame() {
   scene.fog.far = (DESERT ? 230 : 900) * abilities(world).sight; scene.fog.near = (DESERT ? 40 : 60) * abilities(world).sight;
   if (hazeDome) { // desert: dust and heat haze - the far ground and the bottom of the sky melt into one pale band
     const haze = sky.clone().lerp(hazeDay, 0.6 * dayAmt);
-    hazeDome.material.uniforms.uTop.value.copy(sky).lerp(skyHigh, 0.5 * dayAmt); hazeDome.material.uniforms.uHaze.value.copy(haze);
+    hazeDome.material.uniforms.uTop.value.copy(sky).lerp(skyHigh, (ISLAND ? 0.85 : 0.5) * dayAmt); hazeDome.material.uniforms.uHaze.value.copy(haze);
     scene.fog.color.copy(haze); scene.fog.near = 12 * abilities(world).sight; scene.fog.far = 250 * abilities(world).sight;
     hazeDome.position.copy(camera.getWorldPosition(hazeTmp));
+    if (ISLAND) { const u = hazeDome.material.uniforms; u.uTime.value = t; u.uDay.value = dayAmt; u.uSun.value.copy(sun.position).normalize();
+      u.uCloud.value = { clear: 0.3, cloudy: 0.55, rain: 0.85, storm: 0.95 }[world.env.weather] ?? 0.45;
+      scene.fog.near = 50 * abilities(world).sight; scene.fog.far = 380 * abilities(world).sight; }
   }
   sun.intensity = 0.1 + 1.5 * dayAmt; hemi.intensity = 0.15 + 0.85 * dayAmt;
+  if (ISLAND) { // the sun crosses the sky: low and golden at dawn and dusk, white and high at noon; warm light bounces off the sand
+    const a = ((h - 6) / 12) * Math.PI, el = Math.max(0.05, Math.sin(a));
+    sun.position.set(Math.cos(a) * 80, el * 90 + 4, -30); sun.color.setRGB(1, 0.78 + 0.22 * el, 0.6 + 0.4 * el);
+    hemi.color.setHex(0xd6ecff); hemi.groundColor.setHex(0x9a8562);
+  }
   desertView?.setLight(dayAmt);
 
   // time passes while you sit there
@@ -1673,8 +1704,8 @@ $("voiceSel").onchange = async ev => { ev.target.value = await setVoiceEngine(ev
 onVoiceStatus(t => { $("voiceStatus").textContent = t; });
 
 // Sound: surf ambience + music that follows how things are going (your own tracks in game/music/sea/ win over the generated score)
-let soundOn = false, seaMood = "";
-function startSound() { if (soundOn) return; soundOn = true; audio(); ambience(DESERT ? "wind" : "sea"); updateSeaMusic(); setInterval(updateSeaMusic, 5000); }
+let soundOn = false, seaMood = "", islandMixT = 0, kick = 0;
+function startSound() { if (soundOn) return; soundOn = true; audio(); ambience(ISLAND ? "island" : DESERT ? "wind" : "sea"); updateSeaMusic(); setInterval(updateSeaMusic, 5000); }
 function updateSeaMusic() {
   const p = world.player, v = p.vitals;
   const mood = !p.alive ? "sad" : p.rescued || world.env.sightings.length ? "hope" : v.hydration < 30 || overallHealth(world) < 40 ? "danger"
@@ -2134,6 +2165,7 @@ function launch(s, projId, launcherId) {
   const arm = launcherId ? 1 : Math.max(0.3, abilities(world).move_speed > 0 ? 1 : 1);
   flights.push({ e, sp, pos, vel: dir.multiplyScalar(s.speed * arm), t: 0, s, from: launcherId ? world.entities[launcherId].name : "hand" });
   playUseAnim(toolHand(), "hit", 0.35);
+  { const gun = launcherId && /gun|rifle|pistol|revolver|shotgun|musket/i.test(L.name); sfx(gun ? "bang" : "whoosh"); if (gun) kick = 0.05; } // the shot, and the recoil
   say("sys", launcherId ? `${L.ammo != null && !projId ? `(${L.ammo} left) ` : ""}You ${/gun|rifle|pistol|revolver|shotgun/i.test(L.name) ? "fire" : "shoot"} the ${e.name} from the ${L.name}.` : `You throw the ${e.name}.`);
 }
 function groundY(x, z) { return DESERT ? heightAt(world.seed, x, z) : 0; }
@@ -2168,6 +2200,7 @@ function hitThing(f, e, point) {
   const scale = Math.min(3, Math.max(0.02, Math.cbrt(20000 / Math.max(1, e.mass_g))));
   const dmg = Math.round(f.s.damage * scale * 10) / 10, before = e.condition ?? 100;
   e.condition = Math.max(0, +(before - dmg).toFixed(1));
+  sfx(e.materials?.some(m => /wood|fibre|plant/.test(m)) ? "thunk" : "thud");
   say("sys", `🎯 The ${f.e.name} hits the ${e.name}${dmg >= 0.5 ? ` (condition ${Math.round(before)}% → ${Math.round(e.condition)}%)` : " - it barely leaves a mark"}.`);
   land(f, point, e);
   // only a big change needs the AI: what does it look like now?

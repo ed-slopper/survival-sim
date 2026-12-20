@@ -49,6 +49,9 @@ const SFX = {
   comm: () => { tone(0.06, { f0: 1400, vol: 0.06 }); tone(0.06, { f0: 1900, vol: 0.06, delay: 0.08 }); },
   hit: () => { tone(0.8, { type: "sawtooth", f0: 90, f1: 30, vol: 0.4 }); noise(1.2, { f0: 800, f1: 60, vol: 0.5 }); },
   hurt: () => noise(0.2, { type: "bandpass", f0: 500, q: 3, vol: 0.25 }),
+  whoosh: () => noise(0.35, { type: "bandpass", f0: 600, f1: 2400, q: 1.2, vol: 0.18, attack: 0.04 }),
+  bang: () => { noise(0.5, { type: "lowpass", f0: 5000, f1: 200, vol: 0.6, attack: 0.002 }); tone(0.3, { f0: 140, f1: 40, vol: 0.4 }); },
+  thunk: () => { tone(0.12, { type: "triangle", f0: 320, f1: 160, vol: 0.25 }); noise(0.08, { type: "bandpass", f0: 900, q: 2, vol: 0.2 }); },
 };
 export function sfx(name) { try { SFX[name]?.(); } catch {} }
 
@@ -78,6 +81,33 @@ export function ambience(kind) {
       f.frequency.setTargetAtTime(1400 + Math.random() * 900, t, len * 0.4);
       setTimeout(gust, (4 + Math.random() * 14) * 1000); };
     setTimeout(gust, 3000); nodes.push({ stop: () => { alive = false; } });
+  }
+  if (kind === "island") { // surf that swells and washes up the beach (louder near the water), wind in the palms, birds by day, insects at night
+    const mk = (type, f) => { const s = c.createBufferSource(); s.buffer = NOISE; s.loop = true; s.playbackRate.value = 0.9 + Math.random() * 0.2;
+      const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; s.connect(fl); s.start(); nodes.push(s); return fl; };
+    const surfF = mk("lowpass", 500), surfG = c.createGain(); surfG.gain.value = 0.02; surfF.connect(surfG);
+    const shoreG = c.createGain(); shoreG.gain.value = 0.5; surfG.connect(shoreG).connect(master);
+    const windF = mk("highpass", 2200), windG = c.createGain(); windG.gain.value = 0.006; windF.connect(windG).connect(master);
+    const bugs = c.createOscillator(), bugsAm = c.createOscillator(), bugsAmG = c.createGain(), bugsG = c.createGain();
+    bugs.frequency.value = 4300; bugsAm.type = "square"; bugsAm.frequency.value = 28; bugsAmG.gain.value = 0.5;
+    bugsG.gain.value = 0; bugsAm.connect(bugsAmG).connect(bugsG.gain); bugs.connect(bugsG).connect(master); bugs.start(); bugsAm.start(); nodes.push(bugs, bugsAm);
+    let alive = true;
+    const wave = () => { if (!alive) return; const t = c.currentTime, big = 0.05 + Math.random() * 0.06;
+      surfG.gain.setTargetAtTime(big, t, 0.9); surfF.frequency.setTargetAtTime(1500 + Math.random() * 900, t, 0.8); // the wave breaks
+      surfG.gain.setTargetAtTime(0.018, t + 2.2, 1.6); surfF.frequency.setTargetAtTime(420, t + 2.2, 1.8);       // and hisses back down the sand
+      setTimeout(wave, (6 + Math.random() * 5) * 1000); };
+    const gust = () => { if (!alive) return; const t = c.currentTime, len = 2 + Math.random() * 3;
+      windG.gain.setTargetAtTime(0.008 + Math.random() * 0.014, t, len * 0.3); windG.gain.setTargetAtTime(0.004, t + len, len * 0.5);
+      setTimeout(gust, (5 + Math.random() * 10) * 1000); };
+    const chirp = () => { if (!alive) return;
+      if (Math.random() < islandMix.day * 0.8) { const base = 2200 + Math.random() * 1800, nN = 2 + Math.floor(Math.random() * 4);
+        for (let i = 0; i < nN; i++) tone(0.07 + Math.random() * 0.06, { f0: base * (1 + Math.random() * 0.3), f1: base * (0.8 + Math.random() * 0.5), vol: 0.012 + Math.random() * 0.012, delay: i * 0.11 }); }
+      if (Math.random() < islandMix.day * islandMix.shore * 0.35) tone(0.55, { type: "triangle", f0: 1500, f1: 820, vol: 0.02, delay: 0.2 }); // a gull
+      setTimeout(chirp, (1.5 + Math.random() * 5) * 1000); };
+    setTimeout(wave, 500); setTimeout(gust, 2000); setTimeout(chirp, 3000);
+    islandMix.apply = () => { const t = c.currentTime; shoreG.gain.setTargetAtTime(0.15 + 0.85 * islandMix.shore, t, 1.5); bugsG.gain.setTargetAtTime(0.004 * (1 - islandMix.day), t, 3); };
+    islandMix.apply();
+    nodes.push({ stop: () => { alive = false; islandMix.apply = null; } });
   }
   if (kind === "ship") { // engine hum + air handling
     const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 220; const g = c.createGain(); g.gain.value = 0.05;
@@ -145,3 +175,7 @@ function generative(mood, m) {
   play();
   m.stop = () => { alive = false; clearTimeout(m.timer); out.disconnect(); };
 }
+
+// The island soundscape follows where you are: shore = 0 (deep inland) .. 1 (at the water), day = 0 (night) .. 1
+const islandMix = { shore: 0.5, day: 1, apply: null };
+export function setIslandMix(shore, day) { islandMix.shore = shore; islandMix.day = day; islandMix.apply?.(); }

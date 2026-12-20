@@ -3,6 +3,7 @@
 // the AI) decides what you can do with it. Things become real game items only when you walk up to them.
 // Also: the explored-area map (📜 / M) - the desert stays clouded until you have been near it.
 import * as THREE from "three";
+import { makeIslandSea, makeBirds, addSway, WIND } from "./islandfx.js";
 import { newWorld } from "./world.js";
 import { spriteImage, cachedScene, regenSprite } from "./imagegen.js";
 import { dist as fmtDist, units } from "./units.js";
@@ -155,7 +156,7 @@ export function newDesertWorld(seed = (Math.random() * 2 ** 31) | 0) {
   w.entities.cap_01 = { id: "cap_01", name: "baseball cap", emoji: "🧢", fixed: false, materials: ["cotton", "plastic"], mass_g: 90, condition: 85,
     place: { kind: "worn", slot: "head" }, desc: "A faded black baseball cap with a curved brim. Keeps the sun off your face, not your neck.", tags: ["clothing", "shade"] };
   if (BIOME === "island") {
-    w.scenario = "island"; w.time_min = 6 * 60 + 40; w.env.weather = "cloudy"; // soft tropical cloud over the sea
+    w.scenario = "island"; w.time_min = 7 * 60 + 45; w.env.weather = "cloudy"; // soft tropical cloud over the sea
     w.env.road = { nx: 1, nz: 0, d: 1e7 }; // no road out here
     // wake up at the waterline, facing inland
     let r = ISLAND_R * 1.4; while (r > 5 && heightAt(seed, Math.cos(a) * r, Math.sin(a) * r) < 0.55) r -= 1;
@@ -167,6 +168,17 @@ export function newDesertWorld(seed = (Math.random() * 2 ** 31) | 0) {
       place: { kind: "worn", slot: "torso" }, desc: "A ship's foam life jacket, one strap torn, still soaked. It kept you afloat. It floats, and the orange shows up from far away.", tags: ["clothing"] };
     w.entities.bottle_01 = { id: "bottle_01", name: "washed-up plastic bottle", emoji: "🧴", fixed: false, materials: ["plastic"], mass_g: 30, condition: 85,
       place: { kind: "boat", pos: [px + 0.6, 0, pz + 0.4] }, desc: "A 1.5 litre plastic bottle with its cap, sun-faded, lying at the tide line. Empty.", contents: [], tags: ["container"] };
+    // the life raft you came ashore in, beached a few steps along the sand: the first thing you see, and a little to salvage
+    const tx = -Math.sin(a), tz = Math.cos(a); let rr = r + 3;
+    while (rr > 5 && heightAt(seed, Math.cos(a) * rr + tx * 7, Math.sin(a) * rr + tz * 7) < 0.3) rr -= 0.5;
+    const rx = Math.cos(a) * rr + tx * 7, rz = Math.sin(a) * rr + tz * 7, at = (dx, dz) => ({ kind: "boat", pos: [rx + dx, 0, rz + dz] });
+    w.entities.raft_01 = { id: "raft_01", name: "torn orange life raft", emoji: "🛟", fixed: false, materials: ["rubber", "nylon"], mass_g: 26000, condition: 35,
+      place: at(0, 0), desc: "A four-person inflatable life raft, bright orange, one tube burst and flat, the other still half full of air. The canopy is ripped but there is plenty of orange fabric, a few metres of grab line round the side, and it can be seen from far out at sea.",
+      tags: ["shelter", "container"], contents: [] };
+    w.entities.rope_01 = { id: "rope_01", name: "coil of yellow nylon rope", emoji: "🪢", fixed: false, materials: ["nylon"], mass_g: 450, condition: 90,
+      place: at(1.2, -0.6), desc: "About 8 metres of 8 mm yellow polypropylene rope, tangled with a little seaweed. Floats.", tags: ["cordage"] };
+    for (const [i, d] of [[1, [-1, 0.8]], [2, [0.6, 1.3]]]) w.entities[`pouch_0${i}`] = { id: `pouch_0${i}`, name: "emergency drinking water pouch", emoji: "💧", fixed: false, materials: ["plastic"], mass_g: 130, condition: 100,
+      place: at(...d), desc: "A sealed 125 ml foil pouch of drinking water from the raft's kit. Tear the corner to drink.", contents: [{ substance: "water", amount: 125, unit: "ml" }], tags: ["container", "food"] };
   }
   return w;
 }
@@ -245,6 +257,7 @@ const M = {
   basalt: new THREE.MeshLambertMaterial({ color: 0x5e5650, flatShading: true }), buoy: new THREE.MeshLambertMaterial({ color: 0xe06a20 }),
   water: new THREE.MeshStandardMaterial({ color: 0x3a7a80, roughness: 0.15 }), asphalt: new THREE.MeshLambertMaterial({ color: 0x3a3a3c }), line: new THREE.MeshBasicMaterial({ color: 0xd8c050 }),
 };
+addSway(M.palmLeaf, 0.2); addSway(M.jungle, 0.07); // leaves move in the trade wind
 const G = { cyl: new THREE.CylinderGeometry(1, 1, 1, 8), cylLo: new THREE.CylinderGeometry(1, 1, 1, 6), ico: new THREE.IcosahedronGeometry(1, 0), dode: new THREE.DodecahedronGeometry(1, 0), box: new THREE.BoxGeometry(1, 1, 1), cone: new THREE.ConeGeometry(1, 1, 4) };
 function part(g, geo, mat, [x, y, z], [sx, sy, sz], [rx = 0, ry = 0, rz = 0] = []) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.set(rx, ry, rz); g.add(m); return m; }
 function model(f) {
@@ -433,9 +446,9 @@ export class DesertView {
     this.ground = new THREE.MeshLambertMaterial({ vertexColors: true, map: this.sand });
     this.spriteMats = new Map(); // "joshua#1" -> { mat, aspect } once its picture exists
     this.asked = new Set(); this.bills = new Set();
-    if (BIOME === "island") { // the sea all around, at y = 0
-      this.sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x3a9aa8, roughness: 0.2, metalness: 0.1, transparent: true, opacity: 0.74, depthWrite: false }));
-      this.sea.position.y = 0.02; scene.add(this.sea);
+    if (BIOME === "island") { // the sea all around, at y = 0: shaded by depth, with surf on the sand
+      this.sea = makeIslandSea((x, z) => heightAt(seed, x, z)); this.sea.position.y = 0.02; scene.add(this.sea);
+      this.birds = makeBirds(); scene.add(this.birds);
     }
     cachedScene(BIOME === "island" ? "island-sand-ground-v1" : "desert-sand-ground-v1", BIOME === "island" ? "seamless top-down photograph of fine pale tropical beach sand with tiny shell fragments, even lighting, no shadows" : "seamless top-down photograph of coarse tan desert sand and fine gravel, Mojave desert ground texture, even lighting, no shadows, no plants", 512, 512)
       .then(url => { if (!url) return; const img = new Image(); img.onload = () => { blendPhotoSand(this.sand, img); this.photoSand = true; }; img.src = url; })
@@ -451,7 +464,7 @@ export class DesertView {
       const n = vnoise(this.seed, x / 6, z / 6, 9), m = vnoise(this.seed, x / 40, z / 40, 8), r = vnoise(this.seed, x / 90, z / 90, 7);
       c.setRGB(1.02 + n * 0.08 - m * 0.12 + r * 0.06, 0.98 + n * 0.07 - m * 0.1, 0.92 + n * 0.05 - m * 0.1 - r * 0.05);
       if (BIOME === "island") { const g = Math.max(0, Math.min(1, (y - 1.45) / 0.6)), wet = y < 0.45 && y > 0.12 ? 1 - (y - 0.12) / 0.33 : 0, foam = Math.max(0, 1 - Math.abs(y - 0.06) / 0.16); // jungle floor, wet sand, white surf
-        c.setRGB(c.r * 1.04, c.g * 0.97, c.b * 0.78); // golden
+        c.setRGB(c.r * 1.13, c.g * 1.05, c.b * 0.8); // golden
         c.setRGB(c.r * (1 - g * 0.72) * (1 - wet * 0.3), c.g * (1 - g * 0.35) * (1 - wet * 0.25), c.b * (1 - g * 0.75) * (1 - wet * 0.15));
         c.lerp(new THREE.Color(1.25, 1.25, 1.22), foam * 0.85); }
       col.set([c.r, c.g, c.b], i * 3);
@@ -495,7 +508,12 @@ export class DesertView {
   }
   // turn every picture to face the camera around its upright axis only
   faceCamera(p) {
-    if (this.sea) { const t = performance.now() / 1000; this.sea.position.y = 0.02 + Math.sin(t * 0.9) * 0.05 + Math.sin(t * 0.37) * 0.04; } // the water laps up and down the sand
+    if (this.sea) { const t = performance.now() / 1000, u = this.sea.material.uniforms;
+      this.sea.position.y = 0.02 + Math.sin(t * 0.9) * 0.05 + Math.sin(t * 0.37) * 0.04; // the water laps up and down the sand
+      u.uTime.value = t; u.uLevel.value = this.sea.position.y; WIND.value = t;
+      const fog = this.scene.fog; if (fog) { u.uFog.value.copy(fog.color); u.uFogNear.value = fog.near; u.uFogFar.value = fog.far; }
+      if (this.scene.background?.isColor) u.uSky.value.copy(this.scene.background).lerp(new THREE.Color(0xd8ecf4), 0.5 * this.light);
+      u.uDay.value = this.light; this.birds?.userData.step(t, p, this.light); }
     for (const b of this.bills) b.rotation.y = Math.atan2(p.x - b.position.x, p.z - b.position.z);
     const t = performance.now() / 1000, wind = [Math.cos(this.seedAng ??= Math.random() * 6.28), Math.sin(this.seedAng)];
     for (const s of this.beams || []) stepSmoke(s, t, wind);
