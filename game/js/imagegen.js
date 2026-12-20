@@ -35,7 +35,7 @@ const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onlo
 
 async function txt2img(prompt, negative, w, h, seed) {
   const r = await fetch("/sd/sdapi/v1/txt2img", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ prompt, negative_prompt: negative, width: w, height: h, steps: info.steps, cfg_scale: info.cfg, seed, batch_size: 1 }) });
+    body: JSON.stringify({ prompt: prompt + (info.promptSuffix || ""), negative_prompt: negative, width: w, height: h, steps: info.steps, cfg_scale: info.cfg, seed, batch_size: 1, ...(info.sampler ? { sampler_name: info.sampler } : {}) }) });
   const d = await r.json();
   if (!d.images?.[0]) throw new Error(d.error || "no image returned");
   const img = await loadImg("data:image/png;base64," + d.images[0]);

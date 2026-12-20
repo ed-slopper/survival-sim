@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dreamwalk - a world drawn by AI</title>
+<link rel="stylesheet" href="css/dream.css">
+</head>
+<body>
+<div id="stage">
+  <img id="frameA" class="frame show" alt="">
+  <img id="frameB" class="frame" alt="">
+  <div id="empty">Press <b>Start</b> (or W) to wake up in your world.</div>
+  <div id="busy" class="hidden"><span class="spin"></span><span id="busyText">thinking…</span></div>
+</div>
+
+<div id="hud">
+  <div id="place">—</div>
+  <div id="vitals"></div>
+  <div id="inv"></div>
+</div>
+
+<div id="story"><div id="narr"></div></div>
+
+<form id="cmd" autocomplete="off">
+  <input id="cmdInput" placeholder="Type anything you do or say (Enter)…   W walk · A/D turn · S go back · E use what's ahead · Space jump · F strike · R wait · click a spot">
+</form>
+
+<a id="home" href="/" title="Choose another situation">☰</a>
+<button id="gear" title="Settings (Tab)">⚙</button>
+<aside id="panel" class="hidden">
+  <h3>World</h3>
+  <select id="preset"></select>
+  <textarea id="worldText" rows="5" placeholder="Describe the world, its rules and the goal…"></textarea>
+  <label class="row">Picture style <input id="styleText"></label>
+  <button id="startBtn" class="primary">Start / restart this world</button>
+
+  <h3>Time per key press</h3>
+  <label class="row">Skip <input type="range" id="skip" min="1" max="120" step="1"> <b id="skipVal"></b></label>
+  <small>Each press of W walks on for this long; the AI shows where you are at the end of it.</small>
+
+  <h3>Picture</h3>
+  <label class="row">Resolution <input type="range" id="res" min="256" max="1024" step="64"> <b id="resVal"></b></label>
+  <label class="row">Continuity <input type="range" id="cont" min="0" max="1" step="0.05"> <b id="contVal"></b></label>
+  <small>Continuity: how much each new picture keeps from the last one (0 = draw fresh every time).</small>
+
+  <h3>Models</h3>
+  <div id="hw"></div>
+  <label class="row">Story AI <select id="llm"></select></label>
+  <div id="llmNote" class="note"></div>
+  <label class="row">Image AI <select id="img"></select></label>
+  <div id="imgNote" class="note"></div>
+  <small>★ = picked for your PC. ⬇ = not downloaded yet: choose it to download it, it switches over when ready.</small>
+</aside>
+
+<script type="module" src="js/dream.js"></script>
+</body>
+</html>

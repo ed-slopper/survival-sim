@@ -251,7 +251,7 @@ $tierFile = Join-Path $SdDir "tier.txt"
 $imgTier = $null
 if ($ImageModel) { $imgTier = $imgTiers | Where-Object { $_.id -eq $ImageModel } | Select-Object -First 1 }
 if (-not $imgTier -and (Test-Path $tierFile)) { $saved = (Get-Content $tierFile -Raw).Trim(); $imgTier = $imgTiers | Where-Object { $_.id -eq $saved } | Select-Object -First 1 }
-if (-not $imgTier) { foreach ($t in $imgTiers) { if ($hw.vramGB -ge $t.minVramGB -and $hw.ramGB -ge $t.minRamGB) { $imgTier = $t; break } } }
+if (-not $imgTier) { foreach ($t in $imgTiers) { if ($t.auto -ne $false -and $hw.vramGB -ge $t.minVramGB -and $hw.ramGB -ge $t.minRamGB) { $imgTier = $t; break } } }
 $sdExe = Find-SdExe
 $missing = @($imgTier.files | Where-Object { -not (Test-Path (Join-Path $SdModels $_.name)) })
 Write-Host "  Model: $($imgTier.id) - $($imgTier.why)"
@@ -305,14 +305,15 @@ if (-not $sdOk -and $sdExe -and -not $missing.Count) {
   if ($sdArgs -notmatch "offload-to-cpu") { $sdArgs += " --offload-to-cpu" } # weights wait in RAM, so the AI keeps the graphics card when no picture is being made
   $sdLog = Join-Path $SdDir "server.log"
   Write-Host "  Starting image server (first start loads the model, can take a minute)..."
-  Start-Process -FilePath $sdExe -ArgumentList "--listen-ip 127.0.0.1 --listen-port $SdPort $sdArgs" -WindowStyle Hidden -WorkingDirectory (Split-Path $sdExe) -RedirectStandardOutput $sdLog -RedirectStandardError "$sdLog.err"
+  $script:sdProc = Start-Process -PassThru -FilePath $sdExe -ArgumentList "--listen-ip 127.0.0.1 --listen-port $SdPort $sdArgs" -WindowStyle Hidden -WorkingDirectory (Split-Path $sdExe) -RedirectStandardOutput $sdLog -RedirectStandardError "$sdLog.err"
   for ($i = 0; $i -lt 240 -and -not (Test-Sd); $i++) { Start-Sleep -Milliseconds 500 }
   $sdOk = Test-Sd
 }
 if ($sdOk) { Write-Host "  Image generation ready ($($imgTier.id), port $SdPort)." -ForegroundColor Green }
 elseif ($sdExe -and -not $missing.Count) { Write-Host "  The image server did not start - see launcher\imagegen\server.log.err. Emoji will be used." -ForegroundColor Yellow }
 else { Write-Host "  Not set up - games use emoji and drawn placeholders." }
-$imageInfo = [ordered]@{ tier = $imgTier.id; steps = $imgTier.steps; cfg = $imgTier.cfg; iconSize = $imgTier.iconSize; sceneW = $imgTier.sceneW; sceneH = $imgTier.sceneH }
+function Image-Info($t) { [ordered]@{ tier = $t.id; steps = $t.steps; cfg = $t.cfg; iconSize = $t.iconSize; sceneW = $t.sceneW; sceneH = $t.sceneH; sampler = "$($t.sampler)"; promptSuffix = "$($t.promptSuffix)"; native = $t.native } }
+$imageInfo = Image-Info $imgTier
 
 $status = [ordered]@{ hardware = $hw; model = $choice.model; modelWhy = $choice.why; installedModels = $installed; whisper = $whisperOk; imagegen = $sdOk; image = $imageInfo; kev = $kevOk }
 
@@ -337,6 +338,7 @@ function Read-Body($ctx) {
   return $ms.ToArray()
 }
 
+$script:pullJobs = @{}; $script:dlJobs = @{}
 $listener = New-Object System.Net.HttpListener
 $listener.Prefixes.Add("http://localhost:$Port/")
 try { $listener.Start() }
@@ -399,6 +401,64 @@ while ($listener.IsListening) {
       $f = Join-Path $SaveDir "save.json"
       if (Test-Path $f) { Send-Bytes $ctx ([System.IO.File]::ReadAllBytes($f)) "application/json; charset=utf-8" }
       else { Send-Text $ctx '{"error":"no save"}' "application/json" 404 }
+    }
+    elseif ($path -eq "/api/models") {
+      # the model picker: chat models (Ollama) and image models (models.json), what is installed, downloading, active
+      $inst = @(); try { $inst = @((Invoke-RestMethod "$OllamaUrl/api/tags").models | ForEach-Object { $_.name }) } catch {}
+      $pulls = @{}
+      foreach ($k in @($script:pullJobs.Keys)) {
+        $j = $script:pullJobs[$k]; $pct = 0
+        try { $txt = Get-Content $j.log -Raw -ErrorAction SilentlyContinue; $m = [regex]::Matches("$txt", "(\d{1,3})%"); if ($m.Count) { $pct = [int]$m[$m.Count - 1].Groups[1].Value } } catch {}
+        $done = $inst -contains $k -or $inst -contains "$k`:latest"
+        $err = if ($j.proc.HasExited -and -not $done) { "download stopped - is the name right?" } else { "" }
+        $pulls[$k] = @{ pct = $pct; done = $done; error = $err }
+      }
+      $imgs = @()
+      foreach ($t in $imgTiers) {
+        $have = @($t.files | Where-Object { Test-Path (Join-Path $SdModels $_.name) }).Count -eq @($t.files).Count
+        $bytes = 0; foreach ($f in $t.files) { foreach ($p in @((Join-Path $SdModels $f.name), (Join-Path $SdModels "$($f.name).part"))) { if (Test-Path $p) { $bytes += (Get-Item $p).Length } } }
+        $job = $script:dlJobs[$t.id]; $state = if ($have) { "installed" } elseif ($job -and -not $job.HasExited) { "downloading" } elseif ($job) { "failed" } else { "" }
+        $imgs += [ordered]@{ id = $t.id; why = $t.why; sizeGB = $t.sizeGB; minVramGB = $t.minVramGB; state = $state; pct = [math]::Min(100, [math]::Round(100 * $bytes / ($t.sizeGB * 1GB))) }
+      }
+      $recImg = if ($hw.vramGB -ge 12) { "zimage" } elseif ($hw.vramGB -ge 4) { "dreamshaper-lcm" } else { "sdxs" }
+      Send-Text $ctx ([ordered]@{ hardware = $hw; llm = [ordered]@{ recommended = $choice.model; installed = $inst; catalog = $cfg.llmCatalog; pulls = $pulls };
+        image = [ordered]@{ recommended = $recImg; active = $imgTier.id; ready = (Test-Sd); serverInstalled = [bool]$sdExe; info = $imageInfo; tiers = $imgs } } | ConvertTo-Json -Depth 6)
+    }
+    elseif ($path -eq "/api/models/get" -and $ctx.Request.HttpMethod -eq "POST") {
+      # you clicked a model that isn't downloaded: fetch it in the background (the picker shows progress)
+      $kind = $ctx.Request.QueryString["kind"]; $name = "$($ctx.Request.QueryString["name"])"
+      if ($kind -eq "llm") {
+        if ($name -notmatch '^[a-zA-Z0-9._:/-]{1,80}$' -or -not $ollamaExe) { throw "can't download '$name' (is Ollama installed?)" }
+        if (-not $script:pullJobs.ContainsKey($name) -or $script:pullJobs[$name].proc.HasExited) {
+          $log = Join-Path $PSScriptRoot ("pull-" + ($name -replace '[^a-zA-Z0-9]', '_') + ".log")
+          $p = Start-Process -PassThru -FilePath $ollamaExe -ArgumentList "pull $name" -WindowStyle Hidden -RedirectStandardError $log -RedirectStandardOutput "$log.out"
+          $script:pullJobs[$name] = @{ proc = $p; log = $log }
+        }
+      } else {
+        $t = $imgTiers | Where-Object { $_.id -eq $name } | Select-Object -First 1; if (-not $t) { throw "no image model '$name'" }
+        if (-not $script:dlJobs[$name] -or $script:dlJobs[$name].HasExited) {
+          $script:dlJobs[$name] = Start-Process -PassThru -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'dl-files.ps1')`" -Id $name" -WindowStyle Hidden
+        }
+      }
+      Send-Text $ctx '{"ok":true}'
+    }
+    elseif ($path -eq "/api/models/use" -and $ctx.Request.HttpMethod -eq "POST") {
+      # switch the image server to another (downloaded) model; it takes a little while to load
+      $name = "$($ctx.Request.QueryString["name"])"
+      $t = $imgTiers | Where-Object { $_.id -eq $name } | Select-Object -First 1; if (-not $t) { throw "no image model '$name'" }
+      if (@($t.files | Where-Object { -not (Test-Path (Join-Path $SdModels $_.name)) }).Count) { throw "'$name' is not downloaded yet" }
+      if (-not $sdExe) { throw "image generation is not set up - run start.bat and accept it" }
+      if ($t.id -ne $imgTier.id -or -not (Test-Sd)) {
+        # stop the image server on our port (only the game's own sd-server), then start it with the new model
+        $owners = @(Get-NetTCPConnection -LocalPort $SdPort -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $_.OwningProcess })
+        foreach ($o in $owners) { $pr = Get-Process -Id $o -ErrorAction SilentlyContinue; if ($pr -and $pr.ProcessName -eq "sd-server") { Stop-Process -Id $o -Force } }
+        $sdArgs = $t.args.Replace("{dir}", $SdModels); if ($sdArgs -notmatch "offload-to-cpu") { $sdArgs += " --offload-to-cpu" }
+        $sdLog = Join-Path $SdDir "server.log"
+        Start-Sleep -Milliseconds 500
+        $script:sdProc = Start-Process -PassThru -FilePath $sdExe -ArgumentList "--listen-ip 127.0.0.1 --listen-port $SdPort $sdArgs" -WindowStyle Hidden -WorkingDirectory (Split-Path $sdExe) -RedirectStandardOutput $sdLog -RedirectStandardError "$sdLog.err"
+        $imgTier = $t; Set-Content $tierFile $t.id; $imageInfo = Image-Info $t; $status.image = $imageInfo
+      }
+      Send-Text $ctx '{"ok":true}'
     }
     elseif ($path.StartsWith("/ollama/") -or $path.StartsWith("/whisper/") -or $path.StartsWith("/sd/") -or $path.StartsWith("/kev/")) {
       $target = if ($path.StartsWith("/kev/")) { "http://127.0.0.1:$KevPort" + $path.Substring(4) } elseif ($path.StartsWith("/ollama/")) { $OllamaUrl + $path.Substring(7) } elseif ($path.StartsWith("/sd/")) { "http://127.0.0.1:$SdPort" + $path.Substring(3) } else { "http://127.0.0.1:$WhisperPort" + $path.Substring(8) }

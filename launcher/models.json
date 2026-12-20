@@ -10,16 +10,41 @@
     { "minVramGB": 0,  "minRamGB": 0,  "model": "qwen3:0.6b", "sizeGB": 0.5,  "why": "Very low memory fallback (weak reasoning)" }
   ]
 ,
-  "_imageComment": "Local image generation (stable-diffusion.cpp). Checked top to bottom like the text tiers. All files are openly licensed and need no Hugging Face login. 'args' is passed to sd-server; {dir} = launcher\\imagegen\\models.",
+  "_llmCatalogComment": "Chat models offered in the model picker (any Ollama tag works). Downloaded with 'ollama pull' when you click them.",
+  "llmCatalog": [
+    { "model": "qwen3:0.6b",  "sizeGB": 0.5, "why": "Tiny and instant, weak reasoning" },
+    { "model": "qwen3:1.7b",  "sizeGB": 1.4, "why": "Small and fast" },
+    { "model": "llama3.2:3b", "sizeGB": 2.0, "why": "Meta Llama 3.2 3B: fast, good storyteller" },
+    { "model": "qwen3:4b",    "sizeGB": 2.5, "why": "Best balance for 6 GB graphics cards" },
+    { "model": "gemma3:4b",   "sizeGB": 3.3, "why": "Google Gemma 3 4B: vivid descriptions" },
+    { "model": "qwen3:8b",    "sizeGB": 5.2, "why": "Smarter, needs ~8 GB graphics memory to be quick" },
+    { "model": "gemma3:12b",  "sizeGB": 8.1, "why": "Rich world-building, needs 12+ GB graphics memory" },
+    { "model": "qwen3:14b",   "sizeGB": 9.3, "why": "Strong reasoning, needs 12+ GB graphics memory" }
+  ],
+  "_imageComment": "Local image generation (stable-diffusion.cpp). Checked top to bottom like the text tiers ('auto': false = only offered in the picker, never chosen automatically for the item pictures). All files are openly downloadable with no Hugging Face login. 'args' is passed to sd-server; {dir} = launcher\\imagegen\\models. steps / cfg / sampler / promptSuffix / native are how pictures are asked for.",
   "imageTiers": [
-    { "id": "zimage", "minVramGB": 12, "minRamGB": 16, "sizeGB": 5.7, "steps": 8, "cfg": 1.0, "iconSize": 512, "sceneW": 1024, "sceneH": 512,
+    { "id": "zimage", "minVramGB": 12, "minRamGB": 16, "sizeGB": 5.7, "steps": 8, "cfg": 1.0, "iconSize": 512, "sceneW": 1024, "sceneH": 512, "native": 1024, "sampler": "",
       "why": "12+ GB GPU: Z-Image-Turbo (Apache 2.0), high quality",
       "files": [
         { "name": "z_image_turbo-Q3_K.gguf", "url": "https://huggingface.co/leejet/Z-Image-Turbo-GGUF/resolve/main/z_image_turbo-Q3_K.gguf" },
         { "name": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf", "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf" },
         { "name": "ae.safetensors", "url": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors" } ],
       "args": "--diffusion-model \"{dir}\\z_image_turbo-Q3_K.gguf\" --llm \"{dir}\\Qwen3-4B-Instruct-2507-Q4_K_M.gguf\" --vae \"{dir}\\ae.safetensors\" --offload-to-cpu" },
-    { "id": "sdxs", "minVramGB": 0, "minRamGB": 4, "sizeGB": 0.85, "steps": 1, "cfg": 1.0, "iconSize": 512, "sceneW": 768, "sceneH": 384,
+    { "id": "sdxl-turbo", "auto": false, "minVramGB": 6, "minRamGB": 16, "sizeGB": 6.9, "steps": 2, "cfg": 1.0, "iconSize": 512, "sceneW": 768, "sceneH": 384, "native": 512, "sampler": "euler_a",
+      "why": "SDXL-Turbo (Stability AI, non-commercial licence): sharp and detailed in 1-4 steps",
+      "files": [ { "name": "sd_xl_turbo_1.0_fp16.safetensors", "url": "https://huggingface.co/stabilityai/sdxl-turbo/resolve/main/sd_xl_turbo_1.0_fp16.safetensors" } ],
+      "args": "--model \"{dir}\\sd_xl_turbo_1.0_fp16.safetensors\" --offload-to-cpu" },
+    { "id": "dreamshaper-lcm", "auto": false, "minVramGB": 4, "minRamGB": 8, "sizeGB": 2.3, "steps": 5, "cfg": 1.5, "iconSize": 512, "sceneW": 768, "sceneH": 384, "native": 512, "sampler": "lcm", "promptSuffix": " <lora:lcm-lora-sdv1-5:1>",
+      "why": "DreamShaper 8 + LCM (openrail): good-looking scenes in ~5 steps, fits a 4-6 GB card",
+      "files": [
+        { "name": "DreamShaper_8_pruned.safetensors", "url": "https://huggingface.co/Lykon/DreamShaper/resolve/main/DreamShaper_8_pruned.safetensors" },
+        { "name": "loras\\lcm-lora-sdv1-5.safetensors", "url": "https://huggingface.co/latent-consistency/lcm-lora-sdv1-5/resolve/main/pytorch_lora_weights.safetensors" } ],
+      "args": "--model \"{dir}\\DreamShaper_8_pruned.safetensors\" --lora-model-dir \"{dir}\\loras\"" },
+    { "id": "sd-turbo", "auto": false, "minVramGB": 4, "minRamGB": 8, "sizeGB": 5.2, "steps": 2, "cfg": 1.0, "iconSize": 512, "sceneW": 768, "sceneH": 384, "native": 512, "sampler": "euler_a",
+      "why": "SD-Turbo (Stability AI, non-commercial licence): 1-2 steps, quick",
+      "files": [ { "name": "sd_turbo.safetensors", "url": "https://huggingface.co/stabilityai/sd-turbo/resolve/main/sd_turbo.safetensors" } ],
+      "args": "--model \"{dir}\\sd_turbo.safetensors\"" },
+    { "id": "sdxs", "minVramGB": 0, "minRamGB": 4, "sizeGB": 0.85, "steps": 1, "cfg": 1.0, "iconSize": 512, "sceneW": 768, "sceneH": 384, "native": 512, "sampler": "",
       "why": "Small and fast: SDXS-512 (openrail++), one step, ~1 GB of graphics memory so it fits next to the chat model",
       "files": [ { "name": "sdxs.safetensors", "url": "https://huggingface.co/akleine/sdxs-512/resolve/main/sdxs.safetensors" } ],
       "args": "--model \"{dir}\\sdxs.safetensors\"" }
