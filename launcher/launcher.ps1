@@ -312,6 +312,28 @@ if (-not $sdOk -and $sdExe -and -not $missing.Count) {
 if ($sdOk) { Write-Host "  Image generation ready ($($imgTier.id), port $SdPort)." -ForegroundColor Green }
 elseif ($sdExe -and -not $missing.Count) { Write-Host "  The image server did not start - see launcher\imagegen\server.log.err. Emoji will be used." -ForegroundColor Yellow }
 else { Write-Host "  Not set up - games use emoji and drawn placeholders." }
+# ---------------------------------------------------------------- local sound generation (sa3.cpp: Stable Audio 3 Small)
+# Sound effects and music made from a description. Optional: nothing is installed until you pick a sound model in a
+# game (that click is the go-ahead to download it). The server loads a model only while it is making sounds.
+Write-Step "Sound generation"
+$AudDir = Join-Path $PSScriptRoot "audiogen"; $AudModels = Join-Path $AudDir "models"; $AudPort = 8768
+$audModelsCfg = @($cfg.soundModels)
+function Find-AudExe { $e = Join-Path $AudDir "bin\sa3-server.exe"; if (Test-Path $e) { return $e }; return $null }
+function Test-Aud { try { Invoke-WebRequest "http://127.0.0.1:$AudPort/health" -UseBasicParsing -TimeoutSec 2 | Out-Null; return $true } catch { return $false } }
+function Test-AudModel($id) { (Test-Path (Join-Path $AudModels "t5gemma-b-b-ul2-v1.0-vocab.gguf")) -and [bool](Get-ChildItem $AudModels -Filter "stable-audio-3-$id-dit-*.gguf" -ErrorAction SilentlyContinue) }
+function Start-Aud {
+  $exe = Find-AudExe; if (-not $exe -or (Test-Aud)) { return }
+  $first = ($audModelsCfg | Where-Object { Test-AudModel $_.id } | Select-Object -First 1); $m = if ($first) { $first.id } else { "small-sfx" }
+  New-Item -ItemType Directory -Force -Path $AudModels | Out-Null
+  $log = Join-Path $AudDir "server.log"
+  $script:audProc = Start-Process -PassThru -FilePath $exe -ArgumentList "--host 127.0.0.1 --port $AudPort --models-dir `"$AudModels`" --model $m" -WindowStyle Hidden -WorkingDirectory (Split-Path $exe) -RedirectStandardOutput $log -RedirectStandardError "$log.err"
+  for ($i = 0; $i -lt 20 -and -not (Test-Aud); $i++) { Start-Sleep -Milliseconds 250 }
+}
+$script:audJobs = @{}; $script:audWant = @{}; $script:audInstall = $null
+if ((Find-AudExe) -and @($audModelsCfg | Where-Object { Test-AudModel $_.id }).Count) { Start-Aud }
+if (Test-Aud) { Write-Host "  Sound generation ready (port $AudPort): $((@($audModelsCfg | Where-Object { Test-AudModel $_.id }) | ForEach-Object { $_.id }) -join ', ')." -ForegroundColor Green }
+else { Write-Host "  Not set up - games use their built-in sounds. Pick a sound model in AI RPG's settings to add it." }
+
 function Image-Info($t) { [ordered]@{ tier = $t.id; steps = $t.steps; cfg = $t.cfg; iconSize = $t.iconSize; sceneW = $t.sceneW; sceneH = $t.sceneH; sampler = "$($t.sampler)"; promptSuffix = "$($t.promptSuffix)"; native = $t.native } }
 $imageInfo = Image-Info $imgTier
 
@@ -430,9 +452,31 @@ while ($listener.IsListening) {
         $job = $script:dlJobs[$t.id]; $state = if ($have) { "installed" } elseif ($job -and -not $job.HasExited) { "downloading" } elseif ($job) { "failed" } else { "" }
         $imgs += [ordered]@{ id = $t.id; why = $t.why; sizeGB = $t.sizeGB; minVramGB = $t.minVramGB; state = $state; pct = [math]::Min(100, [math]::Round(100 * $bytes / ($t.sizeGB * 1GB))) }
       }
+      # sound models: install the program first, then the server downloads the weights itself
+      $audExe = Find-AudExe
+      if ($audExe -and -not (Test-Aud) -and ($script:audWant.Count -or @($audModelsCfg | Where-Object { Test-AudModel $_.id }).Count)) { Start-Aud }
+      if (Test-Aud) {
+        foreach ($w in @($script:audWant.Keys)) {
+          try { $r = Invoke-RestMethod "http://127.0.0.1:$AudPort/models/download" -Method Post -ContentType "application/json" -Body (@{ variant = $w; encoding = "f16" } | ConvertTo-Json) -TimeoutSec 10
+            $script:audJobs[$w] = $r.id; $script:audWant.Remove($w); Write-Host "  [models] downloading sound model $w..." -ForegroundColor Cyan } catch {}
+        }
+      }
+      $sounds = @()
+      foreach ($t in $audModelsCfg) {
+        $state = ""; $pct = 0
+        if (Test-AudModel $t.id) { $state = "installed"; $pct = 100 }
+        elseif ($script:audJobs[$t.id]) {
+          try { $j = Invoke-RestMethod "http://127.0.0.1:$AudPort/models/download/$($script:audJobs[$t.id])" -TimeoutSec 5
+            $state = if ($j.status -eq "failed") { "failed" } else { "downloading" }; if ($j.total) { $pct = [math]::Round(100 * $j.done / $j.total) }
+            if ($j.status -eq "completed") { $state = "installed"; $pct = 100; Write-Host "  [models] sound model $($t.id) downloaded" -ForegroundColor Green; $script:audJobs.Remove($t.id) } } catch { $state = "downloading" }
+        }
+        elseif ($script:audWant.ContainsKey($t.id)) { $state = if ($script:audInstall -and $script:audInstall.HasExited -and -not $audExe) { "failed" } else { "downloading" } }
+        $sounds += [ordered]@{ id = $t.id; kind = $t.kind; why = $t.why; sizeGB = $t.sizeGB; state = $state; pct = $pct }
+      }
       $recImg = if ($hw.vramGB -ge 12) { "zimage" } elseif ($hw.vramGB -ge 4) { "dreamshaper-lcm" } else { "sdxs" }
       Send-Text $ctx ([ordered]@{ hardware = $hw; llm = [ordered]@{ recommended = $choice.model; installed = $inst; caps = $caps; catalog = $cfg.llmCatalog; visionCatalog = $cfg.visionCatalog; pulls = $pulls };
-        image = [ordered]@{ recommended = $recImg; active = $imgTier.id; ready = (Test-Sd); serverInstalled = [bool]$sdExe; info = $imageInfo; tiers = $imgs } } | ConvertTo-Json -Depth 6)
+        image = [ordered]@{ recommended = $recImg; active = $imgTier.id; ready = (Test-Sd); serverInstalled = [bool]$sdExe; info = $imageInfo; tiers = $imgs };
+        sound = [ordered]@{ ready = (Test-Aud); serverInstalled = [bool]$audExe; models = $sounds } } | ConvertTo-Json -Depth 6)
     }
     elseif ($path -eq "/api/models/get" -and $ctx.Request.HttpMethod -eq "POST") {
       # you clicked a model that isn't downloaded: fetch it in the background (the picker shows progress)
@@ -444,6 +488,14 @@ while ($listener.IsListening) {
           $p = Start-Process -PassThru -FilePath $ollamaExe -ArgumentList "pull $name" -WindowStyle Hidden -RedirectStandardError $log -RedirectStandardOutput "$log.out"
           $script:pullJobs[$name] = @{ proc = $p; log = $log }
           Write-Host "  [models] downloading chat model $name (ollama pull)..." -ForegroundColor Cyan
+        }
+      } elseif ($kind -eq "sound") {
+        $t = $audModelsCfg | Where-Object { $_.id -eq $name } | Select-Object -First 1; if (-not $t) { throw "no sound model '$name'" }
+        if (-not (Test-AudModel $name) -and -not $script:audJobs[$name]) { $script:audWant[$name] = $true }
+        if (-not (Find-AudExe) -and (-not $script:audInstall -or $script:audInstall.HasExited)) {
+          $cpu = if (-not ($gpus | Where-Object { $_.vendor -ne "Intel" })) { " -CpuOnly" } else { "" }
+          Write-Host "  [models] installing the sound AI program (sa3.cpp from github.com/betweentwomidnights)..." -ForegroundColor Cyan
+          $script:audInstall = Start-Process -PassThru -FilePath "powershell.exe" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$(Join-Path $PSScriptRoot 'dl-sound.ps1')`"$cpu" -WindowStyle Hidden
         }
       } else {
         $t = $imgTiers | Where-Object { $_.id -eq $name } | Select-Object -First 1; if (-not $t) { throw "no image model '$name'" }
@@ -473,13 +525,13 @@ while ($listener.IsListening) {
       }
       Send-Text $ctx '{"ok":true}'
     }
-    elseif ($path.StartsWith("/ollama/") -or $path.StartsWith("/whisper/") -or $path.StartsWith("/sd/") -or $path.StartsWith("/kev/")) {
-      $target = if ($path.StartsWith("/kev/")) { "http://127.0.0.1:$KevPort" + $path.Substring(4) } elseif ($path.StartsWith("/ollama/")) { $OllamaUrl + $path.Substring(7) } elseif ($path.StartsWith("/sd/")) { "http://127.0.0.1:$SdPort" + $path.Substring(3) } else { "http://127.0.0.1:$WhisperPort" + $path.Substring(8) }
+    elseif ($path.StartsWith("/ollama/") -or $path.StartsWith("/whisper/") -or $path.StartsWith("/sd/") -or $path.StartsWith("/kev/") -or $path.StartsWith("/sound/")) {
+      $target = if ($path.StartsWith("/sound/")) { "http://127.0.0.1:$AudPort" + $path.Substring(6) + $ctx.Request.Url.Query } elseif ($path.StartsWith("/kev/")) { "http://127.0.0.1:$KevPort" + $path.Substring(4) } elseif ($path.StartsWith("/ollama/")) { $OllamaUrl + $path.Substring(7) } elseif ($path.StartsWith("/sd/")) { "http://127.0.0.1:$SdPort" + $path.Substring(3) } else { "http://127.0.0.1:$WhisperPort" + $path.Substring(8) }
       $req = [System.Net.HttpWebRequest]::Create($target)
       $req.Method = $ctx.Request.HttpMethod
       $req.Timeout = 600000; $req.ReadWriteTimeout = 600000
       if ($req.Method -eq "POST") {
-        $body = Read-Body $ctx
+        $body = Read-Body $ctx; if ($null -eq $body) { $body = [byte[]]@() }
         $req.ContentType = if ($ctx.Request.ContentType) { $ctx.Request.ContentType } else { "application/json" }
         $req.ContentLength = $body.Length
         $rs = $req.GetRequestStream(); $rs.Write($body, 0, $body.Length); $rs.Close()

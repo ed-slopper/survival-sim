@@ -28,6 +28,11 @@
     { "model": "moondream",    "sizeGB": 1.7, "why": "Tiny and quick, rougher positions" }
   ],
   "_imageComment": "Local image generation (stable-diffusion.cpp). Checked top to bottom like the text tiers ('auto': false = only offered in the picker, never chosen automatically for the item pictures). All files are openly downloadable with no Hugging Face login. 'args' is passed to sd-server; {dir} = launcher\\imagegen\\models. steps / cfg / sampler / promptSuffix / native are how pictures are asked for.",
+  "_soundComment": "Sound AI (sa3.cpp, Stable Audio 3 Small, Stability AI Community Licence; text encoder under the Gemma terms). Picked in a game; the program and weights download then. Both share a 0.55 GB text encoder.",
+  "soundModels": [
+    { "id": "small-sfx",   "kind": "sfx",   "sizeGB": 1.9, "why": "Sound effects from a description: doors, coins, footsteps, crowds, rain, monsters (2 s per sound on a 12 GB card)" },
+    { "id": "small-music", "kind": "music", "sizeGB": 1.4, "why": "Music from a description, made as seamless loops that follow the mood of the story" }
+  ],
   "imageTiers": [
     { "id": "zimage", "minVramGB": 12, "minRamGB": 16, "sizeGB": 5.7, "steps": 8, "cfg": 1.0, "iconSize": 512, "sceneW": 1024, "sceneH": 512, "native": 1024, "sampler": "",
       "why": "12+ GB GPU: Z-Image-Turbo (Apache 2.0), high quality",

@@ -78,15 +78,11 @@ export const EFFECTS = {
 };
 function lockClick() { EFFECTS.lock_click(); }
 export const EFFECT_NAMES = Object.keys(EFFECTS);
-export function playEffects(names = []) {
-  let d = 0;
-  for (const n of names.slice(0, 3)) { const fx = EFFECTS[n]; if (!fx) continue; setTimeout(() => { try { fx(); } catch {} }, d); d += 450; }
-}
 
 // background loops
 let amb = null;
 export const BACKGROUNDS = ["none", "market", "tavern", "town_street", "forest", "field", "cave", "dungeon", "rain", "storm", "campfire", "night", "sea", "wind", "temple", "castle_hall"];
-export function background(kind) {
+function synthBackground(kind) {
   if (amb?.kind === kind) return;
   const old = amb; amb = null;
   if (old) { old.g.gain.setTargetAtTime(0, bus().currentTime, 0.8); setTimeout(() => old.stop(), 3000); }
@@ -123,8 +119,135 @@ export function background(kind) {
 }
 function clinkTo(g) { const f = R(2500, 4200); tone(0.25, { f0: f, vol: 0.03, to: g }); tone(0.2, { f0: f * 1.5, vol: 0.015, to: g }); }
 
+
+// ---------------------------------------------------------------- the sound AI (sa3.cpp through the launcher at /sound/)
+// The story AI describes each sound in words; the sound AI makes it once, and it is kept (IndexedDB) for next time.
+// Until a sound is ready, or if the sound AI is off or fails, the built-in sounds above play instead.
+let AI = { sfx: "", music: "" };
+export function configureAI(c) { AI = { sfx: c.sfx || "", music: c.music || "" }; if (!AI.music && aiMusic) { stopAiMusic(); if (musicOn) music("dream", lastMood); } }
+const mem = new Map(); // key -> decoded AudioBuffer
+let dbp = null;
+const db = () => dbp ||= new Promise((res, rej) => { const r = indexedDB.open("airpg-sounds", 1); r.onupgradeneeded = () => r.result.createObjectStore("snd"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const dbGet = async k => { const d = await db(); return new Promise(res => { const q = d.transaction("snd").objectStore("snd").get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); }); };
+const dbPut = async (k, v) => { const d = await db(); return new Promise(res => { const t = d.transaction("snd", "readwrite"); t.objectStore("snd").put(v, k); t.oncomplete = res; t.onerror = res; }); };
+export async function clearSoundCache() { mem.clear(); const d = await db(); d.transaction("snd", "readwrite").objectStore("snd").clear(); }
+const clean = s => String(s || "").replace(/\s+/g, " ").trim().slice(0, 160);
+
+// one job at a time: effects first, then the background, then music
+const queue = []; let busy = false, current = "", idleTimer = null;
+function enqueue(job) {
+  return new Promise((res, rej) => { queue.push({ ...job, res, rej }); queue.sort((a, b) => a.pri - b.pri); pump(); });
+}
+async function pump() {
+  if (busy || !queue.length) return;
+  busy = true; clearTimeout(idleTimer);
+  const j = queue.shift();
+  try { j.res(await makeSound(j)); } catch (e) { j.rej(e); }
+  busy = false;
+  if (queue.length) pump();
+  else idleTimer = setTimeout(() => { fetch("/sound/unload", { method: "POST" }).catch(() => {}); current = ""; }, 6000); // free the graphics card for the story AI
+}
+async function makeSound({ key, model, prompt, seconds, loop }) {
+  const hit = await dbGet(key); if (hit) return hit;
+  if (current !== model) { const r = await fetch("/sound/models/select", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ variant: model, encoding: "f16" }) }); if (!r.ok) throw new Error(`sound AI: can't use ${model}`); current = model; }
+  const body = { prompt, duration: seconds, steps: 8, seed: hashSeed(key), ...(loop ? { bpm: loop.bpm, bars: loop.bars } : {}) };
+  const g = await (await fetch(loop ? "/sound/generate/loop" : "/sound/generate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+  if (!g.session_id) throw new Error(g.error || "sound AI didn't start");
+  for (let i = 0; i < 400; i++) {
+    await new Promise(r => setTimeout(r, 300));
+    const s = await (await fetch(`/sound/poll_status/${g.session_id}`)).json();
+    if (s.status === "failed") throw new Error(s.error || "sound AI failed");
+    if (s.status === "completed") {
+      const a = s.audio_data ? s : await (await fetch(`/sound/poll_status/${g.session_id}?consume=1`)).json();
+      const bin = Uint8Array.from(atob(a.audio_data), c => c.charCodeAt(0)).buffer;
+      await dbPut(key, bin); return bin;
+    }
+  }
+  throw new Error("sound AI took too long");
+}
+const hashSeed = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0) % 2147483647; };
+async function aiBuffer(job) {
+  if (mem.has(job.key)) return mem.get(job.key);
+  const bin = await enqueue(job);
+  const buf = await bus().decodeAudioData(bin.slice(0));
+  mem.set(job.key, buf); return buf;
+}
+function playBuffer(buf, { vol = 0.9, to = out } = {}) { const c = bus(), s = c.createBufferSource(), g = c.createGain(); s.buffer = buf; g.gain.value = vol; s.connect(g).connect(to); s.start(); return s; }
+// a seamless loop: the end is faded into the start
+function loopable(buf, xf = 1.2) {
+  const c = bus(), n = Math.floor(Math.min(xf, buf.duration / 4) * buf.sampleRate), len = buf.length - n;
+  const out = c.createBuffer(buf.numberOfChannels, len, buf.sampleRate);
+  for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+    const a = buf.getChannelData(ch), o = out.getChannelData(ch); o.set(a.subarray(0, len));
+    for (let i = 0; i < n; i++) { const t = i / n; o[i] = a[i] * Math.sin(t * Math.PI / 2) + a[len + i] * Math.cos(t * Math.PI / 2); }
+  }
+  return out;
+}
+
+// effects: [{ name, describe }] (or plain names)
+export function playEffects(list = []) {
+  let d = 0;
+  for (const e of list.slice(0, 3)) {
+    const name = typeof e === "string" ? e : e?.name, describe = typeof e === "string" ? "" : clean(e?.describe);
+    const synth = () => { const fx = EFFECTS[name]; if (fx) try { fx(); } catch {} };
+    const at = d; d += 450;
+    if (!AI.sfx || !describe) { setTimeout(synth, at); continue; }
+    const asked = performance.now();
+    aiBuffer({ pri: 0, key: `${AI.sfx}|fx|${describe.toLowerCase()}`, model: AI.sfx, prompt: describe, seconds: 3 })
+      .then(buf => { if (performance.now() - asked < 15000) setTimeout(() => playBuffer(buf), Math.max(0, at - (performance.now() - asked))); else synth(); })
+      .catch(err => { console.warn("sound AI:", err.message); synth(); });
+  }
+}
+
+// the background sound of where you are
+let bgWant = "";
+export function background(kind, describe = "") {
+  describe = clean(describe);
+  const key = AI.sfx && describe && kind !== "none" ? `${AI.sfx}|bg|${kind}|${describe.toLowerCase()}` : "";
+  const want = key || kind; if (bgWant === want) return; bgWant = want;
+  if (!key) return synthBackground(kind);
+  if (!mem.has(key)) synthBackground(kind); // the built-in one plays while the AI makes the real one
+  aiBuffer({ pri: 1, key, model: AI.sfx, prompt: `continuous ambient background sound, no music: ${describe}`, seconds: 12 })
+    .then(buf => { if (bgWant !== key) return; startLoop(loopable(buf), key); })
+    .catch(err => console.warn("sound AI:", err.message));
+}
+function startLoop(buf, kind) {
+  const old = amb, c = bus();
+  if (old) { old.g.gain.setTargetAtTime(0, c.currentTime, 0.8); setTimeout(() => old.stop(), 3000); }
+  const g = c.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(0.55, c.currentTime, 1.5); g.connect(ambBus);
+  const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(g); s.start();
+  amb = { kind, g, stop: () => { try { s.stop(); } catch {} g.disconnect(); } };
+}
+
+// music: built-in score or your own tracks, or the music AI's loops (one per mood and kind of place)
 export const MOODS = ["calm", "hope", "sad", "tense", "danger"];
-let musicOn = localStorage.getItem("dream_music") !== "off", lastMood = "calm";
-export function setMood(mood) { lastMood = MOODS.includes(mood) ? mood : lastMood; if (musicOn) music("dream", lastMood); }
+const BPM = { calm: 76, hope: 96, sad: 68, tense: 104, danger: 132 };
+let musicOn = localStorage.getItem("dream_music") !== "off", lastMood = "calm", lastMusic = { mood: "calm" }, aiMusic = null, musicKey = "";
+let musGain = null;
+const musicBus = () => { const c = bus(); if (!musGain) { musGain = c.createGain(); musGain.gain.value = 0.35; musGain.connect(out); } return musGain; };
+function stopAiMusic() { if (!aiMusic) return; const m = aiMusic; aiMusic = null; musicKey = ""; m.g.gain.setTargetAtTime(0, bus().currentTime, 1.2); setTimeout(() => { try { m.s.stop(); } catch {} m.g.disconnect(); }, 5000); }
+export function setMood(mood, describe = "", place = "") {
+  lastMood = MOODS.includes(mood) ? mood : lastMood; lastMusic = { mood: lastMood, describe: clean(describe), place };
+  if (!musicOn) return;
+  if (!AI.music) { music("dream", lastMood); return; }
+  const key = `${AI.music}|music|${lastMood}|${place || "any"}`;
+  if (musicKey === key) return; musicKey = key;
+  if (!aiMusic && !mem.has(key)) music("dream", lastMood); // built-in score until the AI's is ready
+  const prompt = `${lastMood} ${lastMusic.describe || "adventure game background music"}, instrumental, loopable, ${BPM[lastMood]} BPM`;
+  aiBuffer({ pri: 2, key, model: AI.music, prompt, seconds: Math.round(8 * 4 * 60 / BPM[lastMood]), loop: { bpm: BPM[lastMood], bars: 8 } })
+    .then(buf => {
+      if (musicKey !== key || !musicOn) return;
+      stopMusic(); const old = aiMusic, c = bus();
+      const g = c.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(1, c.currentTime, 2); g.connect(musicBus());
+      const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(g); s.start();
+      aiMusic = { s, g };
+      if (old) { old.g.gain.setTargetAtTime(0, c.currentTime, 1.5); setTimeout(() => { try { old.s.stop(); } catch {} old.g.disconnect(); }, 6000); }
+    })
+    .catch(err => { console.warn("music AI:", err.message); musicKey = ""; music("dream", lastMood); });
+}
 export function musicEnabled() { return musicOn; }
-export function toggleMusic() { musicOn = !musicOn; localStorage.setItem("dream_music", musicOn ? "on" : "off"); if (musicOn) music("dream", lastMood); else stopMusic(); return musicOn; }
+export function toggleMusic() {
+  musicOn = !musicOn; localStorage.setItem("dream_music", musicOn ? "on" : "off");
+  if (musicOn) setMood(lastMusic.mood, lastMusic.describe, lastMusic.place); else { stopMusic(); stopAiMusic(); }
+  return musicOn;
+}

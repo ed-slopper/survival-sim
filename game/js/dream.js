@@ -7,7 +7,7 @@
 import { makeLayer, moveTo, standBy, findFeature, findAnything, surroundings, compass, drawLayer, FEATURE_KINDS } from "./dreammap.js";
 import { iconFor, imagePause } from "./imagegen.js";
 import { configureVoice, setVoiceEngine, speak, stopSpeaking, voiceEngine, onVoiceStatus } from "./voice.js";
-import { EFFECT_NAMES, BACKGROUNDS, MOODS, playEffects, background, setMood, toggleMusic, musicEnabled } from "./dreamsound.js";
+import { EFFECT_NAMES, BACKGROUNDS, MOODS, playEffects, background, setMood, toggleMusic, musicEnabled, configureAI } from "./dreamsound.js";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -32,7 +32,7 @@ const mod = v => Math.floor((v - 10) / 2), sgn = n => (n >= 0 ? "+" : "") + n;
 
 // ------------------------------------------------------------------ settings (kept between visits, models included)
 const S = Object.assign({ preset: "temple", world: PRESETS.temple.world, style: PRESETS.temple.style, name: "Wanderer", skip: 30, res: 512, cont: 0.55,
-  llm: "", vis: "", visChosen: false, img: "", needAccept: true, pics: true, sfx: true, typeSpeed: 220, voiceLast: "system" }, JSON.parse(localStorage.getItem("dream_settings") || "{}"));
+  llm: "", vis: "", visChosen: false, img: "", needAccept: true, pics: true, sfx: true, sndAI: "", musAI: "", typeSpeed: 220, voiceLast: "system" }, JSON.parse(localStorage.getItem("dream_settings") || "{}"));
 const saveSettings = () => localStorage.setItem("dream_settings", JSON.stringify(S));
 
 // ------------------------------------------------------------------ dice: the computer rolls, never the AI
@@ -123,12 +123,13 @@ const TURN_SCHEMA = { type: "object", properties: {
     weight_kg: { type: "number" }, value: { type: "string" }, stats: { type: "string" }, condition: { type: "integer" } }, required: ["name", "emoji", "qty", "worn", "note", "weight_kg", "value", "stats", "condition"] } },
   lost: { type: "array", items: { type: "object", properties: { name: { type: "string" }, qty: { type: "integer" } }, required: ["name", "qty"] } },
   changed: { type: "array", items: { type: "object", properties: { name: { type: "string" }, worn: { type: "boolean" }, condition: { type: "integer" } }, required: ["name", "worn", "condition"] } },
-  sounds: { type: "array", items: { type: "string", enum: EFFECT_NAMES } }, background: { type: "string", enum: BACKGROUNDS }, music: { type: "string", enum: MOODS },
+  sounds: { type: "array", items: { type: "object", properties: { name: { type: "string", enum: EFFECT_NAMES }, describe: { type: "string" } }, required: ["name", "describe"] } },
+  background: { type: "string", enum: BACKGROUNDS }, background_describe: { type: "string" }, music: { type: "string", enum: MOODS }, music_describe: { type: "string" },
   hp_change: { type: "integer" }, status: { type: "string" }, minutes_passed: { type: "number" },
   xp_gain: { type: "integer" }, level_up: { type: "boolean" }, stat_up: { type: "string", enum: [...STATS, ""] },
   roll_needed: { type: "object", properties: { needed: { type: "boolean" }, die: { type: "string", enum: ["d4", "d6", "d8", "d10", "d12", "d20", "d100"] }, stat: { type: "string", enum: [...STATS, ""] }, difficulty: { type: "integer" }, reason: { type: "string" } }, required: ["needed", "die", "stat", "difficulty", "reason"] },
   game_over: { type: "boolean" } },
-  required: ["narration", "place", "scene_memory", "now_in", "now_in_name", "at", "revealed", "image_prompt", "view", "things", "sounds", "background", "music", "gained", "lost", "changed", "hp_change", "status", "minutes_passed", "xp_gain", "level_up", "stat_up", "roll_needed", "game_over"] };
+  required: ["narration", "place", "scene_memory", "now_in", "now_in_name", "at", "revealed", "image_prompt", "view", "things", "sounds", "background", "background_describe", "music", "music_describe", "gained", "lost", "changed", "hp_change", "status", "minutes_passed", "xp_gain", "level_up", "stat_up", "roll_needed", "game_over"] };
 
 function systemPrompt() {
   return `You are the game master of a first-person adventure game. Its ONLY view is a picture of what the player sees (made from your image_prompt), a map, and one or two sentences of story.
@@ -158,7 +159,7 @@ EVERY TURN you get the game state and the player's input: where they clicked (a 
 13. hp_change: damage as a negative number, healing positive, else 0. status: a few words. minutes_passed: game time used.
 14. xp_gain: 0-50 for real achievements (a discovery, a won fight, a clever solution, a quest step). level_up: true when the player has done something that truly deserves it; stat_up: which ability grew.
 15. game_over: only if the player dies or finishes the goal.
-16. SOUND: sounds = 0-3 sound effects for what happened this turn (a door opening, coins, a sword clash - [] if nothing makes a sound). background = the ambient sound of where they are now (tavern in an inn, market among stalls, forest, cave, dungeon in a cellar, rain or storm in bad weather - "none" only if it is really silent). music = the mood of the moment.
+16. SOUND: sounds = 0-3 sound effects for what happened this turn ([] if nothing makes a sound): name = the closest one from the list, describe = 5-12 words of exactly what this sound is here: what makes it, what it is made of, how hard or far, the space it echoes in. background = the ambient sound of where they are now (tavern in an inn, market among stalls, forest, cave, dungeon in a cellar, rain or storm in bad weather - "none" only if it is really silent). background_describe = 5-12 words of what you hear in this place right now: the main sound, two or three smaller ones, the weather. music = the mood of the moment; music_describe = 4-10 words: instruments, tempo and style that fit this world and moment (in your own words, never the same twice).
 Never refuse: if something is impossible, say what happens when they try.`;
 }
 const stateForAI = () => ({ place: G.place, scene_memory: G.memory,
@@ -329,7 +330,7 @@ function applyTurn(t, opts, label, input) {
   if (opts.retell && retellEntry) { const e = retellEntry; retellEntry = null; e.vers.push(ver); e.v = e.vers.length - 1; G.hist.push(e); }
   else G.hist.push({ turn: G.turn, label: label || "", input, place: G.place, level: G.lid || "", clock: clock(), vers: [ver], v: 0 });
   sayTyped(t.narration, label, lines.length ? `  <span class="roll">${esc(lines.join("  ·  "))}</span>` : "");
-  G.sound = { bg: t.background || G.sound?.bg || "none", mood: t.music || G.sound?.mood || "calm" };
+  G.sound = { bg: t.background || G.sound?.bg || "none", bgDesc: t.background_describe || "", mood: t.music || G.sound?.mood || "calm", musDesc: t.music_describe || "" };
   playSound([...(t.sounds || []), ...(lines.some(l => l.startsWith("⬆")) ? ["level_up"] : []), ...(t.hp_change < 0 ? ["hurt"] : [])]);
   renderAll(); return toChart;
 }
@@ -925,7 +926,7 @@ slider("res", "res", v => `${v}×${Math.max(256, Math.round(v * 0.5625 / 64) * 6
 slider("cont", "cont", v => v === 0 ? "off" : Math.round(v * 100) + "%");
 
 // ------------------------------------------------------------------ models: your choices are remembered; auto-pick only what you never chose
-let pollTimer = null, wantImg = null, wantLlm = null, wantVis = null, imgRestored = false;
+let pollTimer = null, wantImg = null, wantLlm = null, wantVis = null, imgRestored = false, wantSnd = { sndAI: null, musAI: null };
 const has = m => (M?.llm?.installed || []).some(n => n === m || n === m + ":latest");
 const canSee = m => (M?.llm?.caps?.[m] || M?.llm?.caps?.[m + ":latest"] || []).includes("vision");
 const llmFallback = () => has(M?.llm?.recommended) ? M.llm.recommended : (M?.llm?.catalog || []).map(c => c.model).filter(has).pop() || M?.llm?.installed?.[0] || "";
@@ -966,8 +967,21 @@ async function refreshModels() {
     note("imgNote", (M.image.ready ? `Using ${M.image.active}: ${cur?.why || ""}` : "The image server isn't running.")
       + (rec && rec.state !== "installed" && rec.id !== M.image.active ? `  ★ Better for your PC: ${rec.id} (${rec.sizeGB} GB) - choose it to download.` : ""));
   }
+  // sound AI: effects and music made from the story's descriptions
+  const sm = M.sound?.models || [];
+  for (const [sel, kind, key, nid] of [["sndSel", "sfx", "sndAI", "sndNote"], ["musSel", "music", "musAI", "musNote"]]) {
+    const list = sm.filter(m => m.kind === kind), want = wantSnd[key], w = want && list.find(m => m.id === want);
+    fill($(sel), [["", kind === "sfx" ? "off - built-in sounds" : "off - built-in music"], ...list.map(m => [m.id, `${m.state === "installed" ? "" : "⬇ "}${m.id} - ${m.sizeGB} GB`])], want || S[key]);
+    if (w?.state === "installed") { S[key] = want; wantSnd[key] = null; saveSettings(); postLog(`${kind === "sfx" ? "sound effects" : "music"} AI is now ${want}`); note(nid, `Using ${want}: ${w.why}`); }
+    else if (w?.state === "failed") { note(nid, `Download of ${want} failed - see launcher\\audiogen. Choose it again to retry.`); wantSnd[key] = null; }
+    else if (w) note(nid, `Downloading ${want}… ${w.pct}%${M.sound.serverInstalled ? "" : " (installing the sound program first)"}`, w.pct);
+    else { const cur = list.find(m => m.id === S[key]);
+      note(nid, cur ? `${cur.why}${cur.state !== "installed" ? " - not downloaded: choose it again." : M.sound.ready ? "" : " - the sound server isn't running: run start.bat."}` : list[0] ? `${list[0].id}: ${list[0].why}. ${list[0].state === "installed" ? "Downloaded - choose it to use it." : "Choose it to download it."}` : "Update the launcher (start.bat) to get sound AI."); }
+  }
+  const ok = id => !!id && M.sound?.ready && sm.some(m => m.id === id && m.state === "installed");
+  configureAI({ sfx: ok(S.sndAI) ? S.sndAI : "", music: ok(S.musAI) ? S.musAI : "" });
   renderChip();
-  clearTimeout(pollTimer); if (wantImg || wantLlm || wantVis) pollTimer = setTimeout(refreshModels, 2000);
+  clearTimeout(pollTimer); if (wantImg || wantLlm || wantVis || wantSnd.sndAI || wantSnd.musAI) pollTimer = setTimeout(refreshModels, 2000);
 }
 function fill(sel, opts, value) { sel.innerHTML = ""; for (const [v, t] of opts) sel.add(new Option(t, v)); sel.value = value; }
 function pullNote(id, want, onDone, idle) {
@@ -978,6 +992,11 @@ function pullNote(id, want, onDone, idle) {
   else note(id, idle());
 }
 function note(id, text, pct) { $(id).innerHTML = esc(text) + (pct != null ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ""); }
+for (const [sel, key] of [["sndSel", "sndAI"], ["musSel", "musAI"]]) $(sel).onchange = async () => {
+  const n = $(sel).value, m = M?.sound?.models?.find(x => x.id === n);
+  if (!n || m?.state === "installed") { S[key] = n; wantSnd[key] = null; saveSettings(); postLog(`${key === "sndAI" ? "sound effects" : "music"} AI: ${n || "off"}`); refreshModels(); return; }
+  wantSnd[key] = n; postLog(`downloading sound AI ${n}`); await fetch(`/api/models/get?kind=sound&name=${encodeURIComponent(n)}`, { method: "POST" }); refreshModels();
+};
 $("llm").onchange = async () => {
   const n = $("llm").value;
   if (has(n)) { S.llm = n; saveSettings(); postLog(`story AI switched to ${n} (it loads on the next turn)`); showModelPop("story"); refreshModels(); return; }
@@ -1001,7 +1020,8 @@ function renderChip() {
   const story = stage === "story" || stage === "ask" ? `<span class="load">⏳ ${esc(LLM())}</span>` : wantLlm ? `<span class="load">⬇ ${esc(wantLlm)}</span>` : esc(LLM() || "no story AI");
   const img = !S.pics ? "pictures off" : wantImg ? `<span class="load">⏳ ${esc(wantImg)}</span>` : stage === "draw" ? `<span class="load">🖌 ${esc(M.image.active)}</span>` : M.image.ready ? esc(M.image.active) : `<span class="bad">off</span>`;
   const vis = wantVis ? `<span class="load">⬇ ${esc(wantVis)}</span>` : stage === "look" ? `<span class="load">👁 ${esc(VIS())}</span>` : esc(VIS() || "off");
-  $("modelChip").innerHTML = `🧠 ${story} · 🎨 ${img} · 👁 ${vis}`;
+  const snd = [S.sndAI && M.sound?.ready ? S.sndAI : "", S.musAI && M.sound?.ready ? S.musAI : ""].filter(Boolean).join(" + ");
+  $("modelChip").innerHTML = `🧠 ${story} · 🎨 ${img} · 👁 ${vis}${snd ? ` · 🔊 ${esc(snd)}` : ""}`;
 }
 $("modelChip").onclick = () => { if ($("modelPop").classList.contains("hidden")) showModelPop(); else $("modelPop").classList.add("hidden"); };
 function showModelPop(focus) {
@@ -1030,11 +1050,12 @@ function retell() { // undo the last turn and play it again with the story AI yo
 
 // ------------------------------------------------------------------ sound: the effects, background and music the story AI picked
 function playSound(effects = []) {
-  try { if (S.sfx) { playEffects(effects); background(G?.sound?.bg || "none"); } else background("none"); if (G?.sound?.mood) setMood(G.sound.mood); } catch (e) { console.warn("sound:", e); }
+  const s = G?.sound || {};
+  try { if (S.sfx) { playEffects(effects); background(s.bg || "none", s.bgDesc); } else background("none"); if (s.mood) setMood(s.mood, s.musDesc, s.bg); } catch (e) { console.warn("sound:", e); }
 }
 addEventListener("pointerdown", () => { if (G?.sound) playSound(); }, { once: true }); // browsers only allow sound after a click
 $("musicBtn").textContent = musicEnabled() ? "🎵" : "🔇"; $("musicBtn").classList.toggle("off", !musicEnabled());
-$("musicBtn").onclick = () => { const on = toggleMusic(); $("musicBtn").textContent = on ? "🎵" : "🔇"; $("musicBtn").classList.toggle("off", !on); if (on && G?.sound?.mood) setMood(G.sound.mood); };
+$("musicBtn").onclick = () => { const on = toggleMusic(); $("musicBtn").textContent = on ? "🎵" : "🔇"; $("musicBtn").classList.toggle("off", !on); if (on && G?.sound?.mood) setMood(G.sound.mood, G.sound.musDesc, G.sound.bg); };
 $("sfx").checked = S.sfx; $("sfx").onchange = () => { S.sfx = $("sfx").checked; saveSettings(); playSound(); };
 
 // ------------------------------------------------------------------ resizable panels: drag the bars between the picture, the story and the map, and the sheet's edge
