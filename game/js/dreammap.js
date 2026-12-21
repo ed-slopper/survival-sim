@@ -108,7 +108,7 @@ const FILL = { building: "rgba(160,110,60,0.5)", stall: "rgba(176,82,48,0.5)", r
 const ORDER = ["field", "water", "road", "corridor", "room", "building", "wall", "stall", "stairs", "door", "furniture", "container", "rock", "tree", "landmark", "secret"];
 
 // returns the view (for clicks): { k, toWorld, hit(px,py) }
-export function drawLayer(cv, L, { hover, target, pan = [0, 0], zoom = 1, here = true } = {}) {
+export function drawLayer(cv, L, { hover, target, pan = [0, 0], zoom = 1, here = true, facing = null } = {}) {
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W || !H || !L) return null;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
@@ -166,6 +166,8 @@ export function drawLayer(cv, L, { hover, target, pan = [0, 0], zoom = 1, here =
   if (target) { const [a, b] = S(...target); g.strokeStyle = "#9b1c12"; g.lineWidth = 2; g.setLineDash([4, 3]); g.beginPath(); g.arc(a, b, Math.max(8, cw * 0.6), 0, 7); g.stroke(); g.setLineDash([]);
     if (here) { const [ya, yb] = S(...L.you); g.strokeStyle = "rgba(155,28,18,0.6)"; g.setLineDash([6, 5]); g.beginPath(); g.moveTo(ya, yb); g.lineTo(a, b); g.stroke(); g.setLineDash([]); } }
   // you (on an outer layer: the place you are inside)
+  if (facing != null) { const [x, y] = S(...L.you), a = -Math.PI / 2 - facing, r = 46, q = g.createRadialGradient(x, y, 4, x, y, r); q.addColorStop(0, "rgba(155,28,18,0.5)"); q.addColorStop(1, "rgba(155,28,18,0)"); // the way you look in the 3D view
+    g.fillStyle = q; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, a - 0.55, a + 0.55); g.closePath(); g.fill(); }
   { const [x, y] = S(...L.you); g.strokeStyle = "#9b1c12"; g.lineWidth = 3.5; g.beginPath(); g.moveTo(x - 7, y - 7); g.lineTo(x + 7, y + 7); g.moveTo(x + 7, y - 7); g.lineTo(x - 7, y + 7); g.stroke();
     g.font = "bold italic 11px Georgia, serif"; g.fillStyle = "#9b1c12"; g.fillText(here ? "you" : "you're in here", x, y - 14); }
   drawCompass(g, W - 40, 40, 24);

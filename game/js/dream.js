@@ -254,7 +254,7 @@ function setStage(s, text) {
   if (s === "draw" || s === "look") $("picLoadText").textContent = text || "drawing…";
   lock(s === "story" || s === "ask" || s === "roll" || s === "chart");
   $("mapLoad").classList.toggle("hidden", s !== "chart"); if (s === "chart") $("mapLoadText").textContent = text;
-  renderChip(); renderPois();
+  renderChip(); renderPois(); sync3D();
 }
 function lock(on) { $("cmd").classList.toggle("locked", on); $("cmdInput").disabled = on; if (on) { $("accept").classList.add("hidden"); } }
 const front = () => $("frameA").classList.contains("show") ? $("frameA") : $("frameB");
@@ -756,7 +756,7 @@ async function ask(q) {
 // ------------------------------------------------------------------ the picture's rings
 function renderPois() {
   const box = $("pois"); box.innerHTML = "";
-  const img = front(); if (!G?.things?.length || !img.naturalWidth || stage === "story" || stage === "draw") return;
+  const img = front(); if (in3d() || !G?.things?.length || !img.naturalWidth || stage === "story" || stage === "draw") return;
   const r = $("top").getBoundingClientRect(), k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
   const w = img.naturalWidth * k, h = img.naturalHeight * k, x0 = (r.width - w) / 2, y0 = (r.height - h) / 2;
   for (const t of G.things) {
@@ -771,7 +771,8 @@ const verbFor = t => ({ item: t.stealable ? `take the ${t.name} without paying o
   person: `go up to the ${t.name} and talk to them`, creature: `carefully approach the ${t.name}`, container: `open the ${t.name} and look inside`,
   door: `open the ${t.name} and go through`, building: `go into the ${t.name}`, path: `follow the ${t.name}` })[t.kind] || `go to the ${t.name} and look at it closely`;
 $("top").addEventListener("click", ev => {
-  if (ev.target.closest(".poi, #accept")) return;
+  if (in3d()) { if (ev.target.closest(".frame")) set3D(false); return; } // the small picture: back to the big one
+  if (ev.target.closest(".poi, #accept, #view3d, #enter3d")) return;
   if (!G?.turn) return startGame();
   const img = front(); if (!img.naturalWidth || stage === "story") return;
   const r = img.getBoundingClientRect(), k = Math.min(r.width / img.naturalWidth, r.height / img.naturalHeight);
@@ -800,13 +801,13 @@ function redrawMap() {
   let shown = L;
   if (L && !here) { let c = G.lid; while (c && parentOf(c) !== L.id) c = parentOf(c); const f = c && G.layers[c].via && L.features.find(f => f.id === G.layers[c].via);
     shown = { ...L, you: f ? [f.x + f.w / 2, f.y + f.h / 2] : L.you }; }
-  mapView = L ? drawLayer($("map"), shown, { hover, target: t, pan: mapPan, zoom: mapZoom, here }) : null;
+  mapView = L ? drawLayer($("map"), shown, { hover, target: t, pan: mapPan, zoom: mapZoom, here, facing: here && in3d() ? room3d.yaw : null }) : null;
   const p = L && parentOf(L.id), c = L && childToward(L.id);
   $("mapUp").classList.toggle("hidden", !p); if (p) $("mapUp").querySelector("span").textContent = G.layers[p].name;
   $("mapIn").classList.toggle("hidden", !c); if (c) $("mapIn").querySelector("span").textContent = G.layers[c].name;
   $("mapHere").classList.toggle("hidden", !L || here && !mapPan[0] && !mapPan[1] && mapZoom === 1);
   $("mapTitle").textContent = L ? `${L.name}${here ? "" : " (you're not here)"}` : "";
-  renderPins(L, shown);
+  renderPins(L, shown); sync3D();
 }
 
 // ------------------------------------------------------------------ pictures of where you have been, pinned to the map
@@ -892,7 +893,9 @@ $("map").addEventListener("wheel", ev => {
 }, { passive: false });
 function mapClick(ev) {
   if (!G?.turn) return startGame();
-  const h = mapHit(ev), L = viewLayer(); if (!h || !L) return;
+  const h = mapHit(ev), L = viewLayer(); if (h && L) goTo(h, L);
+}
+function goTo(h, L) { // h: a way out, a person or thing, something on the map, or a square (from the map or the 3D view)
   const here = L.id === G.lid, opts = { layer: L.id, target: [h.x, h.y] }, c = here ? compass(L.you, [h.x, h.y]) : null;
   opts.motion = c && /west/.test(c.dir) ? "go-left" : c && /east/.test(c.dir) ? "go-right" : "go-forward";
   const away = here ? "" : `leave ${G.place}, go back to ${L.name} and `;
@@ -905,6 +908,46 @@ function mapClick(ev) {
   choose(`walk ${c.dir} about ${c.dist} m${h.road ? " along the " + h.road.name : ""} and see what is there`, `🗺 ${c.dir}, ${c.dist} m`, opts);
 }
 addEventListener("resize", () => { redrawMap(); renderPois(); });
+
+// ------------------------------------------------------------------ the 3D view of the room you are in, built from its map. You walk about freely;
+// clicking a thing there is the same as clicking it on the map. Outdoors there is only the picture.
+let room3d = null, loading3d = false, no3d = "", walkMap = 0;
+const indoors = () => { const L = curLayer(); return !!L && L.kind !== "area"; };
+const in3d = () => !!(S.view3d && room3d && !no3d && indoors());
+function sync3D() {
+  const can = indoors() && !no3d, b = $("view3d"); b.classList.toggle("hidden", !can);
+  b.textContent = loading3d ? "building the room…" : S.view3d ? "🖼 Picture" : "🧊 Walk around in 3D";
+  if (can && S.view3d && !room3d) load3D();
+  const on = in3d(); $("top").classList.toggle("in3d", on);
+  if (!on) { if (room3d?.on) { room3d.on = false; room3d.hide(); $("tip3d").textContent = ""; $("enter3d").classList.add("hidden"); renderPois(); } return; }
+  const L = curLayer(), first = !room3d.on; room3d.on = true; if (first) $("pois").innerHTML = "";
+  const last = G.lastInput?.opts, near = last?.at && findAnything(L, last.at);
+  try { room3d.show(L, { about: S.world, time: G.time_min % 1440, icon: n => iconUrl.get(n) || null, lookAt: near ? [near.x, near.y] : null,
+    paused: () => !!visits || ["invWin", "histWin", "saveWin", "visitWin"].some(id => !$(id).classList.contains("hidden")), lost: () => fail3D(new Error("the graphics card dropped the 3D view")) }); } catch (e) { return fail3D(e); }
+  enterHint();
+}
+function fail3D(e) { console.warn("3D view:", e); postLog(`3D view: ${e.message}`); no3d = e.message; $("top").classList.remove("in3d"); $("view3d").classList.add("hidden"); renderPois(); }
+async function load3D() {
+  if (loading3d) return; loading3d = true; $("view3d").textContent = "building the room…";
+  try {
+    const m = await import("./dreamroom3d.js");
+    room3d = m.createRoom3D({ host: $("top"), canWalk: () => !busyStory(),
+      onPick: h => { const L = curLayer(); if (h.f) h.f = L.features.find(f => f.id === h.f.id) || h.f; goTo(h, L); },
+      onHover: (h, far) => { $("tip3d").textContent = !h ? "" : h.floor ? "" : h.e ? `Leave by ${h.e.name}` : h.p ? (h.p.emoji ? `${h.p.stealable ? "🖐 Steal" : "✋ Pick up"} ${h.p.name}` : `💬 Talk to ${h.p.name}`) : `${h.f.enterable ? "Go into" : h.f.kind === "container" ? "Open" : "Go to"} ${h.f.name}${h.f.note ? " - " + h.f.note : ""}`; $("tip3d").classList.toggle("steal", !!h?.p?.stealable); },
+      onWalk: (x, y, yaw, nudge) => { const L = curLayer(); if (!L || busyStory() && !nudge) return; moveTo(L, x, y); if (!nudge) L.facing = yaw; clearTimeout(walkMap); walkMap = setTimeout(() => { redrawMap(); renderInv(); saveGame(); }, 120); } });
+  } catch (e) { fail3D(e); }
+  loading3d = false; sync3D(); redrawMap();
+}
+function set3D(on) { S.view3d = on; saveSettings(); if (!on) $("top").classList.remove("in3d"); redrawMap(); renderPois(); if (in3d()) room3d.canvas.focus({ preventScroll: true }); }
+$("view3d").onclick = ev => { ev.stopPropagation(); set3D(!S.view3d); };
+// standing in a room that has a map of its own: offer to go in for a closer look
+let enterRoom = null;
+function enterHint() {
+  const L = curLayer(), [x, y] = L.you; enterRoom = L.features.filter(f => f.kind === "room" && f.enterable && shownOnMap(f) && x > f.x && x < f.x + f.w && y > f.y && y < f.y + f.h).sort((a, b) => a.w * a.h - b.w * b.h)[0] || null;
+  $("enter3d").classList.toggle("hidden", !enterRoom || !!pending || busyStory()); if (enterRoom) $("enter3d").textContent = `⤵ Look around ${enterRoom.name} properly`;
+}
+const shownOnMap = f => !f.hidden || f.revealed;
+$("enter3d").onclick = ev => { ev.stopPropagation(); if (enterRoom) goTo({ f: enterRoom, x: enterRoom.x + enterRoom.w / 2, y: enterRoom.y + enterRoom.h / 2 }, curLayer()); };
 
 // ------------------------------------------------------------------ dice tray and abilities: roll for your next action
 for (const n of [4, 6, 8, 10, 12, 20, 100]) { const b = document.createElement("button"); b.textContent = "d" + n; b.title = `Roll a ${n}-sided die for your next action`; b.onclick = () => playerDie(n); $("dice").appendChild(b); }
@@ -1308,4 +1351,4 @@ if (G?.turn) { if (G.image) showImage(G.image); else if (G.lastDraw && M?.image?
   for (const it of Object.values(G.items)) if (it.icon) iconFor(it.name, it.note).then(u => { if (u) { iconUrl.set(it.name, u); renderInv(); } }); }
 else { $("empty").innerHTML = `<div>Choose a world in ⚙ (now: <b>${esc(PRESETS[S.preset]?.name || "your own")}</b>) and press <b>Start</b> - or click here to begin.</div>`; $("empty").onclick = startGame; }
 setInterval(renderChip, 1000);
-window.dream = { get G() { return G; }, act, choose, submit, roll, refreshModels, get M() { return M; }, S, get stage() { return stage; }, ask, playerDie, showDice, idb, LLM, VIS };
+window.dream = { get room3d() { return room3d; }, set3D, moveTo, redrawMap, makeLayer, get G() { return G; }, act, choose, submit, roll, refreshModels, get M() { return M; }, S, get stage() { return stage; }, ask, playerDie, showDice, idb, LLM, VIS };
