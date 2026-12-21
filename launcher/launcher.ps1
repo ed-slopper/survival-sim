@@ -419,6 +419,27 @@ while ($listener.IsListening) {
       $files = @(); if ($sc -and (Test-Path $dir)) { $files = @(Get-ChildItem $dir -File | Where-Object { $_.Extension -match "^\.(mp3|ogg|wav)$" } | ForEach-Object { $_.Name }) }
       Send-Text $ctx (@{ files = $files } | ConvertTo-Json -Compress)
     }
+    elseif ($path -eq "/api/rpgsaves") {
+      # AI RPG saved games: saves\airpg\<id>.json is the game (pictures included), <id>.card its line in the list
+      $dir = Join-Path $SaveDir "airpg"; if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir | Out-Null }
+      $q = $ctx.Request.QueryString; $id = "$($q['id'])" -replace "[^a-zA-Z0-9_-]", ""; $from = $ctx.Request.Headers["Origin"]
+      $post = $ctx.Request.HttpMethod -eq "POST"; $file = Join-Path $dir "$id.json"; $card = Join-Path $dir "$id.card"
+      if ($post -and $from -and $from -ne "http://localhost:$Port") { Send-Text $ctx '{"error":"not from this game"}' "application/json" 403 }
+      elseif (-not $id -and -not $post) {
+        $cards = @(Get-ChildItem $dir -Filter "*.card" -File | Where-Object { Test-Path (Join-Path $dir "$($_.BaseName).json") } | ForEach-Object { [System.IO.File]::ReadAllText($_.FullName) })
+        Send-Text $ctx ("[" + ($cards -join ",") + "]")
+      }
+      elseif (-not $id) { Send-Text $ctx '{"error":"no id"}' "application/json" 400 }
+      elseif ($post -and $q["delete"]) { foreach ($f in $file, $card) { if (Test-Path $f) { Remove-Item $f -Force -Confirm:$false } }; Send-Text $ctx '{"ok":true}' }
+      elseif ($post) {
+        # written beside it first, then swapped in: a power cut can't leave half a save
+        $to = if ($q["card"]) { $card } else { $file }; $tmp = "$to.new"
+        [byte[]]$data = Read-Body $ctx; $fs = [System.IO.File]::Create($tmp); $fs.Write($data, 0, $data.Length); $fs.Flush($true); $fs.Close()
+        Move-Item $tmp $to -Force; Send-Text $ctx '{"ok":true}'
+      }
+      elseif (Test-Path $file) { Send-Bytes $ctx ([System.IO.File]::ReadAllBytes($file)) "application/json; charset=utf-8" }
+      else { Send-Text $ctx '{"error":"no such save"}' "application/json" 404 }
+    }
     elseif ($path -eq "/api/load") {
       $f = Join-Path $SaveDir "save.json"
       if (Test-Path $f) { Send-Bytes $ctx ([System.IO.File]::ReadAllBytes($f)) "application/json; charset=utf-8" }

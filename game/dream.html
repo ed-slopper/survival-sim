@@ -42,13 +42,15 @@
   <!-- the story, between the screens -->
   <section id="story">
     <div id="narr"></div>
+    <div id="again">🔊 click to hear it again</div>
     <div id="storyLoad" class="loader hidden"><span class="ring-spin"></span><small id="storyLoadText">thinking…</small></div>
   </section>
   <!-- bottom screen: the map, and the text box -->
   <div class="gutter" id="gutStory" title="Drag to resize the story and the map"></div>
   <section id="bottom">
     <canvas id="map"></canvas>
-    <div id="mapNav"><button id="mapUp" class="hidden" title="Step out: the map of the place around this one">◀ <span></span></button><button id="mapIn" class="hidden" title="Step back in">▶ <span></span></button><button id="mapHere" class="hidden" title="Back to where you are">⌖ where I am</button><b id="mapTitle"></b></div>
+    <div id="mapPins"></div>
+    <div id="mapNav"><button id="mapUp" class="hidden" title="Step out: the map of the place around this one">◀ <span></span></button><button id="mapIn" class="hidden" title="Step back in">▶ <span></span></button><button id="mapHere" class="hidden" title="Back to where you are">⌖ where I am</button><button id="pinBtn" class="hidden" title="Show or hide the pictures of where you have been">📷</button><b id="mapTitle"></b></div>
     <div id="mapLoad" class="loader hidden"><div class="ring-spin"></div><small id="mapLoadText"></small></div>
     <div id="mapTip"></div>
     <form id="cmd" autocomplete="off">
@@ -65,7 +67,8 @@
   <button id="modelChip" title="Models in use - click to redraw or retell with them"></button>
   <button id="musicBtn" title="Music on/off (your own tracks in game/music/dream, or a generated score)">🎵</button>
   <button id="voiceBtn" title="Narrator voice on/off">🔊</button>
-  <button id="histBtn" title="History and save files">📜</button>
+  <button id="saveBtn" title="Save or load a game">💾</button>
+  <button id="histBtn" title="History: every turn, its picture and words">📜</button>
   <button id="gear" title="Settings">⚙</button>
   <a id="home" href="/" title="Choose another situation">⌂</a>
 </div>
@@ -91,17 +94,10 @@
   <small>How long "follow the path" lasts when you click on it.</small>
   <label class="row">Text speed <input type="range" id="typeSpeed" min="0" max="400" step="20"> <b id="typeSpeedVal"></b></label>
 
-  <h3>Narrator voice</h3>
-  <label class="row">Voice <select id="voiceSel">
-    <option value="off">off</option>
-    <option value="system">Windows voice (no download)</option>
-    <option value="kokoro">★ AI voice - deep old British storyteller (90 MB, once)</option>
-  </select></label>
-  <div id="voiceNote" class="note"></div>
-
   <h3>Picture</h3>
   <label class="row">Resolution <input type="range" id="res" min="256" max="1024" step="64"> <b id="resVal"></b></label>
   <label class="row">Continuity <input type="range" id="cont" min="0" max="1" step="0.05"> <b id="contVal"></b></label>
+  <button id="regen" type="button" class="primary" title="Draw this same moment again with these settings">🔄 Redraw picture</button>
   <small>Continuity: how much each new picture keeps from the last one (0 = draw fresh every time).</small>
 
   <h3>Models <small>(remembered for next time)</small></h3>
@@ -112,6 +108,12 @@
   <div id="imgNote" class="note"></div>
   <label class="row">Vision AI <select id="vis"></select></label>
   <div id="visNote" class="note"></div>
+  <label class="row">Narrator voice <select id="voiceSel">
+    <option value="off">off</option>
+    <option value="system">Windows voice (no download)</option>
+    <option value="kokoro">★ AI voice - deep old British storyteller (90 MB, once)</option>
+  </select></label>
+  <div id="voiceNote" class="note"></div>
   <label class="row">Sound effects AI <select id="sndSel"></select></label>
   <div id="sndNote" class="note"></div>
   <label class="row">Music AI <select id="musSel"></select></label>
@@ -132,11 +134,30 @@
   </div>
 </div>
 
-<!-- history of the story, and save files -->
+<!-- saved games -->
+<div id="saveWin" class="hidden">
+  <div class="hist-box">
+    <div class="inv-head"><b>Saved games</b> <small>each one is a file in the game's saves\airpg folder, pictures included; autosaved every 5 turns</small><button id="saveClose">✕</button></div>
+    <div class="sv-new"><input id="saveName" maxlength="60" placeholder="name this save"><button id="saveNew" class="ok">💾 Save this game</button><button id="saveFile" title="Save a copy anywhere you like, to share or keep">⬇ Save a copy…</button><button id="loadFile">📂 Load a file…</button></div>
+    <div id="saveNote" class="note"></div>
+    <div id="saveList"></div>
+  </div>
+</div>
+
+<!-- pictures from one spot on the map -->
+<div id="visitWin" class="hidden">
+  <div class="visit-box">
+    <div class="inv-head"><b id="visitTitle"></b> <small id="visitWhen"></small><button id="visitGo" class="ok"></button><button id="visitClose">✕</button></div>
+    <div class="visit-pic"><button id="visitPrev" title="Earlier">◀</button><img id="visitImg" alt=""><button id="visitNext" title="Later">▶</button></div>
+    <div id="visitText"></div><div id="visitStrip"></div>
+  </div>
+</div>
+
+<!-- history of the story -->
 <div id="histWin" class="hidden">
   <div class="hist-box">
     <div class="inv-head"><b>History</b> <small>every turn, the pictures and words, and the models that made them</small>
-      <button id="saveFile">💾 Save to file</button><button id="loadFile">📂 Load a save</button><button id="histClose">✕</button></div>
+      <button id="histClose">✕</button></div>
     <div id="histList"></div>
   </div>
 </div>

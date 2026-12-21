@@ -66,7 +66,7 @@ if (G && !G.layers) { delete G.map; delete G.maps; delete G.level; delete G.view
 if (G) { G.hist ||= []; G.viewLid = G.lid; for (const it of Object.values(G.items || {})) it.weight_kg ??= 0.5; }
 function saveGame() {
   try { localStorage.setItem("dream_save", JSON.stringify(G)); }
-  catch { const g = clone(G); if (g.prev) g.prev.image = null; if (g.lastDraw) g.lastDraw.init = null; try { localStorage.setItem("dream_save", JSON.stringify(g)); } catch {} }
+  catch { const g = clone(G); if (g.prev) g.prev.image = g.prev.base = null; if (g.lastDraw) g.lastDraw.init = null; try { localStorage.setItem("dream_save", JSON.stringify(g)); } catch {} }
 }
 function newGame(seed) {
   seed ??= roll(2 ** 30); const rnd = seededRng(mixSeed(seed, "stats")), d6 = () => 1 + Math.floor(rnd() * 6);
@@ -154,6 +154,7 @@ EVERY TURN you get the game state and the player's input: where they clicked (a 
    lost: things used up, eaten, dropped, sold, given away, taken - and MONEY SPENT: exact name from STATE.inventory and how many (0 = all of them).
    Example - buying a 2-penny loaf: gained [the loaf], lost [{"name": "copper pennies", "qty": 2}]. Paying always takes the money away.
    changed: things put on or taken off, or damaged/repaired: exact name, worn now, condition now.
+   What is in STATE.already_taken_by_player_and_gone is no longer there: never put it in things or image_prompt again, and it can't be taken a second time. If they try, say it is already gone.
    They can carry at most capacity_kg in total: picking up more than that fails (too heavy) unless they drop something.
 12. CRAFTING ("craft: make X from ..."): only the named things are used, and only if it makes sense; put what is used up in lost and the result in gained with its real weight and stats. If it can't work, say why and change nothing.
 13. hp_change: damage as a negative number, healing positive, else 0. status: a few words. minutes_passed: game time used.
@@ -168,6 +169,7 @@ const stateForAI = () => ({ place: G.place, scene_memory: G.memory,
   character: { name: G.char.name, level: G.char.level, hp: `${G.char.hp}/${G.char.maxHp}`, abilities: Object.fromEntries(STATS.map(s => [s, `${G.char.stats[s]} (${sgn(mod(G.char.stats[s]))})`])) },
   carrying: { load_kg: load(), capacity_kg: capacity() },
   inventory: Object.values(G.items).map(i => ({ name: i.name, emoji: i.emoji, qty: i.qty, worn: i.worn, note: i.note, weight_kg: i.weight_kg, value: i.value, stats: i.stats, condition: i.condition })),
+  already_taken_by_player_and_gone: (G.taken || []).filter(e => e.lid !== "*").filter(e => closeBy(e.lid, G.lid) || G.turn - e.turn <= 6).slice(-12).map(e => e.name),
   time: clock(), status: G.status, recent_events: G.log.slice(-8).map(l => l.text) });
 const clock = () => `day ${Math.floor(G.time_min / 1440) + 1}, ${String(Math.floor(G.time_min / 60) % 24).padStart(2, "0")}:${String(Math.round(G.time_min % 60)).padStart(2, "0")}`;
 
@@ -184,21 +186,39 @@ async function askQuestion(q, signal) {
 // ------------------------------------------------------------------ the image AI
 let M = null; // /api/models answer
 const NEG = "text, words, letters, watermark, signature, blurry, lowres, deformed, distorted, ugly, extra limbs, frame, border, split screen, collage";
-let drawSeq = 0;
+let drawSeq = 0, paintedFresh = true; // painted new, or grown from the picture before?
 async function draw(prompt, view, init, signal) {
   const info = M?.image?.info || { steps: 1, cfg: 1 };
   const w = S.res, h = Math.max(256, Math.round(w * 0.5625 / 64) * 64);
   const base = { same: 0.38, moved: 0.58, turned: 0.8 }[view];
   const strength = Math.min(0.92, Math.max(0.2, (base ?? 1) + (0.55 - S.cont) * 0.6));
-  const useInit = init && S.cont > 0 && base != null && strength < 0.9;
+  const useInit = init && S.cont > 0 && base != null && strength < 0.9 && !(await isBlank(init)); // never grow a picture out of a blank one
   const p = { prompt: `${prompt}, ${S.style}`.replace(/,\s*$/, "") + (info.promptSuffix || ""), negative_prompt: NEG, width: w, height: h,
     cfg_scale: info.cfg, seed: mixSeed(G.seed, "picture", G.lid, G.turn, salt), batch_size: 1, steps: info.steps, ...(info.sampler ? { sampler_name: info.sampler } : {}) };
   let url = SD + "/sdapi/v1/txt2img";
-  if (useInit) { url = SD + "/sdapi/v1/img2img"; p.init_images = [init.split(",")[1]]; p.denoising_strength = strength; p.steps = Math.max(2, Math.ceil(info.steps / strength)); }
-  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p), signal });
-  const d = await r.json();
-  if (!d.images?.[0]) throw new Error(d.error || "the image model returned nothing");
-  return toJpeg("data:image/png;base64," + d.images[0]);
+  if (useInit) { url = SD + "/sdapi/v1/img2img"; p.init_images = [init.split(",")[1]]; p.denoising_strength = strength; p.steps = info.steps === 1 ? 2 : Math.max(2, Math.ceil(info.steps / strength)); } // one-step models (sdxs) paint brown mush with 3 or more steps
+  const make = async () => {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(p), signal }), d = await r.json();
+    if (!d.images?.[0]) throw new Error(d.error || "the image model returned nothing");
+    return toJpeg("data:image/png;base64," + d.images[0]);
+  };
+  let img = await make(); paintedFresh = !useInit || info.steps === 1 && strength >= 0.5;
+  for (let i = 1; i <= 2 && await isBlank(img); i++) { // came out empty: paint it fresh with another seed
+    postLog(`the picture came out blank - painting it again (${i})`);
+    url = SD + "/sdapi/v1/txt2img"; delete p.init_images; delete p.denoising_strength; p.steps = info.steps; p.seed = (p.seed + 7919) % 2147483647; img = await make(); paintedFresh = true;
+  }
+  return img;
+}
+// a blank picture: hardly any contrast and no detail (a dark cave is dark, but has edges)
+async function isBlank(src) {
+  try {
+    const im = new Image(); im.src = src; await im.decode();
+    const W = 64, H = 36, c = document.createElement("canvas"); c.width = W; c.height = H; const g = c.getContext("2d"); g.drawImage(im, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H).data, v = []; for (let i = 0; i < W * H; i++) v.push((d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3);
+    const mean = v.reduce((a, b) => a + b) / v.length, dev = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length);
+    let edge = 0; for (let i = 1; i < v.length; i++) if (i % W) edge += Math.abs(v[i] - v[i - 1]); edge /= v.length;
+    return dev < 4 || (mean > 30 && dev < 16 && edge < 4);
+  } catch { return false; }
 }
 const toJpeg = src => new Promise(res => { const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; c.getContext("2d").drawImage(im, 0, 0); res(c.toDataURL("image/jpeg", 0.9)); }; im.onerror = () => res(src); im.src = src; });
 const stopPicture = () => fetch(SD + "/sdapi/v1/interrupt", { method: "POST" }).catch(() => {});
@@ -218,7 +238,7 @@ async function locate(img, things, signal) {
   const low = s => s.toLowerCase(), used = new Set(), res = [];
   for (const t of things) { const p = pts.find(p => !used.has(p) && low(p.name) === low(t.name)) || pts.find(p => !used.has(p) && (low(p.name).includes(low(t.name).split(" ").pop()) || low(t.name).includes(low(p.name))));
     if (p) used.add(p); res.push(p ? { ...t, x: clamp01(p.x), y: clamp01(p.y) } : t); }
-  for (const p of pts) if (!used.has(p) && p.name && !/\b(other|visible|things?|objects?|items?)\b/i.test(p.name) && res.length < 9 && !res.some(t => Math.hypot(t.x - p.x, t.y - p.y) < 0.05)) res.push({ name: p.name, kind: "feature", x: clamp01(p.x), y: clamp01(p.y), stealable: false, weight_kg: 0 });
+  for (const p of pts) if (!used.has(p) && p.name && !/\b(other|visible|things?|objects?|items?)\b/i.test(p.name) && res.length < 9 && !res.some(t => sameThing(t.name, p.name) || Math.hypot(t.x - p.x, t.y - p.y) < 0.05)) res.push({ name: p.name, kind: "feature", x: clamp01(p.x), y: clamp01(p.y), stealable: false, weight_kg: 0 });
   return res;
 }
 
@@ -258,6 +278,7 @@ async function act(input, label, opts = {}) {
   catch (e) { if (myCtrl.signal.aborted) return; failed(e); return; }
   if (myCtrl.signal.aborted) return;
   if (t.roll_needed?.needed && !/ROLL RESULT|PLAYER ROLL/.test(input)) return autoRoll(t.roll_needed, input, label, opts); // nothing happens until the dice fall
+  t.image_prompt = String(t.image_prompt || "").trim() || [t.place || G.place, t.scene_memory, (t.things || []).map(x => x.name).join(", ")].filter(Boolean).join(". "); // never draw from nothing
   G.prev = before; G.lastInput = { input, label, opts: { ...opts, retell: false } };
   const toChart = applyTurn(t, opts, label, input);
   saveGame();
@@ -268,21 +289,23 @@ async function act(input, label, opts = {}) {
     if (myCtrl.signal.aborted) return;
   }
   if (queued) { const q = queued; queued = null; setStage(null); act(...q); return; } // you already chose the next move: skip this picture
-  if (!S.pics || !M?.image?.ready) { setStage(null); imagePause.set(false); return; } // pictures off: story and map only
+  if (!S.pics || !M?.image?.ready) { setStage(null); imagePause.set(false); if (G.turn % 5 === 0) autoSave(); return; } // pictures off: story and map only
   const seq = ++drawSeq;
   setStage("draw", "drawing what you see… (you can choose your next move)");
   try {
-    G.lastDraw = { prompt: t.image_prompt, view: t.view, init: before.image };
-    const img = await draw(t.image_prompt, t.view, before.image, myCtrl.signal);
+    if (G.lid !== before.lid) t.view = "new_place"; // went in or out: never the old picture again
+    const from = before.base || before.image; // grown from the last freshly painted one, so it doesn't get smudgier every turn
+    G.lastDraw = { prompt: t.image_prompt, view: t.view, init: from };
+    const img = await draw(t.image_prompt, t.view, from, myCtrl.signal);
     if (seq !== drawSeq || myCtrl.signal.aborted) return;
-    G.image = img; showImage(img); keepImage(img); saveGame();
+    G.image = img; if (paintedFresh || !G.base) G.base = img; showImage(img); keepImage(img); saveGame();
     if (VIS() && G.things.length) {
       setStage("look", "finding the things you can click…");
-      try { const placed = await locate(img, G.things, myCtrl.signal); if (seq === drawSeq) { G.things = placed; renderPois(); renderInv(); saveGame(); } } catch (e) { console.warn("vision:", e.message); }
+      try { const placed = await locate(img, G.things, myCtrl.signal); if (seq === drawSeq) { G.things = stillThere(placed); renderPois(); renderInv(); saveGame(); } } catch (e) { console.warn("vision:", e.message); }
     }
   } catch (e) { if (!myCtrl.signal.aborted) failed(e); }
   finally {
-    if (seq === drawSeq && !myCtrl.signal.aborted) { setStage(null); imagePause.set(false); iconsTick(); }
+    if (seq === drawSeq && !myCtrl.signal.aborted) { setStage(null); imagePause.set(false); iconsTick(); if (G.turn % 5 === 0) autoSave(); }
     if (queued && !stage) { const q = queued; queued = null; act(...q); }
   }
 }
@@ -309,11 +332,12 @@ function applyTurn(t, opts, label, input) {
   G.turn++;
   G.place = t.place || G.place; G.memory = t.scene_memory || G.memory; G.status = t.status || "";
   G.things = (t.things || []).slice(0, 8).map(x => ({ name: x.name, kind: KINDS.includes(x.kind) ? x.kind : "feature", x: clamp01(x.x), y: clamp01(x.y), stealable: !!x.stealable, weight_kg: Math.max(0, Number(x.weight_kg) || 0) }));
-  takeFromMap(t);
+  takeFromMap(t, opts); noteTaken(t, opts); G.things = stillThere(G.things);
   const toChart = moveOnMap(t, opts);
   G.viewLid = G.lid; mapPan = [0, 0]; mapZoom = 1;
-  const had = new Set(Object.keys(G.items));
-  syncInventory(changeInventory(t));
+  const had = new Map(Object.entries(G.items).map(([n, i]) => [n, { ...i }]));
+  syncInventory(changeInventory(t, opts, input));
+  if (/\b(drop|put down|set down|throw away|leave behind)\b/i.test(input)) for (const l of t.lost || []) { const n = [...had.keys()].find(k => sameThing(k, l.name)), it = n && had.get(n); if (it && !G.items[n]) layDown(it, it.qty); }
   if (opts.steal) for (const i of Object.values(G.items)) if (!had.has(i.name)) i.stolen = true;
   if (opts.craft) learnRecipe(opts.craft, Object.values(G.items).filter(i => !had.has(i.name)));
   const c = G.char; c.hp = Math.max(0, Math.min(c.maxHp, c.hp + (Number(t.hp_change) || 0)));
@@ -344,8 +368,9 @@ function levelUp(stat) {
 }
 async function keepImage(img, note = "") {
   const e = G.hist.at(-1); if (!e) return;
+  const L = curLayer(); if (L && !e.at) e.at = { lid: L.id, x: L.you[0], y: L.you[1] }; // where on the map this was seen
   const id = `${G.seed}-${G.turn}-${Date.now()}`; await idb.put(id, img);
-  e.vers[e.v].imgs.push({ id, model: M?.image?.active || "", at: Date.now(), note }); saveGame();
+  e.vers[e.v].imgs.push({ id, model: M?.image?.active || "", at: Date.now(), note }); saveGame(); redrawMap();
 }
 
 // ------------------------------------------------------------------ the map's layers: an area, the buildings in it, their rooms, what lies under them…
@@ -398,6 +423,8 @@ function moveOnMap(t, opts) {
   const name = String(t.now_in_name || "").trim();
   let go = t.now_in;
   if (!L) go = "new_area";
+  // "entered" the place you are already in: you are simply still there (and naming the place around it means you stepped out)
+  if (L && !opts.enter && name && (go === "entered" || go === "new_area")) { if (low(name) === low(L.name)) go = "same"; else if (L.parent && low(name) === low(G.layers[L.parent]?.name)) go = "left"; }
   // you clicked something you can go into and the story says you went in (or doesn't say otherwise): you're inside
   const blocked = /\b(locked|barred|bolted|won't open|will not open|refuses?|refused|can't|cannot|blocked|stops? you|turns? you away|too dark to)\b/i.test(t.narration || "");
   if (opts.enter && (opts.layer ?? G.lid) === G.lid && go === "same" && !blocked) go = "entered";
@@ -439,21 +466,71 @@ function afterCharted(layer, meta) {
   mapPan = [0, 0]; mapZoom = 1;
 }
 // things you picked up are no longer lying about on the map
-function takeFromMap(t) {
+function takeFromMap(t, opts) {
+  if (!t.gained?.length) return;
+  for (const L of new Set([G.layers[opts.layer], curLayer()])) if (L) for (const g of t.gained) {
+    const near = L.items.filter(p => sameThing(p.name, g.name) || opts.take && low(p.name) === low(opts.take)).sort((a, b) => Math.hypot(a.x - L.you[0], a.y - L.you[1]) - Math.hypot(b.x - L.you[0], b.y - L.you[1]))[0];
+    if (near) { L.items.splice(L.items.indexOf(near), 1); if (near.dropped) Object.assign(g, near.dropped, { worn: !!g.worn }); } // your own thing comes back as it was
+  }
+}
+// What you took stays taken: the story AI forgets and shows it again (in the next picture, the next room…), so the game keeps count.
+const words = s => low(s).replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter(w => w && !/^(an?|the|some|of|your|small|old|single)$/.test(w));
+function sameThing(a, b) { // "lantern" = "old brass lantern", but "golden key" isn't "rusty key" and "lantern oil" isn't "lantern"
+  const x = words(a), y = words(b); if (!x.length || !y.length) return low(a) === low(b);
+  return x.at(-1) === y.at(-1) && (x.every(w => y.includes(w)) || y.every(w => x.includes(w)));
+}
+const isMoney = n => /\b(coins?|penn(y|ies)|shillings?|crowns?|money|credits?|gold|silver)\b/i.test(n);
+const closeBy = (a, b) => a === b || G.layers[a]?.parent === b || G.layers[b]?.parent === a || !!G.layers[a]?.parent && G.layers[a].parent === G.layers[b]?.parent;
+function wasTaken(name, theirs) {
+  return (G.taken || []).some(e => { const ago = G.turn - e.turn; if (!sameThing(e.name, name)) return false;
+    if (e.lid === "*") return !theirs && !isMoney(name) && Object.keys(G.items).some(n => sameThing(n, e.name)); // what you started with is on you, not lying about
+    if (isMoney(name)) return ago <= 6 && e.lid === G.lid;
+    return (ago <= 6 || closeBy(e.lid, G.lid)) && (ago <= 15 || Object.keys(G.items).some(n => sameThing(n, e.name))); });
+}
+const stillThere = things => things.filter(x => x.kind === "person" || x.kind === "creature" || !wasTaken(x.name, x.stealable));
+function noteTaken(t, opts) {
+  if (opts.craft || !t.gained?.length || t.lost?.length) return; // bought or made: the stall may well have more
+  G.taken = [...(G.taken || []), ...[...t.gained.map(g => g.name), ...(opts.take ? [opts.take] : [])].map(name => ({ name, lid: opts.start ? "*" : G.lid, turn: G.turn }))].slice(-80);
+}
+// ------------------------------------------------------------------ the ground: put things down and pick them up again, no turn needed
+const droppedNear = () => { const L = curLayer(); return L ? L.items.filter(p => p.dropped && Math.hypot(p.x - L.you[0], p.y - L.you[1]) <= Math.max(3, L.cell * 1.5)) : []; };
+const busyStory = () => ["story", "roll", "ask", "chart"].includes(stage);
+function layDown(it, n) {
   const L = curLayer(); if (!L) return;
-  for (const g of t.gained || []) { const i = L.items.findIndex(p => p.seen && (low(p.name) === low(g.name) || low(p.name).includes(low(g.name)) || low(g.name).includes(low(p.name)))); if (i >= 0) L.items.splice(i, 1); }
+  const pile = droppedNear().find(p => p.name === it.name); G.taken = (G.taken || []).filter(e => !sameThing(e.name, it.name));
+  if (pile) { pile.dropped.qty += n; return; }
+  const a = L.items.length * 2.4, r = Math.min(1.5, L.cell * 0.8);
+  L.items.push({ name: it.name, emoji: it.emoji, x: Math.max(0, Math.min(L.w, L.you[0] + Math.cos(a) * r)), y: Math.max(0, Math.min(L.h, L.you[1] + Math.sin(a) * r)), stealable: false, weight_kg: it.weight_kg, seen: true, dropped: { ...it, qty: n, worn: false } });
+}
+function putDown(name, one) {
+  const it = G.items[name]; if (!it || busyStory()) return;
+  const n = one ? 1 : it.qty; layDown(it, n); it.qty -= n;
+  if (it.qty <= 0) { delete G.items[name]; G.slots = G.slots.map(s => s === name ? null : s); G.craft = G.craft.map(s => s === name ? null : s); }
+  G.log.push({ text: `put the ${name}${n > 1 ? ` (${n})` : ""} down on the ground`, turn: G.turn }); redrawMap();
+}
+function pickBack(p, at) {
+  const L = curLayer(), it = G.items[p.name]; if (busyStory()) return false;
+  const kg = p.dropped.weight_kg * p.dropped.qty, room = Math.round((capacity() - load()) * 10) / 10;
+  if (kg > room) { sayNow(`The ${p.name} weighs ${Math.round(kg * 10) / 10} kg - you can only carry ${Math.max(0, room)} kg more. Drop something first.`); return false; }
+  L.items.splice(L.items.indexOf(p), 1);
+  if (it) it.qty += p.dropped.qty; else { G.items[p.name] = { ...p.dropped }; toBag(p.name, at); }
+  G.taken = [...(G.taken || []), { name: p.name, lid: G.lid, turn: G.turn }]; G.log.push({ text: `picked the ${p.name} up again`, turn: G.turn }); redrawMap(); return true;
 }
 const low = s => String(s || "").toLowerCase().trim();
 
 // ------------------------------------------------------------------ inventory: the AI says what you have; you arrange it
 // apply this turn's changes (gained / lost / changed) to what you have; returns the whole list for syncInventory
-function changeInventory(t) {
+function changeInventory(t, opts = {}, input = "") {
+  // the AI sometimes hands over something you already took once: you still have just the one
+  const echo = g => !opts.take && !opts.craft && !t.lost?.length && !isMoney(g.name) && (G.taken || []).some(e => e.turn < G.turn && low(e.name) === low(g.name)) && !/\b(another|more|second|extra|next|buy|give|ask|make)\b/i.test(input)
+    && !/restor|food|fruit|edible|drink|hunger|thirst|wood|stone|stick/i.test(`${g.name} ${g.note} ${g.stats}`); // a second coconut is fine, a second broken key isn't
   const list = Object.values(G.items).map(i => ({ ...i })), low = s => String(s || "").toLowerCase().trim();
   const find = name => list.find(i => low(i.name) === low(name)) || list.find(i => low(i.name).includes(low(name)) || low(name).includes(low(i.name)));
   for (const l of t.lost || []) { const it = find(l.name); if (!it) continue; const q = Number(l.qty) || 0;
     if (q > 0 && q < it.qty) it.qty -= q; else list.splice(list.indexOf(it), 1); }
   for (const c of t.changed || []) { const it = find(c.name); if (!it) continue; if (typeof c.worn === "boolean") it.worn = c.worn; if (Number.isFinite(Number(c.condition))) it.condition = Number(c.condition); }
   for (const g of t.gained || []) { const it = list.find(i => low(i.name) === low(g.name));
+    if (it && echo(g)) continue;
     if (it) { it.qty += Math.max(1, Number(g.qty) || 1); if (g.worn) it.worn = true; } else list.push({ ...g }); }
   if (Array.isArray(t.inventory)) return t.inventory; // an AI that still sends the whole list
   return list;
@@ -484,13 +561,14 @@ function iconsTick() {
   }
 }
 const thingEmoji = t => ({ item: "📦", person: "🧑", creature: "🐾", container: "🧰", door: "🚪", building: "🏠", path: "🥾", feature: "✨" })[t.kind] || "✨";
-function picOf(name) { const it = G.items[name]; if (it) return iconUrl.get(name) ? `<img src="${iconUrl.get(name)}" draggable="false">` : esc(it.emoji); const g = G.things.find(t => t.name === name); return g ? thingEmoji(g) : ""; }
+const onGround = name => droppedNear().find(p => p.name === name)?.dropped;
+function picOf(name, box) { const it = box === "ground" ? onGround(name) : G.items[name]; if (it) return iconUrl.get(name) ? `<img src="${iconUrl.get(name)}" draggable="false">` : esc(it.emoji); const g = G.things.find(t => t.name === name); return g ? thingEmoji(g) : ""; }
 function slotHtml(name, box, i) {
-  const it = name && G.items[name], g = !it && name ? G.things.find(t => t.name === name) : null;
+  const it = name && (box === "ground" ? onGround(name) : G.items[name]), g = !it && name ? G.things.find(t => t.name === name) : null;
   if (!it && !g) return `<div class="slot" data-box="${box}" data-i="${i}"></div>`;
-  return `<div class="slot full${g?.stealable || it?.stolen ? " steal" : ""}" data-box="${box}" data-i="${i}" data-name="${esc(name)}">${picOf(name)}${it && it.qty > 1 ? `<span class="q">${it.qty}</span>` : ""}</div>`;
+  return `<div class="slot full${g?.stealable || it?.stolen ? " steal" : ""}" data-box="${box}" data-i="${i}" data-name="${esc(name)}">${picOf(name, box)}${it && it.qty > 1 ? `<span class="q">${it.qty}</span>` : ""}</div>`;
 }
-const groundThings = () => G.things.filter(t => ["item", "container"].includes(t.kind)).map(t => t.name);
+const groundThings = () => { const mine = droppedNear().map(p => p.name); return [...mine, ...G.things.filter(t => ["item", "container"].includes(t.kind) && !mine.some(n => sameThing(n, t.name))).map(t => t.name)]; };
 function renderInv() {
   if (!G) return;
   const worn = Object.values(G.items).filter(i => i.worn).map(i => i.name);
@@ -517,7 +595,7 @@ addEventListener("pointermove", ev => {
   if (!drag.on) {
     if (Math.hypot(ev.clientX - drag.x, ev.clientY - drag.y) < 5) return;
     drag.on = true; $("tip").classList.add("hidden");
-    const gh = document.createElement("div"); gh.id = "dragGhost"; gh.innerHTML = picOf(drag.name); document.body.appendChild(gh);
+    const gh = document.createElement("div"); gh.id = "dragGhost"; gh.innerHTML = picOf(drag.name, drag.box); document.body.appendChild(gh);
     drag.el.classList.add("lifted"); document.body.classList.add("dragging");
   }
   const gh = $("dragGhost"); gh.style.left = ev.clientX + "px"; gh.style.top = ev.clientY + "px";
@@ -530,10 +608,13 @@ addEventListener("pointerup", ev => {
   document.querySelectorAll(".slot.over").forEach(x => x.classList.remove("over"));
   if (!d.on) return;
   const at = document.elementFromPoint(ev.clientX, ev.clientY), s = at?.closest(".slot"), box = s?.dataset.box || at?.closest("[data-box]")?.dataset.box;
-  if (box) dropThing(d, box, s ? +s.dataset.i : -1);
+  if (box) dropThing(d, box, s ? +s.dataset.i : -1, ev.shiftKey);
 });
-function dropThing(d, to, i) {
-  const n = d.name, g = G.things.find(t => t.name === n), it = G.items[n];
+function dropThing(d, to, i, one) {
+  const n = d.name, g = G.things.find(t => t.name === n), it = G.items[n], mine = d.box === "ground" && droppedNear().find(p => p.name === n);
+  if (mine && to === "ground") return;
+  if (mine) { if (pickBack(mine, to === "carry" ? i : -1) && to === "worn") choose(`put on / wear the ${n}`, `👕 wear ${n}`, { motion: "go-wait" }); }
+  else
   if (d.box === "carry" && to === "carry") { if (i < 0) return; [G.slots[d.i], G.slots[i]] = [G.slots[i], G.slots[d.i]]; }
   else if ((d.box === "carry" || d.box === "craft") && to === "craft") { // moves into the grid: never in two places
     if (i < 0) i = G.craft.indexOf(null); if (i < 0) return;
@@ -544,19 +625,19 @@ function dropThing(d, to, i) {
   else if (d.box === "ground" && (to === "carry" || to === "craft")) {
     const room = Math.round((capacity() - load()) * 10) / 10;
     if (g?.weight_kg > room) { sayNow(`The ${n} weighs about ${g.weight_kg} kg - you can only carry ${Math.max(0, room)} kg more. Drop something first.`); return; }
-    if (g?.stealable) choose(`take the ${n} without paying or asking (it belongs to someone else - this is stealing)`, `🖐 steal ${n}`, { motion: "go-forward", steal: true });
-    else choose(`pick up the ${n}`, `✋ pick up ${n}`, { motion: "go-forward" });
+    if (g?.stealable) choose(`take the ${n} without paying or asking (it belongs to someone else - this is stealing)`, `🖐 steal ${n}`, { motion: "go-forward", steal: true, take: n });
+    else choose(`pick up the ${n}`, `✋ pick up ${n}`, { motion: "go-forward", take: n });
   }
   else if (to === "worn" && d.box !== "worn" && d.box !== "ground") choose(`put on / wear the ${n}`, `👕 wear ${n}`, { motion: "go-wait" });
-  else if (to === "worn" && d.box === "ground") choose(g?.stealable ? `take the ${n} (it belongs to someone else - stealing) and put it on` : `pick up the ${n} and put it on`, `👕 ${n}`, { motion: "go-forward", steal: !!g?.stealable });
+  else if (to === "worn" && d.box === "ground") choose(g?.stealable ? `take the ${n} (it belongs to someone else - stealing) and put it on` : `pick up the ${n} and put it on`, `👕 ${n}`, { motion: "go-forward", steal: !!g?.stealable, take: n });
   else if (d.box === "worn" && to === "carry") choose(`take off the ${n} and carry it`, `take off ${n}`, { motion: "go-wait" });
-  else if (to === "ground" && it) choose(`drop the ${n} here`, `⬇ drop ${n}`, { motion: "go-wait" });
+  else if (to === "ground" && it) { if (curLayer()) putDown(n, one); else choose(`drop the ${n} here`, `⬇ drop ${n}`, { motion: "go-wait" }); }
   saveGame(); renderInv();
 }
 function tipFor(ev) {
   const s = ev.target.closest?.(".slot.full"), tip = $("tip");
   if (!s) { tip.classList.add("hidden"); return; }
-  const it = G.items[s.dataset.name], g = G.things.find(t => t.name === s.dataset.name);
+  const it = s.dataset.box === "ground" ? onGround(s.dataset.name) : G.items[s.dataset.name], g = G.things.find(t => t.name === s.dataset.name);
   tip.innerHTML = it ? `<b>${esc(it.name)}</b>${it.stolen ? ` <span style="color:#ff6b60">stolen</span>` : ""}${it.qty > 1 ? ` ×${it.qty}` : ""}${it.note ? `<br>${esc(it.note)}` : ""}<br><span class="st">⚖ ${it.weight_kg} kg${it.qty > 1 ? ` each` : ""}${it.value ? ` · 💰 ${esc(it.value)}` : ""} · ${it.condition}% condition${it.stats ? `<br>${esc(it.stats)}` : ""}</span>`
     : `<b>${esc(g?.name)}</b><br><span class="st">⚖ about ${g?.weight_kg ?? "?"} kg</span>${g?.stealable ? `<br><span class="bad">Belongs to someone: taking it is stealing</span>` : ""}`;
   tip.style.left = ev.clientX + 14 + "px"; tip.style.top = ev.clientY + 12 + "px"; tip.classList.remove("hidden");
@@ -682,7 +763,7 @@ function renderPois() {
     const d = document.createElement("div"); d.className = `poi ${t.kind}${t.stealable ? " steal" : ""}${pending?.opts?.poi === t.name ? " sel" : ""}`;
     d.style.left = x0 + t.x * w + "px"; d.style.top = y0 + t.y * h + "px";
     d.innerHTML = `<span>${esc(t.name)}${t.stealable ? " - belongs to someone" : ""}</span>`;
-    d.onclick = ev => { ev.stopPropagation(); choose(verbFor(t), `${thingEmoji(t)} ${t.name}`, { poi: t.name, steal: t.stealable && t.kind === "item", motion: t.x < 0.35 ? "go-left" : t.x > 0.65 ? "go-right" : "go-forward" }); };
+    d.onclick = ev => { ev.stopPropagation(); choose(verbFor(t), `${thingEmoji(t)} ${t.name}`, { poi: t.name, take: t.kind === "item" ? t.name : null, steal: t.stealable && t.kind === "item", motion: t.x < 0.35 ? "go-left" : t.x > 0.65 ? "go-right" : "go-forward" }); };
     box.appendChild(d);
   }
 }
@@ -725,7 +806,68 @@ function redrawMap() {
   $("mapIn").classList.toggle("hidden", !c); if (c) $("mapIn").querySelector("span").textContent = G.layers[c].name;
   $("mapHere").classList.toggle("hidden", !L || here && !mapPan[0] && !mapPan[1] && mapZoom === 1);
   $("mapTitle").textContent = L ? `${L.name}${here ? "" : " (you're not here)"}` : "";
+  renderPins(L, shown);
 }
+
+// ------------------------------------------------------------------ pictures of where you have been, pinned to the map
+let pinKey = "", pinGroups = [];
+const thumbs = new Map(), picture = async id => { if (!thumbs.has(id)) thumbs.set(id, await idb.get(id) || ""); return thumbs.get(id); };
+function spotOn(L, e) { // where on this layer a moment belongs (inside a building: on the building)
+  let id = e.at?.lid ?? e.level; if (!G.layers[id]) return null;
+  if (id === L.id) return e.at ? [e.at.x, e.at.y] : L.entry || L.you;
+  while (id && parentOf(id) !== L.id) id = parentOf(id);
+  const f = id && L.features.find(f => f.id === G.layers[id].via); return f ? [f.x + f.w / 2, f.y + f.h / 2, G.layers[id].name] : null;
+}
+function renderPins(L, shown) {
+  const box = $("mapPins"), on = S.pins !== false; $("pinBtn").classList.toggle("off", !on);
+  if (!L || !on || !mapView) { box.innerHTML = ""; pinKey = ""; pinGroups = []; $("pinBtn").classList.toggle("hidden", !L); return; }
+  $("pinBtn").classList.remove("hidden"); box.style.height = $("map").clientHeight + "px";
+  const groups = [];
+  for (const [i, e] of G.hist.entries()) {
+    if (!e.vers.some(v => v.imgs.length)) continue;
+    const p = spotOn(L, e); if (!p) continue; const s = mapView.toScreen(p[0], p[1]);
+    const near = groups.find(g => Math.hypot(g.s[0] - s[0], g.s[1] - s[1]) < 46); // close together: one pin with a count
+    if (near) { near.list.push(i); near.p = p; near.s = s; } else groups.push({ s, p, list: [i] });
+  }
+  const key = L.id + "|" + groups.map(g => g.list.map(i => i + ":" + lastPic(G.hist[i])?.id).join(",")).join("|");
+  if (key !== pinKey) {
+    pinKey = key; box.innerHTML = "";
+    groups.forEach((g, n) => { const e = G.hist[g.list.at(-1)], b = document.createElement("button"); b.className = "pin"; b.type = "button";
+      b.innerHTML = `<img alt="">${g.list.length > 1 ? `<i>${g.list.length}</i>` : ""}<span>${esc(g.p[2] || e.place || "here")}</span>`;
+      picture(lastPic(e).id).then(u => { if (u) b.querySelector("img").src = u; else b.classList.add("gone"); });
+      b.onclick = () => openVisits(pinGroups[n]?.list || g.list); box.appendChild(b); });
+  }
+  pinGroups = groups;
+  const me = mapView.toScreen(...shown.you);
+  groups.forEach((g, n) => { const b = box.children[n]; b.style.left = g.s[0] + "px"; const under = g.s[1] < 118, by = Math.hypot(g.s[0] - me[0], g.s[1] - me[1]) < 24; // no room above: hang it below
+    b.classList.toggle("under", under); b.style.top = g.s[1] + (under ? (by ? 12 : 4) : by ? -22 : -4) + "px"; });
+}
+const lastPic = e => e.vers[e.v]?.imgs.at(-1) || e.vers.flatMap(v => v.imgs).at(-1);
+$("pinBtn").onclick = () => { S.pins = S.pins === false; saveSettings(); redrawMap(); };
+// the viewer: every picture from one spot, newest first shown; arrows to step through, and a way back there
+let visits = null;
+function openVisits(list) { visits = { list, i: list.length - 1 }; $("visitWin").classList.remove("hidden"); showVisit(); }
+async function showVisit() {
+  const e = G.hist[visits.list[visits.i]], v = e.vers[e.v], many = visits.list.length > 1, L = G.layers[e.at?.lid];
+  $("visitTitle").textContent = where(e.at?.lid || e.level, e.place); $("visitWhen").textContent = `turn ${e.turn} · ${e.clock}${many ? ` · picture ${visits.i + 1} of ${visits.list.length}` : ""}`;
+  $("visitText").textContent = v.narration;
+  $("visitPrev").classList.toggle("hidden", !many); $("visitNext").classList.toggle("hidden", !many);
+  const cur = curLayer(), here = L && cur && L.id === cur.id && Math.hypot(e.at.x - cur.you[0], e.at.y - cur.you[1]) < 1;
+  $("visitGo").classList.toggle("hidden", !L || G.over); $("visitGo").disabled = here; $("visitGo").textContent = here ? "You are here" : "🥾 Go back there";
+  $("visitImg").src = await picture(lastPic(e).id);
+  const st = $("visitStrip"); st.classList.toggle("hidden", !many);
+  if (st.dataset.k !== visits.list.join()) { st.dataset.k = visits.list.join(); st.innerHTML = ""; visits.list.forEach((h, k) => { const im = document.createElement("img"); picture(lastPic(G.hist[h]).id).then(u => im.src = u); im.onclick = () => { visits.i = k; showVisit(); }; st.appendChild(im); }); }
+  [...st.children].forEach((im, k) => im.classList.toggle("on", k === visits.i)); st.children[visits.i]?.scrollIntoView({ block: "nearest", inline: "center" });
+}
+const closeVisits = () => { $("visitWin").classList.add("hidden"); $("visitStrip").dataset.k = ""; visits = null; };
+const stepVisit = d => { if (!visits) return; visits.i = (visits.i + d + visits.list.length) % visits.list.length; showVisit(); };
+$("visitPrev").onclick = () => stepVisit(-1); $("visitNext").onclick = () => stepVisit(1); $("visitClose").onclick = closeVisits;
+$("visitWin").addEventListener("mousedown", ev => { if (ev.target === $("visitWin")) closeVisits(); });
+addEventListener("keydown", ev => { if (!visits) return; if (ev.key === "Escape") closeVisits(); if (ev.key === "ArrowLeft") stepVisit(-1); if (ev.key === "ArrowRight") stepVisit(1); });
+$("visitGo").onclick = () => {
+  const e = G.hist[visits.list[visits.i]], L = G.layers[e.at.lid], same = L.id === G.lid; closeVisits(); if (!same) setView(L.id);
+  choose(`${same ? "" : `leave ${G.place} and `}go back to ${e.place || L.name}${same ? "" : ` in ${L.name}`}, where I was before`, `🥾 back to ${e.place || L.name}`, { layer: L.id, target: [e.at.x, e.at.y], motion: "go-forward" });
+};
 $("mapUp").onclick = () => setView(parentOf(G.viewLid));
 $("mapIn").onclick = () => setView(childToward(G.viewLid));
 $("mapHere").onclick = () => setView(G.lid);
@@ -756,7 +898,7 @@ function mapClick(ev) {
   const away = here ? "" : `leave ${G.place}, go back to ${L.name} and `;
   if (h.e) return choose(`${away}leave ${L.name} by ${h.e.name}`, `🗺 ${h.e.name}`, { ...opts, exit: h.e.name });
   if (h.p && !h.p.emoji) return choose(`${away}walk over to ${h.p.name} and talk to them`, `🗺 ${h.p.name}`, { ...opts, at: h.p.name });
-  if (h.p) return choose(`${away}walk over to the ${h.p.name} and pick it up`, `🗺 ${h.p.name}`, { ...opts, at: h.p.name, steal: h.p.stealable });
+  if (h.p) return choose(`${away}walk over to the ${h.p.name} and pick it up`, `🗺 ${h.p.name}`, { ...opts, at: h.p.name, take: h.p.name, steal: h.p.stealable });
   if (h.f) { const f = h.f, verb = f.enterable ? "go into" : f.kind === "container" ? "go to and open" : f.kind === "stall" ? "go to and look over" : "walk to";
     return choose(`${away}${verb} the ${f.name}`, `🗺 ${f.name}`, { ...opts, at: f.name, enter: f.enterable ? f.id : null }); }
   if (!here) return choose(`${away}walk over there`, `🗺 back to ${L.name}`, opts);
@@ -799,14 +941,14 @@ function sayTyped(text, you, extraHtml = "", cls = "") {
 }
 function finishTyping() { if (typing) { clearInterval(typing.timer); typing.done(); } }
 $("narr").addEventListener("click", () => { if (typing) return finishTyping(); if (lastSaid && voiceEngine() !== "off") narrate(lastSaid); }); // click the story again to hear it again
-$("narr").title = "Click to hear it again";
+
 // the narrator: a deep, slow, old British storyteller
 const NARRATOR = { voice: "bm_george", playback: 0.86, deep: true, rate: 0.95, sysVoice: /George|Ryan|Thomas|Oliver|Alfie|Elliot|Brian|UK|United Kingdom/i, pitch: 0.55, maxMs: 40000 };
 let lastSaid = "";
-function narrate(text) { lastSaid = text; if (voiceEngine() !== "off") { stopSpeaking(); speak(text, NARRATOR); } }
+function narrate(text) { lastSaid = text; $("story").classList.add("said"); if (voiceEngine() !== "off") { stopSpeaking(); speak(text, NARRATOR); } }
 configureVoice("dream_voice", "system");
 onVoiceStatus(s => { $("voiceNote").textContent = s; });
-function voiceUi() { const e = voiceEngine(); $("voiceSel").value = e; $("voiceBtn").textContent = e === "off" ? "🔇" : "🔊"; $("voiceBtn").classList.toggle("off", e === "off");
+function voiceUi() { const e = voiceEngine(); $("voiceSel").value = e; $("voiceBtn").textContent = e === "off" ? "🔇" : "🔊"; $("voiceBtn").classList.toggle("off", e === "off"); $("story").classList.toggle("replay", e !== "off");
   $("voiceNote").textContent = e === "kokoro" ? "AI voice: the deep old British storyteller." : e === "system" ? "Using a Windows voice. ★ The AI voice sounds far better (90 MB, downloaded once)." : ""; }
 $("voiceSel").onchange = async () => { const e = await setVoiceEngine($("voiceSel").value); if (e !== "off") S.voiceLast = e; saveSettings(); voiceUi(); if (e !== "off") narrate("Well met, traveller. Your tale awaits."); };
 $("voiceBtn").onclick = async () => { const e = voiceEngine() === "off" ? await setVoiceEngine(S.voiceLast || "system") : (stopSpeaking(), await setVoiceEngine("off")); if (e !== "off") S.voiceLast = e; saveSettings(); voiceUi(); };
@@ -831,9 +973,11 @@ function renderSheet() {
 function renderAll() { renderSheet(); renderInv(); redrawMap(); renderPois(); }
 const fmtSecs = s => s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? " " + (s % 60) + " s" : ""}` : `${s} s`;
 
-function startGame(seed) {
+async function startGame(seed) {
   if (stage) return;
-  newGame(seed); saveGame(); $("narr").innerHTML = ""; renderAll(); showSeed();
+  if (typeof seed !== "number") seed = undefined; // a click passes its event: not a seed
+  if (G?.turn > 2) { stage = "chart"; try { await saveToDisk(`${G.char.name} - ${G.place} (before a new game)`, "before-new-game"); } catch (e) { console.warn("save before new game:", e.message); } stage = null; } // the game you leave is kept
+  newGame(seed); thumbs.clear(); saveGame(); $("narr").innerHTML = ""; renderAll(); showSeed();
   const c = G.char;
   postLog(`new game: ${PRESETS[S.preset]?.name || "custom world"}, ${STATS.map(s => `${s} ${c.stats[s]}`).join(", ")}`);
   act(`The game begins. Themes for this world: ${inspire(G.seed, "world")}. Decide where ${c.name} starts in this world, put a sensible starting inventory in gained (clothes they wear, and coins if the world uses money), and show the first view.`, "▶ start", { start: true, motion: "go-wait" });
@@ -863,18 +1007,64 @@ async function renderHistory() {
   }
 }
 $("bigPic").onclick = () => $("bigPic").classList.add("hidden");
-$("saveFile").onclick = async () => {
-  if (!G) return;
+
+// ------------------------------------------------------------------ saved games: real files in the game's saves\airpg folder (through the launcher), or a file of your own
+async function packSave() {
   const images = {}; for (const e of G.hist) for (const v of e.vers) for (const x of v.imgs) images[x.id] = await idb.get(x.id);
-  const file = { format: "dreamwalk-save", version: 1, saved_at: new Date().toISOString(),
+  return JSON.stringify({ format: "dreamwalk-save", version: 1, saved_at: new Date().toISOString(),
     world: { preset: S.preset, world: S.world, style: S.style }, models: { story: LLM(), image: M?.image?.active || "", vision: VIS(), voice: voiceEngine() },
-    recipes: recipes(), game: G, images };
-  const text = JSON.stringify(file), d = new Date(), name = `ai-rpg-${(G.place || "start").replace(/[^\w]+/g, "-").toLowerCase()}-turn${G.turn}-${d.toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`;
+    recipes: recipes(), game: G, images });
+}
+async function unpackSave(f) {
+  await idb.clear(); for (const [k, v] of Object.entries(f.images || {})) if (v) await idb.put(k, v);
+  Object.assign(S, f.world || {}); saveSettings();
+  if (f.recipes?.length) { const have = recipes(); localStorage.setItem(RKEY, JSON.stringify([...have, ...f.recipes.filter(r => !have.some(h => h.key === r.key))].slice(0, 120))); }
+  localStorage.setItem("dream_save", JSON.stringify(f.game)); location.reload();
+}
+const smallPic = async src => { if (!src) return ""; try { const im = new Image(); im.src = src; await im.decode(); const c = document.createElement("canvas"); c.width = 192; c.height = Math.round(192 * im.height / im.width); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.7); } catch { return ""; } };
+const saveUrl = (id, more = "") => `/api/rpgsaves?id=${encodeURIComponent(id)}${more}`;
+async function saveToDisk(name, id) { // the game itself, then a small card for the list
+  if (!G?.turn) throw new Error("start a game first");
+  id ||= "save-" + Date.now(); const body = await packSave();
+  const card = { id, name, place: where(G.lid, G.place), who: G.char.name, level: G.char.level, turn: G.turn, clock: clock(), world: PRESETS[S.preset]?.name || "Your own world", at: Date.now(), kb: Math.round(body.length / 1024), pic: await smallPic(G.image) };
+  for (const [u, b] of [[saveUrl(id), body], [saveUrl(id, "&card=1"), JSON.stringify(card)]]) { const r = await fetch(u, { method: "POST", body: b }); if (!r.ok) throw new Error(r.status === 404 ? "the launcher is an older one - close its window and run start.bat again" : `the launcher said ${r.status}`); }
+  postLog(`saved "${name}" (${card.kb} KB)`);
+}
+async function autoSave() { try { await saveToDisk("Autosave", "autosave"); } catch (e) { console.warn("autosave:", e.message); } } // your browser also keeps every turn
+const saveSay = t => { $("saveNote").textContent = t; };
+async function listSaves() {
+  let list = []; try { const r = await fetch("/api/rpgsaves"); if (!r.ok) throw 0; list = await r.json(); } catch { saveSay("Saving needs the newest launcher: close its window and run start.bat again. (Save to a file of your own works now.)"); }
+  list.sort((a, b) => b.at - a.at);
+  $("saveList").innerHTML = list.length ? list.map(s => `<div class="sv" data-id="${esc(s.id)}">${s.pic?.startsWith("data:image/") ? `<img src="${esc(s.pic)}" alt="">` : `<div class="nopic">🗺</div>`}
+    <div class="sv-t"><b>${esc(s.name)}</b><br>${esc(s.who)}, level ${esc(s.level)} · ${esc(s.place)}<br><small>${esc(s.world)} · turn ${esc(s.turn)} · ${esc(s.clock)} · saved ${new Date(s.at).toLocaleString()} · ${(s.kb / 1024).toFixed(1)} MB</small></div>
+    <div class="sv-b"><button data-do="load" class="ok">▶ Load</button><button data-do="over" title="Save the game you are playing over this one">💾 Overwrite</button><button data-do="del" class="no">🗑 Delete</button></div></div>`).join("") : "<p>No saved games yet.</p>";
+}
+function openSaves() { $("saveWin").classList.remove("hidden"); $("saveName").value = G?.turn ? `${G.char.name} - ${G.place}` : ""; $("saveNew").disabled = $("saveFile").disabled = !G?.turn; saveSay(""); listSaves(); }
+$("saveBtn").onclick = openSaves; $("saveClose").onclick = () => $("saveWin").classList.add("hidden");
+$("saveWin").addEventListener("mousedown", ev => { if (ev.target === $("saveWin")) $("saveWin").classList.add("hidden"); });
+const midTurn = () => { if (["story", "roll", "chart"].includes(stage)) { saveSay("Wait for this turn to finish first."); return true; } return false; };
+$("saveNew").onclick = async () => { if (midTurn()) return; saveSay("Saving…"); try { await saveToDisk($("saveName").value.trim() || G.place || "My game"); saveSay("Saved."); listSaves(); } catch (e) { saveSay("Couldn't save: " + e.message); } };
+$("saveList").onclick = async ev => {
+  const b = ev.target.closest("[data-do]"), row = b?.closest(".sv"); if (!row) return; const id = row.dataset.id, name = row.querySelector("b").textContent;
+  if (!b.classList.contains("sure") && (b.dataset.do !== "load" || G?.turn)) { // one more click to be sure
+    $("saveList").querySelectorAll(".sure").forEach(x => { x.classList.remove("sure"); x.textContent = x.dataset.was; });
+    b.dataset.was = b.textContent; b.classList.add("sure"); b.textContent = { load: "Leave this game?", over: "Replace it?", del: "Really delete?" }[b.dataset.do]; return; }
+  if (b.dataset.do !== "del" && midTurn()) return;
+  try {
+    if (b.dataset.do === "load") { saveSay("Loading…"); const r = await fetch(saveUrl(id)); if (!r.ok) throw new Error("the file is gone"); const f = await r.json(); if (!f.game) throw new Error("the file is damaged"); if (stage) { ctrl?.abort(); drawSeq++; stopPicture(); } await unpackSave(f); return; }
+    if (b.dataset.do === "over") { saveSay("Saving…"); await saveToDisk(name, id); saveSay("Saved."); }
+    if (b.dataset.do === "del") { const r = await fetch(saveUrl(id, "&delete=1"), { method: "POST" }); if (!r.ok) throw new Error("it wasn't deleted"); saveSay(`Deleted "${name}".`); }
+    listSaves();
+  } catch (e) { saveSay("That didn't work: " + e.message); }
+};
+$("saveFile").onclick = async () => {
+  if (!G?.turn || midTurn()) return;
+  const text = await packSave(), name = `ai-rpg-${(G.place || "start").replace(/[^\w]+/g, "-").toLowerCase()}-turn${G.turn}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`;
   try {
     if (window.showSaveFilePicker) { const h = await showSaveFilePicker({ suggestedName: name, types: [{ description: "AI RPG save", accept: { "application/json": [".json"] } }] }); const w = await h.createWritable(); await w.write(text); await w.close(); }
     else { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "application/json" })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
-    postLog(`saved ${name} (${Math.round(text.length / 1024)} KB)`);
-  } catch (e) { if (e.name !== "AbortError") alert("Couldn't save: " + e.message); }
+    postLog(`saved ${name} (${Math.round(text.length / 1024)} KB)`); saveSay("Saved to your file.");
+  } catch (e) { if (e.name !== "AbortError") saveSay("Couldn't save: " + e.message); }
 };
 $("loadFile").onclick = () => {
   const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".json,application/json";
@@ -883,15 +1073,11 @@ $("loadFile").onclick = () => {
       const f = JSON.parse(await inp.files[0].text());
       if (f.format !== "dreamwalk-save" || !f.game) throw new Error("this isn't an AI RPG save file");
       if (!confirm(`Load "${f.game.place}" (turn ${f.game.turn}, saved ${String(f.saved_at).slice(0, 16).replace("T", " ")})?\nMade with: story ${f.models?.story}, pictures ${f.models?.image}.\nThis replaces the game you have now.`)) return;
-      await idb.clear(); for (const [k, v] of Object.entries(f.images || {})) if (v) await idb.put(k, v);
-      Object.assign(S, f.world || {}); saveSettings();
-      if (f.recipes?.length) { const have = recipes(); localStorage.setItem(RKEY, JSON.stringify([...have, ...f.recipes.filter(r => !have.some(h => h.key === r.key))].slice(0, 120))); }
-      localStorage.setItem("dream_save", JSON.stringify(f.game)); location.reload();
-    } catch (e) { alert("Couldn't load: " + e.message); }
+      await unpackSave(f);
+    } catch (e) { saveSay("Couldn't load: " + e.message); }
   };
   inp.click();
 };
-
 // ------------------------------------------------------------------ settings panel
 function openPanel(force) { showSeed(); $("panel").classList.toggle("hidden", force ? false : !$("panel").classList.contains("hidden")); $("modelPop").classList.add("hidden"); if (!$("panel").classList.contains("hidden")) refreshModels(); }
 $("gear").onclick = () => openPanel();
@@ -1021,6 +1207,7 @@ function renderChip() {
   const img = !S.pics ? "pictures off" : wantImg ? `<span class="load">⏳ ${esc(wantImg)}</span>` : stage === "draw" ? `<span class="load">🖌 ${esc(M.image.active)}</span>` : M.image.ready ? esc(M.image.active) : `<span class="bad">off</span>`;
   const vis = wantVis ? `<span class="load">⬇ ${esc(wantVis)}</span>` : stage === "look" ? `<span class="load">👁 ${esc(VIS())}</span>` : esc(VIS() || "off");
   const snd = [S.sndAI && M.sound?.ready ? S.sndAI : "", S.musAI && M.sound?.ready ? S.musAI : ""].filter(Boolean).join(" + ");
+  $("regen").disabled = !G?.lastDraw || !!stage || !M.image.ready; $("regen").textContent = stage === "draw" ? "drawing…" : "🔄 Redraw picture";
   $("modelChip").innerHTML = `🧠 ${story} · 🎨 ${img} · 👁 ${vis}${snd ? ` · 🔊 ${esc(snd)}` : ""}`;
 }
 $("modelChip").onclick = () => { if ($("modelPop").classList.contains("hidden")) showModelPop(); else $("modelPop").classList.add("hidden"); };
@@ -1037,10 +1224,12 @@ function showModelPop(focus) {
 async function redraw() { // same moment, same prompt, the image model you just picked; kept in the history beside the first picture
   $("modelPop").classList.add("hidden"); if (stage || !G?.lastDraw) return;
   salt = 1 + roll(1e6);   const seq = ++drawSeq, c = ctrl = new AbortController(); setStage("draw", `redrawing with ${M.image.active}…`); postLog(`redrawing the view with ${M.image.active}`);
-  try { const img = await draw(G.lastDraw.prompt, G.lastDraw.view, G.lastDraw.init, c.signal); if (seq === drawSeq) { G.image = img; showImage(img); keepImage(img, "redrawn"); saveGame(); } }
+  try { const img = await draw(G.lastDraw.prompt, G.lastDraw.view, G.lastDraw.init, c.signal); if (seq === drawSeq) { G.image = img; if (paintedFresh || !G.base) G.base = img; showImage(img); keepImage(img, "redrawn"); saveGame();
+    if (VIS() && G.things.length) { setStage("look", "finding the things you can click…"); try { const placed = await locate(img, G.things, c.signal); if (seq === drawSeq) { G.things = stillThere(placed); saveGame(); } } catch (e) { console.warn("vision:", e.message); } } } }
   catch (e) { if (!c.signal.aborted) sayNow(`Redraw failed: ${e.message}`); }
   finally { if (seq === drawSeq) setStage(null); }
 }
+$("regen").onclick = () => redraw();
 function retell() { // undo the last turn and play it again with the story AI you just picked; both versions stay in the history
   $("modelPop").classList.add("hidden"); if (stage || !G?.prev || !G.lastInput) return;
   const { input, label, opts } = G.lastInput; postLog(`retelling the last turn with ${LLM()}`);
@@ -1115,7 +1304,7 @@ $("seedPlay").onclick = async () => {
 // ------------------------------------------------------------------ boot
 await probe();
 await refreshModels();
-if (G?.turn) { if (G.image) showImage(G.image); else if (G.lastDraw && M?.image?.ready) setTimeout(redraw, 300); renderAll(); sayNow(G.log.at(-1)?.text.split(" → ").pop() || "");
+if (G?.turn) { if (G.image) showImage(G.image); else if (G.lastDraw && M?.image?.ready) setTimeout(redraw, 300); renderAll(); lastSaid = G.hist.at(-1)?.vers.at(-1)?.narration || ""; sayNow(lastSaid); $("story").classList.toggle("said", !!lastSaid);
   for (const it of Object.values(G.items)) if (it.icon) iconFor(it.name, it.note).then(u => { if (u) { iconUrl.set(it.name, u); renderInv(); } }); }
 else { $("empty").innerHTML = `<div>Choose a world in ⚙ (now: <b>${esc(PRESETS[S.preset]?.name || "your own")}</b>) and press <b>Start</b> - or click here to begin.</div>`; $("empty").onclick = startGame; }
 setInterval(renderChip, 1000);

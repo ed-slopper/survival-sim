@@ -173,7 +173,7 @@ export function drawLayer(cv, L, { hover, target, pan = [0, 0], zoom = 1, here =
     g.font = "italic 11px Georgia, serif"; g.fillStyle = INK; g.textAlign = "left"; g.fillText(`${m} m · squares of ${L.cell} m`, 18, H - 31); }
   if (L.charting) { g.font = "italic 15px Georgia, serif"; g.fillStyle = INK; g.textAlign = "center"; g.fillText(`charting ${L.name}…`, W / 2, H / 2); }
   const toWorld = (px, py) => [(px - ox) / k, (py - oy) / k];
-  return { k, toWorld, hit: (px, py) => hitTest(L, toWorld(px, py), 10 / k) };
+  return { k, toWorld, toScreen: S, hit: (px, py) => hitTest(L, toWorld(px, py), 10 / k) };
 }
 function hitTest(L, [x, y], tol) {
   if (x < -tol * 2 || y < -tol * 2 || x > L.w + tol * 2 || y > L.h + tol * 2) return null;
