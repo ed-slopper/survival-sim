@@ -195,7 +195,7 @@ button.primary { margin-top: 8px; width: 100%; padding: 8px; border-radius: 8px;
 #dicePop.bad { border-color: #ff6a55; } #dicePop.bad b { color: #ff9a8a; }
 .h-text .you { color: #9fd0ff; font-style: italic; font-size: 12px; } .h-text .roll { color: #c8f0a0; font-weight: 600; }
 #mapTitle { align-self: center; font: italic 700 14px Georgia, serif; color: #3d220b; margin-left: 4px; text-shadow: 0 0 4px #f3e3bd; }
-#mapTip { top: auto; bottom: 8px; }
+#mapTip { top: auto; bottom: 70px; right: 26px; text-shadow: 0 0 4px #f3e3bd, 0 0 4px #f3e3bd; }
 #styleList { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0 6px; }
 .styleChip { background: #2a2116; color: #e8d6b0; border: 1px solid #6a5432; border-radius: 14px; padding: 3px 10px; font: 12px system-ui; cursor: pointer; }
 .styleChip:hover, .styleChip.on { background: #5a4424; border-color: #d4a85a; }
@@ -268,3 +268,9 @@ body:not(.sheet-open) #view3d { left: 48px; }
 #tip3d:empty, #top:not(.in3d) #tip3d, #top:not(.in3d) #keys3d, #top:not(.in3d) #enter3d { display: none; } #tip3d.steal { color: #ff9a90; box-shadow: 0 0 0 1px #ff3b30; }
 #keys3d { position: absolute; left: 12px; bottom: 10px; z-index: 4; color: #fffb; font-size: 11px; text-shadow: 0 1px 2px #000; pointer-events: none; max-width: 36%; }
 #top.in3d #empty { display: none; }
+/* the mouse is held by the 3D view: a small cross in the middle shows what you would click */
+#aim3d { display: none; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px #000a; z-index: 5; pointer-events: none; }
+#top.locked3d #aim3d { display: block; }
+#top.locked3d #tip3d { top: calc(50% + 18px); }
+#top.locked3d #accept { top: auto; bottom: 16px; transform: translateX(-50%); }
+#top.locked3d #acceptYes::after { content: " (E)"; } #top.locked3d #acceptNo::after { content: " (Q)"; } #top.locked3d #enter3d::after { content: " (E)"; }

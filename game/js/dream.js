@@ -4,10 +4,10 @@
 // type to add to it or do something else, then ✓. The story AI (an Ollama chat model) is the game master; the image AI
 // paints each view (grown from the previous picture so the place stays the same); an optional vision AI looks at the
 // picture to place the rings exactly. Left: a character sheet - abilities, level, dice, what you wear and carry, crafting.
-import { makeLayer, moveTo, standBy, findFeature, findAnything, surroundings, compass, drawLayer, FEATURE_KINDS } from "./dreammap.js";
+import { makeLayer, moveTo, standBy, findFeature, findAnything, surroundings, compass, drawLayer, FEATURE_KINDS, SIDES, OPPOSITE, comeIn, wayBack } from "./dreammap.js";
 import { iconFor, imagePause } from "./imagegen.js";
-import { configureVoice, setVoiceEngine, speak, stopSpeaking, voiceEngine, onVoiceStatus } from "./voice.js";
-import { EFFECT_NAMES, BACKGROUNDS, MOODS, playEffects, background, setMood, toggleMusic, musicEnabled, configureAI } from "./dreamsound.js";
+import { configureVoice, setVoiceEngine, speak, stopSpeaking, voiceEngine, onVoiceStatus, onSpeaking } from "./voice.js";
+import { EFFECT_NAMES, BACKGROUNDS, MOODS, playEffects, background, setMood, toggleMusic, musicEnabled, configureAI, duckForVoice } from "./dreamsound.js";
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -146,6 +146,7 @@ EVERY TURN you get the game state and the player's input: where they clicked (a 
 6. view: "same" (nearly the same view), "moved" (walked a little), "turned" (facing another way), "new_place" (somewhere clearly different, or the first picture).
 7. place: a short name for where they stand. scene_memory: one short sentence of what matters here (who is around, what is open, what just changed).
    now_in: "same" = still in the same place on the map (walking around in it); "entered" = went INTO something on the map (a building, a room, a door, a passage, a cave mouth) - put its name from the map in now_in_name; "left" = went back OUT to the place around this one; "new_area" = walked off to a different outdoor area (or the very first turn) - put the name of the WHOLE new area in now_in_name (a town square, a village, a stretch of forest - name the whole place, not just the spot like "the gate").
+   THE WORLD NEVER ENDS: past every edge of an area lies another one (STATE.past_the_edges: its name if they have been there). Whoever walks or travels out of the area gets there in the same turn: now_in "new_area", a NEW name of its own for a place not visited yet, and the picture shows the new place.
 8. things: 3-6 things in the picture worth clicking (items, people, containers, doors, paths, buildings), each with x,y = where its centre is in the picture (0..1, 0,0 = top left) - place them where your image_prompt puts them. stealable = it belongs to someone else (goods on a stall, someone's tools). weight_kg = what it really weighs (0 for people, buildings, paths).
 9. MAP: STATE.map is the map of where they are (made when they arrived): what is near them with distances and compass directions, the people and things they can see, the ways out. Stay consistent with it - things are where the map says, and the picture shows what is in front of them there. at: the name of the map thing or person they are now beside after this turn ("" if they didn't go to anything).
 10. revealed: names from STATE.map.hidden_nearby_only_if_found that the player DISCOVERED this turn (by searching, a good look, a roll); usually empty.
@@ -165,6 +166,7 @@ Never refuse: if something is impossible, say what happens when they try.`;
 }
 const stateForAI = () => ({ place: G.place, scene_memory: G.memory,
   map: curLayer() ? { you_are_in: G.lid, ...surroundings(curLayer()) } : "not charted yet",
+  ...(curLayer() && isArea(curLayer()) ? { past_the_edges: Object.fromEntries(Object.entries(pastEdges(curLayer())).map(([s, n]) => [s, n || "not visited yet - invent it"])) } : {}),
   things_in_view: G.things.map(t => ({ name: t.name, kind: t.kind, stealable: t.stealable, weight_kg: t.weight_kg })),
   character: { name: G.char.name, level: G.char.level, hp: `${G.char.hp}/${G.char.maxHp}`, abilities: Object.fromEntries(STATS.map(s => [s, `${G.char.stats[s]} (${sgn(mod(G.char.stats[s]))})`])) },
   carrying: { load_kg: load(), capacity_kg: capacity() },
@@ -285,7 +287,7 @@ async function act(input, label, opts = {}) {
   if (toChart) { // somewhere new: the AI draws up the whole of it before you go on
     setStage("chart", `charting ${toChart.name}…`);
     try { const layer = await chartLayer(toChart, t, myCtrl.signal); afterCharted(layer, toChart); renderAll(); saveGame(); }
-    catch (e) { if (myCtrl.signal.aborted) return; console.warn("map:", e); afterCharted(makeLayer({ name: toChart.name, kind: toChart.kind, width_m: 30, height_m: 20, features: [], exits: [{ name: "the way back", side: "south", pos: 0.5 }] }, toChart), toChart); renderAll(); }
+    catch (e) { if (myCtrl.signal.aborted) return; console.warn("map:", e); afterCharted(makeLayer({ name: toChart.name, kind: toChart.kind, width_m: 30, height_m: 20, features: [], exits: toChart.kind === "area" ? [] : [{ name: "the way back", side: "south", pos: 0.5 }] }, toChart), toChart); renderAll(); }
     if (myCtrl.signal.aborted) return;
   }
   if (queued) { const q = queued; queued = null; setStage(null); act(...q); return; } // you already chose the next move: skip this picture
@@ -333,7 +335,8 @@ function applyTurn(t, opts, label, input) {
   G.place = t.place || G.place; G.memory = t.scene_memory || G.memory; G.status = t.status || "";
   G.things = (t.things || []).slice(0, 8).map(x => ({ name: x.name, kind: KINDS.includes(x.kind) ? x.kind : "feature", x: clamp01(x.x), y: clamp01(x.y), stealable: !!x.stealable, weight_kg: Math.max(0, Number(x.weight_kg) || 0) }));
   takeFromMap(t, opts); noteTaken(t, opts); G.things = stillThere(G.things);
-  const toChart = moveOnMap(t, opts);
+  const toChart = moveOnMap(t, opts, input);
+  if (VAGUE.test(G.place)) G.place = toChart?.name || curLayer()?.name || G.place;
   G.viewLid = G.lid; mapPan = [0, 0]; mapZoom = 1;
   const had = new Map(Object.entries(G.items).map(([n, i]) => [n, { ...i }]));
   syncInventory(changeInventory(t, opts, input));
@@ -394,7 +397,8 @@ async function chartLayer(meta, t, signal) {
   const kind = meta.kind, parent = meta.parent && G.layers[meta.parent], via = parent?.features.find(f => f.id === meta.via);
   const prompt = `Draw up the plan of ${meta.name} for a first-person adventure game: ${LAYOUT_GUIDE[kind]}
 THE WORLD: ${S.world || "an open world"}
-${parent ? `It is inside / under ${parent.name} (${parent.kind})${via ? `, entered through "${via.name}" (${via.kind}${via.note ? ": " + via.note : ""}${kind === "building" ? `, outside size ${Math.round(via.w)}x${Math.round(via.h)} m` : ""})` : ""}.` : ""}
+${meta.side ? `It is the next place over, just ${meta.side} of ${G.layers[meta.from].name}${meta.by ? ` (reached by "${meta.by}")` : ""}. The player walked in over its ${OPPOSITE[meta.side]} edge. Make it its own kind of place, different from ${G.layers[meta.from].name}${meta.unnamed ? ", and invent a proper name for it (name)" : ""}.
+` : ""}${parent ? `It is inside / under ${parent.name} (${parent.kind})${via ? `, entered through "${via.name}" (${via.kind}${via.note ? ": " + via.note : ""}${kind === "building" ? `, outside size ${Math.round(via.w)}x${Math.round(via.h)} m` : ""})` : ""}.` : ""}
 THEMES FOR THIS PLACE (let them flavour names, details and layout): ${inspire(G.seed, "map", meta.id)}
 RULES: a top-down plan in metres, north up: x goes east 0..width_m, y goes south 0..height_m. Every feature is a box x,y (top-left corner), w,h inside the plan. Big things first. The plan itself is the floor or ground: never list the floor, the outer walls or the sky as features. Names short and specific, invented to fit this world (a trade + "stall", a proper name for an inn, the wood or make of a chest). note: 0-6 words ("" if obvious). Keep it compact: no long text.
 enterable: true for buildings, rooms, doors and passages you can go into (not for stalls, furniture, trees). hidden: true only for secret things nobody would notice at first.
@@ -407,6 +411,7 @@ start: where the player is standing right now${parent ? " (just inside where the
     const sx = via.w / L.width_m, sy = via.h / L.height_m, sc = o => o && ({ ...o, x: num0(o.x) * sx, y: num0(o.y) * sy, ...(o.w != null ? { w: num0(o.w) * sx, h: num0(o.h) * sy } : {}) });
     Object.assign(L, { width_m: via.w, height_m: via.h, start: sc(L.start), features: (L.features || []).map(sc), people: (L.people || []).map(sc), items: (L.items || []).map(sc) });
   }
+  if (meta.unnamed) { const nm = freeName([L.name]); if (nm) meta.id = meta.name = nm; }
   return makeLayer({ ...L, name: meta.name, kind }, meta);
 }
 const num0 = v => Number(v) || 0;
@@ -417,29 +422,75 @@ function kindFor(f, parent) {
   if (f.kind === "building") return "building";
   return parent?.kind === "area" && f.kind !== "room" ? "building" : "room";
 }
+// The outdoors goes on forever: every area has a square on a world grid (G.layers[id].world), and past each of its four edges
+// lies the next one - charted the first time you go there, the same place whenever you come back.
+const isArea = L => !!L && !L.parent && L.kind === "area";
+const areaAt = (x, y) => Object.values(G.layers).find(l => l.world && l.world[0] === x && l.world[1] === y);
+function worldSpot(L) { // areas from older saves have no square yet: they start a corner of the world of their own
+  if (!L.world) { const xs = Object.values(G.layers).filter(l => l.world).map(l => l.world[0]); L.world = [xs.length ? Math.max(...xs) + 1000 : 0, 0]; }
+  return L.world;
+}
+const stepTo = (L, side) => worldSpot(L).map((v, i) => v + SIDES[side][i]);
+const pastEdges = L => Object.fromEntries(Object.keys(SIDES).map(s => [s, areaAt(...stepTo(L, s))?.name || ""]));
+const rootOf = L => { while (L?.parent && G.layers[L.parent]) L = G.layers[L.parent]; return L; };
+const sideIn = text => (/\b(north|south|east|west)(?!-)(?:wards?|ern)?\b/i.exec(text || "") || [])[1]?.toLowerCase() || "";
+const VAGUE = /^(the |a )?(somewhere( new| else)?|(new|next|unknown|unexplored) (area|place|region|land)|unknown|unexplored|not visited yet.*|same)$/i; // not a name
+function freeName(names, side, from) { // a name nothing on the map has yet
+  const taken = n => Object.values(G.layers).some(l => low(l.name) === low(n)) || !!G.layers[n];
+  const clean = names.map(n => String(n || "").replace(/›/g, "-").trim().slice(0, 50)).filter(n => n && !VAGUE.test(n)), base = clean.find(n => !taken(n)); if (base || !from && !side) return base || "";
+  const far = `${side ? side[0].toUpperCase() + side.slice(1) : "Out"} of ${(from?.name || "here").replace(/^((North|South|East|West|Out) of )+| \d+$/g, "")}`; let n = far; for (let i = 2; taken(n); i++) n = `${far} ${i}`; return n;
+}
+// go over the edge of area A
+function crossEdge(A, side, along, names, by = "") {
+  const n = areaAt(...stepTo(A, side)); G.lid = A.id;
+  if (n) { G.lid = n.id; comeIn(n, OPPOSITE[side], along); wayBack(n, OPPOSITE[side]); return null; }
+  const own = freeName(names), nm = own || freeName([], side, A); // no name from the story: whoever draws the map names it
+  return { id: nm, name: nm, kind: "area", parent: null, via: "", from: A.id, side, along, by, world: stepTo(A, side), unnamed: !own };
+}
+const alongOf = (L, side, [x, y]) => side === "north" || side === "south" ? x / L.w : y / L.h;
+const failedRoll = opts => /FAILURE/.test(opts.rolled || "");
+// typed words that mean leaving this area: which edge ("" = whichever is free)
+function leavingBy(L, input) {
+  const typed = /(?:The player types|The player adds): "([^]*)"/.exec(input)?.[1] || ""; if (!typed) return null;
+  const e = L.exits.find(e => low(typed).includes(low(e.name))); if (e) return { side: e.side, along: alongOf(L, e.side, [e.x, e.y]), by: e.name };
+  if (/\b(leave|get out of|go out of|head out|set off|travel|journey|walk away|(?:keep|carry on) (?:going|walking|heading|travell?ing)|as far as|beyond|past the edge|new area|next (?:town|village|area|place))\b/i.test(typed)) return { side: sideIn(typed), along: 0.5, by: "" };
+  return null;
+}
+const freeSide = L => { const past = pastEdges(L), out = L.exits.map(e => e.side), all = Object.keys(SIDES).filter(s => !past[s]); return out.find(s => !past[s]) || all[0] || out[0] || "north"; };
+const WILD = /\b(forest|woods?|woodland|jungle|roads?|trail|fields?|meadows?|hills?|mountains?|valley|shore|beach|coast|river|lake|swamp|marsh|moor|desert|village|town|city|district|quarter|plains?|island|harbou?r|docks|outskirts|countryside|wilderness)\b/i;
+const HOUSE = /\b(hut|house|home|cottage|cabin|inn|shop|store|tavern|hall|temple|church|tower|castle|keep|barn|mill|station|ship|boat|room|cave|cellar|tent)\b/i;
 // where this turn leaves you on the map; returns what still needs charting (or null)
-function moveOnMap(t, opts) {
+function moveOnMap(t, opts, input = "") {
   let L = curLayer();
+  // you chose to go over an edge of the map: you get there, whatever words the story used (unless a roll went against you)
+  const A = opts.edge && G.layers[opts.layer]; if (A && !failedRoll(opts) && !t.game_over) { moveTo(A, ...opts.target); return crossEdge(A, opts.edge.side, opts.edge.along, [t.now_in_name, t.place, opts.edge.by], opts.edge.by); }
   const name = String(t.now_in_name || "").trim();
   let go = t.now_in;
   if (!L) go = "new_area";
   // "entered" the place you are already in: you are simply still there (and naming the place around it means you stepped out)
   if (L && !opts.enter && name && (go === "entered" || go === "new_area")) { if (low(name) === low(L.name)) go = "same"; else if (L.parent && low(name) === low(G.layers[L.parent]?.name)) go = "left"; }
+  const leaving = isArea(L) && !opts.target && !opts.craft && (go === "same" || go === "new_area") && !failedRoll(opts) ? leavingBy(L, input) : null;
+  if (go === "entered" && isArea(L) && !opts.enter && name && !findFeature(L, name) && WILD.test(name) && !HOUSE.test(name)) go = "new_area"; // the woods outside town aren't a room in it
   // you clicked something you can go into and the story says you went in (or doesn't say otherwise): you're inside
-  const blocked = /\b(locked|barred|bolted|won't open|will not open|refuses?|refused|can't|cannot|blocked|stops? you|turns? you away|too dark to)\b/i.test(t.narration || "");
+  const blocked = /\b(locked|barred|bolted|won't open|will not open|refuses?|refused|(?:can't|cannot|can not|couldn't|unable to) (?:get|go|enter|pass|open|leave|move|reach|cross|squeeze|be opened|budge|force|make it)|blocks? your|blocked|stops? you|turns? you away|too dark to)\b/i.test(t.narration || "");
   if (opts.enter && (opts.layer ?? G.lid) === G.lid && go === "same" && !blocked) go = "entered";
   // you clicked a place on another layer and the story went along with it
-  if (opts.layer && opts.layer !== G.lid && G.layers[opts.layer] && go !== "same" || opts.layer && opts.layer !== G.lid && G.layers[opts.layer] && go === "same" && t.at) { G.lid = opts.layer; L = curLayer(); go = "same"; }
+  if (opts.layer && opts.layer !== G.lid && G.layers[opts.layer] && (go !== "same" || t.at || !blocked)) { G.lid = opts.layer; L = curLayer(); go = "same"; }
+  // a way out of a building, a room or a cave: back out the door, or on into what lies behind it
+  let onward = "";
+  if (opts.exit && L && L.id === opts.layer && go === "same" && !blocked && !failedRoll(opts)) { moveTo(L, ...opts.target); if (/\b(out|outside|outdoors|exit|front|main|street|yard|garden|back|entrance|surface|daylight|leave|way in)\b/i.test(opts.exit)) go = "left"; else { go = "entered"; onward = opts.exit; } }
+  if (leaving && (go === "new_area" || !blocked)) { const side = leaving.side || freeSide(L); return crossEdge(L, side, leaving.along, [name, t.place, leaving.by], leaving.by); }
   if (go === "left" && L) {
     const p = L.parent && G.layers[L.parent];
     if (p) { const f = p.features.find(f => f.id === L.via); G.lid = p.id; if (f) moveTo(p, ...standBy(p, f.x + f.w / 2, f.y + f.h / 2, f)); L = p; go = "same"; }
     else go = "new_area";
   }
   if (go === "entered" && L) {
-    const f = (opts.enter && L.features.find(f => f.id === opts.enter)) || findFeature(L, name) || (name ? null : findFeature(L, t.at));
+    if (onward && !name) t.now_in_name = onward;
+    const f = onward ? null : (opts.enter && L.features.find(f => f.id === opts.enter)) || findFeature(L, name) || (name ? null : findFeature(L, t.at));
     if (f?.leadsTo && G.layers[f.leadsTo]) { moveTo(L, ...standBy(L, f.x + f.w / 2, f.y + f.h / 2, f)); G.lid = f.leadsTo; const c = curLayer(); moveTo(c, ...(c.entry || c.you)); return null; }
     const passage = f && ["door", "stairs", "secret"].includes(f.kind) && name && low(name) !== low(f.name);
-    const nm = (passage ? name : f?.name) || name || t.place || "Inside";
+    const nm = (passage ? name : f?.name) || onward || name || t.place || "Inside";
     const id = `${L.id} › ${nm}`;
     if (f) { moveTo(L, ...standBy(L, f.x + f.w / 2, f.y + f.h / 2, f)); f.revealed = true; }
     if (G.layers[id]) { G.lid = id; const c = curLayer(); moveTo(c, ...(c.entry || c.you)); return null; }
@@ -447,8 +498,10 @@ function moveOnMap(t, opts) {
   }
   if (go === "new_area") {
     const nm = name || t.place || "Somewhere";
-    if (G.layers[nm]) { G.lid = nm; return null; }
-    return { id: nm, name: nm, kind: "area", parent: null, via: "", from: L?.id || null };
+    if (G.layers[nm] && G.layers[nm] !== L) { G.lid = nm; return null; }
+    const R = rootOf(L); if (!isArea(R)) return { id: nm, name: nm, kind: "area", parent: null, via: "", from: L?.id || null, world: Object.values(G.layers).some(l => l.world) ? null : [0, 0] };
+    const said = sideIn(input), side = said || freeSide(R);
+    return crossEdge(R, side, 0.5, [nm]);
   }
   // still here: walk to what you went to
   for (const r of t.revealed || []) { const f = findFeature(L, r); if (f) f.revealed = true; }
@@ -460,6 +513,8 @@ function moveOnMap(t, opts) {
   return null;
 }
 function afterCharted(layer, meta) {
+  if (meta.world) layer.world = meta.world; else if (isArea(layer)) worldSpot(layer);
+  if (meta.side) { layer.seen = {}; for (const p of [...layer.people, ...layer.items]) p.seen = false; comeIn(layer, OPPOSITE[meta.side], meta.along); wayBack(layer, OPPOSITE[meta.side]); } // you walk in where the last place ended
   layer.entry = [...layer.you];
   G.layers[layer.id] = layer; G.lid = layer.id; G.viewLid = layer.id;
   const via = meta.parent && G.layers[meta.parent]?.features.find(f => f.id === meta.via); if (via) via.leadsTo = layer.id;
@@ -801,7 +856,7 @@ function redrawMap() {
   let shown = L;
   if (L && !here) { let c = G.lid; while (c && parentOf(c) !== L.id) c = parentOf(c); const f = c && G.layers[c].via && L.features.find(f => f.id === G.layers[c].via);
     shown = { ...L, you: f ? [f.x + f.w / 2, f.y + f.h / 2] : L.you }; }
-  mapView = L ? drawLayer($("map"), shown, { hover, target: t, pan: mapPan, zoom: mapZoom, here, facing: here && in3d() ? room3d.yaw : null }) : null;
+  mapView = L ? drawLayer($("map"), shown, { hover, target: t, pan: mapPan, zoom: mapZoom, here, facing: here && in3d() ? room3d.yaw : null, beyond: isArea(L) ? pastEdges(L) : null }) : null;
   const p = L && parentOf(L.id), c = L && childToward(L.id);
   $("mapUp").classList.toggle("hidden", !p); if (p) $("mapUp").querySelector("span").textContent = G.layers[p].name;
   $("mapIn").classList.toggle("hidden", !c); if (c) $("mapIn").querySelector("span").textContent = G.layers[c].name;
@@ -879,9 +934,9 @@ $("map").addEventListener("pointermove", ev => {
   if (mapDrag) { const dx = ev.clientX - mapDrag.x, dy = ev.clientY - mapDrag.y;
     if (mapDrag.moved || Math.hypot(dx, dy) > 4) { mapDrag.moved = true; $("map").classList.add("panning"); mapPan = [mapDrag.pan[0] + dx, mapDrag.pan[1] + dy]; redrawMap(); return; } }
   const h = mapHit(ev), L = viewLayer();
-  $("mapTip").textContent = !h ? "Drag to look around · wheel to zoom" : h.e ? `Leave by ${h.e.name}` : h.p ? (h.p.emoji ? `Go to the ${h.p.name}` : `Go over to ${h.p.name}`)
+  $("mapTip").textContent = !h ? "Drag to look around · wheel to zoom" : h.b || h.e && isArea(L) ? travelTip(L, h.b || h.e.side, h.e) : h.e ? `Leave by ${h.e.name}` : h.p ? (h.p.emoji ? `Go to the ${h.p.name}` : `Go over to ${h.p.name}`)
     : h.f ? `${h.f.enterable ? "Go into" : "Go to"} ${h.f.name}${h.f.note ? " - " + h.f.note : ""}` : `Walk ${compass(L.you, [h.x, h.y]).dir}, ${compass(L.you, [h.x, h.y]).dist} m${h.road ? " along " + h.road.name : ""}`;
-  const key = h && (h.e || h.p || h.f || h.cell + ""); if (key !== (hover && (hover.e || hover.p || hover.f || hover.cell + ""))) { hover = h; redrawMap(); }
+  const key = h && (h.b || h.e || h.p || h.f || h.cell + ""); if (key !== (hover && (hover.b || hover.e || hover.p || hover.f || hover.cell + ""))) { hover = h; redrawMap(); }
 });
 $("map").addEventListener("pointerup", ev => { const d = mapDrag; mapDrag = null; $("map").classList.remove("panning"); if (d && !d.moved) mapClick(ev); });
 $("map").addEventListener("mouseleave", () => { hover = null; $("mapTip").textContent = ""; redrawMap(); });
@@ -891,6 +946,7 @@ $("map").addEventListener("wheel", ev => {
   const sx = ev.clientX - r.left - r.width / 2, sy = ev.clientY - r.top - r.height / 2;
   mapPan = [sx - (sx - mapPan[0]) * q, sy - (sy - mapPan[1]) * q]; mapZoom = z; redrawMap();
 }, { passive: false });
+function travelTip(L, side, e) { const n = pastEdges(L)[side]; return `${e ? e.name + ": " : ""}${n ? `Go ${side} to ${n}` : `Travel ${side} into the unknown`}`; }
 function mapClick(ev) {
   if (!G?.turn) return startGame();
   const h = mapHit(ev), L = viewLayer(); if (h && L) goTo(h, L);
@@ -899,6 +955,11 @@ function goTo(h, L) { // h: a way out, a person or thing, something on the map, 
   const here = L.id === G.lid, opts = { layer: L.id, target: [h.x, h.y] }, c = here ? compass(L.you, [h.x, h.y]) : null;
   opts.motion = c && /west/.test(c.dir) ? "go-left" : c && /east/.test(c.dir) ? "go-right" : "go-forward";
   const away = here ? "" : `leave ${G.place}, go back to ${L.name} and `;
+  if (isArea(L) && (h.b || h.e)) { // over the edge, to the place next door
+    const side = h.b || h.e.side, n = pastEdges(L)[side], by = h.e?.name || "";
+    return choose(`${away}leave ${L.name} going ${side}${by ? ` by ${by}` : ""} and keep on until reaching ${n ? `${n}, where they have been before` : `the next place beyond it, somewhere new`}. They get there this turn: now_in = "new_area", now_in_name = ${n ? `"${n}"` : "a new name of its own that fits this world"}; describe arriving there.`,
+      `🧭 ${side} ${n ? `to ${n}` : by ? `by ${by}` : "into the unknown"}`, { ...opts, motion: side === "west" ? "go-left" : side === "east" ? "go-right" : "go-forward", edge: { side, along: alongOf(L, side, [h.x, h.y]), by } });
+  }
   if (h.e) return choose(`${away}leave ${L.name} by ${h.e.name}`, `🗺 ${h.e.name}`, { ...opts, exit: h.e.name });
   if (h.p && !h.p.emoji) return choose(`${away}walk over to ${h.p.name} and talk to them`, `🗺 ${h.p.name}`, { ...opts, at: h.p.name });
   if (h.p) return choose(`${away}walk over to the ${h.p.name} and pick it up`, `🗺 ${h.p.name}`, { ...opts, at: h.p.name, take: h.p.name, steal: h.p.stealable });
@@ -931,13 +992,18 @@ async function load3D() {
   if (loading3d) return; loading3d = true; $("view3d").textContent = "building the room…";
   try {
     const m = await import("./dreamroom3d.js");
-    room3d = m.createRoom3D({ host: $("top"), canWalk: () => !busyStory(),
-      onPick: h => { const L = curLayer(); if (h.f) h.f = L.features.find(f => f.id === h.f.id) || h.f; goTo(h, L); },
+    room3d = m.createRoom3D({ host: $("top"), canWalk: () => !busyStory(), onLock: lock3d,
+      onPick: h => { const L = curLayer(), was = pending?.opts; if (room3d.locked && was && pick3d === (h.e || h.p || h.f)) return submit(); pick3d = h.e || h.p || h.f; if (h.f) h.f = L.features.find(f => f.id === h.f.id) || h.f; goTo(h, L); },
       onHover: (h, far) => { $("tip3d").textContent = !h ? "" : h.floor ? "" : h.e ? `Leave by ${h.e.name}` : h.p ? (h.p.emoji ? `${h.p.stealable ? "🖐 Steal" : "✋ Pick up"} ${h.p.name}` : `💬 Talk to ${h.p.name}`) : `${h.f.enterable ? "Go into" : h.f.kind === "container" ? "Open" : "Go to"} ${h.f.name}${h.f.note ? " - " + h.f.note : ""}`; $("tip3d").classList.toggle("steal", !!h?.p?.stealable); },
       onWalk: (x, y, yaw, nudge) => { const L = curLayer(); if (!L || busyStory() && !nudge) return; moveTo(L, x, y); if (!nudge) L.facing = yaw; clearTimeout(walkMap); walkMap = setTimeout(() => { redrawMap(); renderInv(); saveGame(); }, 120); } });
   } catch (e) { fail3D(e); }
   loading3d = false; sync3D(); redrawMap();
 }
+// the mouse is held by the 3D view: E says yes (or goes in), Q says no, Escape gives the mouse back
+let pick3d = null;
+function lock3d(on) { $("top").classList.toggle("locked3d", on); $("keys3d").textContent = on ? "WASD to walk · Shift to run · click to use · Esc to free the mouse" : "click to look around with the mouse · drag to look · WASD to walk"; }
+addEventListener("keydown", ev => { if (!room3d?.locked || ev.ctrlKey || ev.altKey || ev.metaKey) return; const k = ev.key.toLowerCase();
+  if (k === "e" || k === "enter") { ev.preventDefault(); if (pending) submit(); else if (!$("enter3d").classList.contains("hidden")) $("enter3d").click(); } else if (k === "q" && pending) { ev.preventDefault(); clearPending(); } });
 function set3D(on) { S.view3d = on; saveSettings(); if (!on) $("top").classList.remove("in3d"); redrawMap(); renderPois(); if (in3d()) room3d.canvas.focus({ preventScroll: true }); }
 $("view3d").onclick = ev => { ev.stopPropagation(); set3D(!S.view3d); };
 // standing in a room that has a map of its own: offer to go in for a closer look
@@ -990,6 +1056,7 @@ const NARRATOR = { voice: "bm_george", playback: 0.86, deep: true, rate: 0.95, s
 let lastSaid = "";
 function narrate(text) { lastSaid = text; $("story").classList.add("said"); if (voiceEngine() !== "off") { stopSpeaking(); speak(text, NARRATOR); } }
 configureVoice("dream_voice", "system");
+onSpeaking(duckForVoice); // music and sounds step back while the storyteller talks
 onVoiceStatus(s => { $("voiceNote").textContent = s; });
 function voiceUi() { const e = voiceEngine(); $("voiceSel").value = e; $("voiceBtn").textContent = e === "off" ? "🔇" : "🔊"; $("voiceBtn").classList.toggle("off", e === "off"); $("story").classList.toggle("replay", e !== "off");
   $("voiceNote").textContent = e === "kokoro" ? "AI voice: the deep old British storyteller." : e === "system" ? "Using a Windows voice. ★ The AI voice sounds far better (90 MB, downloaded once)." : ""; }
@@ -1013,7 +1080,7 @@ function renderSheet() {
   $("statusLine").textContent = `📍 ${where(G.lid, G.place)} · 🕒 ${clock()}${G.status ? " · " + G.status : ""}`;
   $("stats").innerHTML = STATS.map(s => `<div class="stat" data-stat="${s}" title="${s} ${c.stats[s]}: adds ${sgn(mod(c.stats[s]))} to ${s} rolls">${STAT_ICON[s]}<small>${s}</small><b>${c.stats[s]}</b><em>${sgn(mod(c.stats[s]))}</em></div>`).join("");
 }
-function renderAll() { renderSheet(); renderInv(); redrawMap(); renderPois(); }
+function renderAll() { if (G?.turn && !S.pics && !G.image) $("empty").textContent = "Pictures are off."; renderSheet(); renderInv(); redrawMap(); renderPois(); }
 const fmtSecs = s => s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? " " + (s % 60) + " s" : ""}` : `${s} s`;
 
 async function startGame(seed) {

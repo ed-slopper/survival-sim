@@ -12,11 +12,12 @@ export const KOKORO_VOICES = {
 };
 
 let storageKey = "voice_engine", engine = "off";   // "system" | "kokoro" | "off"
-let tts = null, loading = null, actx = null, onStatus = () => {};
+let tts = null, loading = null, actx = null, onStatus = () => {}, onTalk = () => {};
 const queue = []; let playing = false;
 
 export function voiceEngine() { return engine; }
 export function onVoiceStatus(fn) { onStatus = fn; }
+export function onSpeaking(fn) { onTalk = fn; } // fn(true) when a line is really heard, fn(false) when it ends
 
 // Ask once before downloading the model; remembers the answer.
 export async function setVoiceEngine(e) {
@@ -62,7 +63,7 @@ async function pump() {
   playing = true;
   try { engine === "kokoro" && (tts || (await loadKokoro())) ? await sayKokoro(job) : await saySystem(job); }
   catch (e) { console.warn("speech failed", e); try { await saySystem(job); } catch {} }
-  playing = false; pump();
+  onTalk(false); playing = false; pump();
 }
 
 function kokoroVoice(who) {
@@ -86,7 +87,7 @@ async function sayKokoro({ text, who }) {
     const lp = actx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 3200;
     src.connect(hp).connect(lp).connect(actx.destination);
   } else src.connect(actx.destination);
-  await new Promise(res => { src.onended = res; src.start(); });
+  await new Promise(res => { src.onended = res; src.start(); onTalk(true); });
 }
 
 let sysVoices = [];
@@ -98,8 +99,9 @@ function saySystem({ text, who }) {
     const n = Number(who.voice) || 0;
     if (sysVoices.length) u.voice = (who.sysVoice && sysVoices.find(v => who.sysVoice.test(v.name))) || sysVoices[n % sysVoices.length];
     u.pitch = who.pitch ?? 0.8 + (n * 0.13) % 0.5; u.rate = who.rate ?? 1.05;
-    u.onend = u.onerror = res;
+    let over = false; const end = () => { over = true; res(); };
+    u.onstart = () => { if (!over) onTalk(true); }; u.onend = u.onerror = end;
     speechSynthesis.speak(u);
-    setTimeout(res, who.maxMs || 15000); // never block the queue
+    setTimeout(end, who.maxMs || 15000); // never block the queue
   });
 }

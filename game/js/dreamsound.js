@@ -1,19 +1,22 @@
 // AI RPG's sound pack: effects and background loops made on the fly (nothing to download). Each turn the story AI picks
 // which effects play and what the background and music should be, from the names below.
 // Music: your own tracks in game/music/dream/<mood>*.mp3|ogg|wav play if there are any, otherwise a generated score.
-import { audio, music, stopMusic } from "./sound.js";
+import { audio, music, stopMusic, duckMusic } from "./sound.js";
 
-let out = null, ambBus = null, NOISE = null;
+let out = null, duck = null, ambBus = null, NOISE = null, talking = false;
+const DUCK = 0.4; // how loud everything else is while the narrator talks
 function bus() {
   const c = audio();
   if (!out) {
     out = c.createGain(); out.gain.value = Number(localStorage.getItem("dream_sfx_volume") ?? 0.7);
-    const lim = c.createDynamicsCompressor(); lim.threshold.value = -12; lim.ratio.value = 10; out.connect(lim).connect(c.destination);
+    const lim = c.createDynamicsCompressor(); lim.threshold.value = -12; lim.ratio.value = 10; duck = c.createGain(); duck.gain.value = talking ? DUCK : 1; out.connect(duck).connect(lim).connect(c.destination);
     ambBus = c.createGain(); ambBus.gain.value = 0.8; ambBus.connect(out);
     const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; NOISE = b;
   }
   return c;
 }
+export function duckForVoice(on) { talking = on; duckMusic(on ? DUCK : 1); if (duck) duck.gain.setTargetAtTime(on ? DUCK : 1, bus().currentTime, on ? 0.12 : 0.5); }
+export const duckLevel = () => duck ? duck.gain.value : 1;
 export function setSfxVolume(v) { bus(); out.gain.value = v; localStorage.setItem("dream_sfx_volume", v); }
 const R = (a, b) => a + Math.random() * (b - a);
 function noise(dur, { type = "lowpass", f0 = 1000, f1 = f0, q = 1, vol = 0.3, attack = 0.005, delay = 0, to = out } = {}) {

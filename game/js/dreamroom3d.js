@@ -130,7 +130,7 @@ function themeOf(L, about) {
 }
 
 // ------------------------------------------------------------------ the view
-export function createRoom3D({ host, onPick, onWalk, onHover, canWalk }) {
+export function createRoom3D({ host, onPick, onWalk, onHover, canWalk, onLock = () => {} }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15;
   const cv = renderer.domElement; cv.id = "room3d"; cv.tabIndex = 0; host.prepend(cv);
@@ -248,7 +248,7 @@ export function createRoom3D({ host, onPick, onWalk, onHover, canWalk }) {
   }
   function step(dx, dy) { const n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.08)); let moved = false; for (let i = 0; i < n; i++) { if (free(pos.x + dx / n, pos.y)) { pos.x += dx / n; moved = true; } if (free(pos.x, pos.y + dy / n)) { pos.y += dy / n; moved = true; } } return moved; }
   let told = [0, 0, 0];
-  function tell(force) { if (force || Math.hypot(pos.x - told[0], pos.y - told[1]) > 0.35) { told = [pos.x, pos.y, yaw]; onWalk(pos.x, pos.y, yaw); } }
+  function tell(force) { if (force || Math.hypot(pos.x - told[0], pos.y - told[1]) > 0.35 || locked() && Math.abs(yaw - told[2]) > 0.12) { told = [pos.x, pos.y, yaw]; onWalk(pos.x, pos.y, yaw); } }
   function tick(now) {
     raf = 0; if (!active) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; let busy = false;
     if (keys.size) { const f = (keys.has("w") ? 1 : 0) - (keys.has("s") ? 1 : 0), s = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0), t = (keys.has("left") ? 1 : 0) - (keys.has("right") ? 1 : 0), v = (keys.has("shift") ? 4.2 : 2.2) * dt / (Math.hypot(f, s) || 1);
@@ -257,7 +257,8 @@ export function createRoom3D({ host, onPick, onWalk, onHover, canWalk }) {
       if (glide.yaw != null) { let a = ((glide.yaw - yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; yaw += a * Math.min(1, dt * 6); if (Math.abs(a) < 0.01) glide.yaw = null; }
       if (d > 0.03) { if (glide.fast) { pos.x += dx / d * v; pos.y += dy / d * v; } else { const x = pos.x, y = pos.y; step(dx / d * v, dy / d * v); glide.stuck = Math.hypot(pos.x - x, pos.y - y) < v * 0.3 ? (glide.stuck || 0) + 1 : 0; tell(); if (glide.stuck > 6) glide.x = pos.x, glide.y = pos.y; } }
       else if (glide.yaw == null) { const quiet = glide.fast; glide = null; if (!quiet) tell(true); else told = [pos.x, pos.y, yaw]; } dirty = true; busy = !!glide; }
-    if (dirty) draw(); if (busy) raf = requestAnimationFrame(tick);
+    if (dirty) { draw(); if (locked()) { const h = hitCentre(), key = !h ? "" : h.obj ? h.obj.uuid : "floor"; if (key !== aimed) { aimed = key; hover(h); } } }
+    if (busy) raf = requestAnimationFrame(tick);
   }
   function draw() {
     dirty = false; cam.position.set(pos.x, EYE, pos.y); cam.rotation.set(pitch, yaw, 0); torch.position.set(pos.x, 1.9, pos.y);
@@ -273,19 +274,29 @@ export function createRoom3D({ host, onPick, onWalk, onHover, canWalk }) {
       const x = clamp(h.point.x, 0, L.w), y = clamp(h.point.z, 0, L.h);
       if (o && o !== root && o.userData.pick) return { ...o.userData.pick, x, y, obj: o }; if (o && o !== root) return { x, y, floor: true }; return null; } return null;
   }
+  // the mouse can be locked into the view: moving it looks around, what is under the cross in the middle is what you click
+  const locked = () => document.pointerLockElement === cv;
+  let aimed = null;
+  const hitCentre = () => { const r = cv.getBoundingClientRect(); return hitAt({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }); };
+  const lockMouse = async () => { try { await cv.requestPointerLock(); } catch { return false; } return true; };
+  const freeMouse = () => { if (locked()) document.exitPointerLock(); };
+  const use = h => { if (!h) return; if (h.floor) { if (canWalk()) { glide = { x: h.x, y: h.y }; poke(); } } else onPick(h); };
+  document.addEventListener("pointerlockchange", () => { const on = locked(); if (on === wasLocked) return; wasLocked = on; aimed = null; drag = null; keys.clear(); if (!on) hover(null); if (active) tell(true); onLock(on); poke(); });
+  let wasLocked = false;
   function hover(h) {
     const o = h?.obj || null; cv.style.cursor = h ? "pointer" : "grab"; onHover(h, h ? Math.hypot(h.x - pos.x, h.y - pos.y) : 0); if (o === hoverObj) return;
     if (hoverObj?.userData.tag) hoverObj.userData.tag.visible = false; outline.visible = false; hoverObj = o; if (o) { if (!o.isSprite) { outline.box.makeEmpty(); const solo = !!o.userData.pick.p && !o.userData.person, q = new THREE.Box3(); o.updateWorldMatrix(true, true); o.traverse(c => { if ((c.isMesh || solo && c.isSprite) && !c.userData.ghost) outline.box.union(q.setFromObject(c)); }); outline.visible = !outline.box.isEmpty(); } if (o.userData.tag) o.userData.tag.visible = true; } poke();
   }
   let drag = null;
-  cv.addEventListener("pointerdown", ev => { if (ev.button) return; ev.preventDefault(); cv.focus({ preventScroll: true }); drag = { x: ev.clientX, y: ev.clientY, yaw, pitch, moved: false }; try { cv.setPointerCapture(ev.pointerId); } catch {} });
+  cv.addEventListener("pointerdown", ev => { if (ev.button) return; ev.preventDefault(); cv.focus({ preventScroll: true }); if (locked()) return use(hitCentre()); drag = { x: ev.clientX, y: ev.clientY, yaw, pitch, moved: false }; try { cv.setPointerCapture(ev.pointerId); } catch {} });
   cv.addEventListener("pointermove", ev => {
+    if (locked()) { const dx = clamp(ev.movementX, -200, 200), dy = clamp(ev.movementY, -200, 200); if (!dx && !dy || opts.paused?.()) return; if (glide) glide.yaw = null; yaw -= dx * 0.0024; pitch = clamp(pitch - dy * 0.0022, -1.35, 1.35); poke(); tell(); return; }
     if (!drag) return hover(hitAt(ev)); const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < 5) return;
     if (!drag.moved) { drag.moved = true; hover(null); cv.style.cursor = "grabbing"; } if (glide) glide.yaw = null; yaw = drag.yaw + dx * 0.0045; pitch = clamp(drag.pitch + dy * 0.004, -1.2, 1.1); poke();
   });
-  cv.addEventListener("pointerup", ev => { const d = drag; drag = null; if (!d) return; if (d.moved) { cv.style.cursor = "grab"; tell(true); return; } const h = hitAt(ev); if (!h) return;
-    if (h.floor) { if (canWalk()) { glide = { x: h.x, y: h.y }; poke(); } } else onPick(h); });
-  cv.addEventListener("pointerleave", () => { if (!drag) hover(null); }); cv.addEventListener("pointercancel", () => drag = null);
+  cv.addEventListener("pointerup", async ev => { const d = drag; drag = null; if (!d) return; if (d.moved) { cv.style.cursor = "grab"; tell(true); return; }
+    const h = hitAt(ev); if (ev.pointerType !== "touch" && await lockMouse()) return; use(h); }); // a click locks the mouse in; where that isn't possible it uses what you clicked
+  cv.addEventListener("pointerleave", () => { if (!drag && !locked()) hover(null); }); cv.addEventListener("pointercancel", () => drag = null);
   cv.addEventListener("click", ev => ev.stopPropagation()); // the picture under it isn't clicked too
   const KEY = { w: "w", a: "a", s: "s", d: "d", arrowup: "w", arrowdown: "s", arrowleft: "left", arrowright: "right", shift: "shift" };
   addEventListener("keydown", ev => { if (!active || ev.ctrlKey || ev.metaKey || ev.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || opts.paused?.()) return; const k = KEY[ev.key.toLowerCase()]; if (k) { ev.preventDefault(); keys.add(k); poke(); } });
@@ -296,7 +307,7 @@ export function createRoom3D({ host, onPick, onWalk, onHover, canWalk }) {
   const aim = (x, y) => Math.atan2(-(x - pos.x), -(y - pos.y));
   const middleOf = l => { const r = l.features.filter(f => f.kind === "room" && l.you[0] >= f.x && l.you[0] <= f.x + f.w && l.you[1] >= f.y && l.you[1] <= f.y + f.h).sort((a, b) => a.w * a.h - b.w * b.h)[0]; return r ? [r.x + r.w / 2, r.y + r.h / 2] : [l.w / 2, l.h / 2]; };
   return {
-    canvas: cv, get yaw() { return yaw; }, get at() { return [pos.x, pos.y]; }, get plan() { return plan; }, get scene() { return scene; }, renderer,
+    canvas: cv, get locked() { return locked(); }, freeMouse, get yaw() { return yaw; }, get at() { return [pos.x, pos.y]; }, get plan() { return plan; }, get scene() { return scene; }, renderer,
     // show this layer, or catch up with what changed in it (cheap when nothing did)
     show(layer, o) {
       opts = o; const fresh = !L || L.id !== layer.id || !active; L = layer; active = true; const s = signature(L);
@@ -304,7 +315,7 @@ export function createRoom3D({ host, onPick, onWalk, onHover, canWalk }) {
       if (s !== sig) { sig = s; build(); poke(); }
       if (!keys.size && !drag && Math.hypot(L.you[0] - told[0], L.you[1] - told[1]) > 0.05) { const t = o.lookAt, [x, y] = stand(L.you[0], L.you[1], [pos.x, pos.y]); told = [x, y, yaw]; if (Math.hypot(x - L.you[0], y - L.you[1]) > 0.05) onWalk(x, y, yaw, true); glide = { x, y, fast: true, yaw: t && Math.hypot(t[0] - x, t[1] - y) > 0.2 ? Math.atan2(-(t[0] - x), -(t[1] - y)) : null }; poke(); }
     },
-    hide() { active = false; keys.clear(); glide = null; drag = null; if (raf) cancelAnimationFrame(raf); raf = 0; hover(null); },
+    hide() { active = false; freeMouse(); keys.clear(); glide = null; drag = null; if (raf) cancelAnimationFrame(raf); raf = 0; hover(null); },
     // everywhere you can get to on foot from here, as a test: is this spot reachable?
     walkable() { const c = 0.2, seen = new Set(), q = [[Math.round(pos.x / c), Math.round(pos.y / c)]]; while (q.length) { const [i, k] = q.pop(), key = i + "," + k; if (seen.has(key) || seen.size && !free(i * c, k * c)) continue; seen.add(key); q.push([i + 1, k], [i - 1, k], [i, k + 1], [i, k - 1]); } return (x, y, r = 0.5) => { for (const s of seen) { const [i, k] = s.split(","); if (Math.hypot(i * c - x, k * c - y) < r) return true; } return false; }; },
     walkTo(x, y) { glide = { x, y }; poke(); }, step: n => { for (let i = 0; i < n; i++) { last = 0; tick(50); if (raf) cancelAnimationFrame(raf); raf = 0; } }, hold: k => { keys.clear(); if (k) keys.add(k); }, turn(y, p = pitch) { yaw = y; pitch = p; poke(); }, draw, hitAt,

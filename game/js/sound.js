@@ -4,18 +4,19 @@
 // - music(scenario, mood): plays your own tracks from game/music/<scenario>/<mood>*.mp3|ogg|wav if there are any
 //   (e.g. made offline with a local music model), otherwise a generated ambient score that follows the mood.
 
-let ctx = null, master = null, musicGain = null;
+let ctx = null, master = null, musicGain = null, musicDuck = null;
 export function audio() {
   if (!ctx) {
     ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = Number(localStorage.getItem("volume") ?? 0.8);
     const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -10; limit.knee.value = 6; limit.ratio.value = 12; limit.attack.value = 0.003; limit.release.value = 0.25; // a limiter: nothing can blast
     master.connect(limit).connect(ctx.destination);
-    musicGain = ctx.createGain(); musicGain.gain.value = Number(localStorage.getItem("music_volume") ?? 0.35); musicGain.connect(master);
+    musicGain = ctx.createGain(); musicGain.gain.value = Number(localStorage.getItem("music_volume") ?? 0.35); musicDuck = ctx.createGain(); musicGain.connect(musicDuck).connect(master);
   }
   if (ctx.state === "suspended") ctx.resume();
   return ctx;
 }
 export function setVolume(v) { audio(); master.gain.value = v; localStorage.setItem("volume", v); }
+export function duckMusic(k) { if (ctx) musicDuck.gain.setTargetAtTime(k, ctx.currentTime, k < 1 ? 0.12 : 0.5); } // quieter for a while (someone is talking); your volume setting stays
 export function setMusicVolume(v) { audio(); musicGain.gain.value = v; localStorage.setItem("music_volume", v); }
 
 function noiseBuffer(sec = 2) {

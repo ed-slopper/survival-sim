@@ -84,6 +84,23 @@ export function standBy(L, x, y, f) {
 }
 export function moveTo(L, x, y) { L.you = [clamp(x, 0, L.w), clamp(y, 0, L.h)]; reveal(L); }
 
+// ---------------------------------------------------------------- the edges: areas lie side by side on an endless grid
+export const SIDES = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
+export const OPPOSITE = { north: "south", south: "north", east: "west", west: "east" };
+// you come into L over its `side` edge, `along` (0..1) of the way down it: a clear spot just inside
+export function comeIn(L, side, along = 0.5) {
+  const inset = Math.min(L.cell * 1.2, L.w / 4, L.h / 4), flat = side === "north" || side === "south", len = flat ? L.w : L.h;
+  const spot = (a, deep = 1) => { const n = Math.min(inset * deep, L.w / 2, L.h / 2); a = clamp(a, inset, len - inset); return flat ? [a, side === "north" ? n : L.h - n] : [side === "west" ? n : L.w - n, a]; };
+  const clear = p => !L.features.some(f => ["building", "water", "wall", "rock", "tree"].includes(f.kind) && distToRect(f, ...p) < 0.5);
+  for (let deep = 1; deep <= 8; deep++) for (let d = 0; d < len; d += L.cell) for (const s of [1, -1]) { const p = spot(along * len + d * s, deep); if (clear(p)) return moveTo(L, ...p); }
+  moveTo(L, ...spot(along * len));
+}
+// there is always a way back over the edge you came from
+export function wayBack(L, side) {
+  if (L.exits.some(e => e.side === side)) return;
+  L.exits.push({ name: "the way back", side, x: side === "west" ? 0 : side === "east" ? L.w : L.you[0], y: side === "north" ? 0 : side === "south" ? L.h : L.you[1] });
+}
+
 // ---------------------------------------------------------------- drawing: an old pirate-style chart with a grid
 let paper = null, paperSize = "";
 function paperTexture(w, h) {
@@ -108,12 +125,12 @@ const FILL = { building: "rgba(160,110,60,0.5)", stall: "rgba(176,82,48,0.5)", r
 const ORDER = ["field", "water", "road", "corridor", "room", "building", "wall", "stall", "stairs", "door", "furniture", "container", "rock", "tree", "landmark", "secret"];
 
 // returns the view (for clicks): { k, toWorld, hit(px,py) }
-export function drawLayer(cv, L, { hover, target, pan = [0, 0], zoom = 1, here = true, facing = null } = {}) {
+export function drawLayer(cv, L, { hover, target, pan = [0, 0], zoom = 1, here = true, facing = null, beyond = null } = {}) {
   const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W || !H || !L) return null;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
   if (paperSize !== W + "x" + H) { paper = paperTexture(W, H); paperSize = W + "x" + H; } g.drawImage(paper, 0, 0, W, H);
-  const k = Math.min((W - 70) / L.w, (H - 56) / L.h) * zoom, ox = W / 2 - L.w * k / 2 + pan[0], oy = H / 2 - L.h * k / 2 + pan[1] + 6;
+  const k = Math.min((W - (beyond ? 110 : 70)) / L.w, (H - (beyond ? 96 : 56)) / L.h) * zoom, ox = W / 2 - L.w * k / 2 + pan[0], oy = H / 2 - L.h * k / 2 + pan[1] + 6;
   const S = (x, y) => [ox + x * k, oy + y * k];
   // the ground of this place, and its grid of squares
   const [gx, gy] = S(0, 0);
@@ -123,6 +140,14 @@ export function drawLayer(cv, L, { hover, target, pan = [0, 0], zoom = 1, here =
   for (let y = 0; y <= L.h + 0.01; y += L.cell) { const [a, b] = S(0, y); g.moveTo(a, b); g.lineTo(a + L.w * k, b); }
   g.stroke();
   g.strokeStyle = INK; g.lineWidth = L.kind === "area" ? 1.5 : 3.5; g.strokeRect(gx, gy, L.w * k, L.h * k);
+  // past the edges: the next place over (its name once you know it), and you can always go there
+  if (beyond) for (const side of Object.keys(SIDES)) {
+    const known = beyond[side], on = hover?.b === side, [x0, y0] = S(0, 0), [x1, y1] = S(L.w, L.h), cx = clamp((x0 + x1) / 2, 90, W - 90), cy = clamp((y0 + y1) / 2, 60, H - 60), t = 34;
+    if (on) { g.fillStyle = "rgba(155,28,18,0.2)"; side === "north" ? g.fillRect(x0, y0 - t, x1 - x0, t) : side === "south" ? g.fillRect(x0, y1, x1 - x0, t) : side === "west" ? g.fillRect(x0 - t, y0, t, y1 - y0) : g.fillRect(x1, y0, t, y1 - y0); }
+    g.save(); g.translate(...{ north: [cx, y0 - 16], south: [cx, y1 + 16], west: [x0 - 16, cy], east: [x1 + 16, cy] }[side]); if (side === "west") g.rotate(-Math.PI / 2); if (side === "east") g.rotate(Math.PI / 2);
+    g.font = `italic ${known || on ? "bold " : ""}12px Georgia, serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = on ? "#9b1c12" : known ? INK : "rgba(61,34,11,0.6)";
+    g.fillText(side === "south" ? `▾ ${known || "unexplored"} ▾` : `▴ ${known || "unexplored"} ▴`, 0, 0, side === "north" || side === "south" ? Math.max(120, x1 - x0) : Math.max(100, y1 - y0)); g.restore();
+  }
   // everything in it
   const vis = L.features.filter(f => !f.hidden || f.revealed).sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || b.w * b.h - a.w * a.h);
   for (const f of vis) {
@@ -175,11 +200,12 @@ export function drawLayer(cv, L, { hover, target, pan = [0, 0], zoom = 1, here =
     g.font = "italic 11px Georgia, serif"; g.fillStyle = INK; g.textAlign = "left"; g.fillText(`${m} m · squares of ${L.cell} m`, 18, H - 31); }
   if (L.charting) { g.font = "italic 15px Georgia, serif"; g.fillStyle = INK; g.textAlign = "center"; g.fillText(`charting ${L.name}…`, W / 2, H / 2); }
   const toWorld = (px, py) => [(px - ox) / k, (py - oy) / k];
-  return { k, toWorld, toScreen: S, hit: (px, py) => hitTest(L, toWorld(px, py), 10 / k) };
+  return { k, toWorld, toScreen: S, hit: (px, py) => hitTest(L, toWorld(px, py), 10 / k, beyond) };
 }
-function hitTest(L, [x, y], tol) {
-  if (x < -tol * 2 || y < -tol * 2 || x > L.w + tol * 2 || y > L.h + tol * 2) return null;
+function hitTest(L, [x, y], tol, beyond) {
   const e = L.exits.find(e => Math.hypot(e.x - x, e.y - y) < tol * 2.2); if (e) return { e, x: e.x, y: e.y };
+  if (beyond) { const past = [["west", -x], ["east", x - L.w], ["north", -y], ["south", y - L.h]].sort((a, b) => b[1] - a[1])[0]; if (past[1] > tol * 0.3) return { b: past[0], x: clamp(x, 0, L.w), y: clamp(y, 0, L.h) }; }
+  if (x < -tol * 2 || y < -tol * 2 || x > L.w + tol * 2 || y > L.h + tol * 2) return null;
   const p = [...L.people, ...L.items].filter(p => p.seen).find(p => Math.hypot(p.x - x, p.y - y) < tol * 1.3); if (p) return { p, x: p.x, y: p.y };
   const fs = L.features.filter(f => (!f.hidden || f.revealed) && !["road", "field"].includes(f.kind) && x >= f.x && x <= f.x + f.w && y >= f.y && y <= f.y + f.h).sort((a, b) => a.w * a.h - b.w * b.h);
   const cx = clamp(Math.floor(x / L.cell), 0, Math.ceil(L.w / L.cell) - 1), cy = clamp(Math.floor(y / L.cell), 0, Math.ceil(L.h / L.cell) - 1);
