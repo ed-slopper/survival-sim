@@ -12,7 +12,7 @@
 .full-only { display: none !important; }
 /* no pictures here: outside, the story and the map get the room; inside, the 3D view opens up */
 #top:not(.in3d) { flex: 0 0 62px !important; background: linear-gradient(90deg, #1a130c, #000); }
-#top:not(.in3d) #empty { justify-content: flex-start; text-align: left; padding: 0 0 0 16px; max-width: 55%; font-size: 14px; }
+#top:not(.in3d) #empty { justify-content: flex-start; text-align: left; padding: 0 0 0 16px; right: 560px; font-size: 13px; line-height: 1.3; overflow: hidden; }
 #top:not(.in3d) ~ #gutTop { pointer-events: none; opacity: 0.2; }
 #top:not(.in3d) #accept { position: fixed; top: 38%; z-index: 30; }
 #story { height: 128px; } #narr { font-size: 17px; }
