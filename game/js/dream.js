@@ -258,7 +258,7 @@ async function locate(img, things, signal) {
 // ------------------------------------------------------------------ showing what's happening: greyed old picture/story with a spinner on what's being remade
 let stage = null, ctrl = null, queued = null;
 function setStage(s, text) {
-  stage = s;
+  stage = s; if (!s) left3d = false;
   $("story").classList.toggle("stale", s === "story");
   $("storyLoad").classList.toggle("hidden", !(s === "story" || s === "ask"));
   if (s === "story" || s === "ask") $("storyLoadText").textContent = text || "the story AI is thinking…";
@@ -282,6 +282,7 @@ async function act(input, label, opts = {}) {
   if (["story", "roll", "ask", "chart"].includes(stage)) { queued = [input, label, opts]; return; }
   if (!opts.edge && !opts.journey && !opts.craft && isArea(curLayer())) { // typed words or a path in the picture that lead out of here: the same as clicking past that edge of the map
     const L = curLayer(), way = leavingBy(L, input) || pathOut(L, opts); if (way) { const side = way.side || freeSide(L), along = way.along; input += "\n" + travelNote(pastEdges(L)[side], landPast(L, side, way.by)); opts = { ...opts, layer: L.id, target: side === "north" ? [along * L.w, 0] : side === "south" ? [along * L.w, L.h] : side === "west" ? [0, along * L.h] : [L.w, along * L.h], edge: { side, along, by: way.by || "" } }; } }
+  left3d = !!(opts.edge || opts.journey || opts.layer && opts.layer !== G.lid && !String(opts.layer).startsWith(G.lid + " ›"));
   if (stage) { stopPicture(); drawSeq++; ctrl?.abort(); } // still drawing the last picture: drop it, go on with this
   const myCtrl = ctrl = new AbortController();
   stopSpeaking(); imagePause.set(true);
@@ -303,12 +304,13 @@ async function act(input, label, opts = {}) {
   const toChart = applyTurn(t, opts, label, input), game = G; G.toChart = toChart;
   saveGame();
   if (toChart) { // somewhere new: the AI draws up the whole of it before you go on
+    if (toChart.kind === "area") left3d = true;
     setStage("chart", `charting ${toChart.name}…`);
     landFor(toChart, stale ? {} : t);
     const layer = await chartLayer(toChart, myCtrl.signal); if (G !== game) return; // another game was started meanwhile
     arrive(layer, toChart); if (myCtrl.signal.aborted) return;
   }
-  if (trip) { const L = curLayer(); if (Object.values(G.layers).some(l => l !== L && low(l.name) === low(G.place)) || stale) G.place = L.name; if (stale) t.image_prompt = viewOf(L); const h = G.hist.at(-1); if (h) { h.level = G.lid; h.place = G.place; h.vers[h.v].prompt = t.image_prompt; } renderSheet(); }
+  left3d = false; if (trip) { const L = curLayer(); if (Object.values(G.layers).some(l => l !== L && low(l.name) === low(G.place)) || stale) G.place = L.name; if (stale) t.image_prompt = viewOf(L); const h = G.hist.at(-1); if (h) { h.level = G.lid; h.place = G.place; h.vers[h.v].prompt = t.image_prompt; } renderSheet(); }
   if (queued) { const q = queued; queued = null; setStage(null); act(...q); return; } // you already chose the next move: skip this picture
   if (!S.pics || !M?.image?.ready) { setStage(null); imagePause.set(false); if (G.turn % 5 === 0) autoSave(); return; } // pictures off: story and map only
   const seq = ++drawSeq;
@@ -330,7 +332,7 @@ async function act(input, label, opts = {}) {
     if (queued && !stage) { const q = queued; queued = null; act(...q); }
   }
 }
-function arrive(layer, meta) { delete G.toChart; worldView = false; afterCharted(layer, meta); renderAll(); saveGame(); }
+function arrive(layer, meta) { delete G.toChart; left3d = false; worldView = false; afterCharted(layer, meta); renderAll(); saveGame(); }
 // what you see when you get somewhere, from its map (when the story has no picture of it)
 // small AIs tell the same thing again with a word or two changed
 const sameWords = (a, b) => { const W = s => new Set(low(s).match(/[a-z\u00c0-\uffff]{4,}/g) || []), A = W(a), B = W(b); let n = 0; for (const w of B) if (A.has(w)) n++; return Math.min(A.size, B.size) > 3 && n / Math.min(A.size, B.size) >= 0.6; };
@@ -361,7 +363,7 @@ function applyTurn(t, opts, label, input) {
   const felt = live(G.char, t, { min, now: G.time_min + min, input: opts.edge || opts.journey || opts.start ? "" : input, journey: !!opts.journey, dry: rootOf(curLayer())?.land === "desert" }); // before anything lands in the bag: a hurt leg is no item
   G.place = t.place || G.place; G.memory = t.scene_memory || G.memory; G.status = t.status || "";
   G.things = (t.things || []).slice(0, 8).map(x => ({ name: x.name, kind: KINDS.includes(x.kind) ? x.kind : "feature", x: clamp01(x.x), y: clamp01(x.y), stealable: !!x.stealable, weight_kg: Math.max(0, Number(x.weight_kg) || 0) }));
-  takeFromMap(t, opts); noteTaken(t, opts); G.things = stillThere(G.things);
+  handOver(t, opts); takeFromMap(t, opts); noteTaken(t, opts); G.things = stillThere(G.things);
   const toChart = moveOnMap(t, opts, input);
   if (VAGUE.test(G.place)) G.place = toChart?.name || curLayer()?.name || G.place;
   G.viewLid = G.lid; mapPan = [0, 0]; mapZoom = 1; if (G.turn > 1) worldView = false;
@@ -619,6 +621,13 @@ function afterCharted(layer, meta) {
   const via = meta.parent && G.layers[meta.parent]?.features.find(f => f.id === meta.via); if (via) via.leadsTo = layer.id;
   mapPan = [0, 0]; mapZoom = 1;
 }
+// you took something and it went well, but the story AI forgot to hand it over: the game does
+function handOver(t, opts) {
+  if (!opts.take || failedRoll(opts) || (t.gained || []).some(g => sameThing(g.name, opts.take) || low(g.name) === low(opts.take))) return;
+  if (/\b(caught|catches|grabs? your (hand|wrist|arm)|slaps?|snatch(es)? it back|stops? you|before you can|(can't|cannot|can not|couldn't|unable to|fail to|don't) (take|pick|lift|reach|grab|steal|get)|leave it|too heavy|out of reach|locked)\b/i.test(t.narration || "")) return;
+  const L = G.layers[opts.layer] || curLayer(), at = opts.target || L?.you || [0, 0], p = L?.items.filter(p => low(p.name) === low(opts.take)).sort((a, b) => Math.hypot(a.x - at[0], a.y - at[1]) - Math.hypot(b.x - at[0], b.y - at[1]))[0] || G.things.find(x => x.name === opts.take);
+  t.gained = [...(t.gained || []), { name: opts.take, emoji: p?.emoji || "📦", qty: 1, weight_kg: p?.weight_kg || 0.1, note: "" }];
+}
 // things you picked up are no longer lying about on the map
 function takeFromMap(t, opts) {
   if (!t.gained?.length) return;
@@ -648,6 +657,9 @@ function noteTaken(t, opts) {
 }
 // ------------------------------------------------------------------ the ground: put things down and pick them up again, no turn needed
 const droppedNear = () => { const L = curLayer(); return L ? L.items.filter(p => p.dropped && Math.hypot(p.x - L.you[0], p.y - L.you[1]) <= Math.max(3, L.cell * 1.5)) : []; };
+// what lies within reach on the map (a coin on the table you stand at), as well as what the picture shows
+const itemsNear = () => { const L = curLayer(); return L ? L.items.filter(p => p.seen && !p.dropped && Math.hypot(p.x - L.you[0], p.y - L.you[1]) <= Math.max(2, L.cell)) : []; };
+const lying = name => { const p = itemsNear().find(p => p.name === name); return p ? { name: p.name, kind: "item", emoji: p.emoji, stealable: p.stealable, weight_kg: p.weight_kg, at: [p.x, p.y] } : G.things.find(t => t.name === name); };
 const busyStory = () => ["story", "roll", "ask", "chart"].includes(stage);
 function layDown(it, n) {
   const L = curLayer(); if (!L) return;
@@ -714,15 +726,15 @@ function iconsTick() {
     iconFor(it.name, it.note).then(u => { if (u) { iconUrl.set(it.name, u); if (G.items[it.name]) G.items[it.name].icon = true; renderInv(); } });
   }
 }
-const thingEmoji = t => ({ item: "📦", person: "🧑", creature: "🐾", container: "🧰", door: "🚪", building: "🏠", path: "🥾", feature: "✨" })[t.kind] || "✨";
+const thingEmoji = t => t.emoji || ({ item: "📦", person: "🧑", creature: "🐾", container: "🧰", door: "🚪", building: "🏠", path: "🥾", feature: "✨" })[t.kind] || "✨";
 const onGround = name => droppedNear().find(p => p.name === name)?.dropped;
-function picOf(name, box) { const it = box === "ground" ? onGround(name) : G.items[name]; if (it) return iconUrl.get(name) ? `<img src="${iconUrl.get(name)}" draggable="false">` : esc(it.emoji); const g = G.things.find(t => t.name === name); return g ? thingEmoji(g) : ""; }
+function picOf(name, box) { const it = box === "ground" ? onGround(name) : G.items[name]; if (it) return iconUrl.get(name) ? `<img src="${iconUrl.get(name)}" draggable="false">` : esc(it.emoji); const g = lying(name); return g ? thingEmoji(g) : ""; }
 function slotHtml(name, box, i) {
-  const it = name && (box === "ground" ? onGround(name) : G.items[name]), g = !it && name ? G.things.find(t => t.name === name) : null;
+  const it = name && (box === "ground" ? onGround(name) : G.items[name]), g = !it && name ? lying(name) : null;
   if (!it && !g) return `<div class="slot" data-box="${box}" data-i="${i}"></div>`;
   return `<div class="slot full${g?.stealable || it?.stolen ? " steal" : ""}" data-box="${box}" data-i="${i}" data-name="${esc(name)}">${picOf(name, box)}${it && it.qty > 1 ? `<span class="q">${it.qty}</span>` : ""}</div>`;
 }
-const groundThings = () => { const mine = droppedNear().map(p => p.name); return [...mine, ...G.things.filter(t => ["item", "container"].includes(t.kind) && !mine.some(n => sameThing(n, t.name))).map(t => t.name)]; };
+const groundThings = () => { const mine = droppedNear().map(p => p.name); for (const p of itemsNear()) if (!mine.includes(p.name)) mine.push(p.name); return [...mine, ...G.things.filter(t => ["item", "container"].includes(t.kind) && !mine.some(n => sameThing(n, t.name))).map(t => t.name)]; };
 function renderInv() {
   if (!G) return;
   const worn = Object.values(G.items).filter(i => i.worn).map(i => i.name);
@@ -765,7 +777,7 @@ addEventListener("pointerup", ev => {
   if (box) dropThing(d, box, s ? +s.dataset.i : -1, ev.shiftKey);
 });
 function dropThing(d, to, i, one) {
-  const n = d.name, g = G.things.find(t => t.name === n), it = G.items[n], mine = d.box === "ground" && droppedNear().find(p => p.name === n);
+  const n = d.name, g = lying(n), spot = g?.at ? { layer: G.lid, target: g.at, at: n } : {}, it = G.items[n], mine = d.box === "ground" && droppedNear().find(p => p.name === n);
   if (mine && to === "ground") return;
   if (mine) { if (pickBack(mine, to === "carry" ? i : -1) && to === "worn") choose(`put on / wear the ${n}`, `👕 wear ${n}`, { motion: "go-wait" }); }
   else
@@ -779,11 +791,11 @@ function dropThing(d, to, i, one) {
   else if (d.box === "ground" && (to === "carry" || to === "craft")) {
     const room = Math.round((capacity() - load()) * 10) / 10;
     if (g?.weight_kg > room) { sayNow(`The ${n} weighs about ${g.weight_kg} kg - you can only carry ${Math.max(0, room)} kg more. Drop something first.`); return; }
-    if (g?.stealable) choose(`take the ${n} without paying or asking (it belongs to someone else - this is stealing)`, `🖐 steal ${n}`, { motion: "go-forward", steal: true, take: n });
-    else choose(`pick up the ${n}`, `✋ pick up ${n}`, { motion: "go-forward", take: n });
+    if (g?.stealable) choose(`take the ${n} without paying or asking (it belongs to someone else - this is stealing)`, `🖐 steal ${n}`, { ...spot, motion: "go-forward", steal: true, take: n });
+    else choose(`pick up the ${n}`, `✋ pick up ${n}`, { ...spot, motion: "go-forward", take: n });
   }
   else if (to === "worn" && d.box !== "worn" && d.box !== "ground") choose(`put on / wear the ${n}`, `👕 wear ${n}`, { motion: "go-wait" });
-  else if (to === "worn" && d.box === "ground") choose(g?.stealable ? `take the ${n} (it belongs to someone else - stealing) and put it on` : `pick up the ${n} and put it on`, `👕 ${n}`, { motion: "go-forward", steal: !!g?.stealable, take: n });
+  else if (to === "worn" && d.box === "ground") choose(g?.stealable ? `take the ${n} (it belongs to someone else - stealing) and put it on` : `pick up the ${n} and put it on`, `👕 ${n}`, { ...spot, motion: "go-forward", steal: !!g?.stealable, take: n });
   else if (d.box === "worn" && to === "carry") choose(`take off the ${n} and carry it`, `take off ${n}`, { motion: "go-wait" });
   else if (to === "ground" && it) { if (curLayer()) putDown(n, one); else choose(`drop the ${n} here`, `⬇ drop ${n}`, { motion: "go-wait" }); }
   saveGame(); renderInv();
@@ -791,7 +803,7 @@ function dropThing(d, to, i, one) {
 function tipFor(ev) {
   const s = ev.target.closest?.(".slot.full"), tip = $("tip");
   if (!s) { tip.classList.add("hidden"); return; }
-  const it = s.dataset.box === "ground" ? onGround(s.dataset.name) : G.items[s.dataset.name], g = G.things.find(t => t.name === s.dataset.name);
+  const it = s.dataset.box === "ground" ? onGround(s.dataset.name) : G.items[s.dataset.name], g = lying(s.dataset.name);
   tip.innerHTML = it ? `<b>${esc(it.name)}</b>${it.stolen ? ` <span style="color:#ff6b60">stolen</span>` : ""}${it.qty > 1 ? ` ×${it.qty}` : ""}${it.note ? `<br>${esc(it.note)}` : ""}<br><span class="st">⚖ ${it.weight_kg} kg${it.qty > 1 ? ` each` : ""}${it.value ? ` · 💰 ${esc(it.value)}` : ""} · ${it.condition}% condition${it.stats ? `<br>${esc(it.stats)}` : ""}</span>`
     : `<b>${esc(g?.name)}</b><br><span class="st">⚖ about ${g?.weight_kg ?? "?"} kg</span>${g?.stealable ? `<br><span class="bad">Belongs to someone: taking it is stealing</span>` : ""}`;
   tip.style.left = ev.clientX + 14 + "px"; tip.style.top = ev.clientY + 12 + "px"; tip.classList.remove("hidden");
@@ -1048,8 +1060,12 @@ $("mapAll").onclick = () => { S.wholeMap = !S.wholeMap; saveSettings(); mapPan =
 const spotKey = h => h?.world ? `w${h.cell}${h.site?.id || ""}` : h ? [h.L?.id, h.b, h.e?.name, h.p?.name, h.p?.x, h.f?.id, h.f ? "" : h.cell].join("|") : "";
 const mapHit = ev => { const r = $("map").getBoundingClientRect(); return mapView?.hit(ev.clientX - r.left, ev.clientY - r.top) || null; };
 $("map").addEventListener("pointerdown", ev => { if (ev.button !== 0) return; mapDrag = { x: ev.clientX, y: ev.clientY, pan: [...mapPan], moved: false }; try { $("map").setPointerCapture(ev.pointerId); } catch {} });
+const dropMap = () => { mapDrag = null; $("map").classList.remove("panning"); };
+for (const n of ["pointercancel", "lostpointercapture"]) $("map").addEventListener(n, dropMap);
+addEventListener("pointerup", ev => { if (ev.target !== $("map")) dropMap(); }); addEventListener("blur", dropMap);
 $("map").addEventListener("pointermove", ev => {
   if (!G) return;
+  if (mapDrag && !(ev.buttons & 1)) dropMap(); // the button came up somewhere we never heard of it
   if (mapDrag) { const dx = ev.clientX - mapDrag.x, dy = ev.clientY - mapDrag.y;
     if (mapDrag.moved || Math.hypot(dx, dy) > 4) { mapDrag.moved = true; $("map").classList.add("panning"); mapPan = [mapDrag.pan[0] + dx, mapDrag.pan[1] + dy]; redrawMap(); return; } }
   if (worldView) { const h = mapHit(ev); $("mapTip").textContent = worldTip(h); if (spotKey(h) !== spotKey(hover)) { hover = h; redrawMap(); } return; }
@@ -1058,7 +1074,7 @@ $("map").addEventListener("pointermove", ev => {
     : h.f ? `${h.f.enterable ? "Go into" : "Go to"} ${h.f.name}${h.f.note ? " - " + h.f.note : ""}${far ? ` in ${L.name}` : ""}` : far ? `Go back to ${L.name}` : `Walk ${compass(L.you, [h.x, h.y]).dir}, ${compass(L.you, [h.x, h.y]).dist} m${h.road ? " along " + h.road.name : ""}`;
   if (spotKey(h) !== spotKey(hover)) { hover = h; redrawMap(); }
 });
-$("map").addEventListener("pointerup", ev => { const d = mapDrag; mapDrag = null; $("map").classList.remove("panning"); if (d && !d.moved) mapClick(ev); });
+$("map").addEventListener("pointerup", ev => { const d = mapDrag; dropMap(); if (d && !d.moved) mapClick(ev); });
 $("map").addEventListener("mouseleave", () => { hover = null; $("mapTip").textContent = ""; redrawMap(); });
 $("map").addEventListener("wheel", ev => {
   ev.preventDefault(); if (!G) return;
@@ -1100,12 +1116,14 @@ addEventListener("resize", () => { redrawMap(); renderPois(); });
 // clicking a thing there is the same as clicking it on the map. Outdoors there is only the picture.
 let room3d = null, loading3d = false, no3d = "", walkMap = 0;
 const indoors = () => { const L = curLayer(); return !!L && L.kind !== "area"; };
-const in3d = () => !!(S.view3d && room3d && !no3d && indoors());
+let left3d = false; // on your way out: the room you were in is closed at once, not when the next place is ready
+const in3d = () => !!(S.view3d && room3d && !no3d && !left3d && indoors());
 function sync3D() {
   const can = indoors() && !no3d, b = $("view3d"); b.classList.toggle("hidden", !can);
   b.textContent = loading3d ? "building the room…" : S.view3d ? "🖼 Picture" : "🧊 Walk around in 3D";
   if (can && S.view3d && !room3d) load3D();
-  const on = in3d(); $("top").classList.toggle("in3d", on);
+  const on = in3d(), wait = on && busyStory(); $("top").classList.toggle("in3d", on); $("top").classList.toggle("wait3d", wait);
+  if (wait) $("wait3dText").textContent = stage === "chart" ? $("mapLoadText").textContent : stage === "roll" ? "the dice are rolling…" : $("storyLoadText").textContent;
   if (!on) { if (room3d?.on) { room3d.on = false; room3d.hide(); $("tip3d").textContent = ""; $("enter3d").classList.add("hidden"); renderPois(); } return; }
   const L = curLayer(), first = !room3d.on; room3d.on = true; if (first) $("pois").innerHTML = "";
   const last = G.lastInput?.opts, near = last?.at && findAnything(L, last.at);
@@ -1547,7 +1565,7 @@ function dragBar(bar, rows, move) {
     if (ev.button !== 0) return; ev.preventDefault();
     const start = rows ? ev.clientY : ev.clientX, base = move.begin();
     bar.classList.add("on"); document.body.classList.add("resizing", rows ? "rows" : "cols");
-    const mv = e => { move.to(base + ((rows ? e.clientY : e.clientX) - start)); applyLayout(); redrawMap(); renderPois(); };
+    const mv = e => { if (!(e.buttons & 1)) return up(); move.to(base + ((rows ? e.clientY : e.clientX) - start)); applyLayout(); redrawMap(); renderPois(); };
     const up = () => { bar.classList.remove("on"); document.body.classList.remove("resizing", "rows", "cols"); removeEventListener("pointermove", mv); removeEventListener("pointerup", up);
       localStorage.setItem("dream_layout", JSON.stringify(LAY)); redrawMap(); };
     addEventListener("pointermove", mv); addEventListener("pointerup", up);

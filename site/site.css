@@ -1,0 +1,19 @@
+/* only on the website: the "where does the AI run" window, and no settings for things that aren't here */
+#welcome { position: fixed; inset: 0; z-index: 40; background: #000b; display: grid; place-items: center; padding: 12px; }
+#welcome.hidden { display: none; }
+.w-box { background: #1a130c; color: #f1e4c8; border: 2px solid #8a6a3a; border-radius: 14px; padding: 20px 24px; width: min(620px, 100%); max-height: 94vh; overflow: auto; box-shadow: 0 10px 50px #000; line-height: 1.45; position: relative; }
+.w-box h1 { font: 700 30px Georgia, serif; color: #ffd98a; margin: 0 0 4px; } .w-box p { margin: 6px 0; }
+.w-box section { background: #0004; border: 1px solid #5a4325; border-radius: 10px; padding: 12px 14px; margin-top: 12px; } .w-box h2 { font: 700 16px Georgia, serif; margin: 0 0 6px; color: #ffd98a; }
+.w-row { display: flex; gap: 8px; flex-wrap: wrap; } .w-row select, .w-row input { flex: 1 1 180px; min-width: 0; padding: 8px; border-radius: 8px; border: 1px solid #5a4325; background: #0d0a06; color: #fff; font-size: 14px; }
+.w-row button { border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 700; background: #2fa84f; color: #fff; cursor: pointer; } .w-row button:disabled { opacity: 0.45; cursor: default; } #wOwn { background: #3a5a8a; }
+.w-box small, .w-box details { color: #c8b89a; font-size: 13px; } .w-box code { background: #000a; padding: 2px 6px; border-radius: 5px; -webkit-user-select: all; user-select: all; overflow-wrap: anywhere; } .w-box a { color: #8fc4ff; }
+#wBar { height: 10px; background: #0008; border-radius: 6px; overflow: hidden; margin-top: 10px; } #wBar.hidden { display: none; } #wBar i { display: block; height: 100%; width: 0; background: #ffd34d; transition: width 0.3s; }
+#wNote { min-height: 1.4em; margin-top: 8px; font-weight: 600; } #wNote.bad { color: #ff9a90; } #wClose { position: absolute; right: 12px; top: 12px; border: 0; background: #0006; color: #fff; border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+.full-only { display: none !important; }
+/* no pictures here: outside, the story and the map get the room; inside, the 3D view opens up */
+#top:not(.in3d) { flex: 0 0 62px !important; background: linear-gradient(90deg, #1a130c, #000); }
+#top:not(.in3d) #empty { justify-content: flex-start; text-align: left; padding: 0 0 0 16px; max-width: 55%; font-size: 14px; }
+#top:not(.in3d) ~ #gutTop { pointer-events: none; opacity: 0.2; }
+#top:not(.in3d) #accept { position: fixed; top: 38%; z-index: 30; }
+#story { height: 128px; } #narr { font-size: 17px; }
+#view3d { display: none !important; } /* no picture to switch to */

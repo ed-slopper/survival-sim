@@ -251,8 +251,9 @@ export function createRoom3D({ host, onPick, onWalk, onHover, canWalk, onLock = 
   function tell(force) { if (force || Math.hypot(pos.x - told[0], pos.y - told[1]) > 0.35 || locked() && Math.abs(yaw - told[2]) > 0.12) { told = [pos.x, pos.y, yaw]; onWalk(pos.x, pos.y, yaw); } }
   function tick(now) {
     raf = 0; if (!active) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; let busy = false;
-    if (keys.size) { const f = (keys.has("w") ? 1 : 0) - (keys.has("s") ? 1 : 0), s = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0), t = (keys.has("left") ? 1 : 0) - (keys.has("right") ? 1 : 0), v = (keys.has("shift") ? 4.2 : 2.2) * dt / (Math.hypot(f, s) || 1);
-      if (t) { yaw += t * 2.1 * dt; dirty = true; } if ((f || s) && canWalk()) { glide = null; if (step((-Math.sin(yaw) * f + Math.cos(yaw) * s) * v, (-Math.cos(yaw) * f - Math.sin(yaw) * s) * v)) { dirty = true; tell(); } } busy = true; }
+    const still = !canWalk(); if (still && glide && !glide.fast) glide = null; // the story is busy: you stand still, and so does the view
+    if (keys.size && !still) { const f = (keys.has("w") ? 1 : 0) - (keys.has("s") ? 1 : 0), s = (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0), t = (keys.has("left") ? 1 : 0) - (keys.has("right") ? 1 : 0), v = (keys.has("shift") ? 4.2 : 2.2) * dt / (Math.hypot(f, s) || 1);
+      if (t) { yaw += t * 2.1 * dt; dirty = true; } if (f || s) { glide = null; if (step((-Math.sin(yaw) * f + Math.cos(yaw) * s) * v, (-Math.cos(yaw) * f - Math.sin(yaw) * s) * v)) { dirty = true; tell(); } } busy = true; }
     if (glide) { const dx = glide.x - pos.x, dy = glide.y - pos.y, d = Math.hypot(dx, dy), v = Math.min(d, (glide.fast ? Math.max(3, d * 3) : 2.6) * dt);
       if (glide.yaw != null) { let a = ((glide.yaw - yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; yaw += a * Math.min(1, dt * 6); if (Math.abs(a) < 0.01) glide.yaw = null; }
       if (d > 0.03) { if (glide.fast) { pos.x += dx / d * v; pos.y += dy / d * v; } else { const x = pos.x, y = pos.y; step(dx / d * v, dy / d * v); glide.stuck = Math.hypot(pos.x - x, pos.y - y) < v * 0.3 ? (glide.stuck || 0) + 1 : 0; tell(); if (glide.stuck > 6) glide.x = pos.x, glide.y = pos.y; } }
@@ -280,7 +281,7 @@ export function createRoom3D({ host, onPick, onWalk, onHover, canWalk, onLock = 
   const hitCentre = () => { const r = cv.getBoundingClientRect(); return hitAt({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }); };
   const lockMouse = async () => { try { await cv.requestPointerLock(); } catch { return false; } return true; };
   const freeMouse = () => { if (locked()) document.exitPointerLock(); };
-  const use = h => { if (!h) return; if (h.floor) { if (canWalk()) { glide = { x: h.x, y: h.y }; poke(); } } else onPick(h); };
+  const use = h => { if (!h || !canWalk()) return; if (h.floor) { if (canWalk()) { glide = { x: h.x, y: h.y }; poke(); } } else onPick(h); };
   document.addEventListener("pointerlockchange", () => { const on = locked(); if (on === wasLocked) return; wasLocked = on; aimed = null; drag = null; keys.clear(); if (!on) hover(null); if (active) tell(true); onLock(on); poke(); });
   let wasLocked = false;
   function hover(h) {
@@ -290,7 +291,8 @@ export function createRoom3D({ host, onPick, onWalk, onHover, canWalk, onLock = 
   let drag = null;
   cv.addEventListener("pointerdown", ev => { if (ev.button) return; ev.preventDefault(); cv.focus({ preventScroll: true }); if (locked()) return use(hitCentre()); drag = { x: ev.clientX, y: ev.clientY, yaw, pitch, moved: false }; try { cv.setPointerCapture(ev.pointerId); } catch {} });
   cv.addEventListener("pointermove", ev => {
-    if (locked()) { const dx = clamp(ev.movementX, -200, 200), dy = clamp(ev.movementY, -200, 200); if (!dx && !dy || opts.paused?.()) return; if (glide) glide.yaw = null; yaw -= dx * 0.0024; pitch = clamp(pitch - dy * 0.0022, -1.35, 1.35); poke(); tell(); return; }
+    if (locked()) { const dx = clamp(ev.movementX, -200, 200), dy = clamp(ev.movementY, -200, 200); if (!dx && !dy || opts.paused?.() || !canWalk()) return; if (glide) glide.yaw = null; yaw -= dx * 0.0024; pitch = clamp(pitch - dy * 0.0022, -1.35, 1.35); poke(); tell(); return; }
+    if (drag && !(ev.buttons & 1)) { drag = null; cv.style.cursor = "grab"; } if (!canWalk()) return;
     if (!drag) return hover(hitAt(ev)); const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < 5) return;
     if (!drag.moved) { drag.moved = true; hover(null); cv.style.cursor = "grabbing"; } if (glide) glide.yaw = null; yaw = drag.yaw + dx * 0.0045; pitch = clamp(drag.pitch + dy * 0.004, -1.2, 1.1); poke();
   });
@@ -299,7 +301,7 @@ export function createRoom3D({ host, onPick, onWalk, onHover, canWalk, onLock = 
   cv.addEventListener("pointerleave", () => { if (!drag && !locked()) hover(null); }); cv.addEventListener("pointercancel", () => drag = null);
   cv.addEventListener("click", ev => ev.stopPropagation()); // the picture under it isn't clicked too
   const KEY = { w: "w", a: "a", s: "s", d: "d", arrowup: "w", arrowdown: "s", arrowleft: "left", arrowright: "right", shift: "shift" };
-  addEventListener("keydown", ev => { if (!active || ev.ctrlKey || ev.metaKey || ev.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || opts.paused?.()) return; const k = KEY[ev.key.toLowerCase()]; if (k) { ev.preventDefault(); keys.add(k); poke(); } });
+  addEventListener("keydown", ev => { if (!active || ev.ctrlKey || ev.metaKey || ev.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) || opts.paused?.()) return; const k = KEY[ev.key.toLowerCase()]; if (k) { ev.preventDefault(); if (canWalk()) { keys.add(k); poke(); } } });
   addEventListener("keyup", ev => { const k = KEY[ev.key.toLowerCase()]; if (k && keys.delete(k) && active && !keys.size) tell(true); }); addEventListener("blur", () => keys.clear());
   const fit = () => { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w / h < 1.1 ? 80 : 66; cam.updateProjectionMatrix(); if (active && root) draw(); }; new ResizeObserver(() => active && fit()).observe(host);
   cv.addEventListener("webglcontextlost", ev => { ev.preventDefault(); active = false; opts.lost?.(); });

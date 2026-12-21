@@ -1,0 +1,15 @@
+<div id="welcome" class="hidden"><div class="w-box">
+  <button id="wClose" type="button" title="Close">✕</button>
+  <h1>AI RPG</h1>
+  <p>Describe any world and play in it. An AI tells the story, draws up the maps, and answers whatever you do; the dice are real.</p>
+  <section><h2>Play right here</h2>
+    <div class="w-row"><select id="wModel"></select><button id="wGo" type="button">▶ Download and play</button></div>
+    <small id="wWhy"></small><br><small>The AI runs on your own graphics card, in this page. Nothing you type is sent anywhere.</small>
+  </section>
+  <section><h2>Or use your own Ollama</h2>
+    <div class="w-row"><input id="wUrl" value="http://127.0.0.1:11434" spellcheck="false"><button id="wOwn" type="button">Connect</button></div>
+    <details><summary>How?</summary>Ollama only talks to websites you allow. On Windows, run this once in a terminal, then quit Ollama and start it again:<br><code id="wOrigin"></code></details>
+  </section>
+  <div id="wBar" class="hidden"><i></i></div><div id="wNote"></div>
+  <small>The <a href="https://github.com/ed-slopper/survival-sim" target="_blank" rel="noopener">full version</a> for Windows also paints a picture of every scene and makes its own sound effects and music.</small>
+</div></div>

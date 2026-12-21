@@ -261,8 +261,8 @@ body.resizing.cols, body.resizing.cols * { cursor: col-resize !important; }
 .pin.under span { top: auto; bottom: -19px; transform-origin: 50% 0; }
 
 /* the 3D view of the room you are in; the AI's picture becomes a small one in the corner */
-#room3d { display: none; position: absolute; inset: 0; width: 100%; height: 100%; outline: none; touch-action: none; }
-#top.in3d #room3d { display: block; }
+#room3d { display: none !important; position: absolute; inset: 0; width: 100%; height: 100%; outline: none; touch-action: none; }
+#top.in3d #room3d { display: block !important; } /* three.js writes display: block on the canvas itself */
 #top.in3d .frame { inset: auto 10px 10px auto; width: clamp(110px, 22%, 240px); height: auto; border: 2px solid #ffffff55; border-radius: 8px; z-index: 4; transform: none; cursor: zoom-in; pointer-events: none; }
 #top.in3d .frame.show { pointer-events: auto; } #top.in3d .frame.show:hover { border-color: #ffd34d; }
 #top.in3d #pois { display: none; }
@@ -271,6 +271,8 @@ body.resizing.cols, body.resizing.cols * { cursor: col-resize !important; }
 #view3d { left: 10px; top: 10px; } #enter3d { left: 50%; bottom: 14px; transform: translateX(-50%); background: #2fa84fdd; }
 body:not(.sheet-open) #view3d { left: 48px; }
 #view3d:hover { background: #2f7de1; } #enter3d:hover { background: #38c25e; }
+#wait3d { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 6; flex-direction: column; align-items: center; gap: 8px; color: #fff; pointer-events: none; text-shadow: 0 1px 4px #000; }
+#top.wait3d #room3d { filter: grayscale(1) brightness(0.42); pointer-events: none; } #top.wait3d #wait3d { display: flex; } #top.wait3d #aim3d, #top.wait3d #tip3d { display: none; }
 #tip3d { position: absolute; left: 50%; top: 52px; transform: translateX(-50%); z-index: 5; background: #000b; color: #ffe9bf; border-radius: 9px; padding: 5px 14px; font: 600 14px Georgia, serif; pointer-events: none; max-width: 60%; text-align: center; }
 #tip3d:empty, #top:not(.in3d) #tip3d, #top:not(.in3d) #keys3d, #top:not(.in3d) #enter3d { display: none; } #tip3d.steal { color: #ff9a90; box-shadow: 0 0 0 1px #ff3b30; }
 #keys3d { position: absolute; left: 12px; bottom: 10px; z-index: 4; color: #fffb; font-size: 11px; text-shadow: 0 1px 2px #000; pointer-events: none; max-width: 36%; }
@@ -281,3 +283,6 @@ body:not(.sheet-open) #view3d { left: 48px; }
 #top.locked3d #tip3d { top: calc(50% + 18px); }
 #top.locked3d #accept { top: auto; bottom: 16px; transform: translateX(-50%); }
 #top.locked3d #acceptYes::after { content: " (E)"; } #top.locked3d #acceptNo::after { content: " (Q)"; } #top.locked3d #enter3d::after { content: " (E)"; }
+/* a game, not a page of text: nothing gets selected by accident */
+body { -webkit-user-select: none; user-select: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
