@@ -76,6 +76,14 @@ export function landInText(text) {
 // what lies over the next hill when nothing says so: mostly wild country, now and then a village, never the same as next door
 const OUT = "meadow meadow forest forest forest hills hills water farm ruins swamp road camp quarry town town".split(" ");
 export const noCountry = world => /\b(space station|starship|spaceship|spacecraft|orbit\w*|submarine)\b/i.test(world); // no countryside out there
+// the same with a map of the whole world: what the country there is made of (biome: a letter of dreamworld.js)
+const COUNTRY = { P: "meadow meadow meadow farm farm forest road water town hills", F: "forest forest forest forest forest meadow water ruins hills camp", J: "forest forest forest forest forest ruins water swamp hills camp", D: "desert desert desert desert desert hills ruins camp town", S: "snow snow snow snow snow hills forest camp",
+  W: "swamp swamp swamp swamp swamp water meadow forest ruins", M: "hills hills hills hills hills forest quarry meadow ruins snow", H: "hills hills hills hills meadow meadow forest farm quarry road water", "~": "coast coast coast water", L: "water water water meadow" };
+export const mainLand = { P: "meadow", F: "forest", J: "forest", D: "desert", S: "snow", W: "swamp", M: "hills", H: "hills", L: "water", "~": "coast" };
+export function landIn(biome, { river, coast, town }, from, rnd) {
+  const list = `${COUNTRY[biome] || COUNTRY.P}${river ? " water water" : ""}${coast ? " coast coast" : ""}${town ? " farm farm road" : ""}`.split(" ").filter(k => k !== from || !["town", "ruins", "camp", "quarry", "road", "farm"].includes(k));
+  return list[Math.floor(rnd() * list.length)];
+}
 export function landBeyond(world, from, rnd) {
   if (noCountry(world)) return "";
   const list = /\bisland\b/i.test(world) ? "coast coast forest forest hills water swamp ruins".split(" ") : /\bjungle\b/i.test(world) ? "forest forest forest ruins ruins water swamp hills camp".split(" ") : /\bdesert\b/i.test(world) ? "desert desert desert hills ruins town camp".split(" ") : /\b(arctic|tundra|winter|frozen)\b/i.test(world) ? "snow snow snow forest hills town ruins".split(" ") : /\b(city|metropolis|cyberpunk)\b/i.test(world) ? "town town town town road water ruins".split(" ") : OUT;

@@ -120,6 +120,12 @@ button.primary { margin-top: 8px; width: 100%; padding: 8px; border-radius: 8px;
 .bar.hp i { background: linear-gradient(#d0564a, #8f2a20); } .bar.xp i { background: linear-gradient(#5aa8e0, #2f6fa0); } .bar.load i { background: linear-gradient(#a8a070, #6a6440); }
 .bar.load.over i { background: linear-gradient(#e0703a, #a03a10); }
 .bar span { position: absolute; inset: 0; display: flex; align-items: center; padding-left: 9px; font-size: 12px; font-weight: 600; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+#needs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; } #needs .bar { margin: 0; } #needs .bar span { padding-left: 6px; }
+.bar.food i { background: linear-gradient(#d09a4a, #8a5a20); } .bar.water i { background: linear-gradient(#5ab8d8, #2a7090); } .bar.energy i { background: linear-gradient(#c8c050, #807820); }
+.bar.low { border-color: #ff5a48; animation: needy 1.6s ease-in-out infinite; } @keyframes needy { 50% { box-shadow: 0 0 7px #ff5a48; } }
+#hurts { display: flex; flex-wrap: wrap; gap: 4px; margin: 5px 0; } #hurts:empty { display: none; }
+#hurts span { font-size: 12px; background: #4a1a14; border: 1px solid #8f3a2a; border-radius: 7px; padding: 2px 7px; cursor: default; } #hurts em { font-style: normal; color: #e8a89a; } #hurts .g3 { background: #7a1c12; border-color: #ff5a48; }
+.stat em.down { color: #ff8a78; }
 #statusLine { font-size: 12px; color: #c8b89a; min-height: 1em; }
 #stats { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .stat { background: #00000044; border: 1px solid #5a432580; border-radius: 7px; padding: 3px 7px; display: flex; align-items: center; gap: 5px; cursor: default; }
@@ -196,7 +202,8 @@ button.primary { margin-top: 8px; width: 100%; padding: 8px; border-radius: 8px;
 .h-text .you { color: #9fd0ff; font-style: italic; font-size: 12px; } .h-text .roll { color: #c8f0a0; font-weight: 600; }
 #mapTitle { align-self: center; font: italic 700 14px Georgia, serif; color: #3d220b; margin-left: 4px; padding: 2px 8px; border-radius: 6px; background: #f3e3bdd9; } #mapTitle:empty { display: none; }
 #mapTip { top: auto; bottom: 70px; right: 26px; text-shadow: 0 0 4px #f3e3bd, 0 0 4px #f3e3bd; }
-#styleList { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0 6px; }
+.chips:empty { display: none !important; } #panel .row button { white-space: nowrap; } #panel .row button.sure { background: #b03020; color: #fff; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0 6px; }
 .styleChip { background: #2a2116; color: #e8d6b0; border: 1px solid #6a5432; border-radius: 14px; padding: 3px 10px; font: 12px system-ui; cursor: pointer; }
 .styleChip:hover, .styleChip.on { background: #5a4424; border-color: #d4a85a; }
 /* resizable panels: drag the bars between them */

@@ -15,6 +15,8 @@
 <aside id="sheet">
   <div class="sheet-head"><b id="charName">Wanderer</b> <span id="charLevel"></span></div>
   <div class="bar hp"><i id="hpBar"></i><span id="hpText"></span></div>
+  <div id="needs"><div class="bar food"><i id="foodBar"></i><span id="foodText"></span></div><div class="bar water"><i id="waterBar"></i><span id="waterText"></span></div><div class="bar energy"><i id="energyBar"></i><span id="energyText"></span></div></div>
+  <div id="hurts"></div>
   <div class="bar xp"><i id="xpBar"></i><span id="xpText"></span></div>
   <div id="statusLine"></div>
   <section class="fold" data-fold="stats"><h4>Abilities</h4><div class="fold-body"><div id="stats"></div></div></section>
@@ -81,10 +83,15 @@
 
 <aside id="panel" class="hidden">
   <h3>World</h3>
-  <select id="preset"></select>
+  <div class="row"><select id="preset" title="Worlds to choose from; your own are at the end"></select><button id="worldSave" type="button" title="Save this world (and its picture style) under a name of your own">💾</button><button id="worldDel" type="button" class="hidden" title="Delete this saved world">🗑</button><button id="worldIdeas" type="button" title="The story AI thinks up worlds to play in">✨ Ideas</button></div>
+  <div id="worldName" class="row hidden"><input maxlength="40" placeholder="name for this world"><button type="button">✓ Save</button></div>
+  <div id="worldList" class="chips"></div>
   <textarea id="worldText" rows="5" placeholder="Describe the world, its rules and the goal…"></textarea>
-  <label class="row">Picture style <input id="styleText"> <button id="styleIdeas" type="button" title="The story AI suggests picture styles that suit this world">✨ Ideas</button></label>
-  <div id="styleList"></div>
+  <h3>Picture style</h3>
+  <div class="row"><select id="styleSel" title="Picture styles to choose from; your own are at the end"></select><button id="styleSave" type="button" title="Save this picture style under a name of your own">💾</button><button id="styleDel" type="button" class="hidden" title="Delete this saved style">🗑</button><button id="styleIdeas" type="button" title="The story AI suggests picture styles that suit this world">✨ Ideas</button></div>
+  <div id="styleName" class="row hidden"><input maxlength="40" placeholder="name for this style"><button type="button">✓ Save</button></div>
+  <div id="styleList" class="chips"></div>
+  <textarea id="styleText" rows="2" placeholder="What the pictures should look like…"></textarea>
   <label class="row">Your name <input id="nameText"></label>
   <button id="startBtn" class="primary">Start / restart this world</button>
   <label class="row" title="The same seed with the same AI models makes the same world: the same start, maps and pictures">World seed <input id="seedCode" readonly placeholder="start a game to get one"> <button id="seedCopy" type="button">📋 Copy</button></label>

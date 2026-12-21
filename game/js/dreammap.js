@@ -68,11 +68,14 @@ export function surroundings(L) {
   if (hidden.length) out.hidden_nearby_only_if_found = hidden; // the story AI knows; the player doesn't until it's found
   return out;
 }
-export const findFeature = (L, name) => L.features.find(f => low(f.name) === low(name)) || L.features.find(f => low(name) && (low(f.name).includes(low(name)) || low(name).includes(low(f.name))));
-export function findAnything(L, name) {
+// several things can share a name (three "young birches"): the nearest to `near` is meant, else the nearest to you
+const nearest = (list, L, near) => { const p = near || L.you || [0, 0], d = o => o.w != null ? distToRect(o, ...p) : Math.hypot(o.x - p[0], o.y - p[1]); return list.length < 2 ? list[0] : list.reduce((a, b) => d(b) < d(a) ? b : a); };
+const byName = (list, name, L, near) => nearest(list.filter(o => low(o.name) === low(name)), L, near) || nearest(list.filter(o => low(name) && (low(o.name).includes(low(name)) || low(name).includes(low(o.name)))), L, near);
+export const findFeature = (L, name, near) => byName(L.features, name, L, near);
+export function findAnything(L, name, near) {
   if (!name) return null;
-  const f = findFeature(L, name); if (f) return { x: f.x + f.w / 2, y: f.y + f.h / 2, f };
-  const p = [...L.people, ...L.items].find(p => low(p.name) === low(name)) || [...L.people, ...L.items].find(p => low(p.name).includes(low(name)) || low(name).includes(low(p.name)));
+  const f = findFeature(L, name, near); if (f) return { x: f.x + f.w / 2, y: f.y + f.h / 2, f };
+  const p = byName([...L.people, ...L.items], name, L, near);
   return p ? { x: p.x, y: p.y, p } : null;
 }
 // where you stand when you go to something: beside it, on your side
@@ -118,7 +121,8 @@ function paperTexture(w, h) {
   g.moveTo(...pts[0]); for (const p of pts) g.lineTo(...p); g.closePath(); g.fill(); g.globalCompositeOperation = "source-over";
   return c;
 }
-const INK = "#3d220b";
+export const INK = "#3d220b";
+export const paperFor = (W, H) => { if (paperSize !== W + "x" + H) { paper = paperTexture(W, H); paperSize = W + "x" + H; } return paper; };
 const FILL = { building: "rgba(160,110,60,0.5)", stall: "rgba(176,82,48,0.5)", room: "rgba(255,246,222,0.55)", corridor: "rgba(240,228,200,0.55)", door: "rgba(120,50,30,0.85)", stairs: "rgba(150,120,80,0.5)",
   furniture: "rgba(120,78,40,0.55)", container: "rgba(140,90,40,0.6)", tree: "rgba(90,110,50,0.45)", water: "rgba(70,110,140,0.4)", road: "rgba(150,110,60,0.32)", wall: "rgba(60,40,20,0.8)",
   rock: "rgba(120,115,105,0.55)", landmark: "rgba(140,100,60,0.4)", field: "rgba(130,150,70,0.22)", secret: "rgba(150,40,30,0.25)" };
@@ -135,7 +139,8 @@ const putIcon = (g, ch, size, x, y) => { const c = inkIcon(ch, size), n = c.widt
 
 // where every explored area lies around L on the endless map: columns and rows of the world grid, as wide and high as their biggest area
 export function worldAround(L, areas) {
-  const near = areas.filter(a => Math.abs(a.world[0] - L.world[0]) < 400), col = {}, row = {};
+  const near = [L], col = {}, row = {}; // only what hangs together: a place many days away is on the map of the world instead
+  for (const a of near) for (const b of areas) if (!near.includes(b) && Math.max(Math.abs(a.world[0] - b.world[0]), Math.abs(a.world[1] - b.world[1])) < 3) near.push(b);
   for (const a of near) { col[a.world[0]] = Math.max(col[a.world[0]] || 0, a.w); row[a.world[1]] = Math.max(row[a.world[1]] || 0, a.h); }
   const start = (sizes, i) => { let s = 0; for (let k = 0; k < i; k++) s += sizes[k] || 100; for (let k = -1; k >= i; k--) s -= sizes[k] || 100; return s; };
   const at = a => [start(col, a.world[0]) + (col[a.world[0]] - a.w) / 2, start(row, a.world[1]) + (row[a.world[1]] - a.h) / 2], [ox, oy] = at(L);
@@ -143,6 +148,7 @@ export function worldAround(L, areas) {
 }
 
 const box = (labels, x, y, w, h) => { const r = [x - w / 2 - 2, y - h / 2, x + w / 2 + 2, y + h / 2]; if (labels.some(b => r[0] < b[2] && r[2] > b[0] && r[1] < b[3] && r[3] > b[1])) return false; labels.push(r); return true; };
+export const labelFits = box;
 // one place: its ground, squares and everything in it. labels: the names written so far (a name that would cover another is left out; pointing at the thing shows it)
 function paintPlace(g, L, S, k, labels, { main = true, title = false } = {}) {
   const [gx, gy] = S(0, 0), gw = L.w * k, gh = L.h * k, tiny = title && gw < 150; // from far away: only its name and the shapes
@@ -190,7 +196,7 @@ function paintPlace(g, L, S, k, labels, { main = true, title = false } = {}) {
 }
 const ANGLE = { north: -Math.PI / 2, south: Math.PI / 2, east: 0, west: Math.PI };
 function arrow(g, x, y, side, color) { g.save(); g.translate(x, y); g.rotate(ANGLE[side]); g.fillStyle = color; g.beginPath(); g.moveTo(14, 0); g.lineTo(2, -7); g.lineTo(2, 7); g.closePath(); g.fill(); g.restore(); }
-function tagText(g, text, x, y) { g.font = "bold italic 13px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; const w = g.measureText(text).width; g.fillStyle = "rgba(255,246,222,0.95)"; g.strokeStyle = "#9b1c12"; g.lineWidth = 1; g.beginPath(); g.roundRect(x - w / 2 - 6, y - 10, w + 12, 20, 5); g.fill(); g.stroke(); g.fillStyle = "#9b1c12"; g.fillText(text, x, y + 1); }
+export function tagText(g, text, x, y) { g.font = "bold italic 13px Georgia, serif"; g.textAlign = "center"; g.textBaseline = "middle"; const w = g.measureText(text).width; g.fillStyle = "rgba(255,246,222,0.95)"; g.strokeStyle = "#9b1c12"; g.lineWidth = 1; g.beginPath(); g.roundRect(x - w / 2 - 6, y - 10, w + 12, 20, 5); g.fill(); g.stroke(); g.fillStyle = "#9b1c12"; g.fillText(text, x, y + 1); }
 
 let still = null, stillKey = ""; // the map without the pointer's marks, kept while nothing changes
 const stamp = L => L.id + L.features.filter(f => f.revealed).length + "/" + L.features.length + "," + L.items.map(p => p.seen ? p.name + p.x + "," + p.y : "").join() + L.people.map(p => p.seen ? p.x + "," + p.y : "").join() + L.exits.length;
@@ -210,7 +216,7 @@ export function drawLayer(cv, L, { hover, target, pan = [0, 0], zoom = 1, here =
   if (key !== stillKey || !still) {
     stillKey = key; still ||= document.createElement("canvas"); still.width = cv.width; still.height = cv.height;
     const g = still.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-    if (paperSize !== W + "x" + H) { paper = paperTexture(W, H); paperSize = W + "x" + H; } g.drawImage(paper, 0, 0, W, H);
+    g.drawImage(paperFor(W, H), 0, 0, W, H);
     const labels = [], title = !!tiles && all.length > 1;
     const seen = all.filter(t => { const [a, b] = at(t)(0, 0), [c, d] = at(t)(t.L.w, t.L.h); return c > 0 && d > 0 && a < W && b < H; }).sort((a, b) => (b.L === L) - (a.L === L));
     for (const t of seen) paintPlace(g, t.L, at(t), k, labels, { main: t.L === L, title });
@@ -292,7 +298,7 @@ export function tidyArea(L, w, h) {
   return { ...L, width_m: TW, height_m: TH, features: fs, people: (L.people || []).map(mv), items: (L.items || []).map(mv), start: mv(L.start || {}) };
 }
 const niceLen = v => { const p = 10 ** Math.floor(Math.log10(v)); return [1, 2, 5, 10].map(f => f * p).find(x => x >= v) || v; };
-function drawCompass(g, x, y, r) {
+export function drawCompass(g, x, y, r) {
   g.save(); g.translate(x, y); g.strokeStyle = "rgba(61,34,11,0.8)"; g.fillStyle = "rgba(61,34,11,0.85)"; g.lineWidth = 1;
   g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); g.beginPath(); g.arc(0, 0, r * 0.75, 0, 7); g.stroke();
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, L = i % 2 ? r * 0.55 : r; g.beginPath(); g.moveTo(Math.sin(a) * L, -Math.cos(a) * L); g.lineTo(Math.sin(a + 0.3) * 5, -Math.cos(a + 0.3) * 5); g.lineTo(Math.sin(a - 0.3) * 5, -Math.cos(a - 0.3) * 5); g.closePath(); i === 0 ? g.fill() : g.stroke(); }
