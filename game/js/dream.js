@@ -5,6 +5,7 @@
 // paints each view (grown from the previous picture so the place stays the same); an optional vision AI looks at the
 // picture to place the rings exactly. Left: a character sheet - abilities, level, dice, what you wear and carry, crafting.
 import { makeLayer, moveTo, standBy, findFeature, findAnything, surroundings, compass, drawLayer, FEATURE_KINDS, SIDES, OPPOSITE, comeIn, wayBack, worldAround, sketch, tidyArea } from "./dreammap.js";
+import { landInName, landInText, landBeyond, noCountry, nameFor, landSays, landSeen, tellsOf, fitLand } from "./dreamland.js";
 import { iconFor, imagePause } from "./imagegen.js";
 import { configureVoice, setVoiceEngine, speak, stopSpeaking, voiceEngine, onVoiceStatus, onSpeaking } from "./voice.js";
 import { EFFECT_NAMES, BACKGROUNDS, MOODS, playEffects, background, setMood, toggleMusic, musicEnabled, configureAI, duckForVoice } from "./dreamsound.js";
@@ -270,7 +271,7 @@ async function act(input, label, opts = {}) {
   if (G.over && !opts.start) { sayNow("This story has ended. Open ⚙ and press Start to play again."); return; }
   if (["story", "roll", "ask", "chart"].includes(stage)) { queued = [input, label, opts]; return; }
   if (!opts.edge && !opts.craft && isArea(curLayer())) { // typed words or a path in the picture that lead out of here: the same as clicking past that edge of the map
-    const L = curLayer(), way = leavingBy(L, input) || pathOut(L, opts); if (way) { const side = way.side || freeSide(L), along = way.along; input += "\n" + travelNote(pastEdges(L)[side]); opts = { ...opts, layer: L.id, target: side === "north" ? [along * L.w, 0] : side === "south" ? [along * L.w, L.h] : side === "west" ? [0, along * L.h] : [L.w, along * L.h], edge: { side, along, by: way.by || "" } }; } }
+    const L = curLayer(), way = leavingBy(L, input) || pathOut(L, opts); if (way) { const side = way.side || freeSide(L), along = way.along; input += "\n" + travelNote(pastEdges(L)[side], landPast(L, side, way.by)); opts = { ...opts, layer: L.id, target: side === "north" ? [along * L.w, 0] : side === "south" ? [along * L.w, L.h] : side === "west" ? [0, along * L.h] : [L.w, along * L.h], edge: { side, along, by: way.by || "" } }; } }
   if (stage) { stopPicture(); drawSeq++; ctrl?.abort(); } // still drawing the last picture: drop it, go on with this
   const myCtrl = ctrl = new AbortController();
   stopSpeaking(); imagePause.set(true);
@@ -283,15 +284,17 @@ async function act(input, label, opts = {}) {
   if (myCtrl.signal.aborted) return;
   if (t.roll_needed?.needed && !opts.edge && !/ROLL RESULT|PLAYER ROLL/.test(input)) return autoRoll(t.roll_needed, input, label, opts); // nothing happens until the dice fall
   let stale = false; // small AIs sometimes just repeat an old turn: on the road that would be the wrong place, so the game says it itself
-  if (opts.edge) { const A = G.layers[opts.layer], to = pastEdges(A)[opts.edge.side], told = String(t.narration || "").trim(); stale = !told || G.log.some(l => l.text.includes(told.slice(0, 70)))
+  if (opts.edge) { const A = G.layers[opts.layer], to = pastEdges(A)[opts.edge.side], told = String(t.narration || "").trim(), land = to ? areaAt(...stepTo(A, opts.edge.side))?.land : landPast(A, opts.edge.side, opts.edge.by), about = landInText(told); stale = !told || G.log.some(l => sameWords(l.text, told))
+      || (land && land !== "?" && about && about !== land && !tellsOf(land, told)) // a walk through some other kind of country
       || Object.values(G.layers).some(l => isArea(l) && l !== A && l.name !== to && l.name.length > 3 && low(told).includes(low(l.name))); // ...or say you reached some other place you know
-    if (stale) { t.narration = `You leave ${A.name} behind${opts.edge.by ? ` by ${opts.edge.by}` : ""} and walk ${opts.edge.side}. Before long you reach ${to || "a place you have never seen before"}.`; t.scene_memory = `Just arrived from ${A.name}.`; t.things = []; } }
+    if (stale) { t.narration = `You leave ${A.name} behind${opts.edge.by ? ` by ${opts.edge.by}` : ""} and walk ${opts.edge.side}. ${to ? `Before long you reach ${to}.` : landSeen(land, seededRng(mixSeed(G.seed, "seen", G.turn))) || "Before long you reach a place you have never seen before."}`; t.scene_memory = `Just arrived from ${A.name}.`; t.things = []; t.status = G.status = ""; } }
   t.image_prompt = String(t.image_prompt || "").trim() || [t.place || G.place, t.scene_memory, (t.things || []).map(x => x.name).join(", ")].filter(Boolean).join(". "); // never draw from nothing
   G.prev = before; G.lastInput = { input, label, opts: { ...opts, retell: false } };
   const toChart = applyTurn(t, opts, label, input), game = G; G.toChart = toChart;
   saveGame();
   if (toChart) { // somewhere new: the AI draws up the whole of it before you go on
     setStage("chart", `charting ${toChart.name}…`);
+    landFor(toChart, stale ? {} : t);
     const layer = await chartLayer(toChart, myCtrl.signal); if (G !== game) return; // another game was started meanwhile
     arrive(layer, toChart); if (myCtrl.signal.aborted) return;
   }
@@ -319,8 +322,10 @@ async function act(input, label, opts = {}) {
 }
 function arrive(layer, meta) { delete G.toChart; afterCharted(layer, meta); renderAll(); saveGame(); }
 // what you see when you get somewhere, from its map (when the story has no picture of it)
+// small AIs tell the same thing again with a word or two changed
+const sameWords = (a, b) => { const W = s => new Set(low(s).match(/[a-z\u00c0-\uffff]{4,}/g) || []), A = W(a), B = W(b); let n = 0; for (const w of B) if (A.has(w)) n++; return Math.min(A.size, B.size) > 3 && n / Math.min(A.size, B.size) >= 0.6; };
 const viewOf = L => `${L.name}${L.ground ? ", " + L.ground : ""}: ${L.features.filter(f => shownOnMap(f) && f.kind !== "wall").sort((a, b) => Math.hypot(a.x - L.you[0], a.y - L.you[1]) - Math.hypot(b.x - L.you[0], b.y - L.you[1])).slice(0, 6).map(f => f.name).join(", ")}, seen at eye level from a path, ${G.time_min % 1440 > 1200 || G.time_min % 1440 < 330 ? "night" : "daylight"}`;
-const travelNote = known => `This works without a roll: they walk out of this area and reach ${known ? `${known}, where they have been before` : "the next place beyond it, somewhere new"} this turn. now_in = "new_area", now_in_name = ${known ? `"${known}"` : "a new name of its own that fits this world"}; describe arriving there.`;
+const travelNote = (known, land) => `This works without a roll: they walk out of this area and reach ${known ? `${known}, where they have been before` : `the next place beyond it, somewhere new${land ? ` - ${landSays(land)}` : ""}`} this turn. now_in = "new_area", now_in_name = ${known ? `"${known}"` : "a new name of its own that fits this world"}; describe arriving there.`;
 function failed(e) { console.warn(e); setStage(null); imagePause.set(false); front().classList.remove(...MOTIONS); sayNow(`Something went wrong: ${e.message}`); if (queued) { const q = queued; queued = null; act(...q); } }
 
 // the AI asked for a roll: there is only one thing to do, so the game rolls at once and shows it
@@ -398,7 +403,7 @@ const LAYOUT_SCHEMA = { type: "object", properties: {
   items: { type: "array", items: { type: "object", properties: { name: { type: "string" }, emoji: { type: "string" }, x: { type: "number" }, y: { type: "number" }, stealable: { type: "boolean" }, weight_kg: { type: "number" } }, required: ["name", "emoji", "x", "y", "stealable", "weight_kg"] } } },
   required: ["name", "kind", "width_m", "height_m", "ground", "start", "features", "people", "items", "exits"] };
 const LAYOUT_GUIDE = {
-  area: "an OUTDOOR AREA, 60-200 m across. Lay out ALL of it: every building (enterable, with a size that fits what it is: a cottage 8x6, an inn 18x12, a hall 30x20), market stalls, roads and paths (long thin 'road' features), a well, trees, water, walls, fields, landmarks. 12-20 features.",
+  area: "an OUTDOOR AREA, 60-200 m across. Lay out only what really belongs in this kind of place. Paths are long thin 'road' features, grass and flowers are 'field', bushes are 'tree'. 10-18 features.",
   building: "the INSIDE of a building. width_m/height_m = its footprint. Lay out its whole ground floor: every room (kind 'room', enterable, filling the floor plan without overlapping), corridors, the front door, stairs up/down (enterable, lead to another floor or a cellar), the big furniture. 7-14 features.",
   room: "the INSIDE of one room, 3-20 m across. Lay out every piece of furniture, container (chests, cupboards, barrels, shelves), door, window, fireplace. Maybe ONE secret: a hidden (hidden: true, kind 'secret', enterable) trapdoor, loose panel or passage leading somewhere (a cellar, a tunnel, a cave) - only if it fits. 5-12 features.",
   cave: "a CAVE, TUNNEL, CELLAR or other underground place, 8-150 m. Lay out its chambers (kind 'room'), passages (kind 'corridor'), rocks, water, things lying about, where it leads. 6-14 features.",
@@ -409,22 +414,29 @@ async function chartLayer(meta, signal) {
   const [tw, th] = meta.kind === "area" && meta.world ? tileSize(meta.world) : [0, 0], enough = meta.kind === "area" ? 5 : 2, usable = L => (L?.features || []).filter(f => num0(f.w) > 0 && num0(f.h) > 0).length;
   let L = null;
   for (let go = 0; go < 2 && usable(L) < enough && !signal.aborted; go++) { // an empty or broken plan: ask once more, then the game draws one itself
-    try { let p = await askPlan(meta, tw, th, go, signal); if (meta.kind === "area") p = tidyArea(p, tw, th); if (usable(p) >= usable(L)) L = p; } catch (e) { if (signal.aborted) break; console.warn("map:", e); postLog(`map AI failed on ${meta.name}: ${e.message}`); }
+    try { let p = await askPlan(meta, tw, th, go, signal); if (meta.kind === "area") p = tidyArea(p, tw, th); if (meta.kind === "area" && !meta.land && !noCountry(S.world || "")) meta.land = landInName(p.name); if (usable(p) >= usable(L)) L = p; } catch (e) { if (signal.aborted) break; console.warn("map:", e); postLog(`map AI failed on ${meta.name}: ${e.message}`); }
   }
-  if (usable(L) < enough) { const r = seededRng(mixSeed(G.seed, "sketch", meta.id)), via = meta.parent && G.layers[meta.parent]?.features.find(f => f.id === meta.via), own = sketch(meta.kind, tw || (via && meta.kind === "building" ? via.w : meta.kind === "area" ? 110 : meta.kind === "cave" ? 24 : 8), th || (via && meta.kind === "building" ? via.h : meta.kind === "area" ? 80 : meta.kind === "cave" ? 16 : 6), r);
-    postLog(`map of ${meta.name}: drawn by the game itself`); L = L && num0(L.width_m) > 0 && num0(L.height_m) > 0 && meta.kind === "area" ? { ...L, features: [...sketch(meta.kind, L.width_m, L.height_m, r).features, ...(L.features || [])] } : own; }
-  if (meta.unnamed) { const nm = freeName([L.name]); if (nm) meta.id = meta.name = nm; }
-  return makeLayer({ ...L, name: meta.name, kind: meta.kind }, meta);
+  if (meta.kind === "area" && meta.land) { // only what belongs in this kind of country, and enough of it (all of it, if the AI had no plan)
+    if (usable(L) < enough) { postLog(`map of ${meta.name}: drawn by the game itself`); L = { name: L?.name || "", width_m: num0(L?.width_m) || tw || 120, height_m: num0(L?.height_m) || th || 90, ground: "", start: { x: 1, y: 1 }, people: L?.people || [], items: L?.items || [], exits: L?.exits || [], features: L?.features || [] }; }
+    L = fitLand(L, meta.land, `${meta.name} ${meta.told || ""}`, seededRng(mixSeed(G.seed, "land", meta.id)));
+  }
+  else if (usable(L) < enough) { const r = seededRng(mixSeed(G.seed, "sketch", meta.id)), via = meta.parent && G.layers[meta.parent]?.features.find(f => f.id === meta.via), plain = meta.kind === "area" && noCountry(S.world || "") ? "building" : meta.kind, own = sketch(plain, tw || (via && meta.kind === "building" ? via.w : meta.kind === "area" ? 110 : meta.kind === "cave" ? 24 : 8), th || (via && meta.kind === "building" ? via.h : meta.kind === "area" ? 80 : meta.kind === "cave" ? 16 : 6), r);
+    postLog(`map of ${meta.name}: drawn by the game itself`); L = L && num0(L.width_m) > 0 && num0(L.height_m) > 0 && meta.kind === "area" ? { ...L, features: [...sketch(plain, L.width_m, L.height_m, r).features, ...(L.features || [])] } : own; }
+  if (meta.unnamed) { const nm = freeName([nameFor(L.name || "", meta.land)]); if (nm) meta.id = meta.name = nm; }
+  if (meta.side && L.people) L.people = L.people.filter(p => !livesElsewhere(p.name, meta.name)); // small AIs put the same few people everywhere
+  const made = makeLayer({ ...L, name: meta.name, kind: meta.kind }, meta); if (meta.land) made.land = meta.land; return made;
 }
+const livesElsewhere = (name, here) => Object.values(G.layers).some(l => isArea(l) && l.name !== here && (l.people || []).some(p => low(p.name) === low(name)));
 async function askPlan(meta, tw, th, again, signal) {
   const kind = meta.kind, parent = meta.parent && G.layers[meta.parent], via = parent?.features.find(f => f.id === meta.via);
   const prompt = `Draw up the plan of ${meta.name} for a first-person adventure game: ${LAYOUT_GUIDE[kind]}
 THE WORLD: ${S.world || "an open world"}
 ${meta.side ? `It is the next place over, just ${meta.side} of ${G.layers[meta.from].name}${meta.by ? ` (reached by "${meta.by}")` : ""}. The player walked in over its ${OPPOSITE[meta.side]} edge. Make it its own kind of place, different from ${G.layers[meta.from].name}${meta.unnamed ? ", and invent a proper name for it (name)" : ""}.
 ` : ""}${parent ? `It is inside / under ${parent.name} (${parent.kind})${via ? `, entered through "${via.name}" (${via.kind}${via.note ? ": " + via.note : ""}${kind === "building" ? `, outside size ${Math.round(via.w)}x${Math.round(via.h)} m` : ""})` : ""}.` : ""}
-THEMES FOR THIS PLACE (let them flavour names, details and layout): ${inspire(G.seed, "map", meta.id)}
-RULES: a top-down plan in metres, north up: x goes east 0..width_m, y goes south 0..height_m. Every feature is a box x,y (top-left corner), w,h inside the plan. Big things first. The plan itself is the floor or ground: never list the floor, the outer walls or the sky as features. Names short and specific, invented to fit this world (a trade + "stall", a proper name for an inn, the wood or make of a chest). note: 0-6 words ("" if obvious). Keep it compact: no long text.
-enterable: true for buildings, rooms, doors and passages you can go into (not for stalls, furniture, trees). hidden: true only for secret things nobody would notice at first.
+${kind === "area" && meta.land ? `KIND OF PLACE: ${landSays(meta.land)}.${meta.land === "town" ? "" : " This is NOT a town: no inns, halls, shops, markets or houses unless named here."}
+` : ""}THEMES FOR THIS PLACE (let them flavour names, details and layout): ${inspire(G.seed, "map", meta.id)}
+RULES: a top-down plan in metres, north up: x goes east 0..width_m, y goes south 0..height_m. Every feature is a box x,y (top-left corner), w,h inside the plan. Big things first. The plan itself is the floor or ground: never list the floor, the outer walls or the sky as features. Names short and specific, invented to fit this world (what it is made of, who it belongs to). note: 0-6 words ("" if obvious). Keep it compact: no long text.
+enterable: true for buildings${kind === "area" ? " (sizes: a cottage 8x6, a big building 20x14)" : ""}, rooms, doors and passages you can go into (not for stalls, furniture, trees). hidden: true only for secret things nobody would notice at first.
 people: 0-6 who are here now (a name and a role, or a short description; invent fresh names), standing where they would be. items: 2-8 loose things lying about that could be taken (stealable if they belong to someone), not things inside containers.
 exits: 1-4 ways out at the edges (side + pos 0..1 along that side): roads leaving the area, the door back outside, a passage onward.
 ${tw || th ? `SIZE: this area is exactly ${tw ? `width_m ${Math.round(tw)}` : ""}${tw && th ? " and " : ""}${th ? `height_m ${Math.round(th)}` : ""}. ` : ""}${kind === "area" ? "Spread things out over the whole area; buildings never overlap.\n" : ""}start: where the player is standing right now${parent ? " (just inside where they came in)" : ""}.`;
@@ -462,12 +474,19 @@ function freeName(names, side, from) { // a name nothing on the map has yet
   const clean = names.map(n => String(n || "").replace(/›/g, "-").trim().slice(0, 50)).filter(n => n && !VAGUE.test(n)), base = clean.find(n => !taken(n)); if (base || !from && !side) return base || "";
   const far = `${side ? side[0].toUpperCase() + side.slice(1) : "Out"} of ${(from?.name || "here").replace(/^((North|South|East|West|Out) of )+| \d+$/g, "")}`; let n = far; for (let i = 2; taken(n); i++) n = `${far} ${i}`; return n;
 }
+// what kind of country lies past that edge: what the way there is called, or else what the world has there (the same each time you ask)
+const landPast = (A, side, by = "") => noCountry(S.world || "") ? "" : landInName(by) || landBeyond(S.world || "", A.land || landInName(A.name), seededRng(mixSeed(G.seed, "country", ...stepTo(A, side))));
+// the kind of place somewhere new is: its name says it best, then what was planned, then how the story describes it
+function landFor(meta, t) {
+  const told = `${t.narration || ""} ${t.image_prompt || ""}`; meta.told = told; if (meta.kind !== "area" || noCountry(S.world || "")) return;
+  const n = meta.unnamed ? "" : landInName(meta.name); meta.land = meta.side ? n || meta.land || landInText(told) : n && n !== "road" ? n : landInText(told) || landInText(S.world) || n;
+}
 // go over the edge of area A
 function crossEdge(A, side, along, names, by = "") {
   const n = areaAt(...stepTo(A, side)); G.lid = A.id;
   if (n) { G.lid = n.id; comeIn(n, OPPOSITE[side], along); wayBack(n, OPPOSITE[side]); return null; }
   const own = freeName(names), nm = own || freeName([], side, A); // no name from the story: whoever draws the map names it
-  return { id: nm, name: nm, kind: "area", parent: null, via: "", from: A.id, side, along, by, world: stepTo(A, side), unnamed: !own };
+  return { id: nm, name: nm, kind: "area", parent: null, via: "", from: A.id, side, along, by, world: stepTo(A, side), unnamed: !own, land: landPast(A, side, by) };
 }
 const alongOf = (L, side, [x, y]) => side === "north" || side === "south" ? x / L.w : y / L.h;
 const failedRoll = opts => /FAILURE/.test(opts.rolled || "");
@@ -994,7 +1013,7 @@ function goTo(h, L) { // h: a way out, a person or thing, something on the map, 
   const away = here ? "" : `leave ${G.place}, go back to ${L.name} and `;
   if (isArea(L) && (h.b || h.e)) { // over the edge, to the place next door
     const side = h.b || h.e.side, n = pastEdges(L)[side], by = h.e?.name || "";
-    return choose(`${away}leave ${L.name} going ${side}${by ? ` by ${by}` : ""} and keep on until the next place. ${travelNote(n)}`,
+    return choose(`${away}leave ${L.name} going ${side}${by ? ` by ${by}` : ""} and keep on until the next place. ${travelNote(n, landPast(L, side, by))}`,
       `🧭 ${side} ${n ? `to ${n}` : by ? `by ${by}` : "into the unknown"}`, { ...opts, motion: side === "west" ? "go-left" : side === "east" ? "go-right" : "go-forward", edge: { side, along: alongOf(L, side, [h.x, h.y]), by } });
   }
   if (h.e) return choose(`${away}leave ${L.name} by ${h.e.name}`, `🗺 ${h.e.name}`, { ...opts, exit: h.e.name });
@@ -1454,6 +1473,14 @@ await refreshModels();
 if (G?.turn) { if (G.image) showImage(G.image); else if (G.lastDraw && M?.image?.ready) setTimeout(redraw, 300); renderAll(); lastSaid = G.hist.at(-1)?.vers.at(-1)?.narration || ""; sayNow(lastSaid); $("story").classList.toggle("said", !!lastSaid);
   for (const it of Object.values(G.items)) if (it.icon) iconFor(it.name, it.note).then(u => { if (u) { iconUrl.set(it.name, u); renderInv(); } }); }
 else { $("empty").innerHTML = `<div>Choose a world in ⚙ (now: <b>${esc(PRESETS[S.preset]?.name || "your own")}</b>) and press <b>Start</b> - or click here to begin.</div>`; $("empty").onclick = startGame; }
+// places charted before the game knew about kinds of land: take the inns and halls out of the meadows (never what you have been inside)
+function mendLands() { if (noCountry(S.world || "")) return;
+  for (const L of Object.values(G?.layers || {})) { if (!isArea(L) || L.land) continue; let land = landInName(L.name); if (land === "road" && L.world?.join() === "0,0") land = ""; // a crossroads you started at may well be in town L.land = land || "?"; if (!land || land === "town") continue;
+    const near = f => L.id === rootOf(curLayer())?.id && L.you[0] > f.x && L.you[0] < f.x + f.w && L.you[1] > f.y && L.you[1] < f.y + f.h;
+    const people = L.world?.join() === "0,0" ? L.people : L.people.filter(p => !livesElsewhere(p.name, L.name)), r = fitLand({ width_m: L.w, height_m: L.h, features: L.features, people: [] }, land, L.name, seededRng(mixSeed(G.seed, "land", L.id)), { keep: f => !!f.leadsTo || near(f) });
+    let n = 0; const ids = new Set(L.features.map(f => f.id)); for (const f of r.features) if (!f.id) { while (ids.has("n" + n)) n++; f.id = "n" + n; ids.add(f.id); f.revealed = false; } L.features = r.features; L.people = people; }
+}
+mendLands();
 if (G?.toChart) { const meta = G.toChart, game = G, c = ctrl = new AbortController(); setStage("chart", `charting ${meta.name}…`); chartLayer(meta, c.signal).then(l => { if (G !== game) return; G.place = l.name; arrive(l, meta); if (!c.signal.aborted) setStage(null); if (queued) { const q = queued; queued = null; act(...q); } }); }
 setInterval(renderChip, 1000);
 window.dream = { get room3d() { return room3d; }, set3D, moveTo, redrawMap, makeLayer, get G() { return G; }, act, choose, submit, roll, refreshModels, get M() { return M; }, S, get stage() { return stage; }, ask, playerDie, showDice, idb, LLM, VIS };
