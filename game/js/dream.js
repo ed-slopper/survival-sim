@@ -361,7 +361,7 @@ function applyTurn(t, opts, label, input) {
   G.turn++;
   const min = opts.journey ? opts.journey.days * 1440 : Math.max(0.5, Math.min(24 * 60, Number(t.minutes_passed) || 1));
   const felt = live(G.char, t, { min, now: G.time_min + min, input: opts.edge || opts.journey || opts.start ? "" : input, journey: !!opts.journey, dry: rootOf(curLayer())?.land === "desert" }); // before anything lands in the bag: a hurt leg is no item
-  G.place = t.place || G.place; G.memory = t.scene_memory || G.memory; G.status = t.status || "";
+  G.place = t.place || G.place; const word = v => /^\s*(none|null|n\/a|nothing|unknown|undefined)\.?\s*$/i.test(v || "") ? "" : v || ""; G.memory = word(t.scene_memory) || G.memory; G.status = word(t.status);
   G.things = (t.things || []).slice(0, 8).map(x => ({ name: x.name, kind: KINDS.includes(x.kind) ? x.kind : "feature", x: clamp01(x.x), y: clamp01(x.y), stealable: !!x.stealable, weight_kg: Math.max(0, Number(x.weight_kg) || 0) }));
   handOver(t, opts); takeFromMap(t, opts); noteTaken(t, opts); G.things = stillThere(G.things);
   const toChart = moveOnMap(t, opts, input);
@@ -706,7 +706,7 @@ function syncInventory(list) {
   for (const it of list.slice(0, 40)) {
     let name = String(it.name || "").trim(); if (!/\p{L}/u.test(name)) name = (String(it.note || "").split(/[,.;(]/)[0].trim().slice(0, 30)) || "thing " + (it.emoji || name); if (!name) continue; seen.add(name);
     const old = G.items[name];
-    G.items[name] = { name, emoji: it.emoji || old?.emoji || "📦", qty: Math.max(1, Number(it.qty) || 1), worn: !!it.worn, note: it.note || old?.note || "",
+    G.items[name] = { name, emoji: (/\p{Extended_Pictographic}/u.test(it.emoji || "") ? it.emoji : "") || old?.emoji || "📦", qty: Math.max(1, Number(it.qty) || 1), worn: !!it.worn, note: it.note || old?.note || "",
       weight_kg: Math.max(0, Number(it.weight_kg ?? old?.weight_kg) || 0), value: it.value ?? old?.value ?? "", stats: it.stats ?? old?.stats ?? "", condition: Math.max(0, Math.min(100, Number(it.condition ?? old?.condition ?? 100))),
       since: old?.since ?? G.turn, icon: old?.icon || false };
   }

@@ -22,18 +22,36 @@
     loading = (async () => {
       const L = await webllm(), progress = r => tell(Math.round((r.progress || 0) * 100), r.text || "");
       if (!engine) engine = new L.WebWorkerMLCEngine(new Worker("js/worker.js", { type: "module" }), { initProgressCallback: progress }); else engine.setInitProgressCallback(progress);
-      loaded = ""; await engine.reload(m.id, { context_window_size: 8192 }); loaded = model; if (!mine().includes(model)) set("site_models", JSON.stringify([...mine(), model]));
+      loaded = ""; await engine.reload(m.id, { context_window_size: 8192 }); loaded = model; engine.chat.completions.create({ messages: [{ role: "user", content: "Hi" }], max_tokens: 2 }).catch(() => {}); /* the first answer makes the graphics card get ready (up to half a minute): do that while the player picks a world */ if (!mine().includes(model)) set("site_models", JSON.stringify([...mine(), model]));
     })();
     try { await loading; } finally { loading = null; } return engine;
   }
+  // The answer's exact form, without a single needless space or line break: a third fewer words to write than ordinary JSON, so a
+  // third less waiting. Descriptions that only the picture and sound AIs would read are left out.
+  const UNREAD = new Set(["image_prompt", "background_describe", "music_describe", "describe"]);
+  const MOST = { features: 14, people: 5, items: 7, exits: 4, things: 7, gained: 8 }; // small AIs can go on listing things for ever
+  const PICTURES = [..."🪙💰💎💍👑📿🔑🗝📜📖📕🗺✉🖋🕯🏮🔦🔥🪵🪨🧱🪓🔨⛏🔧🪛🔩⚙🪚🧰🗡⚔🏹🛡🪃🔫💣🔪🍴🥄🍽🏺🍶🍺🍷🫖☕🧪⚗🩹💊🌿🍃🍀🌾🌸🌹🍄🌰🥥🍎🍌🍇🍓🍊🥕🥔🧅🌽🍞🥐🧀🥚🍖🍗🥩🐟🦐🍯🧂🥣🍲🥧🍰👕👖🧥👗👢👞🥾🧤🧣🎩🪖👓🎒👜🧺📦🪣🧹🪢🧵🧶🪡🪶🦴🐚🪞🪟🚪🪑🛏🔔🎵🪕🥁🎲🎭🗿⚱🏆🔮⏳🧭🔭🔬📷📱💻🔋💡📡🧲🧸⚓🛶⛺🚩🎣🪤🐴🐾"];
+  function grammar(schema) {
+    const rules = ['str ::= "\\"" ([^"\\\\\\x00-\\x1f] | "\\\\" ["\\\\/bfnrt])* "\\""', 'name ::= "\\"" [^"\\\\\\x00-\\x1f]+ "\\""', `emoji ::= ${PICTURES.map(e => JSON.stringify(JSON.stringify(e))).join(" | ")}`, 'note ::= "\\"" [^"\\\\\\x00-\\x1f]* "\\""', 'int ::= "-"? [0-9]{1,6}', 'num ::= "-"? [0-9]{1,5} ("." [0-9]{1,2})?', 'bool ::= "true" | "false"'], lit = s => JSON.stringify(s);
+    const of = (s, key) => {
+      if (s.enum) return "(" + s.enum.map(v => lit(JSON.stringify(v))).join(" | ") + ")";
+      if (s.type === "object") { const id = "o" + rules.length; rules.push(""); const at = rules.length - 1;
+        rules[at] = `${id} ::= "{" ` + Object.entries(s.properties).filter(([k]) => !UNREAD.has(k)).map(([k, v], i) => { const one = `${lit((i ? "," : "") + JSON.stringify(k) + ":")} ${k === "emoji" || k === "note" || k === "name" && !v.enum ? k : of(v, k)}`; return i && s.required && !s.required.includes(k) ? `(${one})?` : one; }).join(" ") + ' "}"'; return id; }
+      if (s.type === "array") { const it = of(s.items), lo = s.minItems || 0, hi = s.maxItems || MOST[key] || 4; const more = `("," ${it}){${Math.max(0, lo - 1)},${hi - 1}}`; return lo ? `("[" ${it} ${more} "]")` : `("[" (${it} ${more})? "]")`; }
+      return { string: "str", integer: "int", number: "num", boolean: "bool" }[s.type];
+    };
+    const root = of(schema); return [`root ::= ${root}`, ...rules].join("\n");
+  }
   async function browserChat(b, signal) {
+    if (b.format?.properties?.old_places) return json({ message: { content: "{}" }, eval_count: 0, total_duration: 0 }); // the lands keep the names the game made up: naming them all would take a minute before you could start
     const t0 = performance.now(), e = await load(b.model, (p, t) => { const el = $("storyLoadText"); if (el && p < 100) el.textContent = `waking the story AI… ${p}%`; }), t1 = performance.now(), o = b.options || {};
     if (signal?.aborted) throw new DOMException("cancelled", "AbortError");
     const stop = () => e.interruptGenerate(); signal?.addEventListener("abort", stop);
     try {
       const r = await e.chat.completions.create({ messages: b.messages, temperature: o.temperature ?? 0.7, max_tokens: o.num_predict || 1200, ...(o.top_k === 1 ? { top_p: 0.01 } : {}), ...(o.seed != null ? { seed: o.seed } : {}), extra_body: { enable_thinking: false },
-        ...(b.format ? { response_format: { type: "json_object", schema: JSON.stringify(b.format) } } : {}) });
+        ...(b.format ? { response_format: { type: "grammar", grammar: grammar(b.format) } } : {}) });
       if (signal?.aborted) throw new DOMException("cancelled", "AbortError");
+      const x = r.usage?.extra || {}; console.debug(`story AI: ${r.usage?.prompt_tokens} words read, ${r.usage?.completion_tokens} written, ${Math.round(x.decode_tokens_per_s)}/s, first after ${x.time_to_first_token_s?.toFixed(1)} s (form ${x.grammar_init_s?.toFixed(1)} s)`);
       return json({ message: { content: r.choices[0].message.content || "" }, eval_count: r.usage?.completion_tokens || 0, total_duration: (performance.now() - t0) * 1e6, load_duration: (t1 - t0) * 1e6 });
     } finally { signal?.removeEventListener("abort", stop); }
   }
@@ -87,6 +105,7 @@
     if (!navigator.gpu) { $("wGo").disabled = $("wModel").disabled = true; $("wWhy").textContent = "This browser can't use the graphics card for AI (no WebGPU). Try the newest Chrome or Edge on a computer, or use Ollama below."; }
   }
   document.addEventListener("DOMContentLoaded", () => {
+    if (mine().includes(settings.llm) && navigator.gpu) load(settings.llm).catch(() => {}); // wake it at once
     $("home").href = "https://github.com/ed-slopper/survival-sim"; $("home").title = "The full version with pictures, on GitHub";
     $("wGo").onclick = async () => {
       const model = $("wModel").value; $("wGo").disabled = $("wOwn").disabled = $("wModel").disabled = true; $("wBar").classList.remove("hidden"); say("Getting ready…");

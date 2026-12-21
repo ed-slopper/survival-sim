@@ -27,7 +27,7 @@ export function makeLayer(L, meta) {
       enterable: !!f.enterable, hidden: !!f.hidden, revealed: false, note: String(f.note || "").slice(0, 160) };
   });
   const people = (L.people || []).slice(0, 12).map(p => { const [x, y] = inside(p.x, p.y); return { name: String(p.name || "someone").slice(0, 40), x, y, note: String(p.note || "").slice(0, 160), seen: false }; });
-  const items = (L.items || []).slice(0, 20).map(p => { const [x, y] = inside(p.x, p.y); return { name: String(p.name || "thing").slice(0, 40), emoji: p.emoji || "📦", x, y, stealable: !!p.stealable, weight_kg: Math.max(0, num(p.weight_kg)), seen: false }; });
+  const items = (L.items || []).slice(0, 20).map(p => { const [x, y] = inside(p.x, p.y); return { name: String(p.name || "thing").slice(0, 40), emoji: /\p{Extended_Pictographic}/u.test(p.emoji || "") ? p.emoji : "📦", x, y, stealable: !!p.stealable, weight_kg: Math.max(0, num(p.weight_kg)), seen: false }; });
   const exits = (L.exits || []).slice(0, 6).map(e => { const side = ["north", "south", "east", "west"].includes(e.side) ? e.side : "north", t = clamp(num(e.pos, 0.5), 0.05, 0.95);
     const [x, y] = side === "north" ? [t * w, 0] : side === "south" ? [t * w, h] : side === "west" ? [0, t * h] : [w, t * h];
     return { name: String(e.name || "a way out").slice(0, 50), side, x, y }; });
