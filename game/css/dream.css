@@ -194,7 +194,7 @@ button.primary { margin-top: 8px; width: 100%; padding: 8px; border-radius: 8px;
 #dicePop.good { border-color: #6fd07a; } #dicePop.good b { color: #9ff0a6; }
 #dicePop.bad { border-color: #ff6a55; } #dicePop.bad b { color: #ff9a8a; }
 .h-text .you { color: #9fd0ff; font-style: italic; font-size: 12px; } .h-text .roll { color: #c8f0a0; font-weight: 600; }
-#mapTitle { align-self: center; font: italic 700 14px Georgia, serif; color: #3d220b; margin-left: 4px; text-shadow: 0 0 4px #f3e3bd; }
+#mapTitle { align-self: center; font: italic 700 14px Georgia, serif; color: #3d220b; margin-left: 4px; padding: 2px 8px; border-radius: 6px; background: #f3e3bdd9; } #mapTitle:empty { display: none; }
 #mapTip { top: auto; bottom: 70px; right: 26px; text-shadow: 0 0 4px #f3e3bd, 0 0 4px #f3e3bd; }
 #styleList { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0 6px; }
 .styleChip { background: #2a2116; color: #e8d6b0; border: 1px solid #6a5432; border-radius: 14px; padding: 3px 10px; font: 12px system-ui; cursor: pointer; }
