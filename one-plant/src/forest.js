@@ -17,7 +17,7 @@ const UP={weed:['bush','tree','oak'],moss:['bigleaf','willow','willow'],wheat:['
  bush:[0,'tree','oak'],agave:[0,'dish','baobab'],cactus:[0,'dish','baobab'],paddle:[0,'dish','baobab'],thornbush:[0,'plum','oak'],bramble:[0,'plum','oak'],berrybush:[0,'blossom','nut'],vine:[0,'spiral','willow'],sunface:[0,'blossom','nut'],bigleaf:[0,'palm','willow'],coral:[0,'chime','chime'],hand:[0,'spiral','oak']};
 const elders=new Map();
 // its id reads as a name when a picture is looked up and as the species' own number when anybody counts with it
-const elder=(s,r)=>{const f=s.look.form,to=UP[f]&&UP[f][r];if(!to||to===f)return s;const k=s.id+'~'+to;let e=elders.get(k);if(!e||e.of!==s){e=Object.assign(Object.create(s),{id:{[Symbol.toPrimitive]:h=>h==='number'?s.id:k},of:s,look:{...s.look,form:to,giant:s.look.giant}});elders.set(k,e)}return e};
+const elder=(s,r)=>{if(s.look.odd&&typeof Odd!=='undefined')return Odd.elder(s,r);const f=s.look.form,to=UP[f]&&UP[f][r];if(!to||to===f)return s;const k=s.id+'~'+to;let e=elders.get(k);if(!e||e.of!==s){e=Object.assign(Object.create(s),{id:{[Symbol.toPrimitive]:h=>h==='number'?s.id:k},of:s,look:{...s.look,form:to,giant:s.look.giant}});elders.set(k,e)}return e};
 // ---------- memory of the land
 const b64=a=>Game.pack(a),un=s=>Game.unpack(s,Uint8Array);
 const soilOk=(l,i)=>!l.floor[i]&&(typeof Soil==='undefined'||!Soil.ok||!l.soil||Soil.ok(l,i));
