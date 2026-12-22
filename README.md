@@ -2,6 +2,76 @@
 
 Tell me which ones you like in our chat, for example "E" or "D with G's clothes".
 
+## New today
+
+Everything here is in the game now.
+
+### Home on day 30
+
+Grown from the one plant by a computer player.
+
+![Home on day 30](pics/n-day30.jpg)
+
+### The story, read aloud
+
+8 minutes. It gives away the ending.
+
+[Play it](snd/story-aloud.mp3)
+
+### Walking through the forest
+
+The outline shows when a trunk is in front of you.
+
+![Walking through the forest](pics/n-forest.jpg)
+
+### Soil coming back to life
+
+You can only plant in living dirt.
+
+![Soil coming back to life](pics/n-soil.jpg)
+
+### Four of the five lands
+
+![Four of the five lands](pics/n-lands.jpg)
+
+### The Dark Orchard
+
+The fifth land.
+
+![The Dark Orchard](pics/n-orchard.jpg)
+
+### The buried places
+
+![The buried places](pics/n-ruins.jpg)
+
+### Chopping a tree
+
+Chips stay in the grass.
+
+![Chopping a tree](pics/n-chop.jpg)
+
+### Two of the films
+
+They play in the buried cinema.
+
+![Two of the films](pics/n-films.jpg)
+
+### The frozen people
+
+![The frozen people](pics/n-frozen.jpg)
+
+### Logo versions
+
+Number 3 is in the game.
+
+![Logo versions](pics/n-logo.jpg)
+
+### Toolbar knits
+
+Number 1 is in the game.
+
+![Toolbar knits](pics/n-knit.jpg)
+
 ## The people
 
 The mix of A and D is now in the game. Older designs are further down.
