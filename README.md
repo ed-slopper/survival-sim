@@ -352,6 +352,18 @@ All of them come from the one little weed.
 
 People build their own. Every door opens.
 
+### Buildings sitting in the ground
+
+Before on top, after below.
+
+![Buildings sitting in the ground](pics/ground-ba.jpg)
+
+### The same thing on a dead planet
+
+The weeds are dry straw until things grow nearby.
+
+![The same thing on a dead planet](pics/ground-bare.jpg)
+
 ### Twelve kinds of house
 
 ![Twelve kinds of house](pics/houses.jpg)
