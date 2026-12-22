@@ -89,7 +89,7 @@ void main(){vec2 q=vec2[6](vec2(0,0),vec2(1,0),vec2(0,1),vec2(0,1),vec2(1,0),vec
  float up=(1.-q.y)*wh.y*aTf.y;l.x+=aFx.x*up/16.;
  vec2 p=aPos.xy+l;
  if(mode>.5&&mode<1.5){p=aPos.xy+vec2((q.x-.5)*wh.x*abs(aTf.x)+sun.x*up,sun.y*up-1.);}
- if(mode>1.5){p=aPos.xy+vec2((q.x-.5)*wh.x*.92,(q.y-.5)*max(5.,wh.x*.36)-1.);}
+ if(mode>1.5){p=aPos.xy+vec2((q.x-.5)*(aFx.z>2.?aFx.z:wh.x*.92),(q.y-.5)*max(5.,(aFx.z>2.?aFx.z:wh.x)*.36)-1.);}
  vec2 u=q;if(aTf.x<0.)u.x=1.-u.x;vU=(aUv.xy+u*aUv.zw);vL=q;vF=aFx;vM=aMul;vG=aTf.w;vX=aTf.x;vH=(1.-q.y)*wh.y;
  p-=cam;gl_Position=vec4(p.x/res.x*2.-1.,1.-p.y/res.y*2.,0,1);}`;
 const SPF=HEAD+NOISE+`
@@ -164,10 +164,10 @@ GL.light=(x,y,r,col,k=1,cast=0,h=22)=>{if(liCount>=MAXL)return;const o=liCount++
 const full=(p,f,w,h)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.viewport(0,0,w,h);gl.useProgram(p.p);gl.bindVertexArray(GL.empty)};
 GL.end=e=>{ // e: cam, time, world size, palettes and the sky
  const cx=Math.floor(e.cam[0]),cy=Math.floor(e.cam[1]),V=[cx,cy];list.sort((a,b)=>a[0]-b[0]);
- let nS=0,fl=0;const put=(s,X,Y,o)=>{const k=nS++*SF,sc=o.s||1;sp[k]=Math.round(X);sp[k+1]=Math.round(Y);sp[k+2]=s.w;sp[k+3]=s.h;sp[k+4]=s.x;sp[k+5]=s.y;sp[k+6]=s.w;sp[k+7]=s.h;sp[k+8]=o.sway||0;sp[k+9]=o.flash||0;sp[k+10]=o.glow===undefined?1:o.glow;sp[k+11]=o.a===undefined?1:o.a;sp[k+12]=(o.flip?-1:1)*(o.sx||1)*sc;sp[k+13]=(o.sy||1)*sc;sp[k+14]=o.rot||0;sp[k+15]=o.sink===undefined?2:o.sink;const m=o.mul||W1;sp[k+16]=m[0];sp[k+17]=m[1];sp[k+18]=m[2];sp[k+19]=o.em||0};const W1=[1,1,1];
+ let nS=0,fl=0;const put=(s,X,Y,o)=>{const k=nS++*SF,sc=o.s||1;sp[k]=Math.round(X);sp[k+1]=Math.round(Y)+(s.foot||0);sp[k+2]=s.w;sp[k+3]=s.h;sp[k+4]=s.x;sp[k+5]=s.y;sp[k+6]=s.w;sp[k+7]=s.h;sp[k+8]=o.sway||0;sp[k+9]=o.flash||0;sp[k+10]=o.glow===undefined?1:o.glow;sp[k+11]=o.a===undefined?1:o.a;sp[k+12]=(o.flip?-1:1)*(o.sx||1)*sc;sp[k+13]=(o.sy||1)*sc;sp[k+14]=o.rot||0;sp[k+15]=o.sink===undefined?2:o.sink;const m=o.mul||W1;sp[k+16]=m[0];sp[k+17]=m[1];sp[k+18]=m[2];sp[k+19]=o.em||0};const W1=[1,1,1];
  for(const[,s,X,Y,o]of list)put(s,X,Y,o);
  // compact copies for shadows: only things that stand up
- const nAll=nS;for(const[,s,X,Y,o]of list)if(!o.flat&&nS<MAXS)put(s,X,o.gy===undefined?Y:o.gy,{...o,sink:o.solid?2:1});const nSh=nS-nAll;
+ const nAll=nS;for(const[,s,X,Y,o]of list)if(!o.flat&&nS<MAXS)put(s,X,o.gy===undefined?Y:o.gy,{...o,sink:o.solid?2:1,glow:s.sh||0});const nSh=nS-nAll;
  gl.bindBuffer(gl.ARRAY_BUFFER,spBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,sp.subarray(0,nS*SF));
  gl.disable(gl.BLEND);
  let p=P.ground;full(p,F.g,cw,ch);gl.uniform2f(p.u.res,cw,ch);gl.uniform2f(p.u.cam,...V);gl.uniform2f(p.u.size,e.size[0],e.size[1]);gl.uniform1f(p.u.time,e.time);gl.uniform1f(p.u.wind,e.wind||.8);bind(p.u.dA,F.dA,0);bind(p.u.dB,F.dB,1);bind(p.u.dC,F.dC,2);for(const k of['dirt','grass','cold','salt','dark'])gl.uniform3fv(p.u[k],e.pal[k]);gl.drawArrays(gl.TRIANGLES,0,3);

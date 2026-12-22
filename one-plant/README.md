@@ -43,7 +43,7 @@ It also gives the people near you their words and their past. The game decides w
 
 ## Files
 
-`src/gl.js` lighting, `src/art.js` every picture (all drawn by code), `src/genes.js` genes and luck, `src/world.js` lands and spreading, `src/systems.js` machines, animals, finds, combat, wishes, `src/story.js` stories and ship requests, `src/flora.js` every kind of plant, `src/people.js` faces and bodies, `src/family.js` families and generations, `data/folk.js` the hundred characters, `data/life.js` events and troubles, `src/homes.js` houses, `src/vaults.js` buried places, `src/space.js` walking into places, `src/wild.js` hunting, food and the fire, `src/sound.js` music and sound, `src/ai.js` the AI, `src/juice.js` feel and sound, `src/ui.js` screens, `src/main.js` the loop.
+`src/gl.js` lighting, `src/art.js` every picture (all drawn by code), `src/genes.js` genes and luck, `src/world.js` lands and spreading, `src/systems.js` machines, animals, finds, combat, wishes, `src/story.js` stories and ship requests, `src/flora.js` every kind of plant, `src/people.js` looks and the maker of faces and bodies, `src/figures.js` how people are drawn (built by `one-plant-styles/AD-source/build.sh`, do not edit by hand; `StyleAD.lean` is the style dial), `src/family.js` families and generations, `data/folk.js` the hundred characters, `data/life.js` events and troubles, `src/homes.js` houses, `src/vaults.js` buried places, `src/space.js` walking into places, `src/wild.js` hunting, food and the fire, `src/sound.js` music and sound, `src/ai.js` the AI, `src/juice.js` feel and sound, `src/ui.js` screens, `src/main.js` the loop.
 
 Font: Jersey 10, SIL Open Font License, in `fonts/`.
 

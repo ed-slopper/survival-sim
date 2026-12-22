@@ -26,7 +26,7 @@ class Sculpt{
 }
 // ---------- atlas: sprites are packed as they are first needed
 const Atlas={W:2048,H:4096,x:0,y:0,row:0,dirty:false,all:{},init(){this.c=document.createElement('canvas');this.n=document.createElement('canvas');for(const k of[this.c,this.n]){k.width=this.W;k.height=this.H}this.cx=this.c.getContext('2d',{willReadFrequently:true});this.nx=this.n.getContext('2d',{willReadFrequently:true})},
- add(name,b){const{w,h}=b;if(this.x+w+1>this.W){this.x=0;this.y+=this.row+1;this.row=0}if(this.y+h>this.H){this.full=true;return this.blank||(this.blank={x:0,y:0,w:1,h:1,name:'blank'})}this.cx.putImageData(b.c,this.x,this.y);this.nx.putImageData(b.n,this.x,this.y);const s={x:this.x,y:this.y,w,h,name};this.x+=w+1;this.row=Math.max(this.row,h);GL.sub(s.x,s.y,b.c,b.n);return this.all[name]=s},
+ add(name,b){const{w,h}=b;if(this.x+w+1>this.W){this.x=0;this.y+=this.row+1;this.row=0}if(this.y+h>this.H){this.full=true;return this.blank||(this.blank={x:0,y:0,w:1,h:1,name:'blank'})}this.cx.putImageData(b.c,this.x,this.y);this.nx.putImageData(b.n,this.x,this.y);const s={x:this.x,y:this.y,w,h,name,foot:b.foot||0,sh:b.sh};this.x+=w+1;this.row=Math.max(this.row,h);GL.sub(s.x,s.y,b.c,b.n);return this.all[name]=s},
  get(name,make){return this.all[name]||this.add(name,make())},flush(){},
  // when the sheet is full it is wiped between two frames and only what is on screen gets drawn again
  fresh(){if(!this.full)return;this.full=false;this.x=this.y=this.row=0;this.all={};this.cx.clearRect(0,0,this.W,this.H);this.nx.clearRect(0,0,this.W,this.H);this.gen=(this.gen||0)+1;if(typeof UI!=='undefined')UI.sig=''},

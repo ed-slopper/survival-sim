@@ -94,7 +94,7 @@ html[data-ui] #menu.maker{gap:calc(5*var(--s));align-items:stretch}
 html[data-ui] .maker>div{padding:calc(3*var(--s)) calc(6*var(--s))}
 html[data-ui] .look{position:relative;width:calc(var(--f)*25);align-content:space-evenly;gap:calc(3*var(--s))}
 html[data-ui] .look::before{content:'';width:100%;height:calc(var(--th)*var(--s));background:var(--i-title) center/auto 100% no-repeat;image-rendering:pixelated}
-html[data-ui] .look .both{gap:calc(4*var(--s));align-items:flex-end}html[data-ui] .look canvas{border-radius:0;background:none;margin:0 calc(var(--body)*-5px);width:calc(var(--body)*32px);height:calc(var(--body)*48px);filter:drop-shadow(0 3px 0 #0005)}
+html[data-ui] .look .both{gap:calc(4*var(--s));align-items:flex-end}html[data-ui] .look canvas{border-radius:0;background:none;margin:0 calc(var(--body)*-8px);width:calc(var(--body)*48px);height:calc(var(--body)*66px);filter:drop-shadow(0 3px 0 #0005)}
 html[data-ui] .look canvas.face{margin:0;box-sizing:content-box;width:var(--face);height:var(--face);filter:none;border:calc(var(--pw)*var(--s)) solid transparent;border-image:var(--i-port) var(--pc)/calc(var(--pc)*var(--s)) repeat;background:var(--portbg) padding-box}
 html[data-ui] input:not([type]){font:700 calc(var(--f)*1.15)/1.2 var(--read);color:var(--field-ink);background:var(--inbg);border:0;border-radius:0;box-shadow:var(--insh);padding:calc(2*var(--s));width:calc(var(--f)*13);outline:0}html[data-ui] input:not([type])::placeholder{color:inherit;opacity:.55}
 html[data-ui] .opts{display:grid;align-content:space-between;width:calc(var(--f)*27)}
