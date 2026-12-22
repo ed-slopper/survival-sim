@@ -6,6 +6,18 @@ Tell me which ones you like in our chat, for example "E" or "D with G's clothes"
 
 The mix of A and D is now in the game. Older designs are further down.
 
+### Four generations of one family
+
+Glowing freckles passed down from the great-grandmother. One child missed out.
+
+![Four generations of one family](pics/adapt-family.jpg)
+
+### What people inherit
+
+Each change next to the same person without it.
+
+![What people inherit](pics/adapt.jpg)
+
 ### A busy street
 
 In the game.
