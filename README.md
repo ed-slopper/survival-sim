@@ -352,17 +352,17 @@ All of them come from the one little weed.
 
 People build their own. Every door opens.
 
-### Buildings sitting in the ground
+### Buildings and ground, the Stardew way
 
-Before on top, after below.
+One clean shadow, grass up to the walls, bushes and stepping stones.
 
-![Buildings sitting in the ground](pics/ground-ba.jpg)
+![Buildings and ground, the Stardew way](pics/ground-new.jpg)
 
-### The same thing on a dead planet
+### The same on a dead planet
 
-The weeds are dry straw until things grow nearby.
+The weeds and vines are dry.
 
-![The same thing on a dead planet](pics/ground-bare.jpg)
+![The same on a dead planet](pics/ground-bare.jpg)
 
 ### Twelve kinds of house
 
