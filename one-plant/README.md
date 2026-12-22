@@ -10,7 +10,7 @@ The clocks ran out on 19 January 2038. The mud came after. Your people left with
 
 **No AI, or no internet:** open `index.html`. Everything still works; new plants then come from a book of plants that ships with the game.
 
-It needs a browser with WebGL 2 (any recent Chrome, Edge or Firefox). Your garden is saved in the browser.
+It needs a browser with WebGL 2 (any recent Chrome, Edge or Firefox). Your garden is saved in the browser, separately for each way of opening it, so stick to one: either `start.bat` or `index.html`.
 
 ## How it works
 

@@ -44,13 +44,20 @@ if (-not $NoAI) {
   }
 }
 $types = @{ ".html" = "text/html; charset=utf-8"; ".js" = "text/javascript; charset=utf-8"; ".css" = "text/css; charset=utf-8"; ".woff2" = "font/woff2"; ".png" = "image/png"; ".jpg" = "image/jpeg" }
-$srv = New-Object System.Net.HttpListener
-$srv.Prefixes.Add("http://localhost:$Port/")
-$srv.Start()
+# already running? Just open it again. (The browser keeps your garden under this exact address.)
+try { if ((Invoke-WebRequest "http://localhost:$Port/" -UseBasicParsing -TimeoutSec 2).Content -match "<title>One Plant") { Write-Host "One Plant is already running."; try { Start-Process "http://localhost:$Port/" } catch {}; exit 0 } } catch {}
+$srv = $null; $First = $Port
+for ($k = 0; $k -lt 10; $k++) {
+  try { $srv = New-Object System.Net.HttpListener; $srv.Prefixes.Add("http://localhost:$Port/"); $srv.Start(); break }
+  catch { $srv = $null; $Port++ }   # port in use: try the next one
+}
+if (-not $srv) { Write-Host "Could not start. You can still open index.html directly."; exit 1 }
 $url = "http://localhost:$Port/"
+if ($Port -ne $First) { Write-Host "Another program is using address $First, so this is $Port. Gardens saved at $First will not show here." -ForegroundColor Yellow }
 if ($Model -and -not $NoAI) { $url += "?model=" + [uri]::EscapeDataString($Model) }
 Write-Host "One Plant is running. Keep this window open while you play."
-Start-Process $url
+Write-Host "If the browser does not open, go to $url"
+try { Start-Process $url } catch {}
 $full = [IO.Path]::GetFullPath($Root + [IO.Path]::DirectorySeparatorChar)
 while ($srv.IsListening) {
   $c = $srv.GetContext()
