@@ -174,7 +174,7 @@ Only here to compare.
 
 ## Music and sounds
 
-Three new songs and three kinds of voices. The other twelve songs get redone once these sound right.
+The three new songs and the voices you picked. Music stays as it is for now.
 
 ### Title screen, new
 
@@ -190,19 +190,11 @@ Slow piano with real gaps.
 
 [Play it](snd/dust.mp3)
 
-### Voices A: round vowels
+### Voices (picked)
 
-The same four people in each one: an old man, a young woman, a wiry man, a child.
+Four people: an old man, a young woman, a wiry man, a child.
 
 [Play it](snd/talk-A.mp3)
-
-### Voices B: soft taps
-
-[Play it](snd/talk-B.mp3)
-
-### Voices C: radio
-
-[Play it](snd/talk-C.mp3)
 
 ### Garden sounds
 
