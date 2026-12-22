@@ -4,7 +4,19 @@ Tell me which ones you like in our chat, for example "E" or "D with G's clothes"
 
 ## The people
 
-Pick the kind of human you like best. It is the same ten characters each time: two gardeners, wizard, shopkeeper, soldier, miner, musician, grandmother, child and hunter. These are drawn into game pictures. They are not in the game yet.
+A and D mixed, as you asked. The first eight are below it.
+
+### A, the mix, and D
+
+The mix is the middle row.
+
+![A, the mix, and D](pics/trio.jpg)
+
+### The mix next to a house
+
+At real game size.
+
+![The mix next to a house](pics/mix-in.jpg)
 
 ### A: Natural
 
