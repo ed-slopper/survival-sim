@@ -6,6 +6,22 @@ Tell me which ones you like in our chat, for example "E" or "D with G's clothes"
 
 A and D mixed, as you asked. The first eight are below it.
 
+### Sixty people in the mix
+
+All made by the game from the new parts.
+
+![Sixty people in the mix](pics/crowd.jpg)
+
+### Their faces when you talk
+
+![Their faces when you talk](pics/faces.jpg)
+
+### The mix, and a little more D
+
+The mix is on top. The difference is small.
+
+![The mix, and a little more D](pics/plus.jpg)
+
 ### A, the mix, and D
 
 The mix is the middle row.
