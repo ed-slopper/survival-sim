@@ -232,27 +232,23 @@ Write your favorites in the box, or tell me in our chat.
 
 ## Menus and lettering
 
-Your mix, now all one family: the same leather edge, stitching, brass corners and lettering on every piece.
+Your mix, with new sewn tabs and buttons.
 
-### Your mix in the garden
+### New tabs and buttons
 
-Dark pieces to glance at, paper to read.
+Felt patches with stitching and a new font.
 
-![Your mix in the garden](pics/mix-talk.jpg)
+![New tabs and buttons](pics/ui-tabs.jpg)
+
+### Making your person, new buttons
+
+![Making your person, new buttons](pics/ui-maker.jpg)
 
 ### The carpet border
 
 Only shows up in the buried cinema and arcade.
 
 ![The carpet border](pics/mix-carpet.jpg)
-
-### The journal
-
-![The journal](pics/mix-journal.jpg)
-
-### Making your person
-
-![Making your person](pics/mix-maker.jpg)
 
 ## Buried places
 
