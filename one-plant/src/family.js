@@ -67,6 +67,8 @@ const Family={
  kin(a,b){if(typeof a!=='object')a=this.get(a);if(typeof b!=='object')b=this.get(b);if(!a||!b)return false;if(a.id===b.id)return true;let x=this.above(a),y=this.above(b);if(x.size>y.size)[x,y]=[y,x];for(const i of x)if(y.has(i))return true;return false},
  likes(a,b){const s=a.look.seek;return!s||s==='any'||s==='surprise'||s===b.me||b.me==='they'},
  // grown, single, unrelated, close enough in years, and both of them would look twice. Someone you knew as a child is never a match
+ // someone close to you, or the one you woke (for their first 40 days), does not marry a neighbour while you are single
+ waits(p){const s=this.me();return!!s&&!s.mate&&p.id!==s.id&&p.land===s.land&&(p.love>=5||!!p.cap&&G.day-(p.capDay||0)<40)&&this.match2(s,p)},
  match2(a,b){if(a===b||a.mate||b.mate||a.dead||b.dead)return false;const x=this.age(a),y=this.age(b);if(x<20||y<20||Math.min(x,y)<Math.max(x,y)/2+7)return false;if((b.kidOf||[]).includes(a.id)||(a.kidOf||[]).includes(b.id))return false;return this.likes(a,b)&&this.likes(b,a)&&!this.kin(a,b)},
  // ---- ties. At most seven people really matter to anybody
  tie(a,id){for(const t of a.ties)if(t.id===id)return t;return null},
@@ -94,7 +96,7 @@ const Family={
     if(mate&&mate.id!==self&&p.home&&p.home!==mate.home&&p.land===mate.land&&p.id<mate.id)mate.home=p.home;
     if(!mate||mate.id!==self){const own=p.home&&!(p.mum&&P(p.mum)&&P(p.mum).home===p.home)&&!(p.dad&&P(p.dad)&&P(p.dad).home===p.home);if(!own&&r.chance(mate?.5:p.home?.05:.3)){const h=settle(p);if(h){p.home=h;if(mate&&mate.land===p.land)mate.home=h;this.note(p,'home')}}}
     // looking for somebody
-    if(!p.mate&&a<55&&r.chance(.1+S.charm*.015)){const c=singles.get(n);let best=null,bv=0,kin=0;for(let t=0;t<9&&c.length>1;t++){const q=c[r.int(c.length)];if(q===p||q.mate)continue;if(!this.match2(p,q)){if(this.kin(p,q))kin++;continue}const w=this.tie(p,q.id),v=(w?w.w:0)*.5+this.warmth(p,q)+q.stats.charm*.35+q.stats.heart*.2+r.next()*2.5;if(v>bv){bv=v;best=q}}if(best&&bv>2.6)this.wed(p,best);else if(!best)lonely.set(n,(lonely.get(n)||0)+1+kin*.1)}
+    if(!p.mate&&a<55&&!this.waits(p)&&r.chance(.1+S.charm*.015)){const c=singles.get(n);let best=null,bv=0,kin=0;for(let t=0;t<9&&c.length>1;t++){const q=c[r.int(c.length)];if(q===p||q.mate||this.waits(q))continue;if(!this.match2(p,q)){if(this.kin(p,q))kin++;continue}const w=this.tie(p,q.id),v=(w?w.w:0)*.5+this.warmth(p,q)+q.stats.charm*.35+q.stats.heart*.2+r.next()*2.5;if(v>bv){bv=v;best=q}}if(best&&bv>2.6)this.wed(p,best);else if(!best)lonely.set(n,(lonely.get(n)||0)+1+kin*.1)}
     // children, while there is a home and food for them
     else if(mate&&mate.id!==self&&p.id<mate.id&&p.home&&p.home===mate.home&&a<46&&this.age(mate)<46&&p.kids.length<5&&!(p.next>D)&&r.chance((.05+(S.heart+mate.stats.heart)*.005+(S.hands+mate.stats.hands)*.003)*1.7*(1-Math.max(fill,total/(this.MAX-10))))){born.push([p,mate]);p.next=mate.next=D+6;total++}
     // moving on
@@ -195,7 +197,7 @@ const Family={
  wakeSleeper(seed,land){const n=typeof land==='object'&&land?land.n:land===undefined?G.land.n:land,s=this.me(),keep=this.r;this.r=new Rng((seed||1)*31+7);const r=this.r;let o={};
   // whoever sleeps in the capsule is a stranger to every family. If you are on your own, they could be somebody for you
   if(s&&!s.mate){const want=s.look.seek,me=want==='she'||want==='he'||want==='they'?want:r.pick(['she','he']);const a=this.age(s),lo=Math.max(20,Math.ceil(a/2+7));o={me,age0:Math.max(20,Math.min(Math.round(Math.max(lo,a-6+r.int(9))),48))}}
-  const p=this.newcomer(n,o);if(s&&!s.mate&&!this.likes(p,s))p.look.seek='any';p.met=1;p.love=1.5;p.seenDay=G.day;p.cap=1;this.note(p,'woke',G.self);this.r=keep;G.stat.sleeper=(G.stat.sleeper||0)+1;if(this.where===G.land)this.where=null;return p},
+  const p=this.newcomer(n,o);if(s&&!s.mate&&!this.likes(p,s))p.look.seek='any';p.met=1;p.love=1.5;p.seenDay=G.day;p.cap=1;p.capDay=G.day;this.note(p,'woke',G.self);this.r=keep;G.stat.sleeper=(G.stat.sleeper||0)+1;if(this.where===G.land)this.where=null;return p},
  card(p,t,s,b){if(typeof UI==='undefined'||!UI.card)return;UI.card({kind:UI.folk?'folk':'trail',p:p.id,t,s,b,end:1})},
  // ---- 6 words. Hand-written lines answer at once; the AI only makes them nicer, and only in advance
  pick(a,p){return a&&a.length?a[(hash2((p?p.id:1)*13+G.day,a.length+(this.pn=(this.pn||0)+1))*a.length)|0]:''},
@@ -286,12 +288,18 @@ const Family={
   const show=(say,mood,extra)=>{const at=this.act&&this.act.get(p.id);if(at)at.say=G.time;box.innerHTML='';const w=el('div','ftx');w.append(el('b','',esc(p.name)),el('small','',esc(this.role(p))));const lv=el('div','flove');lv.title='How close you are';for(let i=0;i<10;i++)lv.append(el('i',i<Math.round(p.love)?'on':''));w.append(lv);for(const[t,c]of say)if(t)w.append(el('p',c||'',esc(t)));const ch=el('div','fch');for(const b of extra||this.choices(p,show))ch.append(b);w.append(ch);box.append(this.face(p,mood||this.mood(p),128),w)};
   show([[T.hi],[T.doing],[T.prob,'prob']],T.mood);p.seenDay=G.day;return box},
  costText(c){return c?(c[0]==='food'?c[1]+' food':c[0]==='seeds'||c[0]==='seed'?c[1]+' seeds':c[1]+' '+c[0]):''},
- choices(p,show){const o=[],b=p.prob,s=this.me(),bye=this.btn('Goodbye',()=>this.close());if(this.age(p)<3)return[bye];
-  const ask=this.asked(p);if(ask)return[this.btn('Hear '+p.name+' out about '+ask.p.name,()=>{const t=this.settle(ask.p,ask.w);show([[t],['Better go back and tell '+ask.p.name+'.']],'calm',[bye])}),bye];
-  if(b&&b.till){if(G.day<b.till)return[bye];const w=this.step(p).ways[b.way];return[this.btn('So, how did it go?',()=>{const t=w&&this.settle(p,w);show([[t]],'happy',[bye])}),bye]}
-  if(b&&!b.ask){const q=P(b.o),ws=this.step(p).ways.slice(0,3);for(const w of ws){const n=this.needs(w,b);o.push(this.btn(this.words2(w.label,p,q),()=>{const t=this.way(p,w);if(t)show([[t],[p.prob&&!p.prob.ask&&!p.prob.till?this.words2(this.step(p).say,p,q):'','prob']],w.mood>0?'happy':w.mood<0?'angry':'calm',p.prob&&(p.prob.ask||p.prob.till)?[bye]:null)},n.t&&(n.ok?n.t:'needs '+n.t),!n.ok))}if(o.length<3)o.push(bye);return o}
+ // sharing a home and raising a child
+ hearts(p,show,bye){const o=[],s=this.me();
   if(p.id===s.mate){if(G.baby)o.push(this.btn('A child is on the way',()=>{},'',true));else if(this.mayRaise()){const c=this.cost();o.push(this.btn('Raise a child',()=>{const ok=this.canPay(c);show([['A child, then. It takes three days, and it costs '+c.food+' food, '+c.clay+' clay and '+c.seeds+' seeds.'],[ok?'':'You have '+this.food()+' food, '+(G.inv.clay||0)+' clay and '+this.seedN()+' seeds.']],'love',[this.btn('Yes, together',()=>{if(this.raise())show([['Three days. I will tidy up. I will say it was always like this.']],'love',[bye])},'',!ok),this.btn('Not yet',()=>this.close())])},c.food+' food, '+c.clay+' clay, '+c.seeds+' seeds'))}}
   else if(p.love>=8&&this.suits(p))o.push(this.btn('Ask to share a home',()=>show([['You mean it?']],'love',[this.btn('I mean it',()=>{if(this.ask(p))show([['Yes. Of course yes. I will go and get my things.']],'love',[bye])}),this.btn('As good friends, no more',()=>show([['Good friends is a fine thing to be.']],'happy'))])));
+  return o},
+ choices(p,show){let o=[];const b=p.prob,s=this.me(),bye=this.btn('Goodbye',()=>this.close());if(this.age(p)<3)return[bye];
+  const ask=this.asked(p);if(ask)return[this.btn('Hear '+p.name+' out about '+ask.p.name,()=>{const t=this.settle(ask.p,ask.w);show([[t],['Better go back and tell '+ask.p.name+'.']],'calm',[bye])}),bye];
+  if(b&&b.till){if(G.day<b.till)return[bye];const w=this.step(p).ways[b.way];return[this.btn('So, how did it go?',()=>{const t=w&&this.settle(p,w);show([[t]],'happy',[bye])}),bye]}
+  if(b&&!b.ask){const q=P(b.o),ws=this.step(p).ways.slice(0,3);for(const w of ws){const n=this.needs(w,b);o.push(this.btn(this.words2(w.label,p,q),()=>{const t=this.way(p,w);if(t)show([[t],[p.prob&&!p.prob.ask&&!p.prob.till?this.words2(this.step(p).say,p,q):'','prob']],w.mood>0?'happy':w.mood<0?'angry':'calm',p.prob&&(p.prob.ask||p.prob.till)?[bye]:null)},n.t&&(n.ok?n.t:'needs '+n.t),!n.ok))}
+   // a problem never hides asking to share a home or raising a child: things you can do now come first
+   const hs=this.hearts(p,show,bye);if(hs.length)o=[...o.filter(e=>!e.disabled),...o.filter(e=>e.disabled)].slice(0,2).concat(hs);if(o.length<4)o.push(bye);return o}
+  o.push(...this.hearts(p,show,bye));
   const sw=this.swap(p),g=this.offer(p),sell=()=>{if(sw){const c=SWAPS[sw][0];o.push(this.btn('Swap for '+SWAPS[sw][2],()=>{const t=this.doSwap(p,sw);if(t)show([[t]],'happy')},this.costText(c),!this.can(c)))}};if(sw&&!(g&&this.taste(p,g)>0))sell();if(g&&o.length<2)o.push(this.btn('Give '+this.giftName(g),()=>{const r=this.gift(p,g);if(r)show([[r.say]],r.w>0?'happy':r.w<0?'worried':'calm')}));if(o.length<2&&g&&this.taste(p,g)>0)sell();o.push(bye);return o.slice(0,3)},
  nameBox(c){const box=el('div','fbox'),w=el('div','ftx'),i=el('input');box.onmousedown=e=>e.stopPropagation();i.value=c.name;i.maxLength=14;i.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')done()};const done=()=>{c.name=i.value.trim().slice(0,14)||c.name;G.naming=0;this.close();if(typeof say==='function')say('Hello, '+c.name)};w.append(el('b','','What will you call '+(c.me==='she'?'her':c.me==='he'?'him':'them')+'?'),el('small','',esc(this.compare(c,this.get(c.mum),this.get(c.dad)))),i);const r=el('div','fch');const s=new Set([c.name]);for(let t=0;t<30&&s.size<4;t++)s.add(this.newName(c.me));for(const n of s)r.append(this.btn(n,()=>{i.value=n}));w.append(r,this.btn('That is the one',done));box.append(this.face(c,'happy',128),w);return box},
  // ---- the Family page: grandparents down to grandchildren, around whoever is in the middle
