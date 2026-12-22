@@ -106,7 +106,7 @@ void main(){
  vec3 col=c.rgb*vM.rgb;if(vG>.5)col*=mix(.7,1.,clamp(vH/6.,0.,1.));
  col=mix(col,vec3(1.,.98,.9),vF.y);
  vec2 nn=n.rg;if(vX<0.)nn.x=1.-nn.x;
- o0=vec4(col,1);o1=vec4(nn,clamp(n.b*vF.z+vM.a+vF.y*.8,0.,1.),.6+.4*n.a*0.);}`;
+ o0=vec4(col,1);o1=vec4(nn,clamp(n.b*vF.z+vM.a+vF.y*.8,0.,1.),vG<-.5?0.:.6);}`;
 const LV=HEAD+`layout(location=0)in vec4 aL;layout(location=1)in vec4 aC;uniform vec2 res,cam;out vec2 vP;out vec4 vC;out vec4 vL;
 void main(){vec2 q=vec2[6](vec2(-1,-1),vec2(1,-1),vec2(-1,1),vec2(-1,1),vec2(1,-1),vec2(1,1))[gl_VertexID];vP=aL.xy-cam+q*aL.z*vec2(1.,.82);vC=aC;vL=vec4(aL.xy-cam,aL.zw);gl_Position=vec4(vP.x/res.x*2.-1.,1.-vP.y/res.y*2.,0,1);}`;
 const LF=HEAD+NOISE+`in vec2 vP;in vec4 vC,vL;uniform vec2 res;uniform sampler2D gN,gS;out vec4 o;
@@ -134,9 +134,10 @@ const DOWN=HEAD+`in vec2 uv;out vec4 o;uniform sampler2D t;uniform vec2 px;unifo
 const BLUR=HEAD+`in vec2 uv;out vec4 o;uniform sampler2D t;uniform vec2 px;void main(){vec3 s=texture(t,uv).rgb*.227;float w[4]=float[4](.194,.121,.054,.016);for(int i=0;i<4;i++){vec2 d=px*(float(i)+1.)*1.35;s+=(texture(t,uv+d).rgb+texture(t,uv-d).rgb)*w[i];}o=vec4(s,1);}`;
 const OUT=HEAD+`in vec2 uv;out vec4 o;uniform sampler2D t,b1,b2;uniform vec2 res,scr,off;uniform float scale,fade,vig,sat;uniform vec3 fadeC;
 void main(){vec2 p=(uv*scr)/scale;p.y=(scr.y/scale)-p.y;p+=off;vec2 u=(floor(p)+.5)/res;u.y=1.-u.y;vec3 c=texture(t,u).rgb;vec2 su=p/res;su.y=1.-su.y;
- c+=texture(b1,su).rgb*.55+texture(b2,su).rgb*.6;
+ c+=texture(b1,su).rgb*.42+texture(b2,su).rgb*.4;
  float pk=max(c.r,max(c.g,c.b));if(pk>.78){float k=.78+(1.-exp(-(pk-.78)*1.7))*.3;c*=k/pk;c=mix(c,vec3(k),clamp((pk-1.05)*.55,0.,.75));}                                // soft shoulder so lights never burn out
- float l=dot(c,vec3(.3,.59,.11));c=mix(vec3(l),c,sat);c=mix(c,c*c*(3.-2.*c),.2);
+ float l=dot(c,vec3(.3,.59,.11));float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));c=mix(vec3(l),c,sat*(1.+.34*(1.-clamp((mx-mn)*1.7,0.,1.))));   // dull colours gain most, strong ones keep their shape
+ c=max(c-.018,0.)*1.02;c=mix(c,c*c*(3.-2.*c),.52);
  vec2 v=uv-.5;c*=1.-vig*smoothstep(.25,.95,dot(v,v)*2.1);c=mix(c,fadeC,fade);o=vec4(pow(max(c,vec3(0)),vec3(.97)),1);}`;
 let gl,P={},F={},cw=0,ch=0,atC,atN,spVao,spBuf,spCount=0,liVao,liBuf,liCount=0,scale=3,hdr=true;
 const MAXS=6000,SF=20,sp=new Float32Array(MAXS*SF),MAXL=400,li=new Float32Array(MAXL*8);
@@ -154,7 +155,7 @@ GL.resize=()=>{const c=GL.cv,W=innerWidth,H=innerHeight;c.width=W;c.height=H;sca
  const t8=(f=gl.NEAREST,a=w,b=h)=>tex(a,b,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,f),t16=(f,a=w,b=h)=>hdr?tex(a,b,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,f):t8(f,a,b);
  F.c=t8();F.n=t8();F.s=t8();F.l=t16(gl.NEAREST);F.o=t16(gl.LINEAR);const a=w>>1,b=h>>1,a2=w>>3,b2=h>>3;F.b=[t16(gl.LINEAR,a,b),t16(gl.LINEAR,a,b),t16(gl.LINEAR,a2,b2),t16(gl.LINEAR,a2,b2)];F.bs=[[a,b],[a,b],[a2,b2],[a2,b2]];
  F.g=fbo(F.c,F.n);F.sf=fbo(F.s);F.lf=fbo(F.l);F.of=fbo(F.o);F.bf=F.b.map(t=>fbo(t))};
-GL.atlas=(c,n)=>{gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);const up=(t,cv)=>{if(!t){t=gl.createTexture()}gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,cv);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);return t};atC=up(atC,c);atN=up(atN,n)};
+GL.sub=(x,y,c,n)=>{gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);if(!atC){atC=tex(Atlas.W,Atlas.H,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST);atN=tex(Atlas.W,Atlas.H,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,gl.NEAREST)}for(const[t,d]of[[atC,c],[atN,n]]){gl.bindTexture(gl.TEXTURE_2D,t);gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,gl.RGBA,gl.UNSIGNED_BYTE,d)}};
 GL.data=(k,w,h,arr,linear)=>{gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);if(!F[k]||F[k+'w']!==w||F[k+'h']!==h){F[k]=tex(w,h,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,linear?gl.LINEAR:gl.NEAREST,arr);F[k+'w']=w;F[k+'h']=h}else{gl.bindTexture(gl.TEXTURE_2D,F[k]);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,arr)}};
 GL.begin=()=>{spCount=0;liCount=0;list.length=0};const list=[];
 // s = sprite {x,y,w,h} from the atlas; X,Y = where its foot stands, in world pixels

@@ -25,7 +25,7 @@ class Land{
   if(k===3){zone(2,16,-1.57,28,.88);zone(2,38,.4,24,.95);zone(3,44,2.7,14,.8)}
   if(k===4){zone(1,34,-2.5,17,.85);zone(2,36,-.8,17,.9);zone(3,40,.8,18,.9);zone(4,34,2.4,16,.9)}
   const canX=k===1||k===3?0:W*(k===4?.64:.63),sd=this.seed%50;this.canX=canX;
-  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=this.I(x,y),hd=Math.hypot(x-home[0],y-home[1]);this.need[0][i]=clamp(.42+.4*fbm(x/18+sd,y/18)+hard*.3-clamp(1-hd/16)*.18+(k===2?-.12:0));this.need[4][i]=clamp(.2+.52*fbm(x/14+40+sd,y/14)-clamp(1-hd/14)*.25);for(const[nd,cx,cy,s,st]of Z)this.need[nd][i]=Math.max(this.need[nd][i],st*this.blob(x,y,cx,cy,s));
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=this.I(x,y),hd=Math.hypot(x-home[0],y-home[1]);this.need[0][i]=clamp(.42+.4*fbm(x/18+sd,y/18)+hard*.3-clamp(1-hd/16)*.18+(k===2?-.12:0));this.need[4][i]=clamp(.2+.52*fbm(x/14+40+sd,y/14)-clamp(1-hd/14)*.25);for(const[nd,cx,cy,s,st]of Z)this.need[nd][i]=Math.max(this.need[nd][i],st*this.blob(x,y,cx,cy,s));if(hd<15)this.need[2][i]*=clamp((hd-9)/6)*.4+.55;
    if(canX){const c=canX+7*Math.sin(y/14+sd)+2.5*Math.sin(y/5);if(Math.abs(x-c)<5.2+1.6*Math.sin(y/9))this.can[i]=1}if(x<2||y<2||x>=W-2||y>=H-2)this.solid[i]=1}
   const clear=(x,y,w,h)=>{for(let b=0;b<h;b++)for(let a=0;a<w;a++){const i=this.I(x+a,y+b);if(this.solid[i]||this.can[i]||this.floor[i]||this.water[i]||this.busy[i])return false}return true},block=(x,y,w,h,v=1)=>{for(let b=0;b<h;b++)for(let a=0;a<w;a++)if(this.in(x+a,y+b))this.solid[this.I(x+a,y+b)]=v};
   this.block=block;const put=(t,x,y,o={})=>{const p={t,x,y,v:o.v||0,...o};this.props.push(p);if(o.b)block(Math.floor(x-o.b[0]/2+.5),Math.floor(y-o.b[1]+.01)+0,o.b[0],o.b[1]);return p};this.put=put;
@@ -50,7 +50,7 @@ class Land{
   {const kp=(x,y,w,h)=>{for(let b=0;b<h;b++)for(let a=0;a<w;a++)if(this.in(x+a,y+b))this.keep[this.I(x+a,y+b)]=1};kp(this.pod[0]-1.5,this.pod[1],3,2);kp(this.fire[0]-1,this.fire[1]-1,2,2);kp(this.stairs[0]-.5,this.stairs[1]+1,2,1);for(const f of this.faces)kp(f.x-.5,f.y,1,1);this.busy[this.I(this.fire[0],this.fire[1]-.3)]=1}for(let i=0;i<16;i++)this.hideFind(r);this.start()}
  start(){const i=this.I(...this.plantAt);this.live[i]=1;this.age[i]=30;this.root[i]=255;this.soil[i]=.6;this.homeI=i}
  hideFind(r=R){for(let t=0;t<40;t++){const x=4+r.int(this.W-8),y=5+r.int(this.H-9),i=this.I(x,y);if(!this.solid[i]&&!this.can[i]&&!this.water[i]&&!this.busy[i]&&!this.finds.some(f=>f.x===x&&f.y===y)){this.finds.push({x,y});return}}}
- ctx(i){const x=i%this.W;let edge=false;for(let a=-4;a<5;a++)if(this.can[clamp(i+a,0,this.N-1)])edge=true;const n=this.need.map((a,k)=>this.eff(k,i));const h=[1,2,3].reduce((m,k)=>Math.max(m,n[k]),0);return{need:n,edge,cold:n[2],dark:n[3],hard:Math.max(h,edge?.6:0,n[0]>.68?.45:0),x,y:i/this.W|0}}
+ ctx(i){const x=i%this.W;let edge=false;for(let a=-4;a<5;a++)if(this.can[clamp(i+a,0,this.N-1)])edge=true;const n=this.need.map((a,k)=>this.eff(k,i));const h=[1,2,3].reduce((m,k)=>Math.max(m,n[k]),0);return{need:n,edge,cold:n[2],dark:n[3],wet:this.wet[i],hard:Math.max(h,edge?.6:0,n[0]>.68?.45:0),x,y:i/this.W|0}}
  eff(k,i){let v=this.need[k][i];if(k===0)v-=this.wet[i]*.5+this.soil[i]*.35+this.green[i]*.1;if(k===4)v-=this.soil[i]*.4;if(k===2)v-=this.green[i]*.08;return clamp(v)}
  miss(i,s){const c={cold:this.need[2][i],dark:this.need[3][i]};let m=0;for(let k=0;k<5;k++){const v=this.eff(k,i)-(k===0?.5:k===4?.5:.16)-speciesPower(s,k,c);if(v>0)m+=v}return m}
  // one breath of the land: plants age, spread, and give up where the ground beats them
@@ -58,7 +58,7 @@ class Land{
    if(this.age[i]<5)continue;const sp=geneSum(s,'spread');let p=.17*bee*boost*(1+sp)*(G.mem||1)*Math.exp(-2.6*m);const ex=G.find&&G.find.sets.spread?1.2:1;p*=ex;while(p>0){if(rnd()<p){const far=rnd()<.06+sp*.22,d=far?3+rnd()*5:1.4,a=rnd()*TAU,x=(i%W)+Math.round(Math.cos(a)*d),y=(i/W|0)+Math.round(Math.sin(a)*d);if(this.in(x,y))born.push(this.I(x,y),id)}p-=1}}
   for(let q=0;q<born.length;q+=2){const i=born[q],id=born[q+1];if(this.canGrow(i,S[id-1])&&(!this.live[i]||(!this.root[i]&&this.miss(i,S[id-1])<this.miss(i,S[this.live[i]-1])-.05&&rnd()<.4))){if(this.miss(i,S[id-1])<.5){this.live[i]=id;this.age[i]=0;this.root[i]=0}}}
   this.count()}
- canGrow(i,s){return!this.solid[i]&&!this.water[i]&&!this.busy[i]&&!this.keep[i]&&(!this.can[i]||geneSum(s,'bridge')>0)}
+ canGrow(i,s){return!this.solid[i]&&(!this.water[i]||Flora.floats(s))&&!this.busy[i]&&!this.keep[i]&&(!this.can[i]||geneSum(s,'bridge')>0)}
  count(){const{W,N}=this,S=G.species||[],g=this.green;for(const s of S)s.count=0;let c=0;const raw=this._raw||(this._raw=new Float32Array(N));for(let i=0;i<N;i++){const l=this.live[i];raw[i]=l?clamp(.45+this.age[i]*.09):0;if(l){c++;if(S[l-1])S[l-1].count++}}for(const s of S)s.best=Math.max(s.best,s.count);
   for(let y=1;y<this.H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;g[i]=clamp((raw[i]*2.2+raw[i-1]+raw[i+1]+raw[i-W]+raw[i+W]+(raw[i-W-1]+raw[i-W+1]+raw[i+W-1]+raw[i+W+1])*.5)/5)}
   if(!this.ok){let k=0;for(let i=0;i<N;i++)if(!this.solid[i]&&!this.can[i]&&!this.water[i])k++;this.ok=k}this.pop=c;this.part=c/this.ok;this.peak=Math.max(this.peak,this.part);this.dirty=true}
