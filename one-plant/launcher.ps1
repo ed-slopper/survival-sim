@@ -31,7 +31,7 @@ if (-not $NoAI) {
   Write-Host "Graphics memory: $vram GB. AI model: $Model"
   $exe = Find-Ollama
   if (-not (Test-Ollama) -and -not $exe) {
-    Write-Host "The game plays fine without an AI. With one, plants nobody has seen before keep appearing."
+    Write-Host "The game plays fine without an AI. With one, it invents what new plants do."
     if (Ask "Install Ollama, the free program that runs the AI on your own PC?") { winget install --id Ollama.Ollama -e; $exe = Find-Ollama }
   }
   if (-not (Test-Ollama) -and $exe) {

@@ -137,7 +137,7 @@ form('hand','Hand plant',['hand','palmwood','wave'],2,[48,58],{any:.3,dark:.6,ru
 // forms drawn in art.js, so the ladder and the spacing cover them too
 const OLD={fern:[1,{any:.8,dark:.8,wet:.6}],bell:[1,{any:.9,dark:.3}],tulip:[1,{any:.9}],reed:[1,{any:.5,wet:1.6}],rosette:[1,{any:.6,dry:.8}],cap:[1,{any:.3,dark:2}],star:[1,{any:.9}],orb:[1,{any:.8,salt:.5}],bush:[2,{any:1}]};
 for(const k in OLD)F[k]={id:k,n:k,w:null,tier:OLD[k][0],at:OLD[k][1],d:.22,rad:k==='bush'?1:0,solid:false,tall:k==='bush'?1.7:2,wide:1.1,g:[],old:1};
-const of=l=>F[(l&&l.look?l.look:l).form]||F.bush,meta=f=>F[f&&f.form?f.form:f&&f.look?f.look.form:f]||F.bush;
+const oddOf=l=>typeof Odd!=='undefined'&&Odd.is(l)||null,of=l=>{const b=oddOf(l);return b?Odd.meta(b):F[(l&&l.look?l.look:l).form]||F.bush},meta=f=>oddOf(f)?Odd.meta(oddOf(f)):F[f&&f.form?f.form:f&&f.look?f.look.form:f]||F.bush;
 // ---------- what the genes add, placed on the finished outline so it fits every shape
 function genes(c){const{p,look:k,r,S}=c,tree=c.W>60||c.H>66,g=['woolly','thorn','crystal','glow','ember','water','sticky','curl','pod','fluff','flowers','jaw','rainbow','clock'].filter(x=>k[x]).length,q=Math.max(.5,1.25-g*.13)*(tree?1.5:1)*(c.grown?1:.45),N=n=>Math.max(1,Math.round(n*q)),z=64;
  if(!c.grown&&g>4)return;
@@ -159,7 +159,7 @@ function genes(c){const{p,look:k,r,S}=c,tree=c.W>60||c.H>66,g=['woolly','thorn',
 function trim(b){const{w,h}=b,d=b.c.data;let x0=w,x1=0,y0=h;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y}const side=Math.max(0,Math.min(x0,w-1-x1)-1),top=Math.max(0,y0-1),W=w-side*2,H=h-top;if(!side&&!top)return b;const cut=s=>{const o=new ImageData(W,H);for(let y=0;y<H;y++)o.data.set(s.data.subarray(((y+top)*w+side)*4,((y+top)*w+side+W)*4),y*W*4);return o};return{w:W,h:H,c:cut(b.c),n:cut(b.n)}}
 const me={
  forms:Object.keys(F).filter(k=>!F[k].old),F,FRUIT,BK,
- art(look,stage,v){const f=F[look.form];if(!f||f.old)return null;v=((v|0)%3+3)%3;if(stage<1){const c=new Pen(look,0,0,22,20,1);seedlings[f.sd](c);if(look.woolly)c.p.ball(c.cx,c.by-6,1.8,1.4,M.wool,{z:20});if(look.glow)c.p.px(c.cx,c.by-6,'#fffbd0',0,{e:.9});return c.p.bake()}
+ art(look,stage,v){if(look.odd&&typeof Odd!=='undefined')return Odd.art(look.odd,look,stage,v);const f=F[look.form];if(!f||f.old)return null;v=((v|0)%3+3)%3;if(stage<1){const c=new Pen(look,0,0,22,20,1);seedlings[f.sd](c);if(look.woolly)c.p.ball(c.cx,c.by-6,1.8,1.4,M.wool,{z:20});if(look.glow)c.p.px(c.cx,c.by-6,'#fffbd0',0,{e:.9});return c.p.bake()}
   const S=stage<2?(f.tier===0?1:f.tier>2?.5:.62):look.giant&&f.tier?(f.tier>2?1.24:1.28):1,m=stage<2?6:8,c=new Pen(look,Math.min(stage,f.fruit?3:2),v,Math.ceil(f.sz[0]*S/2+m*.5)*2,Math.ceil(f.sz[1]*S+m),S*(f.tier>2?[1,.92,.97][v]:1));f.draw(c);if(f.tier)genes(c);return trim(c.p.bake())},
  // sprite cache key: seedlings share one drawing, young plants have two
  v:(st,v)=>st<1?0:st<2?v%2:v,
