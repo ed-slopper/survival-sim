@@ -2,11 +2,11 @@
 // ---------- sound. Real recordings and music from the audio folder. If a file is missing or not loaded yet, the old
 // synth in juice.js plays instead, at once. Loads after juice.js and takes over Juice.sound, Juice.music and Juice.wake.
 const Sound={
- // how many versions of each effect there are in audio/fx (name_0.ogg, name_1.ogg ...). audio/build writes this line
+ // how many versions of each effect there are in audio/fx (name_0.ogg, name_1.ogg ...)
  N:/*N*/{baby:3,birth:1,bite:2,bow:3,capsule:1,chop:4,cook:2,creak:3,crumble:3,cry:2,dig:4,door:2,eat:3,fall:2,fill:2,fire:2,fruit:3,goodbye:1,hit:4,hurt:3,kiss:2,laugh:3,morning:1,n_gui_50:1,n_gui_62:1,n_kal_67:1,n_kal_79:1,n_pia_55:1,n_pia_67:1,n_swell:1,pick:4,place:3,plant:3,pour:3,reel:2,roar:2,sad:2,shake:4,sleep:1,snip:4,spit:3,splash:3,squish:3,step0:6,step1:6,steps:1,stone:2,swing:4,talk_high:9,talk_low:9,talk_mid:9,trap:2,wind:2}/*N*/,
- MUS:/*M*/['evening','goodbye','green','love','night','temple','title']/*M*/,AMB:['dust','green','night','cave','rain','house'],
+ MUS:/*M*/['birth','dust','evening','frost','goodbye','green','hunt','love','mall','morning','night','orchard','salt','temple','title']/*M*/,AMB:['dust','green','night','cave','rain','house'],
  // loudness of each effect in dB, next to a normal one
- LV:/*L*/{baby:-5,bite:-3,bow:-2,cook:-6,creak:-5,crumble:-1,cry:-6,door:-2,eat:-5,fall:2,fill:-3,fire:-2,fruit:-3,hurt:-3,kiss:-8,laugh:-5,pick:-5,place:-2,plant:-3,pour:-3,reel:-6,roar:2,shake:-3,snip:-3,spit:-5,splash:-2,squish:-2,step0:-12,step1:-12,steps:-5,swing:-5,talk_high:-7,talk_low:-7,talk_mid:-7,trap:1,wind:-6,birth:-2,goodbye:-3,sad:-6,sleep:-6,morning:-6,n_swell:-2}/*L*/,
+ LV:/*L*/{baby:-5,bite:-3,bow:-2,cook:-6,creak:-5,crumble:-1,cry:-10,door:-5,eat:-3,fall:2,fill:-3,fire:-2,fruit:-3,hurt:-3,kiss:-8,laugh:-5,pick:-3,place:-2,plant:-3,pour:-3,reel:-4,shake:-2,snip:-3,spit:-5,splash:-2,step0:-12,step1:-12,steps:-5,swing:-5,talk_high:-10,talk_low:-9,talk_mid:-9,trap:-1,wind:-10,birth:-2,goodbye:-3,sad:-6,sleep:-6,morning:-6,n_swell:-2}/*L*/,
  file:location.protocol==='file:',buf:{},bad:{},last:{},when:{},live:0,base:392,
  synth:Juice.sound,synthMusic:Juice.music,synthWake:Juice.wake,
  // ---- starting up, on the first key or click
