@@ -174,19 +174,41 @@ Only here to compare.
 
 ## Music and sounds
 
-Short pieces of everything. No person has listened to these yet, so tell me what sounds wrong.
+Three new songs and three kinds of voices. The other twelve songs get redone once these sound right.
+
+### Title screen, new
+
+[Play it](snd/title.mp3)
+
+### When it turns green, new
+
+[Play it](snd/green.mp3)
+
+### The empty planet, new
+
+Slow piano with real gaps.
+
+[Play it](snd/dust.mp3)
+
+### Voices A: round vowels
+
+The same four people in each one: an old man, a young woman, a wiry man, a child.
+
+[Play it](snd/talk-A.mp3)
+
+### Voices B: soft taps
+
+[Play it](snd/talk-B.mp3)
+
+### Voices C: radio
+
+[Play it](snd/talk-C.mp3)
 
 ### Garden sounds
 
 Digging, planting, watering, shaking, trimming, fruit, picking up, putting down. Two or three versions of each.
 
 [Play it](snd/garden.mp3)
-
-### People
-
-Low, middle and high voices, laughing, a baby, crying, a kiss, eating. I am least sure about these.
-
-[Play it](snd/people.mp3)
 
 ### Underground and danger
 
@@ -199,68 +221,6 @@ A creak, stone, crumbling, the film reel, a swing, a hit, a bow, a roar.
 Empty planet, green land, night, rain, cave, inside a house.
 
 [Play it](snd/places.mp3)
-
-### Title screen
-
-[Play it](snd/title.mp3)
-
-### The empty planet
-
-Your first days, with one plant.
-
-[Play it](snd/dust.mp3)
-
-### Morning
-
-[Play it](snd/morning.mp3)
-
-### Evening
-
-[Play it](snd/evening.mp3)
-
-### Night
-
-[Play it](snd/night.mp3)
-
-### When it turns green
-
-[Play it](snd/green.mp3)
-
-### Frost land
-
-[Play it](snd/frost.mp3)
-
-### Salt land
-
-[Play it](snd/salt.mp3)
-
-### Dark orchard
-
-[Play it](snd/orchard.mp3)
-
-### Buried temple
-
-[Play it](snd/temple.mp3)
-
-### Movie theater, arcade and mall
-
-[Play it](snd/mall.mp3)
-
-### Hunting and danger
-
-[Play it](snd/hunt.mp3)
-
-### Falling in love
-
-[Play it](snd/love.mp3)
-
-### A child is born
-
-[Play it](snd/birth.mp3)
-
-### Someone dies
-
-[Play it](snd/goodbye.mp3)
 
 ## Names
 
