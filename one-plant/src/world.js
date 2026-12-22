@@ -9,10 +9,12 @@ const LANDS=[
  {name:'The Clock City',w:140,h:100,sky:4,dirt:['#5b4a58','#7c6668','#9a8378','#b7a08a','#d3bf9f'],grass:['#345c36','#4b8042','#6da34d','#97c25f','#cbe07d'],desc:'Every tower clock stopped at the same second.'}];
 const COLD=P5(['#5f76a8','#7f9cc6','#a3bedb','#bfd3e6','#d6e4ef']),SALT=P5(['#987c86','#b59a9c','#cbb5ad','#d9c8bb','#e6d9c8']),DARK=P5(['#1c1530','#291f42','#3a2d56','#4f3f6c','#685886']);
 class Land{
- constructor(n,seed,hard=0){const L=LANDS[n%LANDS.length];Object.assign(this,{n,seed,L,name:n<LANDS.length?L.name:'Farther land '+(n-LANDS.length+1),hard});const W=this.W=L.w,H=this.H=L.h,N=this.N=W*H;this.pal={dirt:P5(L.dirt),grass:P5(L.grass),cold:COLD,salt:SALT,dark:DARK};
+ constructor(n,seed,hard=0){const L=LANDS[n%LANDS.length];Object.assign(this,{n,seed,L,name:n<LANDS.length?L.name:'Farther land '+(n-LANDS.length+1),hard});
+  // which hand laid this land out. Lands made before it keep the layout they had: a seed of two million or more says version 2
+  if(seed<1e6&&typeof Lands!=='undefined'&&Lands.on()&&!(typeof G!=='undefined'&&G.at!==undefined&&!G.land))this.seed=seed+=Lands.ver*1e6;this.ver=Math.max(1,seed/1e6|0);const nu=this.ver>1&&typeof Lands!=='undefined',W=this.W=nu&&Lands.w(n)||L.w,H=this.H=nu&&Lands.h(n)||L.h,N=this.N=W*H;this.pal={dirt:P5(L.dirt),grass:P5(L.grass),cold:COLD,salt:SALT,dark:DARK};
   this.need=[0,1,2,3,4].map(()=>new Float32Array(N));this.can=new Uint8Array(N);this.solid=new Uint8Array(N);this.floor=new Uint8Array(N);this.water=new Uint8Array(N);this.wet=new Float32Array(N);this.live=new Uint16Array(N);this.age=new Uint8Array(N);this.root=new Uint8Array(N);this.soil=new Float32Array(N);this.green=new Float32Array(N);this.till=new Uint8Array(N);this.busy=new Uint8Array(N);this.worn=new Uint8Array(N);this.keep=new Uint8Array(N); // busy: something built or planted here
   this.props=[];this.plots=new Map();this.parts=new Map();this.finds=[];this.faces=[];this.day=0;this.pop=0;this.goal=.5;this.peak=0;this.hist=[];this.beasts=[];this.awake=false;this.opened={};
-  this.gen(new Rng(seed));this.count()}
+  if(nu)Lands.gen(this,new Rng(seed));else this.gen(new Rng(seed));this.count()}
  I(x,y){return(y|0)*this.W+(x|0)}
  in(x,y){return x>=1&&y>=1&&x<this.W-1&&y<this.H-1}
  blob(x,y,cx,cy,r){return clamp(1.55-Math.hypot(x-cx,(y-cy)*1.1)/r+(fbm(x/9+this.seed%97,y/9)-.5))}
@@ -66,11 +68,11 @@ class Land{
   const w=this.wet,W=this.W;for(let i=0;i<this.N;i++)w[i]=this.water[i]?1:0;for(let k=0;k<5;k++)for(let y=1;y<this.H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;if(!this.water[i])w[i]=Math.max(w[i],Math.max(w[i-1],w[i+1],w[i-W],w[i+W])*.72)}}
  has(b){return this.beasts.some(q=>q.kind===b)}
  // the ground knows what stands on it. hug: 1 under a wall, fading to 0 a few steps away. hugK: 1 lived in, 2 old stone, 3 metal
- hugs(){const{N,W,H}=this,vs=this.vaults||[],hs=(typeof G!=='undefined'&&G.homes||[]).filter(h=>h.land===this.n&&!this.kind),key=hs.length+'.'+this.props.length+'.'+vs.length+'.'+hs.reduce((a,h)=>a+(h.yard||[]).length,0);if(this.hugKey===key)return;this.hugKey=key;const g=this.hug=new Uint8Array(N),K=this.hugK=new Uint8Array(N);if(this.kind)return;
+ hugs(){const{N,W,H}=this,vs=this.vaults||[],hs=(typeof G!=='undefined'&&G.homes||[]).filter(h=>h.land===this.n&&!this.kind),key=hs.length+'.'+this.props.length+'.'+vs.length+'.'+(this.marks||[]).length+'.'+hs.reduce((a,h)=>a+(h.yard||[]).length,0);if(this.hugKey===key)return;this.hugKey=key;const g=this.hug=new Uint8Array(N),K=this.hugK=new Uint8Array(N);if(this.kind)return;
   const near=(x0,y0,x1,y1,r,k,top=1)=>{for(let y=Math.floor(y0-r);y<=Math.ceil(y1+r);y++)for(let x=Math.floor(x0-r);x<=Math.ceil(x1+r);x++){if(!this.in(x,y))continue;const X=x+.5,Y=y+.5,d=Math.hypot(Math.max(x0-X,0,X-x1),Math.max(y0-Y,0,Y-y1)),v=clamp(1-Math.max(0,d-.15)/r)*255*top,i=this.I(x,y);if(v>g[i])g[i]=v;if(d<r+1&&(!K[i]||v>=g[i]))K[i]=k}};
   for(const h of hs){const E=typeof Homes!=='undefined'&&Homes.EXT&&Homes.EXT[h.kind];if(E)near(h.x-E.a,h.y-E.d+1,h.x+E.b+1,h.y+1,3,1);for(const q of h.yard||[]){const Y=Homes.YARD[q.t];if(Y)near(q.x+.1,q.y+.4,q.x+Y.w-.1,q.y+.95,1.3,1,.62)}}
   const R={church:[6.5,2,3,2],window:[1.5,1,2.2,2],column:[.5,.6,1.5,2],wfront:[.5,.7,1.7,2],wside:[.5,1,1.7,2],face:[.6,.6,1.8,2],lamp:[.15,.3,1,2]};for(const p of this.props){const q=R[p.t];if(q)near(p.x-q[0],p.y-q[1],p.x+q[0],p.y,q[2],q[3])}
-  for(const v of vs)near(v.x-1,v.y-.6,v.x+2,v.y+.4,2.2,2);if(this.pod)near(this.pod[0]-2.2,this.pod[1]-1.4,this.pod[0]+2.2,this.pod[1],2.4,3)}
+  for(const m of this.marks||[])if(m.b)for(const b of m.b)near(b[0]+.1,b[1]+.2,b[0]+b[2]-.1,b[1]+b[3],m.cl?1.2:1.8,2,m.cl?.7:1);for(const v of vs)near(v.x-1,v.y-.6,v.x+2,v.y+.4,2.2,2);if(this.pod)near(this.pod[0]-2.2,this.pod[1]-1.4,this.pod[0]+2.2,this.pod[1],2.4,3)}
  // tiles with something alive within about six steps: weeds by a wall are green there and dead straw anywhere else
  lush(){const{W,H,N}=this,a=this._la||(this._la=new Uint8Array(N)),b=this._lb||(this._lb=new Uint8Array(N)),r=6;if((this.pop||0)<8)return b.fill(0);for(let y=0;y<H;y++){let c=0;const o=y*W;for(let x=-r;x<W;x++){if(x+r<W&&this.green[o+x+r]>.2)c++;if(x-r-1>=0&&this.green[o+x-r-1]>.2)c--;if(x>=0)a[o+x]=c>0?1:0}}for(let x=0;x<W;x++){let c=0;for(let y=-r;y<H;y++){if(y+r<H)c+=a[(y+r)*W+x];if(y-r-1>=0)c-=a[(y-r-1)*W+x];if(y>=0)b[y*W+x]=c>0?1:0}}return b}
  // for the eye only: where things live, the grass runs right up to a wall and under it. Paths stay bare

@@ -37,7 +37,7 @@ const Story={
  reward(T,x,y){const l=G.land,k=T.re;if(T.gift)return this.giftPlant(T.gift,x,y);
   if(k==='luck')G.luck+=.2;else if(k==='blade'){G.sword=1;if((G.blade||0)<3)G.blade=(G.blade||0)+1;else Drops.add('charm',x,y);UI.sig='';setTimeout(()=>UI.card({kind:'gift',s:T.n,t:['','Brass blade','Thorn blade','Ice blade'][G.blade],d:'It hits harder.',i:'blade'}),2400)}
   else if(k==='hoard'){for(let q=0;q<26;q++)Drops.add('clay',x,y);for(let q=0;q<4;q++)Drops.add('charm',x,y)}
-  else if(k==='ring'){const p=this.spot('pond');for(let a=0;a<TAU;a+=.42){const i=l.I(p[0]+Math.cos(a)*2.6,p[1]+Math.sin(a)*2);if(l.canGrow(i,SP(1))&&!l.live[i]){l.live[i]=1;l.age[i]=30;l.root[i]=250}}l.count();G.luck+=.1;Drops.add('charm',x,y);Drops.add('charm',x,y)}
+  else if(k==='ring'){const p=this.spot('pond');if(typeof Soil!=='undefined')Soil.feed(l,p[0],p[1],4,.6);for(let a=0;a<TAU;a+=.42){const i=l.I(p[0]+Math.cos(a)*2.6,p[1]+Math.sin(a)*2);if(l.canGrow(i,SP(1))&&!l.live[i]){l.live[i]=1;l.age[i]=30;l.root[i]=250}}l.count();G.luck+=.1;Drops.add('charm',x,y);Drops.add('charm',x,y)}
   else if(k==='heart'){G.maxHp++;G.hp=G.maxHp;G.luck+=.1;UI.hearts()}else if(k==='pod')Ships.land(x+2,y+1);else if(k==='boots')G.speed+=.12;
   else if(k==='fox'){G.pal={x,y,name:R.pick(['Fern','Cinder','Pocket','Rusty','Bramble','Moss'])};setTimeout(()=>say(G.pal.name+' will bring you things you missed'),3000)}
   else if(k==='sight'){for(let q=0;q<9;q++)l.hideFind();G.sight=G.day+3;Drops.add('charm',x,y)}}

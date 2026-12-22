@@ -143,7 +143,7 @@ function genes(c){const{p,look:k,r,S}=c,tree=c.W>60||c.H>66,g=['woolly','thorn',
  if(!c.grown&&g>4)return;
  if(k.rainbow){for(let y=0;y<c.H;y++)for(let x=0;x<c.W;x++){const i=y*c.W+x,m=p.m[i];if(m!==c.L&&m!==c.L2&&m!==c.L3)continue;const n=vnoise(x/9+9,y/9+c.v);if(n>.36){const h=(((x*.5+y)/6+n*5|0)%6+6)%6;p.m[i]=c['rb'+h]||(c['rb'+h]=ramp(h*60+20,.66,.54));p.e[i]=.1}}}
  if(k.flowers&&k.form!=='tree')for(const[x,y]of c.find('in',N(7),7))c.bloom(x,y,tree?1:.5+(r.next()<.5?.5:0),z);
- if(k.woolly){for(const[x,y]of c.find('top',N(11),tree?6:4)){const w=r.range(2.6,4.2)*(tree?1.15:.8);p.ball(x,y+1,w,w*.62,M.wool,{z});p.ball(x+w*.6,y+1.8,w*.6,w*.45,M.wool,{z:z-1})}for(const[x,y]of c.find('in',N(4),9)){p.ball(x,y,2.4,1.7,M.wool,{z})}}
+ if(k.woolly&&tree){const w=[0,1,2,3,4].map(i=>mix(c.L3[i],'#dfe67c',[.06,.14,.3,.45,.6][i])),W=c.W;for(let x=0;x<W;x++)for(let y=1,run=0;y<c.H;y++){const i=y*W+x,m=p.m[i],lf=m&&!c.wood.has(m)&&Array.isArray(m);if(!lf){run=0;continue}run++;if(run<2+vnoise(x/4,y/5+c.v)*7*(c.grown?1:.6)&&vnoise(x/2.6+c.v,y/2.2)*9>run&&(run<3||p.has(x,y-run-1)===false)){p.m[i]=w;p.t[i]+=.3}}}else if(k.woolly){for(const[x,y]of c.find('top',N(11),tree?6:4)){const w=r.range(2.6,4.2)*(tree?1.15:.8);p.ball(x,y+1,w,w*.62,M.wool,{z});p.ball(x+w*.6,y+1.8,w*.6,w*.45,M.wool,{z:z-1})}for(const[x,y]of c.find('in',N(4),9)){p.ball(x,y,2.4,1.7,M.wool,{z})}}
  if(k.sticky)for(const[x,y]of c.find('wood',N(5),7).concat(c.find('under',N(3),8))){p.stroke([[x,y],[x,y+3.4]],.9,1.3,M.gold,{z,e:.22});p.px(x-1,y+2,'#fffbe0',0,{z:z+20,e:.5})}
  if(k.water)for(const[x,y]of c.find('under',N(7),6).concat(tree?c.find('in',4,12):c.find('in',2,6))){p.ball(x,y+1.6,2.1,2.7,M.water,{z,t:.3});p.px(x-1,y+.6,'#ffffff',0,{z:z+20,e:.3})}
  if(k.pod)for(const[x,y]of c.find('under',N(6),7)){p.stroke([[x,y-1],[x,y+1]],.4,.4,c.stem,{z});p.ball(x,y+3.4,1.9,3.1,M.red,{z});p.px(x-1,y+2,M.red,4,{z:z+20})}
@@ -167,6 +167,8 @@ const me={
  fruitIcon:(id,bloom)=>Atlas.get('fr_'+id+(bloom===undefined?'':(bloom/24|0)),()=>{const p=new Sculpt(20,20,5);fruitAt(p,id,10,10.6,id==='pumpkin'?2.1:id==='grape'?1.9:id==='bramble'?2:id==='grain'?1.9:id==='pear'?2.2:2.45,fruitRamp(id,bloom===undefined?HUE[id]||0:bloom),0);return p.bake()}),
  words:f=>meta(f).w,label:f=>meta(f).n,dens:f=>meta(f).d,tier:f=>meta(f).tier,solid:f=>meta(f).solid,height:(f,giant)=>meta(f).tall*(giant||f&&f.giant?1.25:1),wide:(f,giant)=>meta(f).wide*(giant||f&&f.giant?1.25:1),floats:s=>!!meta(s).float};
 // ---------- rules: which shape comes next, where grown ones stand, and when fruit is ripe
+// the old forest (forest.js) answers first where the ground is deep
+const OLDW=()=>typeof Forest!=='undefined';me._={Pen,BK,rich,near,unit};me.as=(l,i,s)=>OLDW()?Forest.as(l,i,s):s;me.seedAt=(l,i,s,u,v)=>OLDW()?Forest.seedAt(l,i,s,u,v):null;me.draw=(l,e)=>{if(OLDW())Forest.draw(l,e)};
 const CAP=[0,1,2,2,3,3,4],tierOf=l=>meta(l).tier;
 // what a plant may turn into. One rung at a time: weed, herb, shrub, small tree, great tree
 me.pick=(gene,place,parent,r=R,wish)=>{const now=F[parent.form]||F.bush,gen=(parent.gen===undefined?now.tier*2:parent.gen)+1,cap=Math.min(4,now.tier+1,CAP[Math.min(6,gen)]+(gene==='giant'?1:0));
@@ -180,18 +182,18 @@ const room=l=>{if(l._room)return l._room;const{W,H}=l,h=new Float32Array(l.N),o=
  // nothing tall right in front of places people look at
  for(const p of[l.pod,l.fire,l.gate,l.stairs,l.church,...(l.faces||[]).map(f=>[f.x,f.y])])if(p)for(let b=-1;b<7;b++)for(let a=-3;a<4;a++){const x=(p[0]|0)+a,y=(p[1]|0)+b;if(x>=0&&y>=0&&x<W&&y<H)o[y*W+x]|=64}return o};
 // which drawing a living tile shows today: -1 none, else the stage for Flora.art
-me.shown=(l,i,s)=>{const f=of(s),a=l.age[i],x=i%l.W,y=i/l.W|0,h=hash2(x*3+1,y*5+2),keep=l.root[i]>150||s.count<8||i===l.homeI||l.can[i];const full=()=>me.ripe(l,i,s)?3:2;if(keep)return a<4?0:a<10?1:full();
+me.shown=(l,i,s)=>{if(OLDW()){const q=Forest.shown(l,i,s);if(q!==undefined)return q}const f=of(s),a=l.age[i],x=i%l.W,y=i/l.W|0,h=hash2(x*3+1,y*5+2),keep=l.root[i]>150||s.count<8||i===l.homeI||l.can[i];const full=()=>me.ripe(l,i,s)?3:2;if(keep)return a<4?0:a<10?1:full();
  const c=vnoise(x/6+s.id*3.7,y/6+s.id*1.3);
  if(f.rad<1){const d=f.d*(.45+c*1.1);return a<4?(h<.42?0:-1):a<10?(h<.4?1:-1):h<d?full():h<d+.12?1:-1}
  const q=room(l)[i],need=Math.max(1,f.rad-(c>.47?1:0)),W=l.W;let win=(q&63)>=need&&c>.2;if(win&&f.tall>2.6&&((q&64)||l.floor[i]||l.solid[i-W]||l.solid[i-2*W]||l.solid[i-3*W]))win=false;if(win&&f.rad===1&&h>.85)win=false;
  if(a<4)return win||h<.1?0:-1;if(a<10)return win||h<.05?1:-1;return win?full():h<.035?1:h<.1?0:-1};
 const SPAN=5; // in fruit three days out of every five, unless you picked it
 me.ripe=(l,i,s)=>{const f=of(s);if(!f.fruit||l.age[i]<10||l.deep)return false;const d=G.day||1,p=G.picked&&G.picked[l.n]&&G.picked[l.n][i];if(p)return d-p>=FRUIT[f.fruit].days;return(d+(hash2(i,77)*SPAN|0))%SPAN<3};
-me.gather=(l,i)=>{const s=SP(l.live[i]);if(!s||!me.ripe(l,i,s))return false;const f=of(s),q=FRUIT[f.fruit],x=i%l.W+.5,y=(i/l.W|0)+.95,n=q.give+(hasGene(s,'twin')?2:0)+(s.look.giant?1:0)+(rnd()<.25?1:0),hi=f.tier>2;((G.picked||(G.picked={}))[l.n]||(G.picked[l.n]={}))[i]=G.day;for(let k=0;k<n;k++)Drops.add('fruit',x+(rnd()-.5)*(hi?2:.7),y+(hi?rnd()*.5:0),{id:f.fruit,z:hi?1.4+rnd()*1.4:.5,vz:hi?0:2.6});Juice.wob(i,1.4);Juice.leaves(x,y-f.tall*.5,8,leafRamp(s));Juice.sound('fruit');l.dirty=true;return true};
+me.gather=(l,i)=>{const s=SP(l.live[i]);if(!s||!me.ripe(l,i,s))return false;const f=of(s),q=FRUIT[f.fruit],x=i%l.W+.5,y=(i/l.W|0)+.95,n=q.give+(hasGene(s,'twin')?2:0)+(s.look.giant?1:0)+(rnd()<.25?1:0),hi=f.tier>2;((G.picked||(G.picked={}))[l.n]||(G.picked[l.n]={}))[i]=G.day;for(let k=0;k<n;k++)Drops.add('fruit',x+(rnd()-.5)*(hi?2:.7),y+(hi?rnd()*.5:0),{id:f.fruit,z:hi?1.4+rnd()*1.4:.5,vz:hi?0:2.6});(Juice.rustle?Juice.rustle(i):Juice.wob(i,.4));Juice.leaves(x,y-f.tall*.5,8,leafRamp(s));Juice.sound('fruit');l.dirty=true;return true};
 // hooks
-me.init=()=>{G.picked=G.picked||{};const a=G.species&&G.species[0];if(a&&!a.genes.length&&a.look.form==='bush')a.look.form='weed';for(const s of G.species||[])if(s.look.gen===undefined)s.look.gen=s.genes.reduce((n,q)=>n+(q.n||1),0)};
-me.morning=l=>{const p=G.picked&&G.picked[l.n];if(p)for(const i in p)if(G.day-p[i]>12)delete p[i]};
-me.block=(l,x,y)=>{if(l.deep||!l.live||l===G.deep)return false;const i=(y|0)*l.W+(x|0),id=l.live[i];if(!id||i===l.homeI||l.can[i])return false;const s=SP(id);return!!s&&of(s).solid&&me.shown(l,i,s)>1};
+me.init=()=>{G.picked=G.picked||{};const a=G.species&&G.species[0];if(a&&!a.genes.length&&a.look.form==='bush')a.look.form='weed';for(const s of G.species||[])if(s.look.gen===undefined)s.look.gen=s.genes.reduce((n,q)=>n+(q.n||1),0);if(OLDW())Forest.init()};
+me.morning=l=>{const p=G.picked&&G.picked[l.n];if(p)for(const i in p)if(G.day-p[i]>12)delete p[i];if(OLDW())Forest.morning(l)};
+me.block=(l,x,y)=>{if(l.deep||!l.live||l===G.deep)return false;const i=(y|0)*l.W+(x|0),id=l.live[i];if(!id||i===l.homeI||l.can[i])return false;const s=SP(id);return!!s&&of(me.as(l,i,s)).solid&&me.shown(l,i,s)>1};
 // the front-most ripe plant whose drawing is under the mouse, so you can click the fruit itself
 me.thing=(o,l)=>{if(!l.live||l===G.deep)return null;const wx=o.wx===undefined?o.x+.5:o.wx,wy=o.wy===undefined?o.y+.5:o.wy;for(let b=9;b>=0;b--)for(let a=-3;a<4;a++){const x=o.x+a,y=o.y+b;if(!l.in(x,y))continue;const i=y*l.W+x,id=l.live[i];if(!id)continue;const s=SP(id),f=s&&of(s);if(!f||!f.fruit)continue;const up=y+.88-wy,k=s.look.giant?1.25:1;if(up<-.15||up>f.tall*k||Math.abs(wx-x-.5)>f.wide*k*.85||f.tier>2&&up<f.tall*.3&&a)continue;if(me.shown(l,i,s)===3)return{t:'fruit',x:x+.5,y:y+.95,own:me,i,l,name:s.name,sub:'Pick '+FRUIT[f.fruit].many}}return null};
 me.do=T=>me.gather(T.l,T.i);

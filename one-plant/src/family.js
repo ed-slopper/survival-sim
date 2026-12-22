@@ -9,7 +9,7 @@ const Family={
  KIN:4, // how many generations up count as family. 4 = great-great-grandparents, so third cousins are kin and fourth cousins are not
  MAX:400,idx:new Map(),old:new Map(),anc:new Map(),r:new Rng(Date.now()&0xffffff),words:new Map(),ms:0,
  // ---- 1 records
- init(){G.people=G.people||[];G.past=G.past||[];G.trees=G.trees||[];G.homes=G.homes||[];G.pid=G.pid||1;this.idx.clear();this.old.clear();this.anc.clear();this.words.clear();this.act.clear();this.where=null;this.r=new Rng((Date.now()^G.people.length*7919)&0xffffff);
+ init(){G.people=G.people||[];G.past=G.past||[];G.trees=G.trees||[];G.homes=G.homes||[];G.pid=G.pid||1;this.idx.clear();this.old.clear();this.anc.clear();this.words.clear();this.act.clear();this.where=null;this.r=new Rng((Date.now()^G.people.length*7919)&0xffffff);this.dress();
   for(const p of G.people)this.idx.set(p.id,p);for(const q of G.past)this.old.set(q.id,q);
   if(!P(G.self)){const k=G.look||{},s=this.person({name:k.name||'Gardener',fam:'',me:k.me||'they',look:k,age0:24,land:G.land?G.land.n:0,ln:1,met:1});for(const q of this.K)s.gen[q]=[4,4];this.stat(s);s.adapt=[];s.arch='';G.self=s.id;s.fam=this.famName();
    const o=G.other;if(o&&o.here&&o.look){const q=this.newcomer(G.land.n,{look:o.look,name:o.name,me:o.look.hair===undefined?'they':[0,1,8].includes(o.look.hair)?'he':'she'});q.love=o.love||0;q.met=o.met?1:0;q.seenDay=G.day}if(o)o.here=0}
@@ -79,7 +79,8 @@ const Family={
  warmth(a,b){const A=a.traits,B=b.traits;let v=0;for(const x of A){const t=TRAITS_(x);for(const y of B){if((t.like||[]).includes(y))v+=1.1;if((t.clash||[]).includes(y))v-=1.3}}return v},
  // ---- 4 the day
  room(l){return 10+(l.part||0)*150|0},plots(l){return 4+(l.part||0)*46|0},
- morning(){const t0=typeof performance!=='undefined'?performance.now():0;this.day();this.ms=(typeof performance!=='undefined'?performance.now():0)-t0;this.words.forEach((w,id)=>{if(w.d<G.day-3)this.words.delete(id)});this.apply();if(G.beast>0&&G.land.beasts)for(const b of G.land.beasts)if(b.pet===G.day-1)b.love+=G.beast*.5;this.birth();this.elder();this.where=null},
+ dress(){if(typeof sleeperFix==='function')for(const p of G.people||[])sleeperFix(p,this.age(p))},
+ morning(){const t0=typeof performance!=='undefined'?performance.now():0;this.day();this.dress();this.ms=(typeof performance!=='undefined'?performance.now():0)-t0;this.words.forEach((w,id)=>{if(w.d<G.day-3)this.words.delete(id)});this.apply();if(G.beast>0&&G.land.beasts)for(const b of G.land.beasts)if(b.pet===G.day-1)b.love+=G.beast*.5;this.birth();this.elder();this.where=null},
  day(){const left=this.left!==0;this.left=0;const r=this.r,D=G.day,self=G.self,all=G.people,by=new Map(),live=new Map();this.count={};
   for(const l of G.lands)by.set(l.n,[]);for(const p of all){if(!by.has(p.land))p.land=G.land.n;by.get(p.land).push(p);if(p.home)live.set(p.home,(live.get(p.home)||0)+1);if(p.arch)this.count[p.arch]=(this.count[p.arch]||0)+1}
   const free=new Map(),nh=new Map();for(const h of G.homes){nh.set(h.land,(nh.get(h.land)||0)+1);if(!live.get(h.id)&&!h.keep&&!h.own){if(!free.has(h.land))free.set(h.land,[]);free.get(h.land).push(h)}}
@@ -199,7 +200,7 @@ const Family={
  wakeSleeper(seed,land){const n=typeof land==='object'&&land?land.n:land===undefined?G.land.n:land,s=this.me(),keep=this.r;this.r=new Rng((seed||1)*31+7);const r=this.r;let o={};
   // whoever sleeps in the capsule is a stranger to every family. If you are on your own, they could be somebody for you
   if(s&&!s.mate){const want=s.look.seek,me=want==='she'||want==='he'||want==='they'?want:r.pick(['she','he']);const a=this.age(s),lo=Math.max(20,Math.ceil(a/2+7));o={me,age0:Math.max(20,Math.min(Math.round(Math.max(lo,a-6+r.int(9))),48))}}
-  const p=this.newcomer(n,o);if(s&&!s.mate&&!this.likes(p,s))p.look.seek='any';p.met=1;p.love=1.5;p.seenDay=G.day;p.cap=1;p.capDay=G.day;this.note(p,'woke',G.self);this.r=keep;G.stat.sleeper=(G.stat.sleeper||0)+1;if(this.where===G.land)this.where=null;return p},
+  const p=this.newcomer(n,o);if(s&&!s.mate&&!this.likes(p,s))p.look.seek='any';p.met=1;p.love=1.5;p.seenDay=G.day;p.cap=1;p.capDay=G.day;this.note(p,'woke',G.self);this.r=keep;G.stat.sleeper=(G.stat.sleeper||0)+1;if(this.where===G.land)this.where=null;if(typeof sleeperFix==='function')sleeperFix(p,this.age(p),1);return p},
  card(p,t,s,b){if(typeof UI==='undefined'||!UI.card)return;UI.card({kind:UI.folk?'folk':'trail',p:p.id,t,s,b,end:1})},
  // ---- 6 words. Hand-written lines answer at once; the AI only makes them nicer, and only in advance
  pick(a,p){return a&&a.length?a[(hash2((p?p.id:1)*13+G.day,a.length+(this.pn=(this.pn||0)+1))*a.length)|0]:''},

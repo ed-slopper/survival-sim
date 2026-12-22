@@ -1,15 +1,22 @@
 'use strict';
 // ---------- how things feel: bounce, bits, tiny pauses, and sound that is always in tune
 const Juice={bits:[],wobs:new Map(),freeze:0,sh:0,flashes:[],rings:[],hearts:[],calm:false,
- stop(t){if(!this.calm)this.freeze=Math.max(this.freeze,t)},shake(a){if(!this.calm)this.sh=Math.min(7,this.sh+a)},wob(i,k){this.wobs.set(i,{t:0,k})},pop(o){o.popT=G.time},
+ stop(t){if(!this.calm)this.freeze=Math.max(this.freeze,t)},shake(a){if(!this.calm)this.sh=Math.min(7,this.sh+a)},
+ // a plant is stiff. One dry jolt in the upper leaves, a step out and back at once, nothing after it. d: which way, in pixels
+ rustle(i,d=2){this.wobs.set(i,{t:0,d})},jolt(i){const w=this.wobs.get(i);return w&&w.t<.1?w.d:0},wob(i,k){if(k>=1&&!this.wobs.has(i))this.rustle(i,rnd()<.5?1:-1)},pop(){},
+ // what a shaken branch lets go of: it only falls. h: how high the leaves are, w: half as wide as the plant, both in tiles
+ shed(x,y,h,w,n,rp){for(let i=0;i<n;i++)this.bit({x:x+(rnd()-.5)*w*1.6,y:y+(rnd()-.5)*.2,z:h*(.45+rnd()*.5),vx:(rnd()-.5)*.7,vy:.1+rnd()*.3,vz:0,g:3.2,c:rp[1+R.int(4)],w:rnd()<.45?2:1,l:1.1+rnd()*.9,f:1});for(let i=0;i<n*.5;i++)this.bit({x:x+(rnd()-.5)*w*1.4,y,z:h*(.4+rnd()*.5),vx:(rnd()-.5)*.3,vy:0,vz:-.1,g:.5,c:mix(rp[1],'#8a6a44',.6),w:1,l:.3+rnd()*.3})},
+ // one arm out to the outer leaves, one short flick, then down again. The body stays still. Pose for the figure, or null
+
+ hand(){const m=G.me,t=G.time-(m.shakeT===undefined?-9:m.shakeT);return t<0||t>.36?null:{pose:'shake'+((m.shakeH<2?0:m.shakeH<3.4||/child|kid/.test((typeof Family!=='undefined'&&Family.mine()||{}).age||'')?2:4)+(t>.12?1:0)),ox:0}},
  bit(o){if(this.bits.length<900)this.bits.push(o)},
  leaves(x,y,n,rp){for(let i=0;i<n;i++)this.bit({x,y,z:.2+rnd()*.5,vx:(rnd()-.5)*4,vy:(rnd()-.5)*2,vz:1.5+rnd()*3.2,g:5,c:rp[1+R.int(4)],w:rnd()<.5?2:1,l:.7+rnd()*.8,f:1})},
  dust(x,y,n,c){for(let i=0;i<n;i++){const a=rnd()*TAU;this.bit({x:x+Math.cos(a)*.2,y:y+Math.sin(a)*.12,z:.05,vx:Math.cos(a)*(1+rnd()*2),vy:Math.sin(a)*(.6+rnd()),vz:.8+rnd()*2.4,g:9,c:mix(c,'#ffe9c0',rnd()*.4),w:1+R.int(2),l:.35+rnd()*.4})}},
  sparks(x,y,n,c){for(let i=0;i<n;i++){const a=rnd()*TAU,s=1+rnd()*4.5;this.bit({x,y,z:.4,vx:Math.cos(a)*s,vy:Math.sin(a)*s*.7,vz:rnd()*3,g:4,c:rnd()<.3?'#fffbe8':c,w:1,l:.4+rnd()*.7,e:1})}},
  drop(x,y){this.bit({x,y,z:1+rnd()*.5,vx:(rnd()-.5)*.6,vy:0,vz:0,g:14,c:rnd()<.4?'#d6f7ff':'#6fc0dc',w:1,l:.6,d:1})},
  heart(x,y){this.hearts.push({x,y,t:0,s:rnd()*6})},ring(x,y,c){this.rings.push({x,y,c:hex(c).map(v=>v/255),t:0})},flash(x,y,c,r){this.flashes.push({x,y,c:hex(c).map(v=>v/255),r,t:0})},
- tick(dt){for(const b of this.bits){b.l-=dt;b.vz-=b.g*dt;b.x+=b.vx*dt+(b.f?Math.sin(b.l*9)*dt:0);b.y+=b.vy*dt;b.z+=b.vz*dt;if(b.z<0){b.z=0;b.vz*=-.3;b.vx*=.6;b.vy*=.6;if(b.d)b.l=Math.min(b.l,.08)}if(b.f&&b.vz<-1.2)b.vz=-1.2}this.bits=this.bits.filter(b=>b.l>0);for(const[i,w]of this.wobs){w.t+=dt;if(w.t>.9)this.wobs.delete(i)}for(const a of['flashes','rings','hearts']){for(const o of this[a])o.t+=dt;this[a]=this[a].filter(o=>o.t<(a==='hearts'?1.3:.7))}this.sh*=Math.pow(.004,dt);if(this.sh<.05)this.sh=0},
- sway(i){const w=this.wobs.get(i);return w?Math.sin(w.t*24)*Math.exp(-w.t*5.5)*w.k*2.6:0},sq(i){const w=this.wobs.get(i);return w?Math.sin(w.t*26+1.2)*Math.exp(-w.t*7)*w.k*.11:0},
+ tick(dt){for(const b of this.bits){b.l-=dt;b.vz-=b.g*dt;b.x+=b.vx*dt+(b.f?Math.sin(b.l*9)*dt:0);b.y+=b.vy*dt;b.z+=b.vz*dt;if(b.z<0){b.z=0;b.vz*=-.3;b.vx*=.6;b.vy*=.6;if(b.d)b.l=Math.min(b.l,.08)}if(b.f&&b.vz<-1.2)b.vz=-1.2}this.bits=this.bits.filter(b=>b.l>0);for(const[i,w]of this.wobs){w.t+=dt;if(w.t>.2)this.wobs.delete(i)}for(const a of['flashes','rings','hearts']){for(const o of this[a])o.t+=dt;this[a]=this[a].filter(o=>o.t<(a==='hearts'?1.3:.7))}this.sh*=Math.pow(.004,dt);if(this.sh<.05)this.sh=0},
+ sway(){return 0},sq(){return 0},
  // ---- sound. Everything lands on one warm scale so busy moments become music
  ac:null,vol:.6,mvol:.45,scale:[0,2,4,7,9],note(k,base=392){const o=Math.floor(k/5),s=this.scale[((k%5)+5)%5];return base*Math.pow(2,o+s/12)},
  wake(){if(this.ac)return this.ac.resume();try{const a=this.ac=new(window.AudioContext||window.webkitAudioContext)();this.out=a.createGain();this.out.gain.value=this.vol;const c=a.createDynamicsCompressor();this.out.connect(c);c.connect(a.destination);this.mus=a.createGain();this.mus.gain.value=this.mvol;this.mus.connect(c);const n=this.nb=a.createBuffer(1,a.sampleRate,a.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const len=a.sampleRate*2.4,ir=a.createBuffer(2,len,a.sampleRate);for(let ch=0;ch<2;ch++){const q=ir.getChannelData(ch);for(let i=0;i<len;i++)q[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6)}this.rev=a.createConvolver();this.rev.buffer=ir;const rg=a.createGain();rg.gain.value=.34;this.rev.connect(rg);rg.connect(c)}catch(e){}},

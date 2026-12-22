@@ -1,5 +1,4 @@
-# Buttons, tabs and arrows as sewn felt patches: dark edge, felt with a soft weave, cream running stitch, a thick lower lip.
-# The middle is drawn so it tiles every 5 px, so stitches stay even at any width. Run: python3 cloth.py
+# Buttons, tabs and arrows as sewn felt patches: dark edge, felt with a soft weave, a sunk seam, a thick lower lip. Run: python3 cloth.py
 from PIL import Image
 import os
 O=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/mix/'
@@ -29,15 +28,16 @@ def patch(col,stitch,hi=0,w=36,h=26,lip=3,k=3,tab=0,sew=1):
             if not solid(x,y-2) or not solid(x-1,y-1):v=top
             if not tab and y>=h-1-lip:v=dk2 if y>h-1-lip else dk
             p[x,y]=v
-    # stitches: 3 on, 2 off, with a shaded end and a small dent under each
+    # a sunk seam all the way round, one unbroken line of thread close to the felt's own colour, lit from above. No dashes.
     a=3;b=h-lip-4
     if not sew:return im
+    ln,lo=mix(c,K,.2),mix(c,st,.42)
     for x in range(5,w-5):
-        if (x-8)%5<3:
-            for y in((a,) if tab else (a,b)):p[x,y]=st if (x-8)%5<2 else std;p[x,y+1]=mix(p[x,y+1],K,.1)
-    for y in range(a+2,h if tab else b-1):
-        if (y-a)%5 in(2,3,4):
-            for x in(3,w-4):p[x,y]=st if (y-a)%5<4 else std
+        p[x,a]=ln;p[x,a+1]=lo
+        if not tab:p[x,b]=ln;p[x,b+1]=lo
+    for y in range(a+2,h if tab else b):
+        for x,q in((3,ln),(4,lo),(w-5,ln),(w-4,lo)):p[x,y]=q
+    for x,y in((4,4),(w-5,4))+(() if tab else((4,b),(w-5,b))):p[x,y]=ln
     return im
 P={'btn':('#3b3560','#e9c98a'),'btn_on':('#a63a2c','#ffe2a0'),'go':('#a63a2c','#ffe2a0')}
 for n,(c,s) in P.items():patch(c,s).save(O+n+'.png')

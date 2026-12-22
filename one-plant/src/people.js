@@ -496,3 +496,9 @@ function childLook(a={},b={},r=R){const f=(k,d)=>{const p=r.chance(.5)?a:b,q=p==
  // the small measures of a face and a frame come from both sides too, and so does the exact tone of the skin
  const st=typeof StyleAD!=='undefined'?StyleAD:null,ta=st?st.toneOf({skin:0,...a}):s0*2,tb=st?st.toneOf({skin:0,...b}):s1*2,tone=clamp(Math.round((ta+tb)/2+r.range(-.8,.8)),Math.max(skin*2,Math.min(ta,tb)),Math.min(skin*2+1,Math.max(ta,tb)));
  return{...base,...(st?{fx:st.mixTraits(a,b,r),...(tone>>1===skin?{tone}:{})}:{}),me,skin,hair,hairC,eyeC:f('eyeC','#3b2a3a'),face:f('face',0),nose:f('nose',0),brow:f('brow',0),body:r.chance(.8)?f('body',0):base.body,top:r.pick(me==='he'?[0,1,2,11,14]:[0,1,2,4,11,14]),topC:r.pick([a.topC||base.topC,b.topC||base.topC,base.topC]),hat:0,beard:0,extra:(a.extra||[]).concat(b.extra||[]).includes('freckles')&&skin<4&&r.chance(.6)?['freckles']:[],cape:null}}
+// ---------- the people from the beds, 2036 to 2038. Drawn and dressed in src/figures.js. All give plain looks for personArt and portrait
+// castLook('marit'|'osric'|'ilse'|'bettany'|'hal'|'halold'|'dov'|'keye'|'pell', 'own'|'bed'); base keeps the face, skin and hair colour of a look that is already there
+function sleeperLook(seed,job,age,me,base){return StyleAD.sleeperLook(seed,job,age,me,base)}
+function castLook(name,wear){return StyleAD.castLook(name,wear)}
+function sleeperWear(look,wear){return StyleAD.sleeperWear(look,wear)}
+function sleeperFix(p,age,asleep){return StyleAD.sleeperFix(p,age,asleep)}

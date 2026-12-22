@@ -3,8 +3,8 @@
 // That gives matching light, soft inner shadows and a bump map for the lighting engine, all from one drawing.
 const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16-.5);
 class Sculpt{
- constructor(w,h,seed=1){this.w=w;this.h=h;const n=w*h;this.z=new Float32Array(n).fill(-99);this.nx=new Float32Array(n);this.ny=new Float32Array(n);this.t=new Float32Array(n);this.m=new Array(n).fill(null);this.e=new Float32Array(n);this.f=new Uint8Array(n);this.r=new Rng(seed*7919+13)}
- set(x,y,z,nx,ny,m,t=0,e=0,flat=0){x|=0;y|=0;if(x<0||y<0||x>=this.w||y>=this.h)return;const i=y*this.w+x;if(z<this.z[i])return;this.z[i]=z;this.nx[i]=nx;this.ny[i]=ny;this.m[i]=m;this.t[i]=t;this.e[i]=e;this.f[i]=flat}
+ constructor(w,h,seed=1){this.w=w;this.h=h;const n=w*h;this.z=new Float32Array(n).fill(-99);this.nx=new Float32Array(n);this.ny=new Float32Array(n);this.t=new Float32Array(n);this.m=new Array(n).fill(null);this.e=new Float32Array(n);this.f=new Uint8Array(n);this.g=new Uint8Array(n);this.rig=0;this.r=new Rng(seed*7919+13)}
+ set(x,y,z,nx,ny,m,t=0,e=0,flat=0){x|=0;y|=0;if(x<0||y<0||x>=this.w||y>=this.h)return;const i=y*this.w+x;if(z<this.z[i])return;this.z[i]=z;this.nx[i]=nx;this.ny[i]=ny;this.m[i]=m;this.t[i]=t;this.e[i]=e;this.f[i]=flat;this.g[i]=this.rig}
  has(x,y){return x>=0&&y>=0&&x<this.w&&y<this.h&&this.m[y*this.w+x]!==null}
  cut(x,y){if(x>=0&&y>=0&&x<this.w&&y<this.h){const i=(y|0)*this.w+(x|0);this.m[i]=null;this.z[i]=-99}}
  ball(cx,cy,rx,ry,m,o={}){const z=o.z||0,t=o.t||0,e=o.e||0;for(let y=Math.floor(cy-ry);y<=cy+ry;y++)for(let x=Math.floor(cx-rx);x<=cx+rx;x++){const a=(x+.5-cx)/rx,b=(y+.5-cy)/ry,d=a*a+b*b;if(d>1)continue;const nz=Math.sqrt(1-d);this.set(x,y,z+nz*Math.min(rx,ry),a,b,m,t,e)}return this}
@@ -22,12 +22,31 @@ class Sculpt{
    let col;if(typeof m==='string')col=hex(m);else{col=hex(m[clamp(Math.round(l),0,m.length-1)])}
    if(o.line!==0&&!this.f[i]&&(!on(x,y+1)&&y<h-1||!on(x+1,y)||!on(x-1,y)||!on(x,y-1))&&this.e[i]<.3)col=[col[0]*.66,col[1]*.58,col[2]*.68];
    const k=i*4;c.data[k]=col[0];c.data[k+1]=col[1];c.data[k+2]=col[2];c.data[k+3]=255;n.data[k]=(nx*.9*.5+.5)*255;n.data[k+1]=(ny*.9*.5+.5)*255;n.data[k+2]=this.e[i]*255;n.data[k+3]=255}
-  return{w,h,c,n}}
+  const b={w,h,c,n,sc:this};if(Leaves.now)try{Leaves.cut(b,Leaves.now)}catch(e){console.warn(e)}return b}
 }
+// ---------- wind: cut a baked plant into its leaf clusters. Each cluster gets a name in the spare channel of the bump sheet, and the shader moves each by itself.
+// Clusters are found from the height surface: every leaf pixel climbs to the top of its own little hill. 255 = stiff, 1..254 = 64 names x 4 heights, 0 = empty
+const Leaves={now:0,key:m=>Array.isArray(m)?m.join():m,stiff:null,
+ // plants: everything moves but wood, stone, metal. Other things (walls, pots, rocks): only their ivy and moss moves
+ kind(name){return/^(p\d|rt\d|hbush|famtree|fo_|hbranch)/.test(name)?1:/^(ws|wf|bw|face|pod\d|church|shaker|dewcap|lantern|thornguard|dreamer|he|hy|wt_|v_pit|v_arch)/.test(name)?2:0},
+ cut(b,k){const p=b.sc;if(!p||!p.g||b.cut)return;b.cut=1;const{w,h}=p,N=w*h,d=b.n.data;if(!this.stiff)this.stiff=new Set([M.wood,M.stone,M.stone2,M.dark,M.iron,M.brass,M.mud,M.cream,M.bone,M.ice,M.water,['#28162a','#46292f','#684438','#8f644b','#bf9470'],['#2b1426','#4e2a2e','#763f37','#a0604a','#cc9470'],['#1f1426','#38222f','#5a3539','#80504a','#ac7a62'],['#3a2a3c','#6b5256','#9c7f70','#c6a888','#ead3a8'],['#5b566e','#9a98a8','#d2cfcd','#f1ecdf','#fffcf0'],['#2a2536','#4a4350','#6f6666','#988c80','#c4b79c']].filter(Boolean).map(this.key));
+  const ivy=k===2?new Set([M.leaf,M.moss,DRYL].filter(Boolean).map(this.key)):null,memo=new Map(),soft=m=>{let v=memo.get(m);if(v===undefined){const q=this.key(m);v=ivy?ivy.has(q):Array.isArray(m)&&!this.stiff.has(q);memo.set(m,v)}return v};
+  const id=new Float64Array(N).fill(-1);let flat=0,all=0;for(let i=0;i<N;i++)if(p.m[i]&&!p.g[i]&&soft(p.m[i]))id[i]=i;
+  const top=new Int32Array(N).fill(-1);for(let i=0;i<N;i++){if(id[i]<0)continue;all++;const x=i%w,y=i/w|0;let bz=p.z[i],bi=i;for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const X=x+a,Y=y+b;if(X<0||Y<0||X>=w||Y>=h)continue;const j=Y*w+X;if(id[j]>=0&&p.m[j]===p.m[i]&&p.z[j]>bz&&p.z[j]-p.z[i]<3){bz=p.z[j];bi=j}}top[i]=bi;if(bi===i)flat++}
+  if(!all)return;for(let i=0;i<N;i++){if(id[i]<0)continue;let j=i,g=0;while(top[j]!==j&&g++<99)j=top[j];id[i]=j}
+  // drawings without a height surface (stamps): small uneven patches instead
+  if(flat>all*.3)for(let i=0;i<N;i++)if(id[i]>=0){const y=i/w|0,x=i%w;id[i]=((y/5|0)*w+((x+(y/5|0)*2)/5|0))}
+  const n=new Map(),count=()=>{n.clear();for(let i=0;i<N;i++)if(id[i]>=0)n.set(id[i],(n.get(id[i])||0)+1)};count();
+  // a big smooth ball of leaves is still many leaves: break it into uneven patches a few pixels wide
+  {const big=new Set();for(const[k,v]of n)if(v>34)big.add(k);if(big.size){const J=(a,b,k)=>hash2(a*3+k,b*5-k);for(let i=0;i<N;i++)if(id[i]>=0&&big.has(id[i])){const x=i%w,y=i/w|0,cx=x/5|0,cy=y/4|0;let bd=99,bk=0;for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const X=(cx+a+J(cx+a,cy+b,1))*5,Y=(cy+b+J(cx+a,cy+b,2))*4,q=(X-x)*(X-x)+(Y-y)*(Y-y)*1.5;if(q<bd){bd=q;bk=(cy+b+2)*997+cx+a+2}}id[i]=N+id[i]*7919%1e6*1000+bk}count()}}
+  // crumbs join the leaf they lie on; single flat pixels (glints, petals) ride along
+  for(let r=0;r<3;r++){for(let i=0;i<N;i++){if(!p.m[i]||p.g[i])continue;const crumb=id[i]>=0?n.get(id[i])<6:(!ivy&&typeof p.m[i]==='string');if(!crumb)continue;let bj=-1,bn=id[i]>=0?n.get(id[i]):3;const x=i%w,y=i/w|0;for(const[a,b]of[[0,-1],[-1,0],[1,0],[0,1]]){const X=x+a,Y=y+b;if(X<0||Y<0||X>=w||Y>=h)continue;const j=Y*w+X;if(id[j]>=0&&n.get(id[j])>bn){bn=n.get(id[j]);bj=id[j]}}if(bj>=0)id[i]=bj}count()}
+  let low=0;for(let i=0;i<N;i++)if(p.m[i])low=i/w|0;const nm=new Map();for(let i=0;i<N;i++){if(id[i]<0)continue;let t=nm.get(id[i]);if(t===undefined){const up=low-(i/w|0);let lv=k===2?1:up<10?0:up<24?1:up<48?2:3;const q=n.get(id[i]);if(q>70&&lv)lv--;t=lv*64+1+((Math.imul(id[i]+7,2654435761)>>>9)%62);nm.set(id[i],t)}d[i*4+3]=t}
+  b.flex=k===2?.7:1}};
 // ---------- atlas: sprites are packed as they are first needed
 const Atlas={W:2048,H:4096,x:0,y:0,row:0,dirty:false,all:{},init(){this.c=document.createElement('canvas');this.n=document.createElement('canvas');for(const k of[this.c,this.n]){k.width=this.W;k.height=this.H}this.cx=this.c.getContext('2d',{willReadFrequently:true});this.nx=this.n.getContext('2d',{willReadFrequently:true})},
- add(name,b){const{w,h}=b;if(this.x+w+1>this.W){this.x=0;this.y+=this.row+1;this.row=0}if(this.y+h>this.H){this.full=true;return this.blank||(this.blank={x:0,y:0,w:1,h:1,name:'blank'})}this.cx.putImageData(b.c,this.x,this.y);this.nx.putImageData(b.n,this.x,this.y);const s={x:this.x,y:this.y,w,h,name,foot:b.foot||0,sh:b.sh};this.x+=w+1;this.row=Math.max(this.row,h);GL.sub(s.x,s.y,b.c,b.n);return this.all[name]=s},
- get(name,make){return this.all[name]||this.add(name,make())},flush(){},
+ add(name,b){const{w,h}=b,lk=b.flex===0?0:b.flex||Leaves.kind(name);if(lk){try{Leaves.cut(b,lk)}catch(e){console.warn(e)}if(!b.flex)b.flex=lk===2?.7:1}if(this.x+w+1>this.W){this.x=0;this.y+=this.row+1;this.row=0}if(this.y+h>this.H){this.full=true;return this.blank||(this.blank={x:0,y:0,w:1,h:1,name:'blank'})}this.cx.putImageData(b.c,this.x,this.y);this.nx.putImageData(b.n,this.x,this.y);const s={x:this.x,y:this.y,w,h,name,foot:b.foot||0,sh:b.sh,flex:b.flex||0};this.x+=w+1;this.row=Math.max(this.row,h);GL.sub(s.x,s.y,b.c,b.n);return this.all[name]=s},
+ get(name,make){if(this.all[name])return this.all[name];const o=Leaves.now;Leaves.now=Leaves.kind(name);let b;try{b=make()}finally{Leaves.now=o}return this.add(name,b)},flush(){},
  // when the sheet is full it is wiped between two frames and only what is on screen gets drawn again
  fresh(){if(!this.full)return;this.full=false;this.x=this.y=this.row=0;this.all={};this.cx.clearRect(0,0,this.W,this.H);this.nx.clearRect(0,0,this.W,this.H);this.gen=(this.gen||0)+1;if(typeof UI!=='undefined')UI.sig=''},
  icon(s,size,cv){cv=cv||document.createElement('canvas');const k=Math.max(1,Math.floor(size/Math.max(s.w,s.h)));cv.width=s.w;cv.height=s.h;cv.getContext('2d').drawImage(this.c,s.x,s.y,s.w,s.h,0,0,s.w,s.h);cv.style.width=s.w*k+'px';cv.style.height=s.h*k+'px';return cv}};
@@ -193,7 +212,7 @@ const PROPS={
  bed:v=>mk(30,40,p=>{p.rect(4,4,22,32,M.wood,{z:1});p.ball(15,11,8,4,M.wool,{z:6});p.rect(5,15,20,20,M.red,{z:5,t:.2});p.rect(5,15,20,3,M.wool,{z:8})})
 };
 // the same drawing with every vine and tuft gone dry, for a land where almost nothing lives yet
-const DRYL=ramp(38,.36,.46),dryArt=(l,key,fn)=>l.deep||!(l.pop<8)?Atlas.get(key,fn):Atlas.get(key+'_dry',()=>{const a=M.leaf,b=M.moss;M.leaf=DRYL;if(b)M.moss=DRYL;try{return fn()}finally{M.leaf=a;if(b)M.moss=b}});
+const DRYL=ramp(38,.36,.46),liveAt=(l,x,y,r=2)=>{let g=0,n=0;for(let b=-r;b<=r;b++)for(let a=-r;a<=r;a++)if(l.in(x+a,y+b)){const i=l.I(x+a,y+b);if(l.solid[i]||l.floor[i])continue;g+=l.green[i];n++}return n>0&&g/n>.4},dryArt=(l,key,fn,x,y,r)=>l.deep||(x===undefined?!(l.pop<8):liveAt(l,x,y,r))?Atlas.get(key,fn):Atlas.get(key+'_dry',()=>{const a=M.leaf,b=M.moss;M.leaf=DRYL;if(b)M.moss=DRYL;try{return fn()}finally{M.leaf=a;if(b)M.moss=b}});
 const prop=(n,v=0)=>Atlas.get(n+v,()=>PROPS[n](v));
 // ---------- animals: two poses each, all built from the same few round shapes
 const BEASTS={
@@ -240,3 +259,9 @@ const ICON={
  star:p=>{for(let i=0;i<5;i++){const a=i/5*TAU-1.57;p.stroke([[9,9],[9+Math.cos(a)*8,9+Math.sin(a)*8]],2.9,0,M.gold,{e:.4})}},horn:p=>{p.stroke([[3,15],[9,13],[13,8],[15,2]],3,.6,M.bone,{})},wheel:p=>{p.ball(9,9,7.6,7.6,M.wood,{});p.ball(9,9,5.4,5.4,M.dark,{z:8,t:-1});for(let i=0;i<6;i++)p.stroke([[9,9],[9+Math.cos(i*1.05)*6,9+Math.sin(i*1.05)*6]],.8,.8,M.wood,{z:14});p.ball(9,9,2,2,M.wood,{z:16})}
 };
 const icon=(n,v)=>Atlas.get('i_'+n+(v===undefined?'':typeof v==='object'?v[2]:v),()=>mk(20,20,p=>ICON[n](p,v)));
+
+// ---------- the dark leaves right in front of the picture's edge
+const frontArt=(k,v)=>Atlas.get('fo_front'+k+v,()=>mk(k==='hang'?120:96,k==='hang'?62:66,(p,r)=>{const W=p.w,H=p.h;
+ if(k==='blade')for(let i=0;i<19;i++){const u=i/18*2-1,q=p.curve(W/2+u*30,H-1,-1.57+u*.45+r.range(-.12,.12),r.range(26,58)*(1-Math.abs(u)*.35),u*.7+r.range(-.4,.4),9);p.stroke(q,r.range(1.6,2.7),0,i%3?M.leaf:M.moss,{leaf:1,z:i%4*4,vein:.6})}
+ else if(k==='fern')for(let i=0;i<7;i++){const u=i/6*2-1,q=p.curve(W/2+u*8,H-1,-1.57+u*.95,r.range(46,60),u*1.1,13);p.rig=1;p.stroke(q,1.1,.5,M.moss,{z:i%3*5});p.rig=0;for(let j=2;j<13;j++){const[x,y]=q[j],[a,b]=q[j-1],d=Math.atan2(y-b,x-a);for(const s of[-1,1])p.stroke(p.curve(x,y,d+s*1.02,(13-j)*1.25+3,-s*.45,4),1.7,0,i%2?M.leaf:M.moss,{leaf:1,z:i%3*5+1+j*.1,vein:.5})}}
+ else{for(let i=0;i<4;i++){const q=p.curve(10+i*30+r.range(-6,6),0,1.2+r.range(-.5,.5),r.range(26,42),r.range(-.7,.7),8);p.rig=1;p.stroke(q,1.7,.6,M.wood,{z:1});p.rig=0;for(let j=1;j<9;j++)for(let n=0;n<3;n++){const[x,y]=q[j];p.stroke(p.curve(x+r.range(-3,3),y+r.range(-3,3),1.57+r.range(-1.3,1.3),r.range(8,14),r.range(-.5,.5),5),r.range(2.4,3.6),0,n%2?M.leaf:M.moss,{leaf:1,z:3+n*3+j*.3,vein:.7})}}for(let i=0;i<34;i++)p.stroke(p.curve(r.range(4,W-4),r.range(-4,9),1.57+r.range(-.9,.9),r.range(8,14),0,5),r.range(2.6,3.8),0,i%2?M.leaf:M.moss,{leaf:1,z:9+i%4,vein:.7})}},v*5+3));

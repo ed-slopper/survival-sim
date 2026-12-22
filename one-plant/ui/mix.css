@@ -9,7 +9,7 @@
 html[data-ui=mix]{--head:"Covered By Your Grace";--hs:.015em;--read:Kreon;
 --i-frame:url(notebook/frame.png);--i-small:url(notebook/small.png);--i-slot:url(notebook/slot.png);--i-slot-on:url(notebook/slot_on.png);--i-btn:url(notebook/btn.png);--i-btn-h:url(notebook/btn_h.png);--i-btn-on:url(notebook/btn_on.png);--i-go:url(notebook/go.png);--i-go-h:url(notebook/go_h.png);--i-tab:url(notebook/tab.png);--i-tab-on:url(notebook/tab_on.png);--i-port:url(notebook/port.png);--i-cell:url(notebook/cell.png);--i-cell-on:url(notebook/cell_on.png);--i-dial:url(notebook/dial.png);--i-ring:url(notebook/ring.png);--i-rule:url(notebook/rule.png);--i-thumb:url(notebook/thumb.png);--i-knob:url(notebook/knob.png);--i-track:url(notebook/track.png);--i-title:url(mix/title.png);
 --i-arrow:url(notebook/arrow.png);--i-arrow-h:url(notebook/arrow_h.png);--plate:#f7ebc8;
---field:url(notebook/field.png);--fieldsize:calc(360*var(--s));--w1:14;--c1:20;--w2:6;--c2:9;--d2:4;--barh:44;--pw:9;--pc:14;--th:98;--ruleh:6;
+--field:url(notebook/field.png);--fieldsize:calc(360*var(--s));--w1:14;--c1:20;--w2:6;--c2:9;--d2:4;--barh:44;--pw:9;--pc:14;--th:112;--ruleh:6;
 --ink:#3b2a2c;--dim:#7d5f4a;--title:#8c2f22;--good:#456b22;--bad:#a83420;--love:#b8402e;--off:#d8bd8c;--bar:#6f9440;--barhi:#d08a2c;--branch:#6b5a62;--rail:#cdaa78;--rim:#453849;--rim2:#6e4a34;--pick:#a8432f;--hot:#e3c89c88;
 --portbg:linear-gradient(#cfdcc0,#a9bd92);--num:#fdf6de;--numsh:0 0 2px #1f0f14,0 0 2px #1f0f14,0 0 3px #1f0f14;--tagink:#3b2a2c;--tagbg:#f1dfb4;--tagsh:0 0 0 1px #3a1d1a,0 2px 0 #3a1d1a88;
 --btnink:#33262e;--onink:#fdf6de;--gosh:none;--tabink:#5a3f34;--tabhot:#8c2f22;--tabon:#8c2f22;--tabin:calc(-9*var(--s));--veil:#1f121a8c;--lowc:#ff9c7c;
@@ -65,3 +65,24 @@ html[data-ui=mix] .tabs .x:not(.on){filter:none;border-image-source:url(mix/tab7
 html[data-ui=mix] .maker .seg button{--i-btn:url(mix/mini.png);--i-btn-h:url(mix/mini_h.png);--i-btn-on:url(mix/mini_on.png);border-image-slice:5 5 7 5 fill;border-image-width:calc(5*var(--s)) calc(5*var(--s)) calc(7*var(--s));padding:0 calc(2.5*var(--s)) calc(1*var(--s));text-shadow:none}
 html[data-ui=mix] button small{color:#f0cf93!important;opacity:1}html[data-ui=mix] button:disabled{filter:saturate(.35) brightness(.95);opacity:.8}
 html[data-ui=mix].carpet #talk button{text-shadow:none;border-image-slice:8 8 10 8 fill}html[data-ui=mix].carpet #talk button small{color:#8a3b4c!important}
+
+/* the knitted frame (make/knit.py). One stitch is never cut: skin.js rounds each box up to whole stitches (--ax, --ay).
+   Other knits: set data-knit on <html> to cable, rib, twocolour or tipped. */
+html[data-ui=mix]{--k:url(mix/knit/stocking.png);--kw:24;--kh:25;--kx:11;--ky:13;--kc:url(mix/knit/stockingc.png);--kcw:24;--kch:10;--ks:url(mix/knit/stockings.png);--ksw:16;--ksh:5;--ksx:11;--ksy:8;--barh:57}
+html[data-ui=mix][data-knit=cable]{--k:url(mix/knit/cable.png);--kw:24;--kh:24;--kx:12;--ky:12;--kc:url(mix/knit/cablec.png);--kcw:24;--kch:16;--ks:url(mix/knit/cables.png);--ksw:12;--ksh:6;--ksx:9;--ksy:9}
+html[data-ui=mix][data-knit=rib]{--k:url(mix/knit/rib.png);--kw:24;--kh:24;--kx:9;--ky:9;--kc:url(mix/knit/ribc.png);--kcw:24;--kch:8;--ks:url(mix/knit/ribs.png);--ksw:16;--ksh:4;--ksx:9;--ksy:5}
+html[data-ui=mix][data-knit=twocolour]{--k:url(mix/knit/twocolour.png);--kw:48;--kh:25;--kx:9;--ky:11;--kc:url(mix/knit/twocolourc.png);--kcw:48;--kch:10;--ks:url(mix/knit/twocolours.png);--ksw:16;--ksh:10;--ksx:9;--ksy:6}
+html[data-ui=mix][data-knit=tipped]{--k:url(mix/knit/tipped.png);--kw:24;--kh:25;--kx:9;--ky:11;--kc:url(mix/knit/tippedc.png);--kcw:24;--kch:10;--ks:url(mix/knit/tippeds.png);--ksw:16;--ksh:5;--ksx:9;--ksy:6}
+html[data-ui=mix] :is(#sky,#near,#hp){--e:var(--ks);--ex:var(--ksx);--ey:var(--ksy)}html[data-ui=mix] :is(#bar,#tray){--e:var(--k);--ex:var(--kx);--ey:var(--ky)}html[data-ui=mix] #card{--e:var(--kc);--ex:var(--kx);--ey:var(--ky)}
+html[data-ui=mix] :is(#sky,#bar,#tray,#near,#hp,#card){--i-slot:url(mix/knit/slot.png);border-width:calc(var(--ey)*var(--s)) calc(var(--ex)*var(--s));border-image:var(--e) var(--ey) var(--ex) calc(var(--ey) + 3) var(--ex)/calc(var(--ey)*var(--s)) calc(var(--ex)*var(--s)) calc((var(--ey) + 3)*var(--s)) calc(var(--ex)*var(--s))/0 0 calc(3*var(--s)) 0 round;background:url(mix/knit/lining.png) 0 0/calc(24*var(--s)) calc(25*var(--s)) padding-box;box-shadow:inset 0 calc(2*var(--s)) 0 #08050f88,inset 0 calc(3*var(--s)) 0 #08050f55,inset var(--s) 0 0 #08050f77,inset calc(-1*var(--s)) 0 0 #08050f55}
+html[data-ui=mix] :is(#bar,#tray){padding:var(--s) var(--s) calc((var(--kh) - 23)*var(--s))}
+html[data-ui=mix] #sky{min-height:0;padding:calc(var(--s) + var(--ay,0px)/2) calc(3*var(--s) + var(--ax,0px)/2) calc(var(--s) + var(--ay,0px)/2) calc(25*var(--s) + var(--ax,0px)/2)}
+html[data-ui=mix] #near{padding:calc(1*var(--s) + var(--ay,0px)/2) calc(2*var(--s) + var(--ax,0px)/2);max-width:none}
+html[data-ui=mix] #hp{align-items:center;padding:calc(1*var(--s) + var(--ay,0px)/2) calc(1*var(--s) + var(--ax,0px)/2)}
+html[data-ui=mix] #card{width:min(calc(var(--f)*18.5 + 2*var(--ex)*var(--s)),46vw);width:calc(round(min(var(--f)*18.5,42vw),var(--kcw)*var(--s)) + 2*var(--ex)*var(--s));padding:calc(3*var(--s) + var(--ay,0px)/2) calc(4*var(--s) + var(--ax,0px)/2)}
+html[data-ui=mix] #bar{bottom:calc(3*var(--s))}html[data-ui=mix] #dial{left:calc(-9*var(--s));background-size:calc(17*32*var(--s)) calc(32*var(--s)),calc(24*32*var(--s)) calc(32*var(--s))}
+/* the one in your hand: lit cloth in a collar of bright cord, a little larger than its pocket */
+html[data-ui=mix] :is(#bar,#tray) .slot.on{background:none;z-index:1}html[data-ui=mix] :is(#bar,#tray) .slot.on::before{content:'';position:absolute;inset:calc(-4*var(--s));background:url(mix/knit/slot_on.png) 0 0/100% 100%;image-rendering:pixelated}html[data-ui=mix] :is(#bar,#tray) .slot canvas{position:relative}
+/* no dashes and no hearts in the other frames either: the photograph has a whole edge, and how well you know somebody is ten small knots */
+html[data-ui=mix]{--i-port:url(mix/port.png)}
+html[data-ui=mix]:not(.carpet) .flove i{clip-path:polygon(25% 0,75% 0,75% 25%,100% 25%,100% 75%,75% 75%,75% 100%,25% 100%,25% 75%,0 75%,0 25%,25% 25%);width:calc(4*var(--s))}html[data-ui=mix]:not(.carpet) .flove{--love:#a8551f}
