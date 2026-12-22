@@ -40,9 +40,20 @@ void main(){
  // stone floor
  if(C.r>.5){vec2 q=t*vec2(1.,1.25);float row=floor(q.y);vec2 b=vec2(q.x*.8+mod(row,2.)*.5,q.y);vec2 f=fract(b);vec2 id=floor(b);float hh=h21(id+77.);
   float keep=h21(id*3.+11.);if(keep>.2&&fbm(t*.8+9.)<.62){vec3 st=mix(mix(vec3(.55,.47,.45),vec3(.74,.66,.58),hh),pal(dirt,2.),.3);float e=min(min(f.x*20.,(1.-f.x)*20.),min(f.y*12.8,(1.-f.y)*12.8));st*=.92+.12*step(.5,vn(p/3.+hh*20.));if(f.y*12.8<1.6)st*=1.13;if(e<1.)st=vec3(.33,.25,.27);if((1.-f.y)*12.8<2.&&e>=1.)st*=.84;c=st;}}
+ // near a building the ground keeps its own colour. It is only smoother, with a few small clusters of pebbles and stones to step on
+ float hug=A.a,hk=floor(C.g*8.5+.5),lv=step(4.5,hk),hw=hug+wob*.34*step(.02,hug);hk-=lv*4.;
+ if(hug>.02&&hk>.5&&A.g<.4&&cz<.42){
+  if(hk<1.5&&C.r<.5&&sz<.42){float sm=smoothstep(.2,.5,hw);sm=step(d*.6+.2,sm);c=mix(c,pal(dirt,2.05+n*1.3+(d-.5)*.2),sm);}
+  // clusters: most of the ground stays clean
+  float cl0=vn(p/19.+hk*7.);vec2 rc=floor(p/7.);float rh=h21(rc+(hk*13.));if(cl0>.66&&rh<.42*hw+.1){vec2 rq=p-rc*7.-vec2(1.+floor(h21(rc+2.)*3.),1.+floor(h21(rc+8.)*3.));float big=step(rh,.12);vec2 ext=hk>1.5&&hk<2.5?vec2(2.+big,1.+big):vec2(1.+big,1.);if(rq.x>=0.&&rq.x<=ext.x&&rq.y>=0.&&rq.y<=ext.y){vec3 sc=hk<1.5?mix(pal(dirt,4.),vec3(.62,.56,.52),.35):hk<2.5?vec3(.68,.61,.55):vec3(.55,.42,.36);c=sc*(rq.y<.5?1.12:.8)*(.85+.3*h21(rc+44.));nrm.y=rq.y<.5?-.4:.3;}else if(rq.y>ext.y&&rq.y<=ext.y+1.&&rq.x>=0.&&rq.x<=ext.x+1.)c*=.8;}
+  // round flat stones where people walk up to a house
+  if(hk<1.5&&A.b>.42&&C.r<.5){vec2 sg=vec2(13.,9.);float rw=floor(p.y/sg.y);vec2 q=vec2(p.x+mod(rw,2.)*6.,p.y),id=floor(q/sg);float sh1=h21(id+5.);if(sh1>.22){vec2 e=q-id*sg-sg*.5-vec2(h21(id+1.)-.5,h21(id+2.)-.5)*vec2(3.,2.);vec2 rr=vec2(3.6+sh1*2.,2.4+h21(id+3.)*1.3);float r=length(e/rr),r2=length((e-vec2(0,1.))/rr);vec3 sc=mix(pal(dirt,3.),vec3(.66,.61,.58),.6)*(.88+.22*h21(id+7.));if(r<1.){c=sc*(e.y<-rr.y*.35?1.13:e.y>rr.y*.45?.86:1.);nrm.y=e.y<0.?-.2:.2;}else if(r2<1.05)c*=.72;}}
+  // tall weeds in the shelter of the wall: green where things live, dry straw where nothing does
+  float cl=vn(p/vec2(13.,9.)+80.)+(h21(vec2(p.x,floor(p.y/4.)))-.5)*.14;if(cl>1.05-hw*.46&&hw>.42&&A.b<.3&&sz<.5){float bl=h21(vec2(p.x,floor(p.y/5.)+3.));c=lv>.5?pal(grass,1.1+bl*1.9+(hw<.6?-.4:0.)):mix(pal(dirt,1.+bl*3.),vec3(.7,.55,.3),.4)*(.78+bl*.3);nrm.y-=.1;}
+ }
  // damp soil around living things, then grass with blades at the edge
  float g=A.r+wob*.42;float worn=A.b+wob*.35;if(worn>.3)g=min(g,.3-(worn-.3)*.3);
- if(g>.2&&cz<.6||g>.34){c=mix(c,vec3(.33,.2,.17)*(.8+n*.5),C.r>.5?.35:.72);}
+ if(g>.285&&cz<.6||g>.34){c=mix(c,vec3(.33,.2,.17)*(.8+n*.5),C.r>.5?.35:.72);}
  float gr=smoothstep(.36,.4,g);
  if(g>.34){
   float gl=1.5+n*1.5+(vn(t*.9+20.)-.5)*1.4;                       // soft tone patches
@@ -89,13 +100,15 @@ void main(){vec2 q=vec2[6](vec2(0,0),vec2(1,0),vec2(0,1),vec2(0,1),vec2(1,0),vec
  float up=(1.-q.y)*wh.y*aTf.y;l.x+=aFx.x*up/16.;
  vec2 p=aPos.xy+l;
  if(mode>.5&&mode<1.5){p=aPos.xy+vec2((q.x-.5)*wh.x*abs(aTf.x)+sun.x*up,sun.y*up-1.);}
- if(mode>1.5){p=aPos.xy+vec2((q.x-.5)*(aFx.z>2.?aFx.z:wh.x*.92),(q.y-.5)*max(5.,(aFx.z>2.?aFx.z:wh.x)*.36)-1.);}
+ if(mode>1.5){p=aPos.xy+vec2((q.x-.5)*(aFx.z>2.?aFx.z:wh.x*.92),(q.y-.5)*max(5.,(aFx.z>2.?aFx.z:wh.x)*.36)-1.);
+  if(aFx.z<-.5)p=aPos.xy+vec2((q.x-.5)*wh.x*abs(aTf.x),-up-aFx.z);}   // buildings: their own outline, a few pixels lower
  vec2 u=q;if(aTf.x<0.)u.x=1.-u.x;vU=(aUv.xy+u*aUv.zw);vL=q;vF=aFx;vM=aMul;vG=aTf.w;vX=aTf.x;vH=(1.-q.y)*wh.y;
  p-=cam;gl_Position=vec4(p.x/res.x*2.-1.,1.-p.y/res.y*2.,0,1);}`;
 const SPF=HEAD+NOISE+`
 in vec2 vU,vL;in vec4 vF,vM;in float vG,vH;flat in float vX;uniform sampler2D aC,aN;uniform float mode;uniform vec2 cam;
 layout(location=0)out vec4 o0;layout(location=1)out vec4 o1;
 void main(){
+ if(mode>1.5&&vF.z<-.5){if(vL.y<.62)discard;ivec2 b=ivec2(floor(vU));b.y+=int(h21(vec2(floor(gl_FragCoord.x+cam.x),5.))*2.6);if(vU.y-float(b.y)<-99.||texelFetch(aC,b,0).a<.5)discard;o0=vec4(0,.62,vL.y>.8?1.:0.,1);return;}
  if(mode>1.5){vec2 d=(vL-.5)*2.;float r=dot(d,d);if(r>1.)discard;o0=vec4(0,(1.-r)*.95,r<.55&&vG>1.5?1.:0.,1);return;}
  ivec2 u=ivec2(floor(vU));vec4 c=texelFetch(aC,u,0);if(c.a<.5)discard;
  if(mode>.5){float fade=1.-.35*(1.-vL.y);o0=vec4(fade*vF.w,0,0,1);return;}
@@ -167,7 +180,7 @@ GL.end=e=>{ // e: cam, time, world size, palettes and the sky
  let nS=0,fl=0;const put=(s,X,Y,o)=>{const k=nS++*SF,sc=o.s||1;sp[k]=Math.round(X);sp[k+1]=Math.round(Y)+(s.foot||0);sp[k+2]=s.w;sp[k+3]=s.h;sp[k+4]=s.x;sp[k+5]=s.y;sp[k+6]=s.w;sp[k+7]=s.h;sp[k+8]=o.sway||0;sp[k+9]=o.flash||0;sp[k+10]=o.glow===undefined?1:o.glow;sp[k+11]=o.a===undefined?1:o.a;sp[k+12]=(o.flip?-1:1)*(o.sx||1)*sc;sp[k+13]=(o.sy||1)*sc;sp[k+14]=o.rot||0;sp[k+15]=o.sink===undefined?2:o.sink;const m=o.mul||W1;sp[k+16]=m[0];sp[k+17]=m[1];sp[k+18]=m[2];sp[k+19]=o.em||0};const W1=[1,1,1];
  for(const[,s,X,Y,o]of list)put(s,X,Y,o);
  // compact copies for shadows: only things that stand up
- const nAll=nS;for(const[,s,X,Y,o]of list)if(!o.flat&&nS<MAXS)put(s,X,o.gy===undefined?Y:o.gy,{...o,sink:o.solid?2:1,glow:s.sh||0});const nSh=nS-nAll;
+ const nAll=nS;for(const[,s,X,Y,o]of list)if(!o.flat&&nS<MAXS)put(s,X,o.gy===undefined?Y:o.gy,{...o,sink:o.solid?2:1,glow:o.band?-o.band:s.sh||0});const nSh=nS-nAll;
  gl.bindBuffer(gl.ARRAY_BUFFER,spBuf);gl.bufferSubData(gl.ARRAY_BUFFER,0,sp.subarray(0,nS*SF));
  gl.disable(gl.BLEND);
  let p=P.ground;full(p,F.g,cw,ch);gl.uniform2f(p.u.res,cw,ch);gl.uniform2f(p.u.cam,...V);gl.uniform2f(p.u.size,e.size[0],e.size[1]);gl.uniform1f(p.u.time,e.time);gl.uniform1f(p.u.wind,e.wind||.8);bind(p.u.dA,F.dA,0);bind(p.u.dB,F.dB,1);bind(p.u.dC,F.dC,2);for(const k of['dirt','grass','cold','salt','dark'])gl.uniform3fv(p.u[k],e.pal[k]);gl.drawArrays(gl.TRIANGLES,0,3);

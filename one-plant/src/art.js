@@ -192,6 +192,8 @@ const PROPS={
  heart:v=>mk(11,11,p=>{p.ball(3.6,4,3,3,M.red,{t:.6});p.ball(7.4,4,3,3,M.red,{t:.4});p.stroke([[5.5,4],[5.5,10]],4,0,M.red,{z:.5,t:.3});p.px(3,3,'#fff0e0',0)},1),
  bed:v=>mk(30,40,p=>{p.rect(4,4,22,32,M.wood,{z:1});p.ball(15,11,8,4,M.wool,{z:6});p.rect(5,15,20,20,M.red,{z:5,t:.2});p.rect(5,15,20,3,M.wool,{z:8})})
 };
+// the same drawing with every vine and tuft gone dry, for a land where almost nothing lives yet
+const DRYL=ramp(38,.36,.46),dryArt=(l,key,fn)=>l.deep||!(l.pop<8)?Atlas.get(key,fn):Atlas.get(key+'_dry',()=>{const a=M.leaf,b=M.moss;M.leaf=DRYL;if(b)M.moss=DRYL;try{return fn()}finally{M.leaf=a;if(b)M.moss=b}});
 const prop=(n,v=0)=>Atlas.get(n+v,()=>PROPS[n](v));
 // ---------- animals: two poses each, all built from the same few round shapes
 const BEASTS={
