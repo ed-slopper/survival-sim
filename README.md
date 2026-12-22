@@ -110,55 +110,27 @@ Only here to compare.
 
 ## Menus and lettering
 
-Three new looks for the menus and the font, all running in the real game. Pick 1, 2 or 3. You could also switch between them in Settings.
+Your mix, made from the parts you circled. It is in the game now.
 
-### 1. Dug up: talking
+### Your mix in the garden
 
-Carved stone, brass and dark green enamel, like pieces of the buried empire. My pick.
+Clock and tools from 1, talk box from 2, hearts and plant card from 3.
 
-![1. Dug up: talking](pics/ui-1-talk.jpg)
+![Your mix in the garden](pics/mix-talk.jpg)
 
-### 1. Dug up: family page
+### The carpet border
 
-![1. Dug up: family page](pics/ui-1-journal.jpg)
+Only shows up in the buried cinema and arcade.
 
-### 1. Dug up: making your person
+![The carpet border](pics/mix-carpet.jpg)
 
-![1. Dug up: making your person](pics/ui-1-maker.jpg)
+### The journal
 
-### 2. Field notebook: talking
+![The journal](pics/mix-journal.jpg)
 
-The gardener's own journal: leather, stained paper, taped-in photos.
+### Making your person
 
-![2. Field notebook: talking](pics/ui-2-talk.jpg)
-
-### 2. Field notebook: family page
-
-![2. Field notebook: family page](pics/ui-2-journal.jpg)
-
-### 2. Field notebook: making your person
-
-![2. Field notebook: making your person](pics/ui-2-maker.jpg)
-
-### 3. Picture House: talking
-
-The cinema carpet as the frame, marquee bulbs, ticket-stub buttons. The loudest.
-
-![3. Picture House: talking](pics/ui-3-talk.jpg)
-
-### 3. Picture House: family page
-
-![3. Picture House: family page](pics/ui-3-journal.jpg)
-
-### 3. Picture House: making your person
-
-![3. Picture House: making your person](pics/ui-3-maker.jpg)
-
-### The old look
-
-Only here to compare.
-
-![The old look](pics/ui-talk.jpg)
+![Making your person](pics/mix-maker.jpg)
 
 ## Buried places
 
