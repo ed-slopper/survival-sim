@@ -42,3 +42,26 @@ html[data-ui=mix] .page :is(.settings,.lands){grid-column:1}
 /* special places: the carpet comes up round what people say */
 html[data-ui=mix].carpet #talk{background:var(--field) center/var(--fieldsize);background-clip:padding-box;border-width:calc(var(--w1)*var(--s));border-image:var(--i-frame) var(--c1)/calc(var(--c1)*var(--s)) repeat}
 html[data-ui=mix].carpet #talk::before{display:none}
+
+/* buttons and tabs: sewn felt patches (make/cloth.py) with one display face for everything you press */
+@font-face{font-family:Patch;src:url(fonts/sansita-swashed-latin-700-normal.woff2)}
+html[data-ui=mix]{--press:Patch,Kreon,serif;--i-tab-on:url(mix/tab_on.png);--i-btn:url(mix/btn.png);--i-btn-h:url(mix/btn_h.png);--i-btn-on:url(mix/btn_on.png);--i-go:url(mix/go.png);--i-go-h:url(mix/go_h.png);--i-arrow:url(mix/arrow.png);--i-arrow-h:url(mix/arrow_h.png);--btnink:#fff1cf;--onink:#fff6dc;--btnsh:0 2px 0 #1a1030;--gosh:0 2px 0 #4f120f;--tabin:calc(-3*var(--s))}
+html[data-ui=mix] :is(button,.go,#wcook .go){font-family:var(--press)!important;font-weight:400;border-image-slice:8 8 10 8 fill;border-image-width:calc(8*var(--s)) calc(8*var(--s)) calc(10*var(--s));border-image-repeat:round;letter-spacing:.01em}
+html[data-ui=mix] button{padding:calc(2.4*var(--s)) calc(5*var(--s)) calc(4.6*var(--s));font-size:calc(var(--f)*1)}
+html[data-ui=mix] button.on{text-shadow:0 2px 0 #4f120f}
+html[data-ui=mix] button small{font-family:var(--read);text-shadow:none}
+html[data-ui=mix] .tabs button{font-family:var(--press)!important;font-size:calc(var(--f)*1.12);color:#fff1cf;text-shadow:0 2px 0 #1a103088;border-image-slice:8 8 4 8 fill;border-image-width:calc(8*var(--s)) calc(8*var(--s)) calc(4*var(--s));border-image-outset:0;padding:calc(1*var(--s)) calc(4*var(--s)) calc(3*var(--s))}
+html[data-ui=mix] :is(.go,#wcook .go){padding:calc(2.6*var(--s)) calc(7*var(--s)) calc(5*var(--s))}
+html[data-ui=mix] .settings{display:flex;flex-wrap:wrap;align-content:flex-start;align-items:center}html[data-ui=mix] .settings>:not(button):not(label){flex:0 0 100%}html[data-ui=mix] .settings>label{flex:0 0 calc(var(--f)*19)}
+html[data-ui=mix] .tabs button:hover{color:#fff;filter:brightness(1.13)!important}
+html[data-ui=mix] .tabs button.on{color:#9c2f20;text-shadow:none;padding-bottom:calc(5*var(--s));filter:none!important}
+html[data-ui=mix] .tabs button:nth-child(1):not(.on){filter:none;border-image-source:url(mix/tab1.png)!important}
+html[data-ui=mix] .tabs button:nth-child(2):not(.on){filter:none;border-image-source:url(mix/tab2.png)!important}
+html[data-ui=mix] .tabs button:nth-child(3):not(.on){filter:none;border-image-source:url(mix/tab3.png)!important}
+html[data-ui=mix] .tabs button:nth-child(4):not(.on){filter:none;border-image-source:url(mix/tab4.png)!important}
+html[data-ui=mix] .tabs button:nth-child(5):not(.on){filter:none;border-image-source:url(mix/tab5.png)!important}
+html[data-ui=mix] .tabs button:nth-child(6):not(.on){filter:none;border-image-source:url(mix/tab6.png)!important}
+html[data-ui=mix] .tabs .x:not(.on){filter:none;border-image-source:url(mix/tab7.png)!important;font-family:var(--read);color:#fff1cf}
+html[data-ui=mix] .maker .seg button{--i-btn:url(mix/mini.png);--i-btn-h:url(mix/mini_h.png);--i-btn-on:url(mix/mini_on.png);border-image-slice:5 5 7 5 fill;border-image-width:calc(5*var(--s)) calc(5*var(--s)) calc(7*var(--s));padding:0 calc(2.5*var(--s)) calc(1*var(--s));text-shadow:none}
+html[data-ui=mix] button small{color:#f0cf93!important;opacity:1}html[data-ui=mix] button:disabled{filter:saturate(.35) brightness(.95);opacity:.8}
+html[data-ui=mix].carpet #talk button{text-shadow:none;border-image-slice:8 8 10 8 fill}html[data-ui=mix].carpet #talk button small{color:#8a3b4c!important}
