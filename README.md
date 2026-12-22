@@ -108,13 +108,23 @@ Only here to compare.
 
 ![The old ones](pics/people-now.jpg)
 
+## Names
+
+Twelve ideas, each sewn as its own patch.
+
+### Which name?
+
+Write your favorites in the box, or tell me in our chat.
+
+![Which name?](pics/names.jpg)
+
 ## Menus and lettering
 
-Your mix, made from the parts you circled. It is in the game now.
+Your mix, now all one family: the same leather edge, stitching, brass corners and lettering on every piece.
 
 ### Your mix in the garden
 
-Clock and tools from 1, talk box from 2, hearts and plant card from 3.
+Dark pieces to glance at, paper to read.
 
 ![Your mix in the garden](pics/mix-talk.jpg)
 
