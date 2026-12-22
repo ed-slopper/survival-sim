@@ -150,13 +150,43 @@ Only shows up in the buried cinema and arcade.
 
 ## Buried places
 
-You liked these. Much bigger ones are being built: a full-size cinema with the carpet, and an arcade.
+Now giant, and in the game. Each one has at least one room bigger than your screen.
 
-### Temple, baths, arcade, cinema, seed bank
+### Movie theater lobby
 
-Bottom left is the current small cinema.
+With the carpet, snack counter and ticket booth.
 
-![Temple, baths, arcade, cinema, seed bank](pics/buried-1.jpg)
+![Movie theater lobby](pics/cin-lobby.jpg)
+
+### The big screen
+
+Over 100 seats. Get the projector running and sit down to watch.
+
+![The big screen](pics/cin-screen.jpg)
+
+### The arcade
+
+Three games you can play, claw machines, a photo booth.
+
+![The arcade](pics/arc.jpg)
+
+### Sun temple
+
+![Sun temple](pics/b-temple.jpg)
+
+### Subway
+
+You can walk through the train.
+
+![Subway](pics/b-subway.jpg)
+
+### Mall
+
+![Mall](pics/b-mall.jpg)
+
+### Museum
+
+![Museum](pics/b-museum.jpg)
 
 ### Waking the sleeper
 
