@@ -12,12 +12,6 @@ Grown from the one plant by a computer player.
 
 ![Home on day 30](pics/n-day30.jpg)
 
-### The story, read aloud
-
-8 minutes. It gives away the ending.
-
-[Play it](snd/story-aloud.mp3)
-
 ### Walking through the forest
 
 The outline shows when a trunk is in front of you.
