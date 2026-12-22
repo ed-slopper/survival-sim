@@ -1,0 +1,39 @@
+# One Plant
+
+A cozy pixel-art game about bringing a dead planet back to life, starting from one plant.
+
+The clocks ran out on 19 January 2038. The mud came after. Your people left with one plant, and now they have sent you back with it.
+
+## Play
+
+**Windows:** double-click `start.bat`. It picks an AI model that suits your graphics card, asks before it downloads anything, and opens the game in your browser.
+
+**No AI, or no internet:** open `index.html`. Everything still works; new plants then come from a book of plants that ships with the game.
+
+It needs a browser with WebGL 2 (any recent Chrome, Edge or Firefox). Your garden is saved in the browser.
+
+## How it works
+
+- **Shake** a grown plant and ordinary seeds fall out, as many as you like.
+- **Plant** a seed. The ground it grows in decides what might change. Hard places change plants more.
+- **Water** it every day. **Sleep** in the ship.
+- **Open** the bud when it is ready. This is the lucky part.
+- **Snip** a trimming of a plant you like to copy it exactly.
+- Plants spread by themselves. Some abilities become living machines that shake, carry, plant and water for you.
+- **Dig** where the ground glints. Some things you find start a story, and a small light shows you the way.
+- Green land brings animals back. Half a land green wakes the far stones, and you can carry one plant through to the next land.
+- Down the buried stairs there is clay, old things, and the mud.
+
+Keys: WASD to walk, mouse to use what you hold, 1 to 9 or the wheel to switch, E to use what is in front of you, R turns a vine, X pulls up a helper, Tab opens the journal.
+
+## The AI
+
+A small model running on your own PC picks which gene changes, where it shows and when, and writes the plant's name and note. The game rolls the luck and decides what is possible, so the AI cannot break the rules. It always works a few plants ahead, so you never wait for it. If it says something that does not match the plant, the words are dropped and the book is used.
+
+Add your own plants to the book: edit `data/book.txt`, then run `python data/make_book.py`.
+
+## Files
+
+`src/gl.js` lighting, `src/art.js` every picture (all drawn by code), `src/genes.js` genes and luck, `src/world.js` lands and spreading, `src/systems.js` machines, animals, finds, combat, wishes, `src/story.js` stories and ship requests, `src/ai.js` the AI, `src/juice.js` feel and sound, `src/ui.js` screens, `src/main.js` the loop.
+
+Font: Jersey 10, SIL Open Font License, in `fonts/`.
