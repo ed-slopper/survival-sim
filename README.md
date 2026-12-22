@@ -110,13 +110,19 @@ Only here to compare.
 
 ## Names
 
-Twelve ideas, each sewn as its own patch.
+Sewn as patches so you can see how each would look.
 
-### Which name?
+### New names
+
+A made-up word from two real things, sometimes with a plain place name after it.
+
+![New names](pics/names2.jpg)
+
+### First twelve names
 
 Write your favorites in the box, or tell me in our chat.
 
-![Which name?](pics/names.jpg)
+![First twelve names](pics/names.jpg)
 
 ## Menus and lettering
 
