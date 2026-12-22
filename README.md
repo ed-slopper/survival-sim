@@ -108,6 +108,58 @@ Only here to compare.
 
 ![The old ones](pics/people-now.jpg)
 
+## Menus and lettering
+
+Three new looks for the menus and the font, all running in the real game. Pick 1, 2 or 3. You could also switch between them in Settings.
+
+### 1. Dug up: talking
+
+Carved stone, brass and dark green enamel, like pieces of the buried empire. My pick.
+
+![1. Dug up: talking](pics/ui-1-talk.jpg)
+
+### 1. Dug up: family page
+
+![1. Dug up: family page](pics/ui-1-journal.jpg)
+
+### 1. Dug up: making your person
+
+![1. Dug up: making your person](pics/ui-1-maker.jpg)
+
+### 2. Field notebook: talking
+
+The gardener's own journal: leather, stained paper, taped-in photos.
+
+![2. Field notebook: talking](pics/ui-2-talk.jpg)
+
+### 2. Field notebook: family page
+
+![2. Field notebook: family page](pics/ui-2-journal.jpg)
+
+### 2. Field notebook: making your person
+
+![2. Field notebook: making your person](pics/ui-2-maker.jpg)
+
+### 3. Picture House: talking
+
+The cinema carpet as the frame, marquee bulbs, ticket-stub buttons. The loudest.
+
+![3. Picture House: talking](pics/ui-3-talk.jpg)
+
+### 3. Picture House: family page
+
+![3. Picture House: family page](pics/ui-3-journal.jpg)
+
+### 3. Picture House: making your person
+
+![3. Picture House: making your person](pics/ui-3-maker.jpg)
+
+### The old look
+
+Only here to compare.
+
+![The old look](pics/ui-talk.jpg)
+
 ## Buried places
 
 You liked these. Much bigger ones are being built: a full-size cinema with the carpet, and an arcade.
@@ -159,15 +211,3 @@ People build their own. Every door opens.
 ### Hunting horned runners
 
 ![Hunting horned runners](pics/hunt.jpg)
-
-## Menus and lettering
-
-These are the plain ones you did not like. Three new looks are being made.
-
-### Current talk box
-
-![Current talk box](pics/ui-talk.jpg)
-
-### Current Family page
-
-![Current Family page](pics/ui-family.jpg)
