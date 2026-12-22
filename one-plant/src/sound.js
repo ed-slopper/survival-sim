@@ -3,10 +3,10 @@
 // synth in juice.js plays instead, at once. Loads after juice.js and takes over Juice.sound, Juice.music and Juice.wake.
 const Sound={
  // how many versions of each effect there are in audio/fx (name_0.ogg, name_1.ogg ...). audio/build writes this line
- N:/*N*/{birth:1,bow:3,capsule:1,chop:4,dig:4,goodbye:1,hit:4,hurt:3,morning:1,n_gui_50:1,n_gui_62:1,n_kal_67:1,n_kal_79:1,n_pia_55:1,n_pia_67:1,n_swell:1,pick:4,place:3,plant:3,sad:2,shake:4,sleep:1,snip:4,spit:3,splash:3,squish:3,step0:6,step1:6,swing:4,wind:2}/*N*/,
- MUS:/*M*/[]/*M*/,AMB:['dust','green','night','cave','rain','house'],
+ N:/*N*/{baby:3,birth:1,bite:2,bow:3,capsule:1,chop:4,cook:2,creak:3,crumble:3,cry:2,dig:4,door:2,eat:3,fall:2,fill:2,fire:2,fruit:3,goodbye:1,hit:4,hurt:3,kiss:2,laugh:3,morning:1,n_gui_50:1,n_gui_62:1,n_kal_67:1,n_kal_79:1,n_pia_55:1,n_pia_67:1,n_swell:1,pick:4,place:3,plant:3,pour:3,reel:2,roar:2,sad:2,shake:4,sleep:1,snip:4,spit:3,splash:3,squish:3,step0:6,step1:6,steps:1,stone:2,swing:4,talk_high:9,talk_low:9,talk_mid:9,trap:2,wind:2}/*N*/,
+ MUS:/*M*/['evening','goodbye','green','love','night','temple','title']/*M*/,AMB:['dust','green','night','cave','rain','house'],
  // loudness of each effect in dB, next to a normal one
- LV:/*L*/{bow:-2,hurt:-3,pick:-5,place:-2,plant:-3,shake:-3,snip:-3,spit:-5,splash:-2,squish:-2,step0:-12,step1:-12,swing:-5,wind:-6,birth:-2,goodbye:-3,sad:-6,sleep:-6,morning:-6,n_swell:-2}/*L*/,
+ LV:/*L*/{baby:-5,bite:-3,bow:-2,cook:-6,creak:-5,crumble:-1,cry:-6,door:-2,eat:-5,fall:2,fill:-3,fire:-2,fruit:-3,hurt:-3,kiss:-8,laugh:-5,pick:-5,place:-2,plant:-3,pour:-3,reel:-6,roar:2,shake:-3,snip:-3,spit:-5,splash:-2,squish:-2,step0:-12,step1:-12,steps:-5,swing:-5,talk_high:-7,talk_low:-7,talk_mid:-7,trap:1,wind:-6,birth:-2,goodbye:-3,sad:-6,sleep:-6,morning:-6,n_swell:-2}/*L*/,
  file:location.protocol==='file:',buf:{},bad:{},last:{},when:{},live:0,base:392,
  synth:Juice.sound,synthMusic:Juice.music,synthWake:Juice.wake,
  // ---- starting up, on the first key or click
@@ -16,7 +16,8 @@ const Sound={
   // fx -> Juice.out. Underground, part of everything also goes through a big stone room
   this.fx=g(1,Juice.out);this.duckG=g(1,Juice.mus);this.amb=g(.5,Juice.out);this.cave=a.createConvolver();this.cave.buffer=ir(3.4,.32);this.cave.connect(g(.8,Juice.out));this.sendFx=a.createGain();this.sendFx.gain.value=0;this.fx.connect(this.sendFx);this.sendFx.connect(this.cave);
   this.cave2=a.createConvolver();this.cave2.buffer=this.cave.buffer;this.cave2.connect(g(.5,Juice.mus));this.sendMus=a.createGain();this.sendMus.gain.value=0;this.duckG.connect(this.sendMus);this.sendMus.connect(this.cave2);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){a.suspend();this.els(e=>e.pause())}else{a.resume();this.els(e=>e.play().catch(()=>{}))}});this.preload()},
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){a.suspend();this.els(e=>e.pause())}else{a.resume();this.els(e=>e.play().catch(()=>{}))}});this.pool=[];if(this.file)for(let i=0;i<4;i++){const e=new Audio('data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA==');e.play().catch(()=>{});this.pool.push(e)} // players opened during the click keep the right to play later
+  this.preload()},
  els(f){for(const t of this.tracks)if(t.el)f(t.el)},
  // ---- files. Served: fetch each small file. Opened from disk, where fetch is not allowed: one script that holds them all
  decode(b){return new Promise(ok=>{try{const p=Juice.ac.decodeAudioData(b,ok,()=>ok(null));p&&p.catch&&p.catch(()=>ok(null))}catch(e){ok(null)}})},
@@ -32,7 +33,7 @@ const Sound={
  spot(x,y){if(x===undefined||x===null||!G.me)return{g:1,pan:0,lp:0};if(y===undefined)y=G.me.y;const dx=x-G.me.x,dy=y-G.me.y,d=Math.hypot(dx,dy);return{g:d>30?0:1/(1+d*d/60),pan:clamp(dx/13,-.85,.85),lp:d>5?Math.max(1400,16000/(1+(d-5)*.32)):0}},
  play(b,p,o={}){const a=Juice.ac;if(!b||!p.g||this.live>44)return false;const t=a.currentTime+(o.at||0),s=a.createBufferSource(),g=a.createGain();s.buffer=b;s.playbackRate.value=(o.rate||1)*(o.exact?1:.955+Math.random()*.09);g.gain.value=(o.v===undefined?1:o.v)*p.g*(o.exact?1:.86+Math.random()*.24);let e=g;s.connect(g);
   if(p.lp){const f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=p.lp;e.connect(f);e=f}const pan=p.pan+(o.pan||0);if(pan&&a.createStereoPanner){const q=a.createStereoPanner();q.pan.value=clamp(pan,-1,1);e.connect(q);e=q}e.connect(this.fx);
-  if(o.d){g.gain.setValueAtTime(g.gain.value,t+o.d);g.gain.linearRampToValueAtTime(0,t+o.d+.08);s.stop(t+o.d+.1)}this.live++;s.onended=()=>{this.live--;s.disconnect();e.disconnect()};s.start(t);return true},
+  if(o.d){g.gain.setValueAtTime(g.gain.value,t+o.d);g.gain.linearRampToValueAtTime(0,t+o.d+.08);}this.live++;s.onended=()=>{this.live--;s.disconnect();e.disconnect()};s.start(t);if(o.d)s.stop(t+o.d+.1);return true},
  db(n){return Math.pow(10,(this.LV[n]||0)/20)},
  f(n,p,o={}){return this.play(this.pickOne(n),p,{...o,v:(o.v===undefined?1:o.v)*this.db(n)})},
  // a played note on the shared five-note scale, so busy moments turn into a tune that fits the music
@@ -68,9 +69,11 @@ const Sound={
   bow(S,k,p){S.hot=Math.max(S.hot,16);return S.f('bow',p)},roar(S,k,p){S.hot=Math.max(S.hot,14);return S.f('roar',p,{rate:k>1?1.12:.92})},
   // 0 = down stone steps. 1 or more = something small running off
   steps(S,k,p){if(!k)return S.f('steps',p);let ok=false;for(let i=0;i<7;i++)ok=S.f(k>1?'step1':'step0',p,{at:i*(k>1?.085:.13)+Math.random()*.015,v:3-i*.36,rate:k>1?1.25:1})||ok;return ok},
+  wings(S,k,p){let ok=false;for(let i=0;i<6;i++)ok=S.f('shake',p,{at:i*.075,v:1.1-i*.15,rate:.8,d:.07})||ok;return ok},
   splash(S,k,p){return S.f('splash',p,{rate:k===2?1.35:k===1?1.12:1,v:k===2?.45:1})},
   // k is the person's voice: 1-4 deep, 5-8 middle, 9-11 a child. 30 or more is read as a pitch in Hz
-  talk(S,k,p){if(k>=30)k=k<150?1+(k-80)/25:k<230?5+(k-150)/25:9+(k-230)/35;k=clamp(k||5,0,13);const b=k<4.5?(k<1.5?'talk_old':'talk_low'):k<8.5?'talk_mid':'talk_high',c={talk_old:1,talk_low:2.6,talk_mid:6,talk_high:10}[b];S.duck(.6,1.2);return S.f(b,p,{rate:Math.pow(2,(k-c)*1.1/12)})},
+  talk(S,k,p){if(k>=30)k=k<150?1+(k-80)/25:k<230?5+(k-150)/25:9+(k-230)/35;k=clamp(k||5,0,13);const b=k<4.5?'talk_low':k<8.5?'talk_mid':'talk_high',c={talk_low:2.4,talk_mid:6,talk_high:10}[b];S.duck(.6,1.2);return S.f(b,p,{rate:Math.pow(2,(k-c)*1.1/12)})},
+  quarrel(S,k,p){let ok=false,t=0;for(let i=0;i<6;i++){ok=S.f(i%2?'talk_mid':'talk_low',p,{at:t,d:.3+Math.random()*.2,rate:1.16+Math.random()*.2,v:1.2,pan:i%2?.25:-.25})||ok;t+=.24+Math.random()*.2}S.duck(.45,2.5);return ok},
   laugh(S,k,p){return S.f('laugh',p,{rate:k?Math.pow(2,(clamp(k,0,11)-5)*.5/12):1})},cry(S,k,p){S.duck(.5,2);return S.f('cry',p,{rate:k?Math.pow(2,(clamp(k,0,11)-5)*.6/12):1})}
  },
  // simple stand-ins for the new names, for when there are no files
@@ -85,18 +88,18 @@ const Sound={
  danger(sec=8){this.hot=Math.max(this.hot,sec)}, // call it while something is hunting or being hunted
  // what would suit this moment. Changes nothing, so anyone may ask
  mood(){if(typeof Game!=='undefined'&&Game.demo||!G.land)return'title';const d=G.deep,l=G.land,h=G.hour||12;
-  if(this.hot>0)return'hunt';if(d){if(d.kind==='home')return h>20.5||h<5?'night':'evening';return/mall|shop|market|store|plaza/i.test((d.name||'')+(d.theme||''))?'mall':'temple'}
+  if(this.hot>0)return'hunt';if(d){if(d.kind==='home')return h>20.5||h<5?'night':'evening';return/mall|shop|market|store|pool|cinema|picture house|arcade|museum/i.test((d.name||'')+' '+(d.v&&d.v.th||''))?'mall':'temple'}
   if(h>=21||h<5)return'night';if(h>=17.3)return'evening';const gr=clamp((l.part||0)/(l.goal||.5)),first=(l.n||0)===0&&gr<.16,k=(l.n||0)%5;
   if(first)return h<9&&gr>.05?'morning':'dust';if(gr>.75)return h<11?'morning':'green';if(k===1)return'salt';if(k===2)return'orchard';if(k===3)return'frost';if(gr>.45&&h>11)return'green';return h<12?'morning':'dust'},
  hard:{hunt:1,temple:1,mall:1,title:1},once:{birth:1,goodbye:1,love:1},soft:{mall:.5,night:.8,temple:.95},
  async tune(id){if(this.bufM&&this.bufM[id])return this.bufM[id];this.bufM=this.bufM||{};const b=await this.get('music/'+id),d=b&&await this.decode(b);if(d){const ks=Object.keys(this.bufM);while(ks.length>=3){const q=ks.shift();if(!this.tracks.some(t=>t.id===q))delete this.bufM[q]}this.bufM[id]=d}return d||null},
  start(id){if(this.bad[id]||this.none&&!this.file)return false;const t={id,v:0,to:1,sp:.4,t:0,len:80,ends:0};this.tracks.push(t);this.played[id]=this.clock;this.base=id==='salt'?440:392;const fail=()=>{this.bad[id]=1;t.dead=1;this.fails=(this.fails||0)+1;if(this.fails>2)for(const m of this.MUS)this.bad[m]=1};
-  if(this.file){const e=t.el=new Audio('audio/music/'+id+'.ogg');e.loop=true;e.volume=0;e.onerror=fail;e.onloadedmetadata=()=>t.len=e.duration||80;e.play().then(()=>t.ok=1).catch(()=>{if(!e.error)t.dead=1})}
+  if(this.file){const e=t.el=this.pool.pop()||new Audio();e.src='audio/music/'+id+'.ogg';e.loop=true;e.volume=0;e.onerror=fail;e.onloadedmetadata=()=>t.len=e.duration||80;e.play().then(()=>{t.ok=1}).catch(()=>{if(!e.error)t.dead=1})}
   else this.tune(id).then(b=>{if(!b)return fail();if(t.to===0||t.dead)return t.dead=1;const a=Juice.ac,s=t.s=a.createBufferSource();s.buffer=b;s.loop=true;const g=t.g=a.createGain();g.gain.value=0;s.connect(g);g.connect(this.duckG);s.start();t.len=b.duration;t.ok=1});return true},
  stop(sec){for(const t of this.tracks)if(t.to>0){t.to=0;t.sp=1/sec}},
  now(){for(const t of this.tracks)if(t.to>0&&!t.dead)return t;return null},
  tick(dt){const a=Juice.ac;if(!a||!this.on)return;dt=Math.min(dt||0,.1);this.clock+=dt;this.hot=Math.max(0,this.hot-dt);this.dkT-=dt;if(this.dkT<=0)this.dk=1;this.dkv=lerp(this.dkv===undefined?1:this.dkv,this.dk,1-Math.exp(-dt*(this.dk<1?9:1.1)));this.duckG.gain.value=this.dkv;
-  const vm=Juice.mvol;for(const t of this.tracks){if(t.ok)t.v=clamp(t.v+Math.sign(t.to-t.v)*dt*t.sp,0,1);t.t+=t.ok?dt:0;const v=Math.sin(t.v*Math.PI/2)*(this.soft[t.id]||1)*1.25;if(t.g)t.g.gain.value=v;if(t.el)t.el.volume=clamp(v*vm*this.dkv);if(t.to===0&&(t.v<=0||!t.ok))t.dead=1;if(t.dead){try{t.s&&t.s.stop()}catch(e){}if(t.g)t.g.disconnect();if(t.el){t.el.pause();t.el.onerror=null;t.el.removeAttribute('src');t.el.load()}}}
+  const vm=Juice.mvol;for(const t of this.tracks){if(t.ok)t.v=clamp(t.v+Math.sign(t.to-t.v)*dt*t.sp,0,1);t.t+=t.ok?dt:0;const v=Math.sin(t.v*Math.PI/2)*(this.soft[t.id]||1)*1.05;if(t.g)t.g.gain.value=v;if(t.el)t.el.volume=clamp(v*vm*this.dkv);if(t.to===0&&(t.v<=0||!t.ok))t.dead=1;if(t.dead){try{t.s&&t.s.stop()}catch(e){}if(t.g)t.g.disconnect();if(t.el){t.el.pause();t.el.onerror=t.el.onloadedmetadata=null;t.el.removeAttribute('src');t.el.load();this.pool.push(t.el)}}}
   this.tracks=this.tracks.filter(t=>!t.dead);
   const dn=G.deep,uw=dn?(dn.kind==='home'?.05:.42):0,q=1-Math.exp(-dt*2.5);this.sendFx.gain.value=lerp(this.sendFx.gain.value,uw,q);this.sendMus.gain.value=lerp(this.sendMus.gain.value,dn&&dn.kind!=='home'?.3:0,q);
   if((this.thT=(this.thT||0)-dt)<0){this.thT=.4;this.think(.4);this.air()}
@@ -106,7 +109,7 @@ const Sound={
   if(Juice.mvol<=0){this.stop(1);return}const w=this.mood(),c=this.now();
   if(this.cueId){this.cueT-=dt;if(this.cueT<=0){const id=this.cueId;this.cueId=null;if(!c||c.id!==id){this.stop(3);if(this.start(id))this.now().sp=.4}}return}
   if(c){const spent=c.t>c.len*(this.once[c.id]?1:c.id==='title'||c.id==='hunt'?99:c.rounds=c.rounds||(Math.random()<.35?2:1))-7; // each piece plays once or twice, then the land is quiet
-   if(c.id!==w&&!this.once[c.id]&&(this.hard[w]||this.hard[c.id])){if(c.id==='hunt'&&c.t<18)return;this.stop(this.hard[w]?2.6:5);this.gap=this.hard[w]?.6:c.id==='title'?3:25}
+   if(c.id!==w&&(this.once[c.id]?w==='hunt'||w!=='title'&&this.hard[w]&&c.id==='love':this.hard[w]||this.hard[c.id])){if(c.id==='hunt'&&c.t<18)return;this.stop(this.hard[w]?2.6:5);this.gap=this.hard[w]?.6:c.id==='title'?3:25}
    else if(spent){this.stop(7);this.gap=48+Math.random()*62}this.w=w;return}
   this.gap-=dt;if(w!==this.w){if(this.hard[w])this.gap=Math.min(this.gap,1);else if(w==='evening'||w==='night'||w==='morning')this.gap=Math.min(this.gap,5+Math.random()*9);this.w=w}
   if(this.gap<=0){let id=w;if(!this.hard[w]&&this.hist[0]===w&&this.hist[1]===w)id={dust:'title',morning:'evening',green:'title',salt:'dust',orchard:'night',frost:'title',evening:'love',night:'frost'}[w]||w;if(this.start(id)){this.hist.unshift(id);this.hist.length=2;this.gap=9}else this.gap=20}},

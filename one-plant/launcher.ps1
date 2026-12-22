@@ -43,7 +43,7 @@ if (-not $NoAI) {
     if ($have -notcontains $Model) { if (Ask "Download $Model (about $size)?") { & $exe pull $Model } }
   }
 }
-$types = @{ ".html" = "text/html; charset=utf-8"; ".js" = "text/javascript; charset=utf-8"; ".css" = "text/css; charset=utf-8"; ".woff2" = "font/woff2"; ".png" = "image/png"; ".jpg" = "image/jpeg" }
+$types = @{ ".html" = "text/html; charset=utf-8"; ".js" = "text/javascript; charset=utf-8"; ".css" = "text/css; charset=utf-8"; ".woff2" = "font/woff2"; ".png" = "image/png"; ".jpg" = "image/jpeg"; ".ogg" = "audio/ogg"; ".json" = "application/json" }
 # already running? Just open it again. (The browser keeps your garden under this exact address.)
 try { if ((Invoke-WebRequest "http://localhost:$Port/" -UseBasicParsing -TimeoutSec 2).Content -match "<title>One Plant") { Write-Host "One Plant is already running."; try { Start-Process "http://localhost:$Port/" } catch {}; exit 0 } } catch {}
 $srv = $null; $First = $Port

@@ -1,0 +1,44 @@
+/* The owner's mix: dark pieces to glance at, paper to read, one leather, stitch and brass through all of it.
+   The carpet frame is kept for special places (html.carpet, see Skin.place). Built from the other three looks by make/mix.py. */
+@font-face{font-family:Limelight;src:url(fonts/limelight-latin-400-normal.woff2)}
+@font-face{font-family:Jost;font-weight:500;src:url(fonts/jost-latin-500-normal.woff2)}
+@font-face{font-family:Jost;font-weight:700;src:url(fonts/jost-latin-700-normal.woff2)}
+@font-face{font-family:"Covered By Your Grace";src:url(fonts/covered-by-your-grace-latin-400-normal.woff2)}
+@font-face{font-family:Kreon;font-weight:500;src:url(fonts/kreon-latin-400-normal.woff2)}
+@font-face{font-family:Kreon;font-weight:700;src:url(fonts/kreon-latin-600-normal.woff2)}
+html[data-ui=mix]{--head:"Covered By Your Grace";--hs:.015em;--read:Kreon;
+--i-frame:url(notebook/frame.png);--i-small:url(notebook/small.png);--i-slot:url(notebook/slot.png);--i-slot-on:url(notebook/slot_on.png);--i-btn:url(notebook/btn.png);--i-btn-h:url(notebook/btn_h.png);--i-btn-on:url(notebook/btn_on.png);--i-go:url(notebook/go.png);--i-go-h:url(notebook/go_h.png);--i-tab:url(notebook/tab.png);--i-tab-on:url(notebook/tab_on.png);--i-port:url(notebook/port.png);--i-cell:url(notebook/cell.png);--i-cell-on:url(notebook/cell_on.png);--i-dial:url(notebook/dial.png);--i-ring:url(notebook/ring.png);--i-rule:url(notebook/rule.png);--i-thumb:url(notebook/thumb.png);--i-knob:url(notebook/knob.png);--i-track:url(notebook/track.png);--i-title:url(mix/title.png);
+--i-arrow:url(notebook/arrow.png);--i-arrow-h:url(notebook/arrow_h.png);--plate:#f7ebc8;
+--field:url(notebook/field.png);--fieldsize:calc(360*var(--s));--w1:14;--c1:20;--w2:6;--c2:9;--d2:4;--barh:44;--pw:9;--pc:14;--th:98;--ruleh:6;
+--ink:#3b2a2c;--dim:#7d5f4a;--title:#8c2f22;--good:#456b22;--bad:#a83420;--love:#b8402e;--off:#d8bd8c;--bar:#6f9440;--barhi:#d08a2c;--branch:#6b5a62;--rail:#cdaa78;--rim:#453849;--rim2:#6e4a34;--pick:#a8432f;--hot:#e3c89c88;
+--portbg:linear-gradient(#cfdcc0,#a9bd92);--num:#fdf6de;--numsh:0 0 2px #1f0f14,0 0 2px #1f0f14,0 0 3px #1f0f14;--tagink:#3b2a2c;--tagbg:#f1dfb4;--tagsh:0 0 0 1px #3a1d1a,0 2px 0 #3a1d1a88;
+--btnink:#33262e;--onink:#fdf6de;--gosh:none;--tabink:#5a3f34;--tabhot:#8c2f22;--tabon:#8c2f22;--tabin:calc(-9*var(--s));--veil:#1f121a8c;--lowc:#ff9c7c;
+--inbg:none;--field-ink:#2a2233;--insh:0 var(--s) 0 #453849}
+/* everything you glance at is one family: leather edge, stitching, brass, dark cloth (make/mix.py). Same lettering as the paper. */
+html[data-ui=mix] :is(#sky,#bar,#tray,#near,#hp,#card){--i-small:url(mix/small.png);--i-slot:url(mix/slot.png);--i-slot-on:url(mix/slot_on.png);--i-dial:url(mix/dial.png);--i-ring:url(mix/ring.png);--w2:7;--c2:9;--d2:3;--ink:#f6e8c8;--dim:#c3a99a;--title:#f8cd62;--good:#a6dc6c;--bad:#ff9a78;--off:#150f22;--num:#fff4d0;--numsh:0 0 2px #150f22,0 0 2px #150f22,0 0 3px #150f22,0 1px 0 #150f22;--tagink:#2b1420;--tagbg:#f1dfb4;--tagsh:0 0 0 1px #2b1420,0 2px 0 #2b142088;}
+html[data-ui=mix].carpet #talk{--hs:0;--head:Limelight;--read:Jost;
+--i-frame:url(picture/frame.png);--i-small:url(picture/small.png);--i-slot:url(picture/slot.png);--i-slot-on:url(picture/slot_on.png);--i-btn:url(picture/btn.png);--i-btn-h:url(picture/btn_h.png);--i-btn-on:url(picture/btn_on.png);--i-go:url(picture/go.png);--i-go-h:url(picture/go_h.png);--i-tab:url(picture/tab.png);--i-tab-on:url(picture/tab_on.png);--i-port:url(picture/port.png);--i-cell:url(picture/cell.png);--i-cell-on:url(picture/cell_on.png);--i-dial:url(picture/dial.png);--i-ring:url(picture/ring.png);--i-rule:url(picture/rule.png);--i-thumb:url(picture/thumb.png);--i-knob:url(picture/knob.png);--i-track:url(picture/track.png);--i-title:url(picture/title.png);
+--i-arrow:url(picture/arrow.png);--i-arrow-h:url(picture/arrow_h.png);--plate:#1f1833;
+--field:url(picture/field.png);--fieldsize:calc(128*var(--s));--w1:19;--c1:24;--w2:6;--c2:8;--pw:10;--pc:12;--th:84;--cb:1.28;--bw:4;--bc:8;
+--ink:#f7ead0;--dim:#b7a3c6;--title:#f8cd62;--good:#9fe07a;--bad:#ff8f86;--love:#e8485a;--off:#0f0b1c;--bar:#2fa39a;--barhi:#f4b04a;--branch:#a05c22;--rail:#0f0b1c;--rim:#d8973a;--rim2:#0f0b1c;--pick:#ffe48a;--hot:#3a2f58aa;
+--portbg:linear-gradient(#6a4bb8,#3a2766);--num:#fff0c8;--numsh:0 0 2px #0e0914,0 0 2px #0e0914,0 0 3px #0e0914;--tagink:#4a0f22;--tagbg:#f3e0b4;--tagsh:0 0 0 1px #4a0f22;
+--btnink:#5a1226;--onink:#fff0c0;--gosh:0 2px 0 #4a0f22;--tabink:#c99a5a;--tabhot:#ffe48a;--tabon:#76182c;--tabin:0px;--veil:#0e0914a6;
+--inbg:linear-gradient(#fdf3d4,#f3e0b4);--field-ink:#4a0f22;--insh:0 0 0 var(--s) #1a1020,0 0 0 calc(2*var(--s)) #d8973a,inset 0 calc(-1*var(--s)) 0 #dcc296font-family:var(--read)}
+html[data-ui=mix] .look::before{margin:0 calc(-5*var(--s));width:calc(100% + 10*var(--s))}
+html[data-ui=mix] #sky b{font-size:calc(var(--f)*1.4)}html[data-ui=mix] #card b{font-size:calc(var(--f)*1.6)}
+html[data-ui=mix] :is(#talk,#wcook,#menu>.none){background:none;border-image:url(mix/sheet.png) 16 16 20 16 fill/calc(16*var(--s)) calc(16*var(--s)) calc(20*var(--s))/0 0 calc(4*var(--s)) 0 repeat;border-width:calc(8*var(--s))}
+html[data-ui=mix] #talk::before{display:none;content:'';position:absolute;right:calc(8*var(--s));top:calc(-11*var(--s));width:calc(12*var(--s));height:calc(12*var(--s));background:url(notebook/pin.png) 0 0/100% 100%;image-rendering:pixelated}
+html[data-ui=mix] #menu>.none{border-width:calc(10*var(--s));border-image:url(notebook/label.png) 14 14 18 14 fill/calc(14*var(--s)) calc(14*var(--s)) calc(18*var(--s))/0 0 calc(4*var(--s)) 0 repeat}
+html[data-ui=mix] #menu>.page{background:linear-gradient(90deg,transparent calc(50% - 9*var(--s)),#6e4a3418 calc(50% - 5*var(--s)),#6e4a3438 calc(50% - 1*var(--s)),#4a2f2470 50%,#6e4a3430 calc(50% + 2*var(--s)),#6e4a3414 calc(50% + 6*var(--s)),transparent calc(50% + 10*var(--s))) right calc(var(--f)*15.5 + 12*var(--s) - 30*var(--s)) top 0/calc(60*var(--s)) 100% no-repeat,url(notebook/field.png) center/calc(360*var(--s));background-clip:padding-box}
+html[data-ui=mix] :is(#hint span,.story p){letter-spacing:.02em}
+html[data-ui=mix] .story{background:#e9d5a6 url(notebook/field.png) center/calc(720*var(--s));box-shadow:inset 0 0 220px #6e4a34aa}html[data-ui=mix] .story p{color:#33262e;font-size:calc(var(--f)*2.5)}
+html[data-ui=mix] .tabs button:nth-child(3n+2):not(.on){filter:hue-rotate(-22deg) saturate(1.25) brightness(.92)}html[data-ui=mix] .tabs button:nth-child(3n):not(.on){filter:hue-rotate(40deg) saturate(.7)}
+/* a fern left between the pages, and a leaf where there is room for one */
+html[data-ui=mix] #menu.show::after{content:'';position:absolute;z-index:-1;left:calc(50% - min(var(--f)*25.5,47.5vw) - 46*var(--s));top:66%;width:calc(70*var(--s));height:calc(112*var(--s));background:url(notebook/fern_out.png) 0 0/100% 100%;image-rendering:pixelated;transform:rotate(-90deg);transform-origin:0 0;pointer-events:none}
+html[data-ui=mix] #menu.maker::after{left:calc(50% - var(--f)*26 - 50*var(--s))}
+html[data-ui=mix] .page:is(:has(.settings),:has(.lands)):not(:has(.land:nth-child(5)))::after{content:'';position:absolute;right:calc(28*var(--s));bottom:calc(26*var(--s));width:calc(54*var(--s));height:calc(74*var(--s));background:url(notebook/leaf.png) 0 0/100% 100%;image-rendering:pixelated;pointer-events:none}html[data-ui=mix] #menu>.page{position:relative}
+html[data-ui=mix] .page :is(.settings,.lands){grid-column:1}
+
+/* special places: the carpet comes up round what people say */
+html[data-ui=mix].carpet #talk{background:var(--field) center/var(--fieldsize);background-clip:padding-box;border-width:calc(var(--w1)*var(--s));border-image:var(--i-frame) var(--c1)/calc(var(--c1)*var(--s)) repeat}
+html[data-ui=mix].carpet #talk::before{display:none}

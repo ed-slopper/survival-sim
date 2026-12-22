@@ -1,122 +1,122 @@
 # gene | part | shape | colour | name | what you see
 water|leaves|rosette|teal|Dewbelly|Fat round leaves, tight as drums. Press one and it sloshes.
-water|stem|bell|sky|Camelbell|The stem bulges halfway up, like a snake that swallowed a cup of rain.
+water|stem|bell|sky|Swellstem|The stem bulges halfway up, where it keeps the rain.
 water|roots|bush|mint|Rainpocket|Pale bulbs sit half out of the soil, each one cool and heavy.
-water|leaves|orb|blue|Sipping Joy|Little cups at the leaf tips fill overnight and never quite spill.
+water|leaves|orb|blue|Dipper|Little cups at the leaf tips fill overnight and never quite spill.
 water|stem|reed|teal|Tallcask|Hold the stem to your ear and you can hear it settling.
-water|leaves|tulip|cream|Puddle Jenny|Leaves folded into jugs. Bees come to them before the flowers.
+water|leaves|tulip|cream|Jugwort|Leaves folded into jugs. Bees come to them before the flowers.
 water|roots|fern|sky|Cistern Fern|Dig near it and the earth is dark and damp a hand's width around.
 deep|roots|star|gold|Wellfinder|The top is small and plain. The root goes down past where you stopped digging.
 deep|roots|reed|lemon|Plumbline|One white root, straight as a nail, longer than you are tall.
 deep|roots|bush|rose|Old Patience|It did nothing for days. Under the ground it was very busy.
 deep|roots|tree|coral|Cellar Oak|Its roots have found a room down there and are using it.
-deep|roots|bell|violet|Downbell|The flowers all point at the ground, as if listening to it.
-deep|roots|rosette|orange|Anchorwort|You pulled as hard as you could. It did not notice.
+deep|roots|bell|violet|Downbell|The flowers all point at the ground.
+deep|roots|rosette|orange|Anchorwort|You pulled as hard as you could. It did not move.
 waxy|leaves|rosette|cream|Candleleaf|A soft shine on every leaf. Water rolls off in perfect beads.
-waxy|bark|tree|orange|Polish Tree|Smooth as a banister. Your reflection is in it, slightly green.
+waxy|bark|tree|orange|Mirrorbark|Smooth as a banister. Your reflection is in it, slightly green.
 waxy|leaves|cap|lemon|Buttercap|Slick yellow domes. Dust slides off them and lands in a neat ring.
-waxy|leaves|tulip|pink|Raincoat|Each bud wears a clear thin skin and unbuttons it at the top.
+waxy|leaves|tulip|pink|Raincoat|Each bud has a clear thin skin and splits it at the top.
 waxy|bark|reed|coral|Sealing Reed|A drip of red wax sits on every joint, like the end of a letter.
-waxy|leaves|bush|mint|Gloss Betty|Leaves like small green plates, freshly washed.
+waxy|leaves|bush|mint|Platterleaf|Broad flat leaves that always look freshly washed.
 woolly|leaves|bush|cream|Lambsfoot|White fluff over every leaf. It is warmer than your hands.
 woolly|stem|star|sky|Mitten Star|The stem wears a thick grey sleeve right up to the flower.
-woolly|flowers|orb|pink|Muffle|Each flower is a pompom. Snow lands on it and gives up.
-woolly|leaves|rosette|blue|Sleepy Tom|Curled up tight in its own blanket until the sun is well up.
+woolly|flowers|orb|pink|Snowcatch|Each flower is a thick round pad. Snow sits on it and does not melt through.
+woolly|leaves|rosette|blue|Sleepy Tom|Curled up tight in its own wool until the sun is well up.
 woolly|stem|reed|cream|Scarf Reed|Long soft strands trail off it sideways in the wind.
 woolly|flowers|bell|violet|Bonnet|The bells are lined with down. A bee has slept in this one.
-woolly|leaves|cap|coral|Felt Cap|A small hat made of exactly the right stuff.
+woolly|leaves|cap|coral|Felt Cap|Thick grey felt, inside and out. It would patch a coat.
 grip|stem|fern|mint|Handhold|Thin green springs reach out and hold whatever is nearest. Now it is your boot.
 grip|leaves|bell|purple|Clamber Bell|It has climbed itself, for lack of anything better.
 grip|roots|bush|gold|Ledgehugger|Roots like knuckles, folded over the edge of the stone.
-grip|stem|star|rose|Reaching Rosie|Every tendril ends in a tiny perfect curl.
-grip|leaves|reed|teal|Tangle Maid|The leaf tips braid themselves when you are not looking.
-grip|stem|orb|orange|Bridge Ivy|It leans out over nothing, quite sure of itself.
+grip|stem|star|rose|Reaching Rose|Every tendril ends in a tiny perfect curl.
+grip|leaves|reed|teal|Tanglemaid|The leaf tips braid themselves in the night.
+grip|stem|orb|orange|Bridge Ivy|It leans straight out over the drop and does not sag.
 sticky|roots|rosette|gold|Pastefoot|Shake the soil off the root and the soil stays exactly where it was.
 sticky|bark|tree|orange|Amber Tree|Slow golden drops. One has a very old gnat in it.
-sticky|leaves|bush|lemon|Gumdrop Bush|Beads of sap shine on the leaves like boiled sweets.
+sticky|leaves|bush|lemon|Gumbush|Beads of sap shine on the leaves like glass.
 sticky|roots|cap|coral|Mortar Cap|It has glued the rubble into a tidy little step.
 sticky|leaves|star|pink|Cling Aster|It has collected three feathers, a button and some of your sleeve.
 sticky|bark|reed|gold|Honeyjoint|Sap gathers at each joint and catches the light.
-pop|seed pods|bush|coral|Popping Molly|The pods tick as they dry. Then one goes, and they all go.
-pop|seed pods|orb|red|Cannonball Pea|Round red pods, tight as fists. Stand back.
+pop|seed pods|bush|coral|Snapping Molly|The pods tick as they dry. Then one goes, and they all go.
+pop|seed pods|orb|red|Shot Pea|Round red pods, tight as fists. Stand back.
 pop|seed pods|fern|lemon|Startle Fern|You sneezed and it threw forty seeds at you.
-pop|seed pods|tulip|violet|Champagne Tulip|There is a small neat bang, then a sound like rain.
+pop|seed pods|tulip|violet|Corktulip|There is a small neat bang, then a sound like rain.
 pop|seed pods|reed|orange|Flicker Reed|The pods twist, tighter and tighter, all day long.
-pop|seed pods|star|sky|Leapfrog|Its children never land close to it.
+pop|seed pods|star|sky|Leapfrog|Its seedlings never come up close to it.
 glow|flowers|bell|lemon|Lantern Bell|A small steady light in every flower. It hangs its head and lights the path.
 glow|roots|fern|teal|Underlight|The ground around it glows faintly, as if someone left a lamp on below.
-glow|leaves|rosette|mint|Night Clock Leaf|Green light runs along the veins and round again.
-glow|seed pods|orb|gold|Bedside Pea|Pods like tiny bulbs. You could read by three of them.
+glow|leaves|rosette|mint|Night Vein|Green light runs along the veins and round again.
+glow|seed pods|orb|gold|Nightlight Pea|Pods like tiny bulbs. You could read by three of them.
 glow|flowers|cap|sky|Dusk Cap|It comes on a little before you need it.
 glow|leaves|reed|teal|Pier Reed|A row of small blue lights, swaying, like a harbour a long way off.
-glow|flowers|star|violet|Tinker Star|It flickers when you walk past. You choose to think that is hello.
+glow|flowers|star|violet|Flickerstar|It flickers when you walk past, and only then.
 salty|leaves|rosette|sky|Frostglass|Clear salt crystals stand along each leaf edge. They ring when you brush them.
-salty|stem|reed|cream|Pillar Reed|The stem has a white crust. Lick it if you must. You did.
+salty|stem|reed|cream|Pillar Reed|The stem has a white crust. You licked it. It is salt.
 salty|roots|bush|teal|Brineroot|The salt has drawn back from it in a clean circle.
-salty|leaves|star|rose|Chandelier|Pink crystals hang under the leaves and throw spots on the ground.
+salty|leaves|star|rose|Pink Chandelier|Pink crystals hang under the leaves and throw spots on the ground.
 salty|stem|cap|mint|Shaker Cap|Tap the top and a little salt falls out.
-salty|leaves|fern|blue|Seaside Ruth|It smells of a sea that is not here any more.
+salty|leaves|fern|blue|Tidewort|It smells of a sea that is not here any more.
 thorn|stem|bush|rose|Mind Your Hand|Bone-white points, all of them facing you.
-thorn|leaves|rosette|coral|Hedgepig|Round, low and bristling, and rather sweet about it.
+thorn|leaves|rosette|coral|Hedgepig|Round, low and bristling. It does well where nothing else will.
 thorn|bark|tree|purple|Sentry Tree|Spikes in rings all the way up, neat as a ladder.
 thorn|stem|reed|red|Needle Row|Thin red spines. A mudling came near it once.
-thorn|leaves|star|violet|Prickly Agnes|The flower is lovely. Agnes would like you to look from there.
-float|seed pods|orb|cream|Dandy Ghost|A round white puff. Breathe near it and half of it leaves.
+thorn|leaves|star|violet|Black Agnes|The flower is lovely. The spines are longer than they look.
+float|seed pods|orb|cream|Ghost Clock|A round white puff. Breathe near it and half of it leaves.
 float|flowers|star|pink|Parasol|Each seed hangs under a tiny umbrella and takes its time.
-float|seed pods|fern|sky|Thistle Post|It sends its seeds off like letters, a few each evening.
+float|seed pods|fern|sky|Letter Thistle|It lets its seeds go a few at a time, each evening.
 float|flowers|bell|cream|Driftbell|The bells come off whole and bob away over the wall.
 float|seed pods|reed|lemon|Summer Snow|The air around it is full of slow white specks.
 rot|roots|cap|orange|Loam Maker|The earth beside it is black and crumbly and smells like a forest.
-rot|leaves|bush|gold|Leaf Miser|It drops its leaves and then sits on them.
-rot|roots|fern|coral|Compost Ada|Warm to stand next to on a cold morning.
-rot|leaves|cap|purple|Quiet Undertaker|It tidies away whatever has finished.
+rot|leaves|bush|gold|Leaf Miser|It drops its leaves and keeps them close around the stem.
+rot|roots|fern|coral|Warmheap|Warm to stand next to on a cold morning.
+rot|leaves|cap|purple|Undertaker's Cap|Whatever has died near it is gone in a week.
 rot|roots|rosette|mint|Kindly Mould|Small white threads run out from it, mending the soil.
 ember|stem|star|orange|Hearthstem|A line of orange light runs up inside it, like a coal under ash.
 ember|flowers|bell|coral|Kettle Bell|The snow has melted around it in a ring as wide as your arms.
 ember|seed pods|orb|gold|Pocket Coal|Warm seeds. You keep one in each glove.
 ember|flowers|rosette|red|Slow Fire|It has been burning since this morning and has not used itself up.
 ember|stem|tree|orange|Chimney Tree|A thread of steam rises from the very top.
-sweet|flowers|bush|pink|Honeymoon|The whole bush hums. Then you see the bees.
-sweet|leaves|fern|lemon|Sugar Fern|Something small has nibbled every tip, very politely.
-sweet|flowers|tulip|rose|Jam Tulip|A drop of red syrup in the bottom of every cup.
-sweet|flowers|bell|cream|Pudding Bell|It smells exactly like a kitchen you had forgotten.
-sweet|leaves|rosette|gold|Bribe|Leave it by the door and see who comes.
+sweet|flowers|bush|pink|Bee Bush|The whole bush hums. Then you see the bees.
+sweet|leaves|fern|lemon|Sugar Fern|Something small has nibbled every tip.
+sweet|flowers|tulip|rose|Syrup Tulip|A drop of red syrup in the bottom of every cup.
+sweet|flowers|bell|cream|Milk Bell|It smells of warm milk. You had forgotten the smell.
+sweet|leaves|rosette|gold|Foxbait|Leave some by the door and there are tracks there in the morning.
 moon|leaves|fern|sky|Vesper Fern|Folded shut all day. At moonrise it opens like a hand.
 moon|flowers|star|cream|Tide Star|Its flowers grow and shrink over the month.
-moon|leaves|rosette|blue|Night Shift|Silver on the underside. It turns over at dusk.
+moon|leaves|rosette|blue|Turnleaf|Silver on the underside. It turns over at dusk.
 moon|flowers|orb|violet|Second Moon|A pale round flower, and one bright side, and one dark.
-moon|leaves|reed|teal|Low Tide|It leans towards the moon all night and pretends it did not.
-twin|seed pods|tulip|coral|Two of Everything|Two pods, two seeds, two of each. It counts.
+moon|leaves|reed|teal|Low Tide|It leans towards the moon all night and is upright again by dawn.
+twin|seed pods|tulip|coral|Doublepod|Two pods, two seeds, two of each.
 twin|seed pods|bush|lemon|Echo Bush|Break one pod and another opens on the far side.
-twin|seed pods|orb|mint|Peas and Peas|The pods hang in pairs and knock together.
-twin|seed pods|star|pink|Sister Star|Two flowers, back to back, not speaking.
-giant|leaves|rosette|mint|Umbrella Joan|One leaf would cover your bed.
+twin|seed pods|orb|mint|Paired Pea|The pods hang in pairs and knock together.
+twin|seed pods|star|pink|Sister Star|Two flowers, back to back. They never face each other.
+giant|leaves|rosette|mint|Long Joan|One leaf would cover your bed.
 giant|stem|reed|orange|Beanpole|You lean back to see the top, then a little more.
-giant|flowers|tulip|red|Bathtub Tulip|You could sit in it. You have thought about it.
+giant|flowers|tulip|red|Tub Tulip|It holds a bath's worth of rain.
 giant|leaves|fern|teal|Whale Fern|Each frond is as long as the ship's door.
-giant|flowers|star|gold|Big Sunday|It seems to have misunderstood how large a flower is.
-jaw|leaves|rosette|rose|Snap Judith|Two red leaves with fringed edges. They were open a moment ago.
-jaw|flowers|bell|red|Gulp|The flower shuts with a small wet click. It looks pleased.
-jaw|leaves|bush|coral|Mudbiter|There is a bootprint-shaped piece missing from the nearest mudling.
-jaw|flowers|tulip|purple|Polite Bite|It waits until you look away.
+giant|flowers|star|gold|Big Sunday|One flower, as wide as a table. The stem has given up holding it.
+jaw|leaves|rosette|rose|Red Judith|Two red leaves with fringed edges. They were open a moment ago.
+jaw|flowers|bell|red|Gulletbell|The flower shuts with a small wet click.
+jaw|leaves|bush|coral|Mudbiter|There is a piece the same shape missing from the nearest mudling.
+jaw|flowers|tulip|purple|Slowbite|It waits until you look away.
 walker|roots|cap|orange|Wandering Cap|You left it by the wall. It is by the gate now.
-walker|roots|bush|mint|Restless Bess|It lifts its roots like skirts and steps over the stones.
-walker|roots|fern|gold|Strolling Fern|Small neat footprints lead away and back.
-walker|roots|orb|teal|Errand Boy|It turns up beside you holding a seed.
+walker|roots|bush|mint|Restless Bess|It lifts its roots and steps over the stones.
+walker|roots|fern|gold|Walking Fern|Small drag marks lead away and back.
+walker|roots|orb|teal|Follower|It is beside you again. You did not hear it move.
 song|flowers|bell|sky|Choir Bell|One low note. When two stand together there is a tune.
 song|stem|reed|violet|Hum Reed|You notice you have been humming along for some time.
-song|seed pods|orb|gold|Rattle Lullaby|The seeds shift inside the pods, in time.
+song|seed pods|orb|gold|Rattlepod|The seeds shift inside the pods, in time.
 song|flowers|tulip|pink|Sunday Best|It sings only when it is almost too quiet to hear.
-dream|flowers|star|violet|Reverie|The colours on the petals move when you are not quite looking.
+dream|flowers|star|violet|Shiftstar|The colours on the petals move when you are not quite looking.
 dream|seed pods|orb|pink|Tomorrow Pea|No two seeds in the pod are alike.
 dream|flowers|tree|sky|Sleeping Queen|Stand under it and you remember places you have never been.
-dream|seed pods|bell|teal|What If|Every pod holds something it made up in the night.
+dream|seed pods|bell|teal|Changeling Bell|No pod is the shape it was yesterday.
 clock|flowers|star|gold|Fourteen Past|Shut tight all day. At 3:14 and 7 seconds it opens, all at once.
-clock|flowers|orb|coral|Last Second|A small dial of petals. One of them is always moving.
-clock|flowers|tulip|cream|Never Late|You set your day by it. There is nothing else to set it by.
-gold|leaves|tree|gold|Treasury|The leaves chink softly in the wind. The dust under it is worth more than the town was.
-gold|flowers|bush|lemon|King's Mistake|Gold runs along the edge of every petal, thin as breath.
-gold|leaves|rosette|gold|Magpie|It shines hard enough to be seen from the ships.
+clock|flowers|orb|coral|Dial Flower|A small dial of petals. One of them is always moving.
+clock|flowers|tulip|cream|Hourtulip|You could set your day by it. There is nothing else to set it by.
+gold|leaves|tree|gold|Goldmoney Tree|The leaves chink softly in the wind. The dust under it shines.
+gold|flowers|bush|lemon|King's Gilt|Gold runs along the edge of every petal, thin as breath.
+gold|leaves|rosette|gold|Magpie Leaf|It shines hard enough to be seen from the ships.
 sky|flowers|star|blue|Homecoming|All its flowers face the same empty piece of sky. That is where the ships are.
 sky|stem|reed|violet|Comet Reed|It leans. You checked. It is following them.
-sky|flowers|tree|sky|Upside Rain|Blue petals fall off it slowly, upwards.
+sky|flowers|tree|sky|Uprain Tree|Blue petals fall off it slowly, upwards.

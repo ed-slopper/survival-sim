@@ -55,16 +55,16 @@ const wBeast=(k,q)=>Atlas.get('w_'+k+q,()=>{const A=W_ART[k];return mk(A.w,A.h,p
 // --- fish. One shape, twelve temperaments. [name, ramp, belly, length 0-1, height, extras, strength, when, land, how often, line]
 const W_FISH={
  minnow:['Mud minnow',['#3a2f38','#6b5a52','#9a8468','#c8b283','#eadcae'],.5,.34,{},.12,'any',-1,10,'Small, brown, sure of itself.'],
- perch:['Tin perch',['#2d3a4a','#54697c','#8aa2ac','#bdd0cf','#f0fbf4'],.7,.5,{bars:'#3d5262',fin:'#cf5247'},.3,'any',-1,8,'It shines like a spoon. It is about as clever.'],
- carp:['Button carp',['#5a2f1c','#92552a','#c98a3c','#edbd62','#ffe9a6'],.8,.72,{scales:1},.42,'day',-1,6,'Round as a button. Nobody has found the shirt.'],
- eel:['Boot eel',['#161822','#2b3038','#46504c','#6d7a62','#a3ab7c'],1,.2,{eel:1},.5,'night',-1,4,'It was living in a boot. It wanted the boot back.'],
+ perch:['Tin perch',['#2d3a4a','#54697c','#8aa2ac','#bdd0cf','#f0fbf4'],.7,.5,{bars:'#3d5262',fin:'#cf5247'},.3,'any',-1,8,'It shines like a spoon. You nearly put it back for one.'],
+ carp:['Button carp',['#5a2f1c','#92552a','#c98a3c','#edbd62','#ffe9a6'],.8,.72,{scales:1},.42,'day',-1,6,'Round and flat as a button.'],
+ eel:['Boot eel',['#161822','#2b3038','#46504c','#6d7a62','#a3ab7c'],1,.2,{eel:1},.5,'night',-1,4,'It was living in a boot. It went back in when you let go.'],
  pike:['Glass pike',['#1d3f3c','#2f6a58','#54987a','#92c9a0','#dff5d2'],1,.4,{long:1,spots:'#cfe9a0',teeth:1},.72,'day',-1,3,'You can nearly see through it. It can certainly see you.'],
  whisker:['Night whisker',['#1c1626','#352a40','#564659','#80697a','#b79fa2'],.95,.56,{barb:1},.62,'night',-1,4,'Feels its way about in the dark, like everyone.'],
- sole:['Salt sole',['#6d5660','#95787a','#bf9f94','#dfc7b0','#f8ead2'],.7,.8,{spots:'#8a6a6c'},.34,'any',1,7,'Flat since the tide went out. It took it personally.'],
- lampfish:['Lamp fish',['#1a1a3c','#2c3468','#4a5a9a','#7f93cc','#c8dcff'],.62,.62,{lamp:1},.4,'night',2,6,'Brings its own light. Very handy in a pond.'],
+ sole:['Salt sole',['#6d5660','#95787a','#bf9f94','#dfc7b0','#f8ead2'],.7,.8,{spots:'#8a6a6c'},.34,'any',1,7,'Flat, grey, tastes of a sea that is not there now.'],
+ lampfish:['Lamp fish',['#1a1a3c','#2c3468','#4a5a9a','#7f93cc','#c8dcff'],.62,.62,{lamp:1},.4,'night',2,6,'Brings its own light. The other fish keep away from it.'],
  char:['Frost char',['#2a4470','#4570a0','#78a8cc','#b2d8e8','#f2ffff'],.85,.46,{fin:'#ec7f5a',spots:'#ffd0b0'},.56,'any',3,7,'So cold it creaks when you pick it up.'],
- bream:['Clock bream',['#4a2c12','#855018','#c48a2e','#ecc355','#fff0b0'],.75,.82,{clock:1},.5,'any',4,6,'It bites at 03:14 and at no other time. So it says.'],
- king:['Old Governor',['#1e2a1c','#38502c','#5f7d3c','#93a850','#d2d884'],1,.78,{big:1,barb:1,scales:1,moss:1},.9,'any',-1,.8,'There are four other hooks in his lip. He keeps them on purpose.'],
+ bream:['Clock bream',['#4a2c12','#855018','#c48a2e','#ecc355','#fff0b0'],.75,.82,{clock:1},.5,'any',4,6,'It bites at 03:14 and at no other time.'],
+ king:['Old Governor',['#1e2a1c','#38502c','#5f7d3c','#93a850','#d2d884'],1,.78,{big:1,barb:1,scales:1,moss:1},.9,'any',-1,.8,'There are four other hooks in his lip.'],
  before:['Aquarium fish',['#6a1f3c','#b03a4c','#ee6e4a','#ffad58','#fff0b8'],.8,.66,{fin:'#fff3dc',veil:1,tag:1,bars:'#fff6e6'},.8,'night',-1,.5,'From before the mud. The tag in its fin says: PLEASE RETURN TO THE CITY AQUARIUM.']};
 function wFish(p,id,W,H){const F=W_FISH[id],m=F[1],o=F[4],L=(W/2-2.4)*(.62+F[2]*.38),h=Math.max(1.6,(H/2-2)*F[3]),cx=W/2-W*.04,cy=H/2,k=W/20;
  if(o.eel){const q=[];for(let i=0;i<13;i++)q.push([cx-L+i*L/6,cy+Math.sin(i*.85)*H*.13]);p.stroke(q,1.5*k+.4,.4,m,{});p.stroke(q.map(a=>[a[0],a[1]+1.1*k]),.5*k,.2,m,{z:3,t:1});p.ball(cx-L+1*k,cy,2*k,1.7*k,m,{z:3})}
@@ -122,65 +122,65 @@ const wThing=(k,v=0,x)=>Atlas.get('wh_'+k+v+(x?'f':''),()=>mk(W_TS[k][0],W_TS[k]
 const wBig=id=>Atlas.get('wfb_'+id,()=>mk(38,28,p=>wFish(p,id,38,28)));
 // --- the animals' natures. sp walk, run, en seconds of running, how far they see, hear and smell, r body size, gs group size
 const W_K={hare:{n:'Hare',sp:1.3,run:7.2,en:2.5,see:6.2,ear:4.4,nose:4,hp:1,r:.5,h:.55,food:'hare',meat:1,gs:[1,2],home:7,str:.85},fowl:{n:'Ground bird',sp:1,run:6.6,en:1.6,see:6,ear:6,nose:0,hp:1,r:.5,h:.5,food:'fowl',meat:1,gs:[4,6],home:9,str:.8},runner:{n:'Runner',sp:1.3,run:7,en:5.5,see:9,ear:6,nose:9,hp:3,r:.95,h:1.35,food:'venison',meat:3,gs:[4,6],home:15,str:2.1},boar:{n:'Wild boar',sp:1.1,run:6,en:4,see:4.6,ear:6,nose:10,hp:5,r:.95,h:.8,food:'boar',meat:4,gs:[2,3],home:15,str:1.6},wolf:{n:'Wolf',sp:2.6,run:6.4,en:9,see:30,ear:30,nose:30,hp:4,r:.85,h:.8,meat:0,gs:[2,3],home:0,str:1.8},bull:{n:'The old bull',sp:.7,run:6.6,en:3,see:6,ear:4,nose:6,hp:26,r:1.7,h:1.7,food:'bull',meat:12,gs:[1,1],home:16,str:2.4}};
-const W_THANKS=['Thank you. Nothing goes to waste.','It was quick. That matters.','Thank you, runner of the long grass.','You sit with it for a moment. Then you carry it home.','It ran well.','You say thank you out loud. It feels less silly than you thought.','Tonight somebody eats because of this one.','Something will grow here.'];
+const W_THANKS=['Thank you. Nothing goes to waste.','It was quick. That matters.','Thank you, runner of the long grass.','You sit with it for a moment. Then you carry it home.','It ran well.','You say thank you out loud. Nobody hears it but you.','Tonight somebody eats because of this one.','Something will grow here.'];
 // --- meals. Rules, not recipes: each looks at what is in the pot and what it adds up to. First match wins.
 // v = {sweet,meaty,sharp,starchy,strange}, k = how many of each kind, n = how many things, u = how many different things
 const W_FX={speed:['Light feet','You walk faster today.'],warm:['Warm inside','The cold bothers you less today.'],luck:['Lucky day','Strange seeds come easier today.'],strong:['Strong arms','You hit and throw harder today.'],night:['Night eyes','You see better in the dark today.'],calm:['Quiet smell','Wild animals mind you less today.'],heart:['Full belly','It mends you.']};
 const W_MEALS=[
- ['old','The oldest fish','It waited out the mud twice. It tastes of patience.','luck',c=>c.id.before],
+ ['old','The oldest fish','It waited out the mud twice. It tastes of the bottom of the pond.','luck',c=>c.id.before],
  ['great','The great roast','They will still talk about this when they are old.','strong',c=>c.id.bull],
- ['governor','The Governor\'s dinner','He would have hated this. He would have asked for salt.','luck',c=>c.id.king],
+ ['governor','The Governor\'s dinner','He had four hooks in him already. It was his time.','luck',c=>c.id.king],
  ['donot','Do not ask','It moved. You ate it anyway.','luck',c=>c.v.strange>=9],
  ['clock','Fish at 03:14','Ready the moment you put it on. Or slightly before.','speed',c=>c.id.bream&&c.n<3],
- ['bluedream','Blue porridge','You can hear colours. They are mostly complaining.','night',c=>c.id.bluecap>1],
+ ['bluedream','Blue porridge','For a while afterwards you can hear the fire in colour.','night',c=>c.id.bluecap>1],
  ['bluestew','Blue stew','Meat should not be this colour. It is very good.','night',c=>c.v.strange>=3&&c.k.meat],
- ['lampsoup','Lamp soup','You can read by it. Do not spill it on the book.','night',c=>c.v.strange>=3&&(c.k.fish||c.k.berry)],
+ ['lampsoup','Lamp soup','You can read by it.','night',c=>c.v.strange>=3&&(c.k.fish||c.k.berry)],
  ['birthday','Birthday cake','It must be somebody\'s birthday somewhere.','luck',c=>c.k.root&&c.k.honey&&(c.k.fruit||c.k.berry)],
  ['grandma','Grandmother stew','Nobody here had a grandmother who made this. It tastes like she did.','warm',c=>c.k.meat&&c.k.root&&c.k.mush],
  ['feast','Hunter\'s feast','The berries were on the way home. So was this idea.','strong',c=>c.k.meat&&c.k.berry&&(c.k.root||c.k.mush||c.k.honey)],
  ['toomuch','Too much meat','You need a short rest and a very long walk.','strong',c=>c.k.meat>2&&c.u>1],
  ['samemeat','The same, three times','You could have cooked one. You did not.','strong',c=>c.k.meat>2],
  ['fishall','Fish for everyone','Or fish for you, three times.','speed',c=>c.k.fish>2],
- ['mountain','Mash mountain','There is a lake of butter in your head. Not on the plate.','warm',c=>c.k.root>2],
+ ['mountain','Mash mountain','More than you needed. You finished it.','warm',c=>c.k.root>2],
  ['quiet','Quiet soup','Nobody talks while eating it.','calm',c=>c.k.mush>2],
  ['jampot','Jam','It is just jam. There is nothing wrong with jam.','heart',c=>c.k.berry>2],
- ['fruitbowl','Hot fruit bowl','Everything in it is soft now, including you.','heart',c=>c.k.fruit>2],
+ ['fruitbowl','Hot fruit bowl','Soft, sweet, too hot. You burned your tongue and went on.','heart',c=>c.k.fruit>2],
  ['toothache','Tooth breaker','It sets hard. So does your jaw.','speed',c=>c.v.sweet>=9],
- ['folder','Face folder','Your face will come back later.','speed',c=>c.v.sharp>=5],
+ ['folder','Sour pan','Your face will come back later.','speed',c=>c.v.sharp>=5],
  ['both','Land and water','You could not decide. Fair enough.','strong',c=>c.k.meat&&c.k.fish],
- ['sticky','Sticky roast','Everything you touch today will come with you.','strong',c=>c.k.meat&&c.k.honey],
+ ['sticky','Sticky roast','It will be on your sleeves until Thursday.','strong',c=>c.k.meat&&c.k.honey],
  ['stew','Proper stew','It sits in you like a warm stone.','warm',c=>c.k.meat&&c.k.root],
  ['forest','Forest pan','It tastes the way rain smells.','night',c=>c.k.meat&&c.k.mush],
  ['autumn','Autumn pan','Meat and fruit. Somebody\'s uncle was right all along.','strong',c=>c.k.meat&&(c.k.fruit||c.k.berry)],
- ['chowder','Pond chowder','Thick enough to stand the spoon in. If you had a spoon.','warm',c=>c.k.fish&&c.k.root],
- ['glazed','Glazed fish','It has never looked better. It has certainly felt better.','luck',c=>c.k.fish&&c.k.honey],
+ ['chowder','Pond chowder','Thick enough to stand a spoon in.','warm',c=>c.k.fish&&c.k.root],
+ ['glazed','Glazed fish','The best that fish has ever looked.','luck',c=>c.k.fish&&c.k.honey],
  ['dark','Dark water soup','You will not see the bottom of the bowl.','night',c=>c.k.fish&&c.k.mush],
- ['redfish','Pink fish','The fish looks embarrassed.','speed',c=>c.k.fish&&(c.k.berry||c.k.fruit)],
+ ['redfish','Pink fish','The berries got into it. It is still fish.','speed',c=>c.k.fish&&(c.k.berry||c.k.fruit)],
  ['toffee','Toffee fruit','It takes a tooth if you let it.','speed',c=>c.k.honey&&c.k.fruit],
- ['syrup','Slow syrup','One spoon and you can smell what time it is.','calm',c=>c.k.honey&&c.k.mush],
+ ['syrup','Slow syrup','You can taste which plants the bees were on.','calm',c=>c.k.honey&&c.k.mush],
  ['flatcake','Flat cake','Heavy, round, gone in a minute.','calm',c=>c.k.honey&&c.k.root],
- ['drops','Berry drops','You made six. There are two left. Strange.','heart',c=>c.k.honey&&c.k.berry],
- ['inky','Ink soup','It writes on your teeth.','night',c=>c.k.mush&&c.k.berry],
+ ['drops','Berry drops','You made six. There are two left.','heart',c=>c.k.honey&&c.k.berry],
+ ['inky','Ink soup','It turns your teeth black until morning.','night',c=>c.k.mush&&c.k.berry],
  ['miner','Miner\'s dinner','Everything in it came from under something else.','warm',c=>c.k.mush&&c.k.root],
- ['pie','Field pie','There is no crust. You have to imagine the crust.','warm',c=>c.k.root&&(c.k.fruit||c.k.berry)],
+ ['pie','Field pie','A pie without the crust. Nobody has had flour since autumn.','warm',c=>c.k.root&&(c.k.fruit||c.k.berry)],
  ['pinkmess','Pink mess','It did not look like this in your head.','heart',c=>c.k.berry&&c.k.fruit],
- ['hat','Fruit in a hat','A mushroom wearing a fruit. Or the other way round.','calm',c=>c.k.mush&&c.k.fruit],
+ ['hat','Stuffed cap','A big mushroom with fruit cooked inside it.','calm',c=>c.k.mush&&c.k.fruit],
  ['harestick','Hare on a stick','It is a hare. It is on a stick.','speed',c=>c.id.hare],
- ['bird','Roast bird','Crisp outside. Somewhere under that, bird.','strong',c=>c.id.fowl],
+ ['bird','Roast bird','Crisp outside. Mostly bones after that.','strong',c=>c.id.fowl],
  ['steak','Runner steak','Lean and dark. Four bites, then silence.','speed',c=>c.id.venison],
  ['ribs','Boar ribs','You will need to wash your face after this. And your elbows.','strong',c=>c.id.boar],
  ['eelring','Eel, still curled','It held on to the stick to the very end.','night',c=>c.id.eel],
  ['fishstick','Fish on a stick','Mind the bones. There are always more bones.','speed',c=>c.k.fish],
  ['burnt','Burnt honey','Never do this again. Do it again.','speed',c=>c.k.honey],
- ['frosted','Hot ice berries','They hiss at the fire and the fire hisses back.','warm',c=>c.id.frostberry],
- ['hotberry','Hot berries','Berries, but warm. You have invented something.','heart',c=>c.k.berry],
+ ['frosted','Hot ice berries','They hiss when they touch the fire. Eat them quickly.','warm',c=>c.id.frostberry],
+ ['hotberry','Hot berries','Berries, but warm.','heart',c=>c.k.berry],
  ['baked','Baked fruit','Soft, brown and better than it looks.','heart',c=>c.k.fruit],
  ['bitten','Bite root, roasted','It bites back a little less now.','speed',c=>c.id.biteroot],
  ['ash','Ash root','Black outside, fluffy inside. Wipe it first.','warm',c=>c.k.root],
  ['toasted','Toasted cap','Tastes like the ground, in a good way.','calm',c=>c.k.mush],
  ['grey','Grey food','It is food. It is grey.','heart',()=>true]];
 // --- what people say by the fire. {n} the other person, {f} last thing that really happened
-const W_SAY=['My grandfather said the first people sat exactly like this. He was not there, but he was sure.','I counted the stars once. I got to forty and somebody asked me what I was doing.','If you put your boots too close they shrink. Ask me how I know.','Every family has one story about the mud. Ours is mostly about a goat.','You can tell a lot about people by how they poke a fire.','I like this part of the day. Nobody needs anything.','The wood is singing. That means it is wet. Do not make it romantic.','When I was small I thought the moon was a lamp somebody forgot.','I could sleep right here. I have, twice.','Do you hear that? No? Good.','We had electric light once. It hummed. This is better.','I am not crying. It is the smoke. It follows me.','Somebody should sing. Not me. I mean it.','Food tastes better when you are a little cold.','I used to be afraid of the dark. Now I just bring a stick.','One day someone will dig up this fire and wonder who we were.'];
+const W_SAY=['My grandfather said the first people sat exactly like this. He was not there, but he was sure.','I counted the stars once. I got to four hundred, and somebody asked me what I was doing.','If you put your boots too close they shrink. Ask me how I know.','Every family has one story about the mud. Ours is mostly about a goat.','You can tell a lot about people by how they poke a fire.','I like this part of the day. Nobody needs anything.','The wood is singing. That means it is wet.','When I was small I thought the moon was a lamp somebody forgot.','I could sleep right here. I have, twice.','Do you hear that? No? Good.','We had electric light once. It hummed. This is better.','I am not crying. It is the smoke. It follows me.','Somebody should sing. Not me. I mean it.','Food tastes better when you are a little cold.','I used to be afraid of the dark. Now I just bring a stick.','One day someone will dig up this fire and wonder who we were.'];
 const W_SAYF=['Tell it again. {f}. I want the version with more running.','{f}. I heard. Everybody heard.','So. {f}. How big, really?','I told the children. {f}. They made me tell it twice.'];
 const wName=k=>W_K[k]?W_K[k].n:W_FOOD[k]?W_FOOD[k][0]:k;
 
@@ -226,7 +226,7 @@ const Wild={list:[],trail:[],shots:[],stuck:[],fly:[],fishes:[],motes:[],grp:{},
  forage(l){const w=G.wild,a=w.forage[l.n]=(w.forage[l.n]||[]).filter(f=>f.k==='berry'||f.k==='nest'||!f.got),s=l.part;for(const f of a)if(f.got&&G.day-f.got>=3)f.got=0;const have=k=>a.filter(f=>f.k===k).length;const add=(k,v,ok)=>{for(let t=0;t<160;t++){const x=4+R.int(l.W-8),y=6+R.int(l.H-10),i=l.I(x,y);if(!this.open(l,x+.5,y+.5)||l.busy[i]||l.keep[i]||l.plots.has(i)||l.green[i]<.25||l.floor[i]||Math.hypot(x-l.home[0],y-l.home[1])<5||a.some(f=>Math.hypot(f.x-x,f.y-y)<3)||(ok&&!ok(i)))continue;a.push({k,v,x,y,got:0});return}};
   if(s<.03)return;const bv=()=>l.n%5===3?2:l.n%5===2?3:rnd()<.55?0:1;for(let k=have('berry');k<Math.min(14,2+s*22);k++)add('berry',bv());if(s>.08)for(let k=have('root');k<Math.min(9,1+s*16);k++)add('root',R.pick([0,0,1,1,2]));if(s>.14)for(let k=have('mush');k<Math.min(8,(l.rain?3:1)+s*9);k++){const dk=l.need[3];add('mush',rnd()<.2||l.n%5===2&&rnd()<.5?2:rnd()<.4?1:0,rnd()<.5?i=>dk[i]>.2||l.wet[i]>.2:null)}if(s>.26&&have('nest')<2)add('nest',0)},
  FK:{berry:['redberry','darkberry','frostberry','glowberry'],root:['fatroot','sweetroot','biteroot'],mush:['browncap','goldcap','bluecap'],nest:['honey']},
- pick(f){const l=G.land,x=f.x+.5,y=f.y+.8,id=this.FK[f.k][f.v];if(f.got)return;f.got=G.day;const n=f.k==='berry'?2+R.int(3):f.k==='nest'?2:f.k==='root'?1+R.int(2):1+R.int(2);this.gain(id,n,x,y-.4);Juice.sound(f.k==='root'?'dig':'fruit');Juice.leaves(x,y-.4,8,f.k==='nest'?M.gold:M.leaf);Juice.dust(x,y,f.k==='root'?9:2,l.L.dirt[1]);f.pop=G.time;if(f.k==='nest'){for(let i=0;i<14;i++)Juice.bit({x,y,z:1,vx:(rnd()-.5)*5,vy:(rnd()-.5)*3,vz:rnd()*2,g:0,c:'#ffcf4a',w:1,l:1.6});this.tip('bees','The bees would like a word')}if(f.k==='root'||f.k==='mush')l.busy[l.I(f.x,f.y)]=0;this.firstFood()},
+ pick(f){const l=G.land,x=f.x+.5,y=f.y+.8,id=this.FK[f.k][f.v];if(f.got)return;f.got=G.day;const n=f.k==='berry'?2+R.int(3):f.k==='nest'?2:f.k==='root'?1+R.int(2):1+R.int(2);this.gain(id,n,x,y-.4);Juice.sound(f.k==='root'?'dig':'fruit');Juice.leaves(x,y-.4,8,f.k==='nest'?M.gold:M.leaf);Juice.dust(x,y,f.k==='root'?9:2,l.L.dirt[1]);f.pop=G.time;if(f.k==='nest'){for(let i=0;i<14;i++)Juice.bit({x,y,z:1,vx:(rnd()-.5)*5,vy:(rnd()-.5)*3,vz:rnd()*2,g:0,c:'#ffcf4a',w:1,l:1.6});this.tip('bees','The bees are angry with you')}if(f.k==='root'||f.k==='mush')l.busy[l.I(f.x,f.y)]=0;this.firstFood()},
  firstFood(){this.tip('cook','Food. It gets better near a fire')},
  // ---------- food. Every single thing is remembered in G.pantry; G.food keeps the totals other parts read and spend
  KIND:id=>W_FOOD[id]?W_FOOD[id][1]:'fruit',
@@ -285,7 +285,7 @@ const Wild={list:[],trail:[],shots:[],stuck:[],fly:[],fishes:[],motes:[],grp:{},
  howl(at=0,k=1){if(!Juice.ac||!Juice.tone)return;const f=280*k;Juice.tone(f*1.5,{at,from:.66,sl:.5,d:1.9,a:.25,v:.07,r:1});Juice.tone(f*1.5,{at:at+1.1,to:.72,d:1.5,a:.1,v:.05,r:1})},
  raid(l,dt){const w=G.wild,m=G.me,h=G.hour,p=this.popOf(l),dark=h>21.3||h<3.8;const out=this.list.some(a=>a.k==='wolf'&&a.st!=='dead');if(!dark||out||!w.met.wolf||p.wolf<1||G.day-w.raid<3||l.deep||this.buff('calm')||this.safe(l,m.x,m.y,11)){this.rt=0;return}this.rt=(this.rt||0)+dt;if(this.rt>7&&!this.hw){this.hw=1;this.howl();this.howl(1.7,1.12);say('A howl. Not far. They do not like firelight')}if(this.rt>13){this.hw=0;this.rt=0;w.raid=G.day;const n=Math.min(3,1+Math.round(p.wolf*.5));const a0=rnd()*TAU;for(let i=0;i<n;i++){const a=a0+i*TAU/n*.8,x=m.x+Math.cos(a)*13,y=m.y+Math.sin(a)*10;const b=this.spawn(l,'wolf',clamp(x,3,l.W-3),clamp(y,4,l.H-3),'pack');b.st='stalk';b.or=a;b.nx=3+i*2.6+rnd()*2}this.pack=G.time}},
  safe(l,x,y,r=8){if(l.fire&&Math.hypot(l.fire[0]-x,l.fire[1]-y)<r)return true;for(const p of l.parts.values())if(p.t==='lantern'&&Math.hypot(p.i%l.W+.5-x,(p.i/l.W|0)+.5-y)<5.5)return true;for(const p of l.props)if(p.t==='fire'&&Math.hypot(p.x-x,p.y-y)<r)return true;return false},
- tickWolf(l,a,dt){const m=G.me,q=W_K.wolf,dx=m.x-a.x,dy=m.y-a.y,d=Math.hypot(dx,dy)||1,away=Math.atan2(-dy,-dx);const day=G.hour>5&&G.hour<20;if(a.st!=='leave'&&(day||G.time-(this.pack||0)>55||this.safe(l,m.x,m.y,7)||this.buff('calm'))){a.st='leave';a.t=0;if(!this.gone||G.time-this.gone>20){this.gone=G.time;if(!day)say('The wolves think better of it')}}
+ tickWolf(l,a,dt){const m=G.me,q=W_K.wolf,dx=m.x-a.x,dy=m.y-a.y,d=Math.hypot(dx,dy)||1,away=Math.atan2(-dy,-dx);const day=G.hour>5&&G.hour<20;if(a.st!=='leave'&&(day||G.time-(this.pack||0)>55||this.safe(l,m.x,m.y,7)||this.buff('calm'))){a.st='leave';a.t=0;if(!this.gone||G.time-this.gone>20){this.gone=G.time;if(!day)say('The wolves turn back')}}
   if(a.st==='leave'){this.go(l,a,away+(a.j||0),q.run*.8,dt);if(d>17||a.t>9)a.out=1;return}
   if(a.st==='stalk'){a.or+=dt*.42*(a.side||1);const R0=5.6+Math.sin(a.t+a.or)*.7,tx=m.x+Math.cos(a.or)*R0,ty=m.y+Math.sin(a.or)*R0*.8,e=Math.hypot(tx-a.x,ty-a.y);if(e>.4)this.go(l,a,Math.atan2(ty-a.y,tx-a.x),e>4?q.run:q.sp,dt);if(Math.abs(dx)>.5&&e<2)a.flip=dx>0;a.nx-=dt;if(a.nx<0&&d<8.5&&!this.list.some(b=>b!==a&&b.k==='wolf'&&(b.st==='lunge'||b.st==='crouch'))){a.st='crouch';a.t=0;Juice.sound('roar',3)}return}
   if(a.st==='crouch'){a.flip=dx>0;if(a.t>.55){a.st='lunge';a.t=0;a.ang=Math.atan2(dy,dx);a.bit=0}return}
@@ -322,7 +322,7 @@ const Wild={list:[],trail:[],shots:[],stuck:[],fly:[],fishes:[],motes:[],grp:{},
  ripple(x,y){this.rip=(this.rip||[]).filter(r=>G.time-r.t<1.1);this.rip.push({x,y,t:G.time})},
  hand(){const m=G.me,s=m.dir===2?(m.flip?-1:1):m.x>(this.fish?this.fish.x:mouse.wx)?-1:1;return{x:m.x+s*.45,y:m.y-1.05,s}},
  cast(l,o){const m=G.me,f=this.fish;if(f){if(f.st==='bite'){f.st='fight';f.t=0;f.ph='pull';f.pt=.9;f.strain=.15;f.slack=0;f.stuck=0;f.x=f.who.x;f.y=f.who.y;f.who.held=1;const F=W_FISH[f.who.id];f.str=F[5];Juice.stop(.06);Juice.shake(1.4);Juice.sound('splash');Juice.sound('reel');for(let i=0;i<14;i++)Juice.drop(f.x+(rnd()-.5)*.8,f.y);this.tip('fight','Pull while it rests. Let go while it runs')}else if(f.st==='wait'||f.st==='nib'){if(f.who){f.who.bait=0;f.who.sh=1.2;f.who.tx=f.who.x+(rnd()-.5)*5;f.who.ty=f.who.y+(rnd()-.5)*3}this.fish=null;Juice.sound('reel')}return}
-  let x=o.wx,y=o.wy,d=Math.hypot(x-m.x,y-m.y);const mx=6.4+this.lv('rod')*.4;if(d>mx){x=m.x+(x-m.x)/d*mx;y=m.y+(y-m.y)/d*mx}if(!l.in(x,y)||!l.water[l.I(x,y)]){if(l.water[o.i])say('Too far. Stand closer to the water');else this.tip('dry','The rod would like some water')||Juice.sound('no');return}if(l.deep){say('Nothing is alive in there');return Juice.sound('no')}Game.face(x,y);m.go=null;m.sw=.25;m.swT=G.time;Juice.sound('swing');this.fish={st:'fly',t:0,x,y,x0:m.x,y0:m.y-1.6,bx:m.x,by:m.y}},
+  let x=o.wx,y=o.wy,d=Math.hypot(x-m.x,y-m.y);const mx=6.4+this.lv('rod')*.4;if(d>mx){x=m.x+(x-m.x)/d*mx;y=m.y+(y-m.y)/d*mx}if(!l.in(x,y)||!l.water[l.I(x,y)]){if(l.water[o.i])say('Too far. Stand closer to the water');else this.tip('dry','Closer to the water')||Juice.sound('no');return}if(l.deep){say('Nothing is alive in there');return Juice.sound('no')}Game.face(x,y);m.go=null;m.sw=.25;m.swT=G.time;Juice.sound('swing');this.fish={st:'fly',t:0,x,y,x0:m.x,y0:m.y-1.6,bx:m.x,by:m.y}},
  tickFish(l,dt){const f=this.fish,m=G.me;if(!f)return;f.t+=dt;if(G.tool!=='rod'||f.st!=='fight'&&Math.hypot(m.x-f.bx,m.y-f.by)>.5){if(f.who){f.who.bait=0;f.who.held=0}this.fish=null;return}Game.face(f.x,f.y);
   if(f.st==='fly'){if(f.t>.5){f.st='wait';f.t=0;f.wt=.8+rnd()*2.2;Juice.sound('splash',1);this.ripple(f.x,f.y);for(let i=0;i<6;i++)Juice.drop(f.x+(rnd()-.5)*.3,f.y);for(const q of this.fishes)if(Math.hypot(q.x-f.x,q.y-f.y)<.8){q.sh=1;q.tx=q.x+(rnd()-.5)*4;q.ty=q.y+(rnd()-.5)*3}}return}
   if(f.st==='wait'){if(f.who){const q=f.who;q.tx=f.x+Math.cos(q.a+3.14)*.28;q.ty=f.y+Math.sin(q.a+3.14)*.2;if(Math.hypot(q.x-f.x,q.y-f.y)<.62){f.st='nib';f.t=0;f.nn=R.int(3);f.nt=.5+rnd()*.7}}else if(f.t>f.wt){const o=this.fishes.filter(q=>!q.held&&!q.sh&&Math.hypot(q.x-f.x,q.y-f.y)<8);if(o.length){f.who=o.sort((a,b)=>Math.hypot(a.x-f.x,a.y-f.y)-Math.hypot(b.x-f.x,b.y-f.y))[Math.min(o.length-1,R.int(2))];f.who.bait=1}else{f.t=0;f.wt=3;if(G.wild.pond[l.n]<1)this.tip('dry'+G.day,'The pond is resting today')}}return}
@@ -350,11 +350,11 @@ const Wild={list:[],trail:[],shots:[],stuck:[],fly:[],fishes:[],motes:[],grp:{},
   let t=typeof Family!=='undefined'&&Family.fireLine&&rnd()<.6?Family.fireLine(p.id,c.map(q=>q.id)):null;if(!t&&w.tale&&w.tale.d===G.day){t=w.tale.t;w.tale=null}if(!t){const f=w.news.filter(n=>G.day-n.d<4);t=f.length&&rnd()<.42&&!this.toldF?(this.toldF=1,R.pick(W_SAYF).replace('{f}',R.pick(f).t)):R.pick(W_SAY.filter(s=>s!==this.lastSay))}this.lastSay=t;this.bubble(t,p.x,p.y,p.name)},
  // once an evening, something small happens
  moment(l,c,p){const have=['spear','bow','rod'].filter(k=>G.gear[k]&&this.lv(k)<5),o=['song','seed'];if(have.length)o.push('fix','fix');if(c.length>1)o.push('near');const k=R.pick(o);if(k==='fix'){const t=R.pick(have);this.bubble('Give me that '+{spear:'spear',bow:'bow',rod:'rod'}[t]+' a minute. Who tied this?',p.x,p.y,p.name);setTimeout(()=>{if(p.id!=='other')G.toolBy[t]=p.id;this.train(t,4);Juice.sound('good',4);say(p.name+' has worked on your '+(t==='rod'?'fishing rod':t))},4200)}
-  if(k==='seed'){this.bubble('Found this in my boot. I think it is yours. Everything strange is yours.',p.x,p.y,p.name);setTimeout(()=>Drops.add('charm',p.x,p.y-.4),2600)}
+  if(k==='seed'){this.bubble('Found this by the pond. I think it is yours.',p.x,p.y,p.name);setTimeout(()=>Drops.add('charm',p.x,p.y-.4),2600)}
   if(k==='song'){this.bubble('Hm hm hmm. Hm hm, hmmm.',p.x,p.y,p.name);[0,2,4,2,5,4,2,0].forEach((s,i)=>Juice.tone&&Juice.note&&Juice.tone(Juice.note(s),{t:'triangle',v:.09,d:.7,at:.3+i*.42,r:1,a:.05}));for(const q of c)Juice.heart(q.x,q.y-1.7)}
   if(k==='near'){const q=c.find(z=>z!==p);this.bubble('Move over a bit. No, closer. You are letting the cold in.',p.x,p.y,p.name);for(const[a,b]of[[p.o,q.o],[q.o,p.o]])for(const t of a.ties||[])if(t.id===b.id)t.w=Math.min(10,t.w+1);Juice.heart((p.x+q.x)/2,(p.y+q.y)/2-1.6)}},
  // the local AI may prepare one line for tonight, never waited for
- dreamTale(){const w=G.wild;if(typeof Muse==='undefined'||!Muse.job||!Muse.on||w.asked===G.day||G.hour<14||!w.news.length)return;const c=this.folk(G.land);if(!c.length)return;w.asked=G.day;const p=R.pick(c),d=G.day;Muse.job({key:'fire'+d,sys:'You write one thing a person says by the campfire in the evening. Plain short words, dry and warm. 8 to 22 words. No poetry. Use only the facts given.',user:'Speaker: '+p.name+'. Lately: '+w.news.slice(-3).map(n=>n.t).join('. ')+'.',schema:{type:'object',properties:{line:{type:'string'}},required:['line']},max:60,ok:j=>j&&typeof j.line==='string'&&j.line.length>12&&j.line.length<150&&!/—|whisper/i.test(j.line),done:j=>{if(G.wild)G.wild.tale={d,t:j.line.replace(/^["“]|["”]$/g,'')}}})},
+ dreamTale(){const w=G.wild;if(typeof Muse==='undefined'||!Muse.job||!Muse.on||w.asked===G.day||G.hour<14||!w.news.length)return;const c=this.folk(G.land);if(!c.length)return;w.asked=G.day;const p=R.pick(c),d=G.day;Muse.job({key:'fire'+d,sys:'You write one thing a person says by the campfire in the evening. Speak like a real person. Odd is fine, said with a straight face. Never zany, never exaggerated, no jokes for the audience. 8 to 22 words. No poetry. Use only the facts given.',user:'Speaker: '+p.name+'. Lately: '+w.news.slice(-3).map(n=>n.t).join('. ')+'.',schema:{type:'object',properties:{line:{type:'string'}},required:['line']},max:60,ok:j=>j&&typeof j.line==='string'&&j.line.length>12&&j.line.length<150&&!/—|whisper/i.test(j.line),done:j=>{if(G.wild)G.wild.tale={d,t:j.line.replace(/^["“]|["”]$/g,'')}}})},
  // ---------- the cooking panel: what you have, three places on the fire, one button
  openCook(){this.sync();const c=this.ck={put:[],res:null};UI.untalk();UI.open='cook';UI.help();if(!$('#wcss')){const s=el('style');s.id='wcss';s.textContent=W_CSS;document.head.append(s)}let e=$('#wcook');if(!e){e=el('div','');e.id='wcook';e.onmousedown=v=>v.stopPropagation();$('#ui').append(e)}$('#ui').classList.add('cooking');this.panel();Juice.sound('fire')},
  closeCook(){this.ck=null;const e=$('#wcook');if(e)e.className='';$('#ui').classList.remove('cooking');if(UI.open==='cook')UI.open=null;UI.help();UI.sig='';UI.bar()},
