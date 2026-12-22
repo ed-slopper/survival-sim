@@ -6,6 +6,46 @@ Tell me which ones you like in our chat, for example "E" or "D with G's clothes"
 
 Everything here is in the game now.
 
+### Day 46, in winter
+
+After a computer player played 45 days.
+
+![Day 46, in winter](pics/n-w46.jpg)
+
+### Strange plants
+
+The AI mixes the parts. The last row is one family.
+
+![Strange plants](pics/n-odd.jpg)
+
+### Plants that attack
+
+You can use them too.
+
+![Plants that attack](pics/n-dang.jpg)
+
+### Failed plants
+
+Each one leaves something useful.
+
+![Failed plants](pics/n-fail.jpg)
+
+### Snow building up
+
+![Snow building up](pics/n-snow.jpg)
+
+### The four seasons
+
+![The four seasons](pics/n-seas.jpg)
+
+### Storms
+
+![Storms](pics/n-storm.jpg)
+
+## The big story day
+
+Everything here is in the game now.
+
 ### Home on day 30
 
 Grown from the one plant by a computer player.
