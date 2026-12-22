@@ -42,7 +42,7 @@ function wakes(c){const o=[];if(c.need[0]>.62)o.push('water','deep','waxy');if(c
 function luckNow(){let l=1+(G.luck||0)+Math.min(1.5,(G.dry||0)*.05);if(G.find&&G.find.sets)l+=G.find.sets.luck?.35:0;return l}
 function rollRarity(rng=R){const l=luckNow(),x=rng.next();const w=.012*l,r=.07*l,u=.24*(1+(l-1)*.5);return x<w?3:x<w+r?2:x<w+r+u?1:0}
 function rollGene(parent,c,rng=R,rar=rollRarity(rng)){const wk=wakes(c);let pool;if(wk.length&&rng.chance(rar>1?.35:.72))pool=wk.filter(g=>GENES[g].rar<=Math.max(rar,1));if(!pool||!pool.length)pool=GKEYS.filter(g=>GENES[g].rar===rar);const g=rng.pick(pool);return{g,part:rng.pick(GENES[g].parts),when:rng.chance(.4)?'always':rng.pick(WHENS)}}
-const chanceOf=c=>clamp((c.hard>.4?.62:.24)*(1+(luckNow()-1)*.25),0,.92);
+const chanceOf=c=>clamp((c.hard>.4?.48:.2)*(1+(luckNow()-1)*.25),0,.92);
 // build a child species from a parent and one changed gene. d may carry a name, words and colours from the AI
 function makeSpecies(parent,d){const genes=parent.genes.map(q=>({...q}));let q=genes.find(x=>x.g===d.g);if(q){q.n=Math.min(5,q.n+1);q.part=d.part;q.when=d.when}else genes.push(q={g:d.g,part:d.part,when:d.when,n:1});
  const r=new Rng((d.seed||R.int(1e6))+7),L={...parent.look},gl=GENES[d.g].look;L.seed=r.int(9999);if(gl)L[gl]=1;L.hue+=r.range(-16,22);L.bloom=d.bloom!==undefined?d.bloom:(L.bloom+r.range(30,150))%360;L.petal=r.int(3);if(r.chance(.62)||parent.id===0)L.form=d.form&&FORMS.includes(d.form)?d.form:r.pick(FORMS);if(r.chance(.5))L.flowers=1;

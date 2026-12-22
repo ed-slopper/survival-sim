@@ -10,7 +10,7 @@ const LANDS=[
 const COLD=P5(['#5f76a8','#7f9cc6','#a3bedb','#bfd3e6','#d6e4ef']),SALT=P5(['#987c86','#b59a9c','#cbb5ad','#d9c8bb','#e6d9c8']),DARK=P5(['#1c1530','#291f42','#3a2d56','#4f3f6c','#685886']);
 class Land{
  constructor(n,seed,hard=0){const L=LANDS[n%LANDS.length];Object.assign(this,{n,seed,L,name:n<LANDS.length?L.name:'Farther land '+(n-LANDS.length+1),hard});const W=this.W=L.w,H=this.H=L.h,N=this.N=W*H;this.pal={dirt:P5(L.dirt),grass:P5(L.grass),cold:COLD,salt:SALT,dark:DARK};
-  this.need=[0,1,2,3,4].map(()=>new Float32Array(N));this.can=new Uint8Array(N);this.solid=new Uint8Array(N);this.floor=new Uint8Array(N);this.water=new Uint8Array(N);this.wet=new Float32Array(N);this.live=new Uint16Array(N);this.age=new Uint8Array(N);this.root=new Uint8Array(N);this.soil=new Float32Array(N);this.green=new Float32Array(N);this.till=new Uint8Array(N);this.busy=new Uint8Array(N); // busy: something built or planted here
+  this.need=[0,1,2,3,4].map(()=>new Float32Array(N));this.can=new Uint8Array(N);this.solid=new Uint8Array(N);this.floor=new Uint8Array(N);this.water=new Uint8Array(N);this.wet=new Float32Array(N);this.live=new Uint16Array(N);this.age=new Uint8Array(N);this.root=new Uint8Array(N);this.soil=new Float32Array(N);this.green=new Float32Array(N);this.till=new Uint8Array(N);this.busy=new Uint8Array(N);this.worn=new Uint8Array(N);this.keep=new Uint8Array(N); // busy: something built or planted here
   this.props=[];this.plots=new Map();this.parts=new Map();this.finds=[];this.faces=[];this.day=0;this.pop=0;this.goal=.5;this.peak=0;this.hist=[];this.beasts=[];this.awake=false;this.opened={};
   this.gen(new Rng(seed));this.count()}
  I(x,y){return(y|0)*this.W+(x|0)}
@@ -47,7 +47,7 @@ class Land{
   // the listeners: stone heads that ask for things
   for(let i=0,t=0;i<3&&t<200;t++){const p=place(i?r.range(18,38):r.range(11,15),r.range(0,TAU));if(free(p[0],p[1],1)){const f={x:p[0]+.5,y:p[1]+1,id:i};this.faces.push(f);put('face',f.x,f.y,{b:[1,1],face:f});i++}}
   this.gate=canX?[Math.min(W-9,canX+17|0),H*.45|0]:[W-10,H*.45|0];for(let b=-3;b<3;b++)for(let a=-3;a<4;a++){const i=this.I(this.gate[0]+a,this.gate[1]+b);this.solid[i]=0;this.can[i]=0;this.floor[i]=1}this.props=this.props.filter(p=>Math.hypot(p.x-this.gate[0],p.y-this.gate[1])>4.5);put('column',this.gate[0]-1.5,this.gate[1]+.5,{v:0,b:[1,1]});put('column',this.gate[0]+2.5,this.gate[1]+.5,{v:0,b:[1,1]});
-  for(let i=0;i<16;i++)this.hideFind(r);this.start()}
+  {const kp=(x,y,w,h)=>{for(let b=0;b<h;b++)for(let a=0;a<w;a++)if(this.in(x+a,y+b))this.keep[this.I(x+a,y+b)]=1};kp(this.pod[0]-1.5,this.pod[1],3,2);kp(this.fire[0]-1,this.fire[1]-1,2,2);kp(this.stairs[0]-.5,this.stairs[1]+1,2,1);for(const f of this.faces)kp(f.x-.5,f.y,1,1);this.busy[this.I(this.fire[0],this.fire[1]-.3)]=1}for(let i=0;i<16;i++)this.hideFind(r);this.start()}
  start(){const i=this.I(...this.plantAt);this.live[i]=1;this.age[i]=30;this.root[i]=255;this.soil[i]=.6;this.homeI=i}
  hideFind(r=R){for(let t=0;t<40;t++){const x=4+r.int(this.W-8),y=5+r.int(this.H-9),i=this.I(x,y);if(!this.solid[i]&&!this.can[i]&&!this.water[i]&&!this.busy[i]&&!this.finds.some(f=>f.x===x&&f.y===y)){this.finds.push({x,y});return}}}
  ctx(i){const x=i%this.W;let edge=false;for(let a=-4;a<5;a++)if(this.can[clamp(i+a,0,this.N-1)])edge=true;const n=this.need.map((a,k)=>this.eff(k,i));const h=[1,2,3].reduce((m,k)=>Math.max(m,n[k]),0);return{need:n,edge,cold:n[2],dark:n[3],hard:Math.max(h,edge?.6:0,n[0]>.68?.45:0),x,y:i/this.W|0}}
@@ -58,7 +58,7 @@ class Land{
    if(this.age[i]<5)continue;const sp=geneSum(s,'spread');let p=.17*bee*boost*(1+sp)*(G.mem||1)*Math.exp(-2.6*m);const ex=G.find&&G.find.sets.spread?1.2:1;p*=ex;while(p>0){if(rnd()<p){const far=rnd()<.06+sp*.22,d=far?3+rnd()*5:1.4,a=rnd()*TAU,x=(i%W)+Math.round(Math.cos(a)*d),y=(i/W|0)+Math.round(Math.sin(a)*d);if(this.in(x,y))born.push(this.I(x,y),id)}p-=1}}
   for(let q=0;q<born.length;q+=2){const i=born[q],id=born[q+1];if(this.canGrow(i,S[id-1])&&(!this.live[i]||(!this.root[i]&&this.miss(i,S[id-1])<this.miss(i,S[this.live[i]-1])-.05&&rnd()<.4))){if(this.miss(i,S[id-1])<.5){this.live[i]=id;this.age[i]=0;this.root[i]=0}}}
   this.count()}
- canGrow(i,s){return!this.solid[i]&&!this.water[i]&&!this.busy[i]&&(!this.can[i]||geneSum(s,'bridge')>0)}
+ canGrow(i,s){return!this.solid[i]&&!this.water[i]&&!this.busy[i]&&!this.keep[i]&&(!this.can[i]||geneSum(s,'bridge')>0)}
  count(){const{W,N}=this,S=G.species||[],g=this.green;for(const s of S)s.count=0;let c=0;const raw=this._raw||(this._raw=new Float32Array(N));for(let i=0;i<N;i++){const l=this.live[i];raw[i]=l?clamp(.45+this.age[i]*.09):0;if(l){c++;if(S[l-1])S[l-1].count++}}for(const s of S)s.best=Math.max(s.best,s.count);
   for(let y=1;y<this.H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;g[i]=clamp((raw[i]*2.2+raw[i-1]+raw[i+1]+raw[i-W]+raw[i+W]+(raw[i-W-1]+raw[i-W+1]+raw[i+W-1]+raw[i+W+1])*.5)/5)}
   if(!this.ok){let k=0;for(let i=0;i<N;i++)if(!this.solid[i]&&!this.can[i]&&!this.water[i])k++;this.ok=k}this.pop=c;this.part=c/this.ok;this.peak=Math.max(this.peak,this.part);this.dirty=true}
@@ -67,6 +67,6 @@ class Land{
  has(b){return this.beasts.some(q=>q.kind===b)}
  // hand the ground to the graphics card
  upload(){const{N}=this;if(!this.tA){this.tA=new Uint8Array(N*4);this.tB=new Uint8Array(N*4);this.tC=new Uint8Array(N*4);for(let i=0;i<N;i++){this.tB[i*4]=this.need[2][i]*255;this.tB[i*4+1]=this.need[1][i]*255;this.tB[i*4+2]=this.need[3][i]*255;this.tB[i*4+3]=this.can[i]*255}GL.data('dB',this.W,this.H,this.tB,true)}
-  if(GL.land!==this){GL.land=this;GL.data('dB',this.W,this.H,this.tB,true)}for(let i=0;i<N;i++){const k=i*4,p=this.plots.get(i);this.tA[k]=this.green[i]*255;this.tA[k+1]=this.water[i]*255;this.tA[k+3]=255;this.tC[k]=this.floor[i]*255;this.tC[k+1]=0;this.tC[k+2]=p?(p.wet?255:130):0;this.tC[k+3]=255}GL.data('dA',this.W,this.H,this.tA,true);GL.data('dC',this.W,this.H,this.tC,false);this.dirty=false}
+  if(GL.land!==this){GL.land=this;GL.data('dB',this.W,this.H,this.tB,true)}for(let i=0;i<N;i++){const k=i*4,p=this.plots.get(i);this.tA[k]=this.green[i]*255;this.tA[k+1]=this.water[i]*255;this.tA[k+2]=this.worn?this.worn[i]:0;this.tA[k+3]=255;this.tC[k]=this.floor[i]*255;this.tC[k+1]=0;this.tC[k+2]=p?(p.wet?255:130):0;this.tC[k+3]=255}GL.data('dA',this.W,this.H,this.tA,true);GL.data('dC',this.W,this.H,this.tC,false);this.dirty=false}
 }
 const seedOf=l=>l.seed%100;

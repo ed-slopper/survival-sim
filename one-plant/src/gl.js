@@ -41,7 +41,7 @@ void main(){
  if(C.r>.5){vec2 q=t*vec2(1.,1.25);float row=floor(q.y);vec2 b=vec2(q.x*.8+mod(row,2.)*.5,q.y);vec2 f=fract(b);vec2 id=floor(b);float hh=h21(id+77.);
   float keep=h21(id*3.+11.);if(keep>.2&&fbm(t*.8+9.)<.62){vec3 st=mix(mix(vec3(.55,.47,.45),vec3(.74,.66,.58),hh),pal(dirt,2.),.3);float e=min(min(f.x*20.,(1.-f.x)*20.),min(f.y*12.8,(1.-f.y)*12.8));st*=.92+.12*step(.5,vn(p/3.+hh*20.));if(f.y*12.8<1.6)st*=1.13;if(e<1.)st=vec3(.33,.25,.27);if((1.-f.y)*12.8<2.&&e>=1.)st*=.84;c=st;}}
  // damp soil around living things, then grass with blades at the edge
- float g=A.r+wob*.42;
+ float g=A.r+wob*.42;float worn=A.b+wob*.35;if(worn>.3)g=min(g,.3-(worn-.3)*.3);
  if(g>.2&&cz<.6||g>.34){c=mix(c,vec3(.33,.2,.17)*(.8+n*.5),C.r>.5?.35:.72);}
  float gr=smoothstep(.36,.4,g);
  if(g>.34){
