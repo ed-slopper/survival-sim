@@ -4,7 +4,31 @@ Tell me which ones you like in our chat, for example "E" or "D with G's clothes"
 
 ## The people
 
-A and D mixed, as you asked. The first eight are below it.
+The mix of A and D is now in the game. Older designs are further down.
+
+### A busy street
+
+In the game.
+
+![A busy street](pics/ing1.jpg)
+
+### Talking to someone
+
+In the game.
+
+![Talking to someone](pics/ing2.jpg)
+
+### A family at home
+
+In the game.
+
+![A family at home](pics/ing3.jpg)
+
+### Parents and their kids
+
+In the game.
+
+![Parents and their kids](pics/ing4.jpg)
 
 ### Sixty people in the mix
 
