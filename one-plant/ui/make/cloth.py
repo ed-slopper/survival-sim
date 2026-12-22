@@ -6,11 +6,12 @@ O=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/mix/'
 H=lambda c:tuple(int(c[i:i+2],16) for i in(1,3,5))+(255,)
 mix=lambda a,b,t:tuple(round(a[i]+(b[i]-a[i])*t) for i in range(3))+(255,)
 W,K=(255,244,214,255),(24,12,32,255)
+SOFT=.3
 OUT=H('#2b1420');SH=(24,12,30,95)
 def corner(x,y,w,h,k):return min(x,w-1-x)+min(y,h-1-y)<k
 def patch(col,stitch,hi=0,w=36,h=26,lip=3,k=3,tab=0,sew=1):
     """w,h without shadow; corner cells are 8 px, the middle is 20 px wide"""
-    c=H(col);c=mix(c,W,.12*hi);top,dk,dk2=mix(c,W,.24),mix(c,K,.22),mix(c,K,.46);st=H(stitch);std=mix(st,dk2,.45)
+    c=H(col);c=mix(c,W,.12*hi);top,dk,dk2=mix(c,W,.24),mix(c,K,.22),mix(c,K,.46);st=mix(c,H(stitch),SOFT);std=mix(c,st,.6)  # thread close to the felt's own colour, so the words stand out
     sh=0 if tab else 2;im=Image.new('RGBA',(w,h+sh),(0,0,0,0));p=im.load();H0=h+40 if tab else h
     solid=lambda x,y:0<=x<w and 0<=y<H0 and not corner(x,y,w,H0,k)
     if sh:
@@ -33,7 +34,7 @@ def patch(col,stitch,hi=0,w=36,h=26,lip=3,k=3,tab=0,sew=1):
     if not sew:return im
     for x in range(5,w-5):
         if (x-8)%5<3:
-            for y in((a,) if tab else (a,b)):p[x,y]=st if (x-8)%5<2 else std;p[x,y+1]=mix(p[x,y+1],K,.28)
+            for y in((a,) if tab else (a,b)):p[x,y]=st if (x-8)%5<2 else std;p[x,y+1]=mix(p[x,y+1],K,.1)
     for y in range(a+2,h if tab else b-1):
         if (y-a)%5 in(2,3,4):
             for x in(3,w-4):p[x,y]=st if (y-a)%5<4 else std
