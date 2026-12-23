@@ -105,7 +105,7 @@ def live(objs,name,W,H,spp,low=.45):# plain colour with soft closed-in shade, fo
     if two:_,T=bake(two,name+' frills',W,H,4,filt={'COLOR'});k[T[...,3]>.5]=.92
     c=la*k;c=np.where(c<.0031308,c*12.92,1.055*np.maximum(c,1e-9)**(1/2.4)-.055);o=np.concatenate([np.clip(c,0,1),cov[...,None]],-1);np.save(OUT3+name+'_b.npy',(o*255).round().astype(np.uint8))
 def save(im,name):im.filepath_raw=OUT3+name;im.file_format='PNG';im.save()
-GL={'under':(0,0,200),'gfur':(0,0,160),'hf':(0,0,160),'boot':(200,0,0),'nose':(255,0,150),'eyew':(255,0,40),'bead':(255,0,0),'hl':(0,0,0),'gold':(255,60,0),'skin':(70,0,200),'lid':(70,0,200),'glove':(40,0,190),'lip':(90,0,170),'mouth':(90,0,60),'tooth':(200,0,60),'berry':(230,0,60),'band':(120,255,0),'jack':(60,255,0),'scarf':(0,0,40),
+GL={'hskin':(45,0,210),'nail':(150,0,150),'under':(0,0,200),'gfur':(0,0,160),'hf':(0,0,160),'boot':(200,0,0),'nose':(255,0,150),'eyew':(255,0,40),'bead':(255,0,0),'hl':(0,0,0),'gold':(255,60,0),'skin':(70,0,200),'lid':(70,0,200),'glove':(40,0,190),'lip':(90,0,170),'mouth':(90,0,60),'tooth':(200,0,60),'berry':(230,0,60),'band':(120,255,0),'jack':(60,255,0),'scarf':(0,0,40),
  'gsk':(70,0,200),'glid':(60,0,200),'gn':(220,0,60),'horn':(90,0,0),'hoof':(150,0,0),'tin':(190,0,0),'blade':(170,30,0),'beak':(110,0,80),'red':(40,0,170)}
 def rows(o,rule):
     """vertices split at seams: position, normal, uv, bones, spare; triangles"""

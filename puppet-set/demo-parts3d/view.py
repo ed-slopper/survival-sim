@@ -2,7 +2,9 @@
 import sys;A=sys.argv[1:]
 exec(open('/home/user/game-plan/one-plant-styles/puppets/demo-parts3d/lib3.py').read())
 def load(n):
-    z=np.load(OUT3+n+'.npz');return z,json.loads(str(z['meta']))
+    z=dict(np.load(OUT3+n+'.npz'));m=json.loads(str(z['meta']))
+    if os.path.exists(OUT3+n+'_moves.npz'):q=dict(np.load(OUT3+n+'_moves.npz'));m['moves']=json.loads(str(q.pop('meta')));m['bones']=[dict(n=a,p=b,at=c)for a,b,c in json.loads(str(q.pop('bones')))]if'bones'in q else m['bones'];z.update(q)
+    return z,m
 def sheet(n,meta):# the baked part and the locks on one picture, as they will be in the page
     from subprocess import run as sh
     t=meta['tex'];return OUT3+n+'_t.png'
