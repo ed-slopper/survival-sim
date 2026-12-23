@@ -16,6 +16,10 @@ class Land{
   this.props=[];this.plots=new Map();this.parts=new Map();this.finds=[];this.faces=[];this.day=0;this.pop=0;this.goal=.5;this.peak=0;this.hist=[];this.beasts=[];this.awake=false;this.opened={};
   if(nu)Lands.gen(this,new Rng(seed));else this.gen(new Rng(seed));this.count()}
  I(x,y){return(y|0)*this.W+(x|0)}
+ // the last two tiles all round fall away. Nobody could ever stand there
+ rim(i){const x=i%this.W,y=i/this.W|0;return x<2||x>=this.W-2||y>=this.H-2||y<2&&!(this.ver>1&&this.n%5===1)}
+ // a ragged lip, never more than half a tile from where you really stop
+ rag(i){const x=i%this.W,y=i/this.W|0,W=this.W,H=this.H,n=(a,s)=>clamp(vnoise(a/2.3+s,this.seed%89)*1.5-.25);if(this.rim(i)){const e=x===1?n(y,1):x===W-2?n(y,9):y===1?n(x,17):y===H-2?n(x,25):0;return 255-e*110|0}const e=x===2?1-n(y,1):x===W-3?1-n(y,9):y===2&&this.rim(this.I(x,1))?1-n(x,17):y===H-3?1-n(x,25):0;return e*110|0}
  in(x,y){return x>=1&&y>=1&&x<this.W-1&&y<this.H-1}
  blob(x,y,cx,cy,r){return clamp(1.55-Math.hypot(x-cx,(y-cy)*1.1)/r+(fbm(x/9+this.seed%97,y/9)-.5))}
  gen(r){const{W,H,n}=this,home=this.home=[W*.36|0,H*.56|0],k=n%5,hard=Math.min(.35,this.hard),place=(dist,a)=>[clamp(home[0]+Math.cos(a)*dist*1.25,14,W-15)|0,clamp(home[1]+Math.sin(a)*dist,13,H-13)|0];
@@ -78,7 +82,7 @@ class Land{
  // for the eye only: where things live, the grass runs right up to a wall and under it. Paths stay bare
  lawn(on){const{W,N}=this,a=this._lw||(this._lw=new Float32Array(N));a.set(this.green);for(let k=0;k<3;k++)for(let i=W;i<N-W;i++)if(on[i]&&this.hug[i]>60&&this.hugK[i]===1&&(this.solid[i]||this.busy[i]||this.keep[i])&&this.worn[i]<60){const m=Math.max(a[i-1],a[i+1],a[i-W],a[i+W])*.97;if(m>a[i])a[i]=m}return a}
  // hand the ground to the graphics card
- upload(){const{N}=this;if(this.hugs)this.hugs();const near8=this.hug&&this.lush(),vis=this.hug&&!this.kind?this.lawn(near8):this.green;if(!this.tA){this.tA=new Uint8Array(N*4);this.tB=new Uint8Array(N*4);this.tC=new Uint8Array(N*4);for(let i=0;i<N;i++){this.tB[i*4]=this.need[2][i]*255;this.tB[i*4+1]=this.need[1][i]*255;this.tB[i*4+2]=this.need[3][i]*255;this.tB[i*4+3]=this.can[i]*255}GL.data('dB',this.W,this.H,this.tB,true)}
+ upload(){const{N}=this;if(this.hugs)this.hugs();const near8=this.hug&&this.lush(),vis=this.hug&&!this.kind?this.lawn(near8):this.green;if(!this.tA){this.tA=new Uint8Array(N*4);this.tB=new Uint8Array(N*4);this.tC=new Uint8Array(N*4);for(let i=0;i<N;i++){this.tB[i*4]=this.need[2][i]*255;this.tB[i*4+1]=this.need[1][i]*255;this.tB[i*4+2]=this.need[3][i]*255;this.tB[i*4+3]=this.can[i]?255:this.deep||this.kind?0:this.rag(i)}GL.data('dB',this.W,this.H,this.tB,true)}
   if(GL.land!==this){GL.land=this;GL.data('dB',this.W,this.H,this.tB,true)}for(let i=0;i<N;i++){const k=i*4,p=this.plots.get(i);this.tA[k]=vis[i]*255;this.tA[k+1]=this.water[i]*255;this.tA[k+2]=this.worn?this.worn[i]:0;this.tA[k+3]=this.hug?this.hug[i]:0;this.tC[k]=this.floor[i]*255;this.tC[k+1]=this.hug&&this.hugK[i]?(this.hugK[i]+(near8[i]?4:0))*30:0;this.tC[k+2]=p?(p.wet?255:130):0;this.tC[k+3]=255}GL.data('dA',this.W,this.H,this.tA,true);GL.data('dC',this.W,this.H,this.tC,false);this.dirty=false}
 }
 const seedOf=l=>l.seed%100;
