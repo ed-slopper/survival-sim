@@ -20,7 +20,18 @@
   "src/weather.js",
   "src/chop.js",
   "src/ruins.js",
-  "src/haunt.js"
+  "src/haunt.js",
+  "src/food.js",
+  "src/food-draw.js",
+  "src/works.js",
+  "src/works-draw.js",
+  "src/village.js",
+  "src/village-draw.js",
+  "src/ways.js",
+  "src/drain.js",
+  "src/white.js",
+  "src/quay.js",
+  "src/tales.js"
  ],
  "css": [
   "style.css",

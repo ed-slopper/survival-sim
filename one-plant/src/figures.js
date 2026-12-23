@@ -317,7 +317,7 @@ function build(L0,dir='front',fr=null,act,o={}){const big=act==='portrait',L=lea
  const side=dir==='side',back=dir==='back',front=dir==='front',chair=L.chair&&!big&&act!=='sleep',ph=!chair&&(act==='walk'||act==='carry'||act==='lift')?fr:null,moving=ph!=null,F=(fr||0)%4|0,b=L.body,ka=(b.up+b.fo)/13,kh=(b.leg+b.tor)/34,asleep=act==='sleep',gone=L.missing||{};
  const still=front&&!moving&&(act==='idle'||act==='talk'||act==='blink'),p=still?{...L.pose}:{},lay={first:[],body:[],L:[],R:[],top:[]},hn={L:'rest',R:'rest'},shut=asleep||act==='blink'||o.shut;if(o.free&&still){if(L.hand){delete p.hL;delete p.aL}if(L.off||L.hand==='guitar'){delete p.hR;delete p.aR}}let mouth=act==='talk'&&(F===1||F===2)||o.mouth;
  // 'main' is the person's right hand: left in the picture from the front, right from behind, near when seen from the side
- const M=back?'R':'L',O=back?'L':'R',sdOf=a=>a==='L'?-1:1;let main=L.hand,off=gone.arm?null:L.off;const slung=[];const drop=asleep||big||['dig','water','carry','sit','lift','swing','shake'].includes(act)||o.free;
+ const M=back?'R':'L',O=back?'L':'R',sdOf=a=>a==='L'?-1:1;let main=L.hand,off=gone.arm?null:L.off;const slung=[];const drop=asleep||big||['dig','water','carry','sit','lift','swing','shake','low','give'].includes(act)||o.free;
  for(const i of L.back||[])slung.push(i);let toolIn=null;for(const i of[main,off])if(KIND[i]==='tool')toolIn=toolIn||i;
  if(!still||big){if(KIND[main]==='slung'){slung.push(main);main=null}if(KIND[off]==='slung'){slung.push(off);off=null}}
  if(drop){main=off=null}
@@ -350,6 +350,8 @@ function build(L0,dir='front',fr=null,act,o={}){const big=act==='portrait',L=lea
  if(act==='shake'){const n=fr|0,k=n>>1,q=n&1,a=side?1:sdOf(M),z=([x,y])=>[x*kh*a,y*kh],hd=side?[[[12.5,-27],[13,-25]],[[14,-31],[13,-29]],[[10.5,-42],[11.5,-38]]][k][q]:[[[11,-25],[11.5,-23]],[[13,-30],[12,-28.5]],[[9,-43],[10,-39]]][k][q];p.lean=side?(k?.3:.9):0;p['h'+M]=z(hd);hn[M]=k?'grip':'fist';if(side){p.fL=[-3,0];p.fR=[3.6,0]}
   if(!k)jobs.push([back?'first':M,s=>{const h=s['arm'+M].H,e=side?[h[0]+(q?9.5:11),h[1]+(q?8:-5)]:[h[0]+a*(q?8:9),h[1]+(q?8:-5)];f.paint(f.line([[h[0]-a*2,h[1]+(q?-1.7:1)],h,e],1.3),'#a4672e',{t:3.2,c:.5})}])}
  if(act==='carry'){const ld=o.load||L.load||'crate',y=-(b.leg+b.tor)+13.2*ka;if(side){p.aL=[7,10.4];p.aR=[8.4,10.4];hn.L='flat';jobs.push(['body',s=>ld!=='none'&&PROP.load(f,s.armL.S[0]+8.6,s.armL.S[1]+11.4*ka,ld)])}else{p.hL=[-4.6,y];p.hR=[4.8,y];hn.L=hn.R=back?'none':'flat';jobs.push([back?'first':'body',s=>ld!=='none'&&PROP.load(f,s.top[0],GY+y+1,ld)])}}
+ if(act==='low'){p.dy=b.leg*.42;p.lean=side?1.6:0;if(side){p.hL=[9.5*kh,-3];p.hR=[11*kh,-4];p.fL=[-4,0];p.fR=[4,0]}else{p.hL=[-3,-5];p.hR=[3.4,-5];p.fL=[-4,0];p.fR=[4,0];if(back)hn.L=hn.R='none'}}
+ if(act==='give'){p.lean=side?.8:0;if(side){p.aL=[9,5.5];p.aR=[10,5];hn.L='flat'}else{p.hL=[-3.6,-(b.leg+b.tor)+11*ka];p.hR=[3.8,-(b.leg+b.tor)+11*ka];hn.L=hn.R=back?'none':'flat'}}
  if(act==='sit'){p.seat=o.seat===undefined?Math.min(8,b.leg*.42):o.seat;const k=L.sitHold;if(side){p.aL=[5.2,9.6];p.aR=[6.4,9.4]}else if(back){p.aL=[-.6,9];p.aR=[.6,9];hn.L=hn.R='none'}else{p.hL=[-4.2,-p.seat-2.4];p.hR=[4.4,-p.seat-2.2]}if(k&&KIND[k]==='small'&&!back){jobs.push([side?'L':'L',s=>PROP[k](f,s.armL.H)]);if(!side)p.hL=[-2.6,-p.seat-6]}}
  if(asleep){p.hL=[-3,-b.leg-1.6];p.hR=[1.6,-b.leg-3.4];p.fL=[-2.6,0];p.fR=[2.8,0]}
  if(big){delete p.hL;delete p.hR;p.tS=(L.pose&&L.pose.tS||0)*.6}

@@ -1,0 +1,9 @@
+// many first maps: things near the spring that swallow a tap; then every tool in hand: scoop and pour
+module.exports=async({p,log})=>{const S=process.env.SEEDS.split(',').map(Number);
+const tap=async(wx,wy)=>{const[x,y]=await p.evaluate(([wx,wy])=>{run(.2,.05);const s=GL.scale;return[(wx*TS-Game.cam[0])*s,(wy*TS-Game.cam[1])*s]},[wx,wy]);await p.mouse.move(x,y);await p.evaluate(()=>run(.03,.03));await p.mouse.down();await p.evaluate(()=>run(.06,.03));await p.mouse.up();await p.evaluate(()=>{let n=0;do{fast(.25)}while(G.me.go&&n++<40);fast(.5)})};
+for(const sd of S){const i=await p.evaluate(sd=>{let a=sd*7919;Math.random=()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};window.START_HANDS=1;Game.fresh({name:'',skin:0,hair:0,hairC:'#5a3424',top:0,topC:'#cf5247',pantC:'#4a5a86',hat:0,body:0,me:'she'});document.querySelector('#menu').className='';fast(20);const l=G.land,s=l.spring;
+ let b,bd=1e9;for(let i=0;i<l.N;i++)if(Start.near(i%l.W+.5,(i/l.W|0)+.6,.2)===i){const d=Math.hypot(i%l.W-s[0],(i/l.W|0)-s[1]);if(d<bd&&d>3){bd=d;b=i}}
+ l.homeI=b;const src=SP(l.live[b])?0:0;return{s:[s[0]+.5,s[1]+.5],b:[b%l.W+.5,(b/l.W|0)+.6]}},sd);
+await p.evaluate(()=>{for(let k=0;k<3;k++)G.inv.seeds[1]=3;G.tool='seed';UI.bar()});await tap(...i.b);const pl=await p.evaluate(()=>{G.day++;G.gear=G.gear||{};G.gear.axe=1;G.inv.wood=3;fast(1);return G.land.pop});
+const r=[];for(const t of['','seed','axe','wood']){for(let k=0;k<2;k++)await p.evaluate(t=>{G.cup=0;G.tool=t;UI.sig='';UI.bar()},t);await tap(...i.s);const a=await p.evaluate(()=>[Water.hands(),G.tool]);await p.evaluate(t=>{G.cup=70;G.tool=t;UI.sig=''},t);await tap(...i.b);const c=await p.evaluate(()=>Water.hands());r.push((t||'bare')+': scoop '+a[0]+(a[1]!==t?' now '+a[1]:'')+' poured '+(c?0:1))}
+console.log('map',sd,'plants',pl,r.join(' | '))}}

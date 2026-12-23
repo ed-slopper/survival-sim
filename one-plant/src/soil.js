@@ -2,12 +2,14 @@
 // ---------- the ground. The dried mud was farmland once and has everything in it except life. Living things put that back, tile by tile.
 // land.soil[i] 0..1 is how alive a tile is: under .2 dead crust, then loosened, from .45 crumbly (plants take), from .75 dark living soil.
 // Stone (land.floor) never takes a plant. Other parts may call Soil.ok(l,i), Soil.feed(l,x,y,r,k) and Soil.cue(i).
-const Soil={LOOSE:.2,CRUMB:.45,RICH:.75,RATE:.45,DRY:.028,THICK:5,HUSK:.12,DRIFT:.8,FAR:9,GUST:.19,REACH:13, // THICK: a dense stand works this many times faster than one plant. HUSK: a seed that dies on dead ground leaves this much behind
+const Soil={life(l,v){if(!l.v3||l.deep)return v;const x=Start.stOf(l);if(x.pc===undefined)x.pc=l.pop<60?1:0;return x.pc?Math.max(v,Math.min(1,1.75*Math.sqrt(v))):v},LOOSE:.2,CRUMB:.45,RICH:.75,RATE:.45,DRY:.028,THICK:5,HUSK:.12,DRIFT:.8,FAR:9,GUST:.19,REACH:13, // THICK: a dense stand works this many times faster than one plant. HUSK: a seed that dies on dead ground leaves this much behind
 
  // will the ground at this tile take a plant? Water and chasms have rules of their own and are not judged here
  ok(l,i){return!!l.can[i]||!!l.water[i]||!l.floor[i]&&l.soil[i]>=this.CRUMB},
  stage(l,i){const s=l.soil[i];return l.floor[i]?-1:s<this.LOOSE?0:s<this.CRUMB?1:s<this.RICH?2:3},
  why(l,i){if(l.deep||l.water[i]||l.can[i]||this.ok(l,i))return'';return l.floor[i]?'Nothing takes root in stone':l.soil[i]<this.LOOSE?'This ground is dead. It wakes up around living plants':'Not alive enough yet. Give the plants nearby another day or two'},
+ WILD:.006,LONE:.15,CROWD:8,
+ holds(l,i){if(!l.v3)return 1;const W=l.W;let n=-1;for(let b=-2;b<3;b++)for(let a=-2;a<3;a++){const j=i+a+b*W;if(j>=0&&j<l.N&&l.live[j])n++}const s=l.soil[i];const p=l.pop||0;return Math.max(this.WILD*(1+Math.min(25,Math.max(0,p-60)/100)),this.LONE/(1+p/4))*(s>=this.RICH?1:s>=this.CRUMB?.5:.2)*(l.wet[i]>.3?1.4:1)*Math.max(.03,1-n/this.CROWD)},
  mood(l){const x=l.ex=l.ex||{};return x.soil=x.soil||{dung:[],moss:[]}},
  moss(l){if(!l._moss){l._moss=new Uint8Array(l.N);for(const[i,v]of this.mood(l).moss)l._moss[i]=v}return l._moss},
  // something rotted, was dropped or was dug in here

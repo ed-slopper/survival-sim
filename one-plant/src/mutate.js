@@ -127,7 +127,7 @@ function move(a,b){const f=swap(a,b);for(const l of G.lands){for(let i=0;i<l.N;i
  delete (S().sh||{})[a];for(const k of['sd'+a,'sg'+a+'_1','sg'+a+'_2'])delete Atlas.all[k];if(typeof UI!=='undefined')UI.sig=''}
 function put(s,at){s.day=G.day;for(const k in s.look)if(typeof s.look[k]==='number')s.look[k]=+s.look[k].toFixed(3);if(at){const o=SP(at),to=o.fam&&o.fam!==at&&SP(o.fam)?o.fam:SP(o.parent)&&o.parent!==at?o.parent:1;move(at,to);if(s.parent===at)s.parent=to;if(s.fam===at)s.fam=to;s.id=at;G.species[at-1]=s;S().gone++}else addSpecies(s);if(s.fate==='small'&&!s.fam)s.fam=s.parent;return s}
 const kids=f=>G.species.filter(s=>s.fam===f&&s.id!==f);
-function quiet(list,n){let b=null,bv=1e9;for(const s of list){if(s.id===1||G.day-(s.day||0)<4&&list.length>8)continue;const v=n[s.id]+(s.rar||0)*40+(s.hab&&s.hab.length?70:0)+(s.fam?0:40)+(s.id===G.seedSel?60:0);if(v<bv){bv=v;b=s}}return b?[b,bv]:null}
+function quiet(list,n){let b=null,bv=1e9;for(const s of list){if(s.id===1||G.day-(s.day||0)<4&&list.length>8)continue;const v=n[s.id]+(s.rar||0)*40+(s.hab&&s.hab.length?70:0)+(s.fam?0:40)+(s.id===G.seedSel?60:0)+(s.look.eat?60:0);if(v<bv){bv=v;b=s}}return b?[b,bv]:null}
 // give a finished child its place among the kinds. May answer with one that already exists
 function enlist(s,wild){if(s.id>0)return s;const par=SP(s.parent)||SP(1);if(s.fate==='small'){const f=kids(s.fam);if(f.length>=STRAINS){const n=census(),q=quiet(f.filter(k=>k.id!==par.id&&G.day-k.day>2),n);if(q&&n[q[0].id]<(wild?160:40))return put(s,q[0].id);return null}}
  else{const g=sig(s),tw=G.species.find(q=>q.parent===s.parent&&(g?sig(q)===g&&q.fate!=='small':q.rule===s.rule&&!q.hab&&q.fate!=='small'));if(tw)return tw}
@@ -143,7 +143,7 @@ function turn(l,p,T,now){if(typeof Use!=='undefined')Use.spot_=[l,p];const s=SP(
  S().shown=1;const q=child(s,c,k,stock.get(p),now||p.held||k==='small'?1:0);
  // the idea is not ready. It stays closed for one more night, never a second one
  if(q.hold){p.hk=k;p.held=(p.held||0)+1;p.need=p.days+1;if(T)T.slow=1;return}p.mut={kind:k,rar:k==='small'?0:q.rar,s:q};p.need=p.days+(k==='wild'&&!now&&!p.held?1:0);p.ready=p.days>=p.need;if(T&&!p.ready)T.slow=1}
-function day(l,p,T){if(p.ready)return;if(p.mut){if(p.days>=p.need)p.ready=true;return}if(p.days>=Math.min(2,p.need))turn(l,p,T)}
+function day(l,p,T){if(p.ready)return;if(p.mut){if(p.days>=p.need)p.ready=true;return}if(p.days>=(l.v3?p.need:Math.min(2,p.need)))turn(l,p,T)}
 const N1=['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten'],num=n=>N1[n]||''+n;
 function tell(T){const a=[];if(T.small)a.push(num(T.small)+(T.small>1?' came up a little different':' came up a little different'));if(T.fail)a.push((a.length?num(T.fail).toLowerCase():num(T.fail))+' failed');if(!a.length&&!T.slow)return;const s=a.length?a.join(', ')+'. ':'';return(s+(T.slow?'One bud is taking its time.':'')).trim()}
 // ---------- the moment a bud opens. The colour is there from the start; nothing is spun or drawn out
@@ -153,7 +153,7 @@ function tick(l,p){const k=p.mut.kind,[A,Z]=TIME[k]||TIME.new,t=G.time-p.opening
  if(t<A){if(rnd()<(W?.9:.5)){const a=rnd()*TAU,d=(W?2.6:1.3)*(.6+rnd()*.5);Juice.bit({x:x+Math.cos(a)*d,y:y+Math.sin(a)*d*.6,z:.4,vx:-Math.cos(a)*d*2.2,vy:-Math.sin(a)*d*1.3,vz:.6,g:0,c,w:W?2:1,l:.42,e:1})}return}
  const st=Math.min(2,((t-A)/((Z-A)/2.6))|0);if(st>p.step){p.step=st;Juice.sound('rise',1+st*(W?2:1));Juice.leaves(x,y-.3-st*.3,4+st*4,leafRamp(s));
   if(W){Juice.ring(x,y-.4,c);Juice.shake(.7+st*.6);for(let b=-4;b<5;b++)for(let a=-5;a<6;a++){const d=Math.hypot(a,b);if(d>st*1.7+.5&&d<=st*1.7+2.3){const j=p.i+a+b*l.W;if(l.live[j])Juice.rustle(j,a<0?-2:2)}}}}
- if(t>=Z){l.plots.delete(p.i);const q=enlist(s)||SP(s.parent),known=q!==s&&s.fate!=='small';Plant.settle(p,q);if(s.g)know(s.g);G.stat.mut=(G.stat.mut||0)+1;const r=W?3:k==='new'?1:0;Juice.stop(W?.14:.07);Juice.shake(W?3.4:1.6);Juice.sparks(x,y-.7,W?70:k==='new'?34:14,c);Juice.leaves(x,y-.6,W?22:12,seedRamp(q));Juice.flash(x,y-.5,c,W?7:k==='new'?5:3);Juice.sound('reveal',r);for(let n=0;n<3;n++)Drops.add('seed',x,y-.5,{id:q.id});hint(5);if(s.body&&has(OD(),'act'))Odd.act(l,p.i,'open');
+ if(t>=Z){l.plots.delete(p.i);const q=enlist(s)||SP(s.parent),known=q!==s&&s.fate!=='small';Plant.settle(p,q);if(s.g)know(s.g);G.stat.mut=(G.stat.mut||0)+1;const r=W?3:k==='new'?1:0;Juice.stop(W?.14:.07);Juice.shake(W?3.4:1.6);Juice.sparks(x,y-.7,W?70:k==='new'?34:14,c);Juice.leaves(x,y-.6,W?22:12,seedRamp(q));Juice.flash(x,y-.5,c,W?7:k==='new'?5:3);Juice.sound('reveal',r);for(let n=l.v3?rnd()<.5?2:3:0;n<3;n++)Drops.add('seed',x,y-.5,{id:q.id});hint(5);if(s.body&&has(OD(),'act'))Odd.act(l,p.i,'open');
   if(q.hab&&q.hab.length&&has(HB(),'show')){show={l,i:p.i,s:q,t:G.time+.5}}if(!known)setTimeout(()=>UI.card({kind:'species',s:q}),W?700:300)}}
 let show=null;
 // ---------- drawing. The bud shows a rim of the colour inside it; a wild one comes up as a curled crook

@@ -8,7 +8,7 @@
 <script>window.POCKET={map:{"fx":{},"amb":{}}};
 const bootBar=(w,t)=>{const b=document.querySelector('#boot b');if(b)b.style.width=w+'%';if(t)document.querySelector('#boot p').textContent=t};
 addEventListener('error',e=>{if(!window.__up)bootBar(100,'It did not start: '+(e.message||'a file is missing'))});
-const INFO={"n":1880214,"half":1,"id":"d2cee41e224621"};
+const INFO={"n":1884118,"half":1,"id":"a0bf15c3471643"};
 const lz=null;
 // unpacked once, then kept on the phone, so the next start is quick
 const shelf=(put)=>new Promise(ok=>{try{const q=indexedDB.open('oneplant-text',1);q.onupgradeneeded=()=>q.result.createObjectStore('t');q.onerror=()=>ok(null);q.onsuccess=()=>{try{const s=q.result.transaction('t',put?'readwrite':'readonly').objectStore('t');if(put){s.clear();s.put(put,INFO.id).onsuccess=()=>ok(1)}else{const g=s.get(INFO.id);g.onsuccess=()=>ok(g.result||null);g.onerror=()=>ok(null)}}catch(e){ok(null)}}}catch(e){ok(null)}setTimeout(()=>ok(null),1500)});

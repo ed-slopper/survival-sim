@@ -8,7 +8,7 @@ const things=()=>{const v=G.inv,o=[];
  if(v.charm>0)o.push({g:'To plant',t:'Strange seed',n:v.charm,ic:icon('star'),d:'Plant it. What comes up will not be ordinary.',hold(){G.tool='charm'}});
  if(v.clay>0)o.push({g:'To build with',t:'Clay',n:v.clay,ic:icon('clay'),d:'From wet ground. It holds things together: helpers need a little, a house needs '+(typeof Build!=='undefined'?Build.need:30)+'.'});
  if(v.wood>0)o.push({g:'To build with',t:'Wood',n:v.wood,ic:icon('wood'),d:'For the fire.',hold(){G.tool='wood'}});
- try{if(G.pantry&&typeof Wild!=='undefined'){Wild.sync();for(const id in G.pantry)if(G.pantry[id]>0)o.push({g:'To eat',t:W_FOOD[id]?W_FOOD[id][0]:id[0].toUpperCase()+id.slice(1),n:G.pantry[id],ic:Wild.icon(id),d:'Cook it at the fire.'+(G.hp<G.maxHp?' Or eat it now, and mend a heart.':''),eat:G.hp<G.maxHp?()=>Wild.eat(id):null})}else if(v.honey>0)o.push({g:'To eat',t:'Honey',n:v.honey,ic:icon('honey'),d:'It mends hearts.',hold(){if(G.hp<G.maxHp)G.tool='honey'}})}catch(e){console.warn(e)}
+ try{if(G.pantry&&typeof Wild!=='undefined'){Wild.sync();for(const id in G.pantry)if(G.pantry[id]>0)o.push({g:'To eat',t:W_FOOD[id]?W_FOOD[id][0]:id[0].toUpperCase()+id.slice(1),n:G.pantry[id],ic:Wild.icon(id),d:Food.say(id),eat:()=>Wild.eat(id)})}else if(v.honey>0)o.push({g:'To eat',t:'Honey',n:v.honey,ic:icon('honey'),d:'It mends hearts.',hold(){if(G.hp<G.maxHp)G.tool='honey'}})}catch(e){console.warn(e)}
  for(const i in G.find.have)if(FIND[i])o.push({g:'Found in the ground',t:FIND[i][2],ic:findIcon(FIND[i]),d:FIND[i][3]});
  if(G.tickets>0)o.push({g:'Found in the ground',t:'Paper tickets',n:G.tickets,ic:icon('map'),d:'The prize counter still takes them.'});
  return o};

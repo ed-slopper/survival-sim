@@ -143,12 +143,12 @@ function*morningG(l){const s=of(l);if(!s)return;const W=l.W,grown=(()=>{let n=0;
  s.life=big>=9?s.life+1:mx(0,s.life-2);
  if(!s.rain&&s.due&&(typeof Season!=='undefined'?Season.now():G.day*24)>s.due+1){s.rain=fl(s.due/24)+1}
  // rain comes to a land that breathes out enough
- if(!s.rain&&!s.due&&G.day>=K.rainDay&&grown>=K.rainPop&&s.n>=K.rainPop*.8){const T=typeof Season!=='undefined'?Season.now():G.day*24;s.due=(fl(T/24)+1)*24+13.2+hash2(l.seed,5)*3;s._plan=1}
+ if(!s.rain&&!s.due&&G.day>=K.rainDay&&grown>=(l.v3?26:K.rainPop)&&s.n>=(l.v3?26:K.rainPop)*.8&&Start.oneNew(l)){const T=typeof Season!=='undefined'?Season.now():G.day*24;s.due=(fl(T/24)+1)*24+13.2+hash2(l.seed,5)*3;s._plan=1}
  bring(l,s);flowTo(l,s,.35);s._seen=0;yield;yield*dampG(l,s,1);wetten(l,s);l.dirty=true}
 // the bed of the old stream (START's l.run: tiles down its middle, from high to low). Damp gathers along it long before; water runs in it again only when
 // much of the valley above it lives. It starts at the spring and comes on a little every day. Every dozen steps a ford stays, so nobody is cut off
 function stream(l,s){const R=l.run;if(!R||!R.length)return 0;const W=l.W;if(!s._r0){const[a,b]=l.spring;let k=0,d=1e9;R.forEach((i,q)=>{const e=Math.hypot(i%W-a,(i/W|0)-b);if(e<d){d=e;k=q}});s._r0=k+1}
- const g=s.rain&&G.day-s.rain>9?clamp((s.n-6000)/16000):0,L=R.length-s._r0;s.run=clamp((s.run||0)+(g>0?.012+g*.05:-.03),0,g);const m=fl(s.run*L);let c=0,q=0;
+ const g=s.rain&&G.day-s.rain>9?clamp((s.n-(l.v3?900:6000))/(l.v3?2500:16000)):0,L=R.length-s._r0;s.run=clamp((s.run||0)+(g>0?.012+g*.05:-.03),0,g);const m=fl(s.run*L);let c=0,q=0;
  for(let k=0;k<L;k++){const i=R[s._r0+k];if(k%13>10)continue;if(k<m&&s._M[i]>.3){if(l.water[i])c++;else if(q<30&&open(l,s,i)){q++;c++}}else if(l.water[i]&&!s._dug.has(i)&&!isSpring(s,i%W,i/W|0))shut(l,s,i)}return c}
 // the first rain has a day of its own
 function bring(l,s){if(!s.due||s.sent||typeof Season==='undefined')return;const q=Season.state(l);if(!q)return;q.f=q.f.filter(f=>f.t+f.d<s.due-5||f.t>s.due+16);q.f.push({k:'warm',t:s.due,p:11,d:5.5,o:7,s:.6,q:2,a:.2,n:4242,w1:1});q.nx=mx(q.nx,s.due+26);s.sent=1}

@@ -1,0 +1,5 @@
+// node all.cjs  : one warm browser, many tests. Each job: [script, WxH, NAME, SAVE or '', seed]
+const {chromium}=require('../pw/node_modules/playwright-core'),fs=require('fs'),{spawn}=require('child_process');
+(async()=>{const s=await chromium.launchServer({channel:'chrome',args:['--mute-audio','--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']});const env={...process.env,WS:s.wsEndpoint()};
+const job=j=>new Promise(r=>{const t=Date.now(),c=spawn('node',['t2.cjs',j[0],j[1],'50'],{env:{...env,NAME:j[2],SEED:j[4]||77,...(j[3]?{SAVE:j[3]}:{})}});let o='';c.stdout.on('data',d=>o+=d);c.stderr.on('data',d=>o+=d);c.on('close',()=>{console.log('=== '+j[2]+' '+((Date.now()-t)/1000|0)+' s\n'+o.split('\n').filter(l=>l&&!/ANGLE|^\]|^  /.test(l)).map(l=>l.slice(0,250)).join('\n'));r()})});
+const J=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));await job(J.shift());const n=+process.env.N||3;await Promise.all([...Array(n)].map(async()=>{while(J.length)await job(J.shift())}));await s.close();process.exit(0)})()

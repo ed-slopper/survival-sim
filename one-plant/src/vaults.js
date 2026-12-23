@@ -831,7 +831,7 @@ const DO={...PLAY,
  chest(s,q){if(q.v)return;openChest(s,q);s.v.got[q.id]=1;loot(s,q.id,q.x,q.y)},
  goal(s,q){if(q.v)return;openChest(s,q);loot(s,'goal',q.x,q.y);finish(s)},
  book(s,q){const b=BOOKS[s.T.book];if(!q.found){q.found=1;s.v.got.book=1;G.books=G.books||[];if(!G.books.includes(s.T.book))G.books.push(s.T.book);Juice.sound('find')}UI.talk(b[0],b[1])},
- cap(s){if(s.v.done||s.cine)return;if(capReady()){s.cine={t:0,k:0};UI.untalk();G.me.go=null;return}face(s);const L_=s.v.capHow==='warm'?'Frost on the glass. A face behind it, breathing very slowly. The stand beside it is cold. Something that stays warm might do it.':'Frost on the glass. A face behind it, breathing very slowly. Three switches, all off.';UI.talk('Asleep',L_)}
+ cap(s){if(s.v.done||s.cine)return;if(capReady()&&!(typeof Lore!=='undefined'&&Lore.mute&&Lore.mute())){s.cine={t:0,k:0};UI.untalk();G.me.go=null;return}face(s);const L_=s.v.capHow==='warm'?'Frost on the glass. A face behind it, breathing very slowly. The stand beside it is cold. Something that stays warm might do it.':'Frost on the glass. A face behind it, breathing very slowly. Three switches, all off.';UI.talk('Asleep',L_)}
 };
 const ring=q=>{Juice.tone(Juice.note(4+q.n*2-(q.n>1?1:0)),{t:'triangle',v:.22,d:1.4,r:1});Juice.tone(Juice.note(9+q.n*2-(q.n>1?1:0)),{v:.07,d:.9,r:1})};
 const capHint=s=>{const n=capObs(s).filter(q=>q.job==='lever'?!q.v:!q.full).length;if(!n){Juice.sound('rise',3);Juice.flash(s.capo.x,s.capo.y-3,'#58d8ff',9);Juice.shake(2);say('The capsule hums. Go and wake them')}else say(n===2?'One lamp on the capsule comes on':'Two lamps on')};

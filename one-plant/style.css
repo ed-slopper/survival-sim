@@ -23,3 +23,7 @@ button{font:21px Pix;color:#5a3424;background:#eccf97;border:2px solid #8a4e2c;b
 .maker .opt{padding:1px 0}
 #near.show~#hint,body:has(#near.show) #hint{opacity:0!important}
 .known{display:flex;flex-wrap:wrap;gap:8px}.known>div{width:56px;text-align:center;cursor:pointer;border:2px solid transparent;border-radius:6px;padding:2px;overflow:hidden}.known>div:hover{border-color:#c9a06a}.known>.bad{border-color:#cf5247;background:#cf524722}.known small{display:block;font-size:14px;white-space:nowrap}
+/* the very first visit: the graphics card needs a few seconds */
+#wait{position:fixed;left:50%;top:50%;width:78px;margin:-36px 0 0 -39px;z-index:90;pointer-events:none;opacity:0;animation:wait 2.8s .4s ease-in-out infinite}@keyframes wait{0%,100%{opacity:.35}50%{opacity:1}}
+/* a low window: the whole person page fits, with its last button */
+@media(max-height:600px){#menu.maker{zoom:.86}}@media(max-height:510px){#menu.maker{zoom:.72}}@media(max-height:430px){#menu.maker{zoom:.6}}

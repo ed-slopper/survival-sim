@@ -143,7 +143,7 @@ const suits=(l,k)=>l.part>=K[k].part&&(k=='dog'?G.day>3:!/cow|hor/.test(k)||!!l.
 const morning=l=>{if(!on(l))return;const h=X(l),room=()=>big(l)-h.a.length;rot(l);for(let n=min(5,h.a.length);n--;){const a=R.pick(h.a);if(lay(l,a.x+jit()*4,a.y+jit()*3,K[a.k].dung,a.at))a.at=0}
  for(const f of[...h.a])if(f.pf&&G.day>=f.pg){for(let i=min(max(1,room()+2),1+R.int(K[f.k].litter));i--;){const p=spot(l,f.x,f.y,1.6)||[f.x+.8,f.y];make(l,f.k,...p,{...mixOf(f,f.pf),b:G.day,mu:f.id,tr:max(10,f.tr*.6)})}f.pf=0;f.rest=G.day+7}
  const fed=a=>a.fn>=2&&G.day-a.fd<=2&&youth(a)<=0;if(room()>0)for(const f of h.a){const m=!f.sex&&!f.pf&&!(f.rest>G.day)&&fed(f)&&h.a.find(b=>b.k==f.k&&b.sex&&fed(b));if(!m)continue;f.pg=G.day+K[f.k].days;f.pf={...m,pf:0};f.pal=m.id;m.pal=f.id;f.pd=m.pd=G.day;f.fn=m.fn=0}
- if(G.day-(h.last||0)>1&&room()>0&&rnd()<.75){const k=['goat','dog','donkey','sheep','horse','cow','pig'].find(k=>!h.n[k]&&suits(l,k));if(k&&come(l,k))h.last=G.day}};
+ if(G.day-(h.last||0)>1&&room()>0&&rnd()<.75){const k=['goat','dog','donkey','sheep','horse','cow','pig'].find(k=>!h.n[k]&&suits(l,k));if(k&&Start.oneNew(l)&&come(l,k))h.last=G.day}};
 // 8 riding
 let ride=null,tied=0,over=0;const RS={};
 const up=a=>{const m=G.me;wake(a);ride=a;G.ride={n:G.land.n,id:a.id};m.x=a.x;m.y=a.y;m.vx=m.vy=m.sit=0;m.go=null;m.dir=2;m.flip=!S(a).flip;Object.assign(RS,{v:0,en:a.en==null?1:a.en,st:0,balk:0,go:0,no:0,t:0,aim:0,jp:null,lx:a.x,ly:a.y,q:'idle'});snd('plant')};

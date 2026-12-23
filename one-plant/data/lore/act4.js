@@ -1,5 +1,5 @@
 /* Act 4, the Frost Terraces. Words only. The 412 nights are in the Mirror Temple, in order. Hal's cards are in the ward, in order: the few
-   "need" links hold that order and matter. Nothing in the ward says where Hal went in 2072. The arcade already has. */
+   "need" links hold that order and matter. Nothing in the ward says where Hal went in 2072. The Picture House already has. */
 LORE_ADD([
 // ---------- The Sleeping Ward
 {id:'a4_closed',act:4,th:'hospital',k:'wall',room:'first',t:'',x:'WARD 4 CLOSED FROM MARCH 2035. PLEASE USE WARD 6.'},

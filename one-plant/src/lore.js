@@ -24,8 +24,9 @@ const knows=(k)=>LORE.all.filter(e=>e.q===k&&e.know&&seen(e.id));
 // is this need met? A piece you have seen, or a question that has come up
 const has=n=>n==null||(n==='end'?!!st().end:Array.isArray(n)?n.every(has):by(n)?seen(n):LORE_Q[n]?!!st().q[n]||knows(n).length>0:true);
 // a need lying in the same place does not hide a piece: it is simply read first (see show)
-const HOLD={'orla-9':'end'};
-const openIn=(e,set)=>(!HOLD[e.id]||has(HOLD[e.id]))&&(e.act<=5?e.act:6)<=reach()&&(seen(e.id)||[].concat(e.need||[]).every(n=>has(n)||n!=='end'&&set.has(n)));
+const HOLD={'orla-9':'end','early-1':'radio-on','early-2':'radio-on','early-3':'radio-on','a2_m_tannoy':'radio-on','a2_s_tannoy':'radio-on'};
+const held=e=>(!HOLD[e.id]||has(HOLD[e.id]))&&(e.act!==1||e.th!=='baths'||has('screen-seen'))&&(typeof Tales==='undefined'||Tales.held(e.id));
+const openIn=(e,set)=>held(e)&&(e.act<=5?e.act:6)<=reach()&&(seen(e.id)||[].concat(e.need||[]).every(n=>has(n)||n!=='end'&&set.has(n)));
 const openAll=a=>{const s=new Set(a.map(e=>e.id));let n;do{n=s.size;for(const e of a)if(s.has(e.id)&&!openIn(e,s))s.delete(e.id)}while(s.size<n);return a.filter(e=>s.has(e.id))};
 // you have come across a piece. quiet: do not say anything about it on screen
 function saw(id,quiet){const s=st(),e=by(id);if(!e||s.seen[id])return false;s.seen[id]=G.day;if(LORE.drift[id])tell(id);learn(quiet);return true}
@@ -388,5 +389,5 @@ function join(){const wrap=(o,k,f)=>{const was=o[k];o[k]=function(...a){return f
  addEventListener('mousedown',e=>{if(T&&UI.talking&&holding()&&!e.target.closest('#talk')){e.stopImmediatePropagation();e.preventDefault();next()}},true)}
 join();
 return{init,morning,tick,draw:(l,w)=>{if(!l.deep&&!l.kind)drawOn(l,w)},thing,do:t=>show(t.id),
- at,land,radio,open:show,call,tannoy,saw,seen,has,lines,kid,answer,fire,board,box,choose,last,ready,sides,learn,sleeper:wake,woke,PLAN,CAST,check:()=>LORE_CHECK(),talk,version,now,
+ mute:()=>!!(G.lands&&G.lands[0]&&G.lands[0].v3)&&!seen('radio-on')&&!(G.people||[]).some(p=>p.id!==G.self&&!p.dead),at,land,radio,open:show,call,tannoy,saw,seen,has,lines,kid,answer,fire,board,box,choose,last,ready,sides,learn,sleeper:wake,woke,PLAN,CAST,check:()=>LORE_CHECK(),talk,version,now,
  get opening(){return LORE.fix.opening||null},get ringing(){return ringing},own:null,_:{plan,paper,theirs,enough,knows,ans,sides,get T(){return T},next,hang,mind,get asker(){return asker},set asker(v){asker=v},scene,older,LA,get convo(){return convo},ART,spr}}})();

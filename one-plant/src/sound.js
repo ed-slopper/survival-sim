@@ -55,6 +55,7 @@ const Sound={
  // ---- what each name does. Return false to use the synth
  R:{
   shake(S,k,p){return S.f('shake',p)&&S.n('kal',Math.min(14,k%15),p,{v:.3,at:.02})},
+  pods(S,k,p){return S.f('shake',p,{v:.2,rate:1.9,d:.18})},
   pick(S,k,p){return S.f('pick',p)&&S.n('kal',4+Math.min(12,k),p,{v:.32,d:.5})},
   plant(S,k,p){return S.f('plant',p)&&S.n('gui',2,p,{v:.22,at:.05,d:.6})},
   crumble(S,k,p){return S.f('crumble',p)},

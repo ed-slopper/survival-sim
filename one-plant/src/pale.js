@@ -23,9 +23,9 @@ function lighter(id,by,why){const s=SP(id);if(!s)return id;const to=mn(1,+(of(s.
 const ab=Math.abs;
 // what stands in shade loses its colour. A little surer every day it has not happened, as with everything the ground does to a plant
 const shaded=(l,i)=>{let v=l.need[3][i];const W=l.W;for(const[d,k]of[[-W,.34],[-1,.12],[1,.12],[-2*W,.16]])if(l.solid[i+d]||l.face&&l.face[i+d])v+=k;return clamp(v)};
-function shadeDay(l){const x=l.ex=l.ex||{};if(l.day<2)return;let have=0;const c=[];for(let i=l.W*2;i<l.N-l.W*2;i++){const id=l.live[i];if(!id||i===l.homeI)continue;const s=SP(id);if(!s)continue;if(shine(s)>.2){have++;continue}if(l.age[i]<8||s.gift||s.look.glow)continue;c.push(i)}
+function shadeDay(l){const x=l.ex=l.ex||{};if(l.day<(l.v3?7:2))return;let have=0;const c=[];for(let i=l.W*2;i<l.N-l.W*2;i++){const id=l.live[i];if(!id||i===l.homeI)continue;const s=SP(id);if(!s)continue;if(shine(s)>.2){have++;continue}if(l.age[i]<8||s.gift||s.look.glow)continue;c.push(i)}
  if(have>2||!c.length){x.pale=0;return}x.pale=(x.pale||0)+1;if(rnd()>.2+x.pale*.22)return;let b=-1,bv=-9;for(let k=0;k<90;k++){const i=c[fl(rnd()*c.length)],v=shaded(l,i)+rnd()*.2;if(v>bv){bv=v;b=i}}
- const id=l.live[b],to=lighter(id,.42+rnd()*.12);if(to===id)return;x.pale=0;const X=b%l.W,Y=fl(b/l.W);let left=mx(1,mn(7,rd(c.length*.09)));for(const[u,v]of[[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[-1,1],[1,-1]]){const j=l.in(X+u,Y+v)?l.I(X+u,Y+v):-1;if(j>=0&&left>0&&l.live[j]===id&&j!==l.homeI){l.live[j]=to;left--}}l.dirty=true;l.count&&l.count()}
+ const id=l.live[b],to=lighter(id,.42+rnd()*.12);if(to===id||!Start.oneNew(l))return;x.pale=0;const X=b%l.W,Y=fl(b/l.W);let left=mx(1,mn(7,rd(c.length*.09)));for(const[u,v]of[[0,0],[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[-1,1],[1,-1]]){const j=l.in(X+u,Y+v)?l.I(X+u,Y+v):-1;if(j>=0&&left>0&&l.live[j]===id&&j!==l.homeI){l.live[j]=to;left--}}l.dirty=true;l.count&&l.count()}
 const fl=Math.floor;
 // a seedling is now and then lighter or darker than its mother, in shade mostly lighter
 function drifted(par,c,r){const p=of(par.look),d=c&&c.dark||0;let q=p+(r.next()-.5)*.1+mx(0,d-.2)*.3;if(r.next()<.05+d*.12)q+=.4;else if(p>.1&&d<.15&&r.next()<.2)q-=.12;return clamp(+q.toFixed(2))}

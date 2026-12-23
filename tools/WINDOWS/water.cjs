@@ -1,0 +1,11 @@
+module.exports=async({p,log,shot})=>{await p.evaluate(()=>{window.START_HANDS=1;Game.fresh({name:'',skin:0,hair:0,hairC:'#5a3424',top:0,topC:'#cf5247',pantC:'#4a5a86',hat:0,body:0,me:'she'});document.querySelector('#menu').className='';fast(50)});
+const tap=async(wx,wy)=>{const[x,y]=await p.evaluate(([wx,wy])=>{run(.3,.05);const s=GL.scale;return[(wx*TS-Game.cam[0])*s,(wy*TS-Game.cam[1])*s]},[wx,wy]);await p.mouse.move(x,y);await p.evaluate(()=>run(.03,.03));await p.mouse.down();await p.evaluate(()=>run(.06,.03));await p.mouse.up();await p.evaluate(()=>{let n=0;do{fast(.25)}while(G.me.go&&n++<40);fast(.6);run(.05)})};
+const st=n=>log(n=>[n,'water in hands',Water.hands(),'tool',G.tool||'(empty)','wet',+G.land.wet[G.land.homeI].toFixed(2),'plants',G.land.pop,'beds',G.land.plots.size,'seeds',seedCount(),'day',G.day],n);
+const q=await p.evaluate(()=>{const l=G.land;let b,bd=1e9;for(let i=0;i<l.N;i++)if(Start.near(i%l.W+.5,(i/l.W|0)+.6,.2)===i){const d=Math.hypot(i%l.W-G.me.x,(i/l.W|0)-G.me.y);if(d<bd){bd=d;b=[i%l.W+.5,(i/l.W|0)+.6]}}return b});await tap(...q);await st('planted');
+const w=await p.evaluate(()=>[G.land.spring[0]+.5,G.land.spring[1]+.5]),h=await p.evaluate(()=>[G.land.homeI%G.land.W+.5,(G.land.homeI/G.land.W|0)+.5]);
+await tap(...w);await st('tap spring');await shot('w2.png');await tap(...h);await st('tap young plant');
+await p.evaluate(()=>{G.hour=21;Game.sleep();fast(8);calm();G.hour=9;fast(1);for(let k=0;k<3;k++)G.inv.seeds[1]=3;G.tool='seed';UI.sig='';UI.bar();G.land.wet[G.land.homeI]=0});await st('next day, seed in hand');
+for(const[a,b]of[[.7,.3],[-.7,.2],[0,-1.2],[.4,.6]]){await p.evaluate(()=>{G.cup=0});await tap(w[0]+a,w[1]+b);await st('seed in hand, tap beside spring '+a+','+b)}
+await p.evaluate(()=>{G.cup=70;G.land.wet[G.land.homeI]=0});await tap(...h);await st('tap grown plant with water');
+await p.evaluate(()=>{G.cup=0});await tap(q[0],q[1]+1);await st('tap soil below plant: plants a seed');
+const s=await p.evaluate(()=>{const r=document.querySelector('#bar [data-k=seed]').getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]});for(let k=1;k<4;k++){await p.mouse.click(...s);await p.evaluate(()=>run(.1));await st('click seed pocket '+k)}await tap(w[0]+.5,w[1]);await st('tap spring');}

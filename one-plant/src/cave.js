@@ -16,7 +16,7 @@ const vec=(a)=>new Float32Array(a.flatMap(c=>hex(c).map(q=>q/255))),earth=n=>EAR
 // ---------- what is kept
 const layers=(l,k)=>{const m=pal(l),B=BEDS[mn(k||0,BEDS.length-1)],n=l.n%5,own=n?.45:0,mixD=B[1].map((c,i)=>mix(c,m.D[1+i%4],own+.1));return{D:m.D.map((c,i)=>mix(c,mix(B[0],i<2?'#0c0a10':'#f0e6d6',[.72,.42,0,.3,.55][i]),n?.3:.55)),v:m.v,s:vec(mixD),g:B[2]}};
 const v3=l=>!!(l&&l.v3&&!l.deep&&!l.kind),st=(l,v)=>{const e=l.ex=l.ex||{},c=e.cave=e.cave||{},s=c[v]=c[v]||{};s.pit=s.pit||{n:0,d:0,q:0,w:0};s.lv=s.lv||[];s.pl=s.pl||[];return s};
-const vaultOf=(l,id)=>(l.vaults||[]).find(v=>v.id===id),sunks=l=>v3(l)&&l.sunk||[],mouthV=l=>!v3(l)||!l.mouth?null:l.mouthV!==undefined?l.mouthV:((l.vaults||[]).find(v=>v.th==='cinema')||(l.vaults||[])[0]||{id:0}).id,ways=l=>{const m=mouthV(l);return m===null?sunks(l):[{x:l.mouth[0],y:l.mouth[1],v:m,mouth:1},...sunks(l).filter(q=>q.v!==m)]},levels=l=>LEVELS[l.n%5],lvl=(s,k)=>s.lv[k]=s.lv[k]||{x:0,bites:[]};
+const vaultOf=(l,id)=>(l.vaults||[]).find(v=>v.id===id),sunks=l=>v3(l)&&l.sunk||[],mouthV=l=>!v3(l)||!l.mouth?null:(Start.first3(l),l.mouthV!==undefined)?l.mouthV:((l.vaults||[]).find(v=>v.th==='cinema')||(l.vaults||[])[0]||{id:0}).id,ways=l=>{const m=mouthV(l);return m===null?sunks(l):[{x:l.mouth[0],y:l.mouth[1],v:m,mouth:1},...sunks(l).filter(q=>q.v!==m)]},levels=l=>LEVELS[l.n%5],lvl=(s,k)=>s.lv[k]=s.lv[k]||{x:0,bites:[]};
 const power=()=>!G.tools||G.tools.shovel?3:G.tools.scrap?2:1,tooled=()=>!G.tools||G.tools.shovel||G.tools.scrap;
 // ---------- the shape of one cave, always the same for the same land. Rooms like bubbles, ways between them like worm tracks
 const PL=new Map();

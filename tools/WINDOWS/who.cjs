@@ -1,0 +1,5 @@
+// go on to land 2 and 3 the game's own way; when does somebody turn up?
+module.exports=async({p,log})=>{const S=()=>log(()=>['land',G.land.n,G.land.name,'day',G.day,'pass',G.land.pass||0,'gate',G.land.gate||0,'awake',G.land.awake||0,'v3',!!G.land.v3,'lands',G.lands.length,'others',G.people.filter(q=>q.id!==G.self).map(q=>q.name+' land '+q.land)]);
+await p.evaluate(()=>{fast(1);calm();window.nt=()=>{G.hour=21;Game.busy=false;const D=Game.draw;Game.draw=()=>{};Game.sleep();run(5);calm();Game.draw=D;G.hour=9}});await S();
+for(let k=0;k<2;k++){await p.evaluate(()=>{Game.busy=false;Game.travel(null,SP(G.land.live[G.land.homeI])||SP(1));fast(5);calm()});await S()}
+await log(()=>{const o=[],s=Family.me();o.push('me '+Family.age(s).toFixed(0)+' '+s.me+' seeks '+s.look.seek);const seen={};for(let i=0;i<24;i++){nt();for(const q of G.people)if(q.id!==G.self&&!seen[q.id]){seen[q.id]=1;o.push('day '+G.day+': '+q.name+' '+Family.age(q).toFixed(0)+' land '+(q.land+1)+(q.sit?' sitter':'')+(q.vis?' visitor':'')+' suits '+Family.suits(q)+' home '+(q.home||0))}}return o})}

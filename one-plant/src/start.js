@@ -7,7 +7,7 @@
 const Start=(()=>{
 const ab=Math.abs,rd=Math.round,fl=Math.floor,mn=Math.min,mx=Math.max;
 const LINES=['Your head hurts.'];
-const TIP={hold:'Click soft ground to plant it.',water:'It is dry. Your hands hold a little water.',bed:'It is getting cold. It is out of the wind under the ledge.'};
+const TIP={hold:'Click soft ground to plant it.'};
 const st=l=>{const e=l.ex=l.ex||{},x=e.st=e.st||{};x.out=x.out||{};x.at=x.at||{};return x};
 const v3=l=>!!(l&&l.v3&&!l.deep&&!l.kind);
 const W_=()=>typeof Water!=='undefined'?Water:null;
@@ -120,7 +120,7 @@ function relief(l){const{W,H,N,wall:w}=l,F=l.face=new Uint8Array(N),B=l.bank=new
 const TONES=[['#3e3844','#5f5862','#837a7c','#a89e96','#c9bfae'],['#4f3230','#7a5238','#a17645','#c39a62','#dfc293'],['#46252c','#6b3533','#8f4c3e','#b06c50','#cf9a75'],['#372c46','#52435b','#715d73','#927d90','#b5a2ae'],['#5f5660','#857b80','#aba09b','#cdc2b3','#e8decb'],['#38333a','#584f50','#7b7068','#a09384','#c3b7a4']];
 const strata=l=>{if(l._st)return l._st;const r=new Rng(l.seed%9973+5),o=[];let e=-40,p=-1;while(e<1100){let k;do k=r.pick([0,0,1,1,2,2,3,4,5]);while(k===p);p=k;const t=k===4?r.range(3,6):k===5?r.range(6,13):r.chance(.3)?r.range(26,54):r.range(7,20);o.push({e,t,k,hard:k===5||k===4?1:r.chance(.3)?1:0,b:r.next()});e+=t}
  const at=new Uint8Array(1200);for(let i=0;i<1200;i++){let k=0;while(k<o.length-1&&o[k+1].e<=i-40)k++;at[i]=k}
- const D=l.L.dirt;return l._st={o,at,m:TONES.map(T=>[0,1,2].map(h=>T.map((c,i)=>mix(mix(c,D[i],.3),['#6d6480','#8d849c','#aca4b4','#c8c2c8','#e0dcda'][i],h*.24))))}};
+ const D=l.L.dirt;return l._st={o,at,m:(l.tones||TONES).map(T=>[0,1,2].map(h=>T.map((c,i)=>mix(mix(c,D[i],.3),['#6d6480','#8d849c','#aca4b4','#c8c2c8','#e0dcda'][i],h*.24))))}};
 // one piece of wall, eight tiles by eight. Every point asks the ground what it is, so pieces always meet
 // the smooth line where high ground ends: how far this point lies inside the ground of height hi (pixels), and which way is in
 const edge=(l,n)=>{const m=l._eg||(l._eg=new Map());let v=m.get(n);if(v!==undefined)return v;const{W,N,wall:w,face:F}=l;let lo=99,up=w[n];for(let b=-2;b<3;b++)for(let a=-2;a<3;a++){const i=n+a+b*W;if(i<0||i>=N)continue;lo=mn(lo,w[i]);if(ab(a)<2&&ab(b)<2&&!F[i])up=mx(up,w[i])}v=w[n]>lo?[w[n],lo]:up>lo?[up,lo]:0;m.set(n,v);return v};
@@ -238,8 +238,8 @@ function heights(l){const{W,H,N,blocks:B}=l,mid=midOf(l),sd=l.seed%83,raw=new Ui
 // every edge gets the slope and the breadth weather leaves: no notch, spike or step narrower than a few strides
 function ease(l,w,R=3){const{W,H,N}=l,d=new Uint8Array(N),far=(S,v)=>{for(let i=0;i<N;i++)d[i]=S[i]===v?0:99;for(let y=0,i=0;y<H;y++)for(let x=0;x<W;x++,i++){if(!d[i])continue;let q=d[i];if(x&&d[i-1]+1<q)q=d[i-1]+1;if(y&&d[i-W]+1<q)q=d[i-W]+1;d[i]=q}for(let y=H-1,i=N-1;y>=0;y--)for(let x=W-1;x>=0;x--,i--){if(!d[i])continue;let q=d[i];if(x<W-1&&d[i+1]+1<q)q=d[i+1]+1;if(y<H-1&&d[i+W]+1<q)q=d[i+W]+1;d[i]=q}},S=new Uint8Array(N),o=new Uint8Array(N),lv=[...new Set(w)].filter(v=>v).sort((a,b)=>a-b);
  for(const t of lv){for(let i=0;i<N;i++)S[i]=w[i]>=t?1:0;far(S,0);for(let i=0;i<N;i++)S[i]=d[i]>R?1:0;far(S,1);for(let i=0;i<N;i++)S[i]=d[i]<=R?1:0;far(S,1);for(let i=0;i<N;i++)S[i]=d[i]<=R?1:0;far(S,0);for(let i=0;i<N;i++)if(d[i]>R)o[i]=t}w.set(o)}
-function gen(l,r){const{W,H,N}=l,k=l.n%5,P=EARTH[k],hard=mn(.35,l.hard),sd=l.seed%50;l.v3=true;l.marks=[];l.spots=[];l.rooms=[];l.relics=[];l.faces=[];l.canX=0;l.sunk=[];l.goal=.5;
- const side=l.side=r.chance(.5)?1:-1,mid=midOf(l),hx=(W>>1)+r.int(17)-8,hy=rd(mid(hx))-2,X=d=>hx+d*side;l.home=[hx,hy];l.blocks=layout(l,r,hx,side);const w=l.wall=heights(l),sp=l.blocks.find(b=>b.spur);
+function gen(l,r){if(l.ver>3&&typeof Ways!=='undefined'&&Ways.gen(l,r))return;const{W,H,N}=l,k=l.n%5,P=EARTH[k],hard=mn(.35,l.hard),sd=l.seed%50;l.v3=true;l.marks=[];l.spots=[];l.rooms=[];l.relics=[];l.faces=[];l.canX=0;l.sunk=[];l.goal=.5;
+ const side=l.side=r.chance(.5)?1:-1,mid=midOf(l),hx=(W>>1)+r.int(17)-8,hy=rd(mid(hx))-2,X=d=>hx+d*side;l.home=[hx,hy];l.blocks=layout(l,r,hx,side);const w=l.wall=typeof Ways!=='undefined'?Ways.carve(l,heights(l),mid):heights(l),sp=l.blocks.find(b=>b.spur);
  // the hole in the hillside: where the terrace of the forward block meets what stands behind it, at the gap between two lots
  {let best=null;for(let x=sp.cx-9;x<sp.cx+9;x++)for(let y=sp.fy-24;y<sp.fy+4;y++){if(w[l.I(x,y)]!==LEDGE||w[l.I(x,y-1)]<=LEDGE)continue;const rise=w[l.I(x,y-1)]-LEDGE,q=-ab(x-sp.cx);if(!best||q>best[0])best=[q,x,y,rise]}
   if(best){const[,x,y,rise]=best;for(let a=-10;a<11;a++){const X=x+a,t=smooth(clamp((ab(a)-2)/8)),z=q=>w[l.I(X,q)];let e=y,k=0;for(;k<14&&!(z(e)===LEDGE&&z(e-1)>LEDGE);k++)e=y+(k%2?1:-1)*(k+1>>1);if(k>=14&&t>.4)continue;if(k>=14)e=y;let f=e;while(f<e+16&&z(f)===LEDGE)f++;const E=rd(lerp(y,e,t)),Q=rd(lerp(y+rise+2,f,t));for(let q=E-9;q<Q;q++)w[l.I(X,q)]=q<E?mx(z(q),LEDGE+rise):LEDGE;for(let q=Q;q<f;q++)w[l.I(X,q)]=0}ease(l,w);let Y=y;for(let k=0;k<14&&!(w[l.I(x,Y)]===LEDGE&&w[l.I(x,Y-1)]>LEDGE);k++)Y=y+(k%2?1:-1)*(k+1>>1);l.mouth=[x,Y+w[l.I(x,Y-1)]-LEDGE]}else{ease(l,w);l.mouth=[sp.cx,sp.fy-4]}}
@@ -277,7 +277,7 @@ function gen(l,r){const{W,H,N}=l,k=l.n%5,P=EARTH[k],hard=mn(.35,l.hard),sd=l.see
  for(let i=0,t=0;i<P.dune*5&&t<1500;t++){const x=9+r.int(W-18),y=8+r.int(H-14);if(L[l.I(x,y)]<.42||!clear(x,y)||Math.hypot((x-hx)/1.5,y-hy)<9||!apart(x,y,11,4))continue;l.marks.push({t:'st_dune',a:[r.int(4)],x,y,f:1});i++}
  for(let i=0,t=0;i<P.rift*4&&t<900;t++){const x=10+r.int(W-20),y=9+r.int(H-16);if(!clear(x,y)||!apart(x,y,17,8)||Math.hypot((x-hx)/1.6,y-hy)<9)continue;l.marks.push({t:'st_rift',a:[r.int(4)],x,y,f:1});i++}
  l.marks.sort((a,b)=>a.y-b.y);
- for(let b=0;b<2;b++)for(let a=-2;a<3;a++)l.keep[l.I(px+a,py+b)]=1;l.start();l.soil0=Uint8Array.from(l.soil,v=>v*255)}
+ for(let b=0;b<2;b++)for(let a=-2;a<3;a++)l.keep[l.I(px+a,py+b)]=1;l.start();l.soil0=Uint8Array.from(l.soil,v=>v*255);if(typeof Ways!=='undefined')Ways.done(l)}
 const clearAt=(l,x,y,z)=>{for(let b=-5;b<4;b++)for(let a=-7;a<8;a++){if(!l.in(x+a,y+b))return false;const i=l.I(x+a,y+b);if(l.solid[i]||l.wall[i]!==z)return false}return true};
 // every spot from which you get home on your own feet: walking, and sliding where it goes down. o: 1 where you would not
 function leads(l,hx,hy){const{W,N}=l,o=new Uint8Array(N),q=[l.I(hx,hy)];let n=0;for(let i=0;i<N;i++)o[i]=l.solid[i]?0:1;o[q[0]]=0;for(let k=0;k<q.length;k++){const i=q[k],x=i%W,y=i/W|0;for(const[a,b]of DIR){if(!l.in(x+a,y+b))continue;let j=i+a+b*W;if(l.solid[j]){const B=beyond(l,x,y,a,b,1);if(!B||B.rise<0)continue;j=l.I(B.x,B.y)}if(o[j]===1){o[j]=0;q.push(j)}}}for(let i=W*15;i<N;i++)n+=o[i];return{o,n}}
@@ -309,7 +309,7 @@ const isWall=(l,x,y)=>l.in(x,y)&&!!(l.face[y*l.W+x]||l.bank[y*l.W+x]);
 // what lies beyond the wall from here in this direction: the first spot to stand on, how much higher it is, how far off the foot was
 function beyond(l,x,y,dx,dy,off=2){let k=1;while(k<=off&&!isWall(l,x+dx*k,y+dy*k))k++;if(k>off)return null;const at=k;while(k<40&&isWall(l,x+dx*k,y+dy*k))k++;const X=x+dx*k,Y=y+dy*k;if(!l.in(X,Y))return null;const j=l.I(X,Y);if(l.solid[j]&&!Game.low(l,j)||l.water[j]||l.shut&&l.shut[j])return null;return{x:X,y:Y,rise:l.wall[j]-l.wall[l.I(x,y)],at}}
 // how high a plant carries somebody, in tiles. 0: not at all
-function bears(l,i){const id=l.live[i];if(!id)return 0;const s0=SP(id);if(!s0||l.age[i]<10||l.age[i]<90&&i!==l.homeI&&l.age[i]<mayAge(s0))return 0;const s=Flora.as?Flora.as(l,i,s0)||s0:s0;if(Flora.shown(l,i,s0)<2||Flora.tier(s.look)<STEM)return 0;return Flora.height(s.look)}
+function bears(l,i){const id=l.live[i];if(!id)return 0;const s0=SP(id);if(!s0||l.age[i]<10||l.age[i]<90&&i!==l.homeI&&l.age[i]<mayAge(s0))return 0;const s=Flora.as?Flora.as(l,i,s0)||s0:s0;if(Flora.shown(l,i,s0)<2||Flora.tier(s.look)<STEM)return 0;const c=l._tn&&l._tn.get(i);return Flora.height(s.look)*(c&&c[1]>=12&&c[2]===id?1.12:1)}
 const giants=l=>l.flora&&l.flora.f&&l.flora.f.g||[],tallG=g=>{if(g.log)return 0;const d=(G.day-g.d)*(g.r||1);return d<4?0:(GIANT[g.k]||300)*[0,.72,1,1.24][d<12?0:d<34||!g.old?2:3]/TS};
 // other parts add their own holds: GRIP.push((l,x,y,dx,dy,rise)=>tiles), how many tiles up from the foot strong living plant reaches without a gap,
 // at the wall whose foot tile is x,y and which lies in direction dx,dy. A vine on the face counts just like a tree beside it
@@ -370,13 +370,18 @@ function taller(l,i,s){const m=l._tn||tended(l);if(!m||!m.size)return s;const q=
 const cared=(l,i)=>{const q=l._tn.get(i);return!!q&&q[1]>=1&&q[2]===l.live[i]};
 // a wall close by that throws shade here: to the north or at either side, not to the south
 const inShade=(l,i)=>{const W=l.W,h=l.wall[i];for(const d of[-W,-2*W,1,2,-1,-2]){const j=i+d;if(j>0&&j<l.N&&(l.face[j]||l.bank[j]||l.wall[j]>h))return true}return false};
-function tendDay(l){const m=tended(l),gd=typeof Guild!=='undefined'&&Guild.of(l),w=W_()&&W_().of(l);if(!m||!l.face)return;const W=l.W,lit=gd?gd._lt:new Map(),seen=new Set();
+// st.ct=[[tile, day it was cut]]. cutAt: may this one be cut today? Not before it is four days old. If so it is noted
+const REGROW=3,OLD=22;
+function cutAt(l,i){if(l.age[i]<OLD&&i!==l.homeI)return false;const x=st(l);x.ct=(Array.isArray(x.ct)?x.ct:[]).filter(q=>Array.isArray(q)&&G.day-q[1]<REGROW&&l.live[q[0]]);if(x.ct.some(q=>q[0]===i))return false;x.ct.push([i,G.day]);return true}
+function cutDay(l){const x=st(l);if(x.ct)for(const[i,d]of x.ct)if(l.live[i]&&l.age[i]<=22&&G.day-d<REGROW)l.age[i]=mn(l.age[i],4+2*(G.day-d))}
+const oneNew=l=>{if(!l.v3||!l.ex)return true;const x=st(l);if(G.day-(x.nw||0)<2)return false;x.nw=G.day;return true};
+function tendDay(l){cutDay(l);const m=tended(l),gd=typeof Guild!=='undefined'&&Guild.of(l),w=W_()&&W_().of(l);if(!m||!l.face)return;const W=l.W,lit=gd?gd._lt:new Map(),seen=new Set();
  for(const i of lit.keys()){const damp=mx(l.wet[i],w&&w._M?w._M[i]:0)>.25;
   // leaves on dead ground turn to earth, quicker where it is damp
   if(!l.solid[i]&&!l.water[i]&&!l.floor[i]&&l.soil[i]>.05&&l.soil[i]<Soil.CRUMB+.05)enrich(l,i,damp?.14:.05);
   for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const j=i+a+b*W;if(j>W&&j<l.N-W&&l.live[j])seen.add(j)}}
  for(const i of seen){const id=l.live[i];if(l.age[i]<6||!inShade(l,i))continue;let n=0,k=0;for(let b=-2;b<3;b++)for(let a=-2;a<3;a++){const j=i+a+b*W;if(lit.has(j)&&mx(ab(a),ab(b))<2)n++;const q=l.live[j];if(q&&q!==id&&l.age[j]>5)k=mx(k,gd&&Guild.kind(q).feed>.25?1:.6)}
-  const damp=mx(l.wet[i],w&&w._M?w._M[i]:0)>.3,g=(.3+.1*mn(n,3)+(damp?.45:0)+.45*k)*(gd?clamp(Guild.vigour(l,i)/100,.75,1.2):1);let q=m.get(i);if(!q||q[2]!==id){q=[i,0,id];m.set(i,q)}q[1]=+mn(12,q[1]+g).toFixed(2);l.root[i]=mx(l.root[i],200);l.age[i]=mn(250,l.age[i]+rd(g*2.6))}
+  const damp=mx(l.wet[i],w&&w._M?w._M[i]:0)>.3,g=(.42+.1*mn(n,3)+(damp?.45:0)+.45*k)*(gd?clamp(Guild.vigour(l,i)/100,.75,1.2):1);let q=m.get(i);if(!q||q[2]!==id){q=[i,0,id];m.set(i,q)}q[1]=+mn(12,q[1]+g).toFixed(2);l.root[i]=mx(l.root[i],200);l.age[i]=mn(250,l.age[i]+rd(g*2.6))}
  for(const[i,q]of m)if(l.live[i]!==q[2])m.delete(i);const x=st(l);x.tn=[...m.values()];m.src=x.tn}
 function enrich(l,i,v){l.soil[i]=mn(.7,l.soil[i]+v);const w=W_()&&W_().of(l);if(w&&w._s0)w._s0[i]=mx(w._s0[i],l.soil[i])}
 // a cutting put on dead ground is no plant, it is leaves. Three of them make earth. At the foot of a plant by a wall it is leaves too: nothing there is planted over
@@ -386,7 +391,7 @@ function layLeaves(l,i,id){if(typeof Guild==='undefined'||!v3(l)||l.deep||l.soli
  if(l.live[i])return(q||l.age[i]>5&&(wall||inShade(l,i)))&&i!==l.homeI?put():false;
  if(l.can[i]||l.busy[i]||l.keep[i])return false;const s=id&&SP(id);
  // a heap stays a heap, and where this kind could not live, it is only leaves
- if(q&&q[1]>.3||wall&&s&&Soil.ok(l,i)&&l.miss(i,s)>.25)return put();
+ if(q&&q[1]>.9||wall&&s&&Soil.ok(l,i)&&l.miss(i,s)>.25)return put();
  if(Soil.ok(l,i))return false;enrich(l,i,.16);return put()}
 // ---------- the heap. Leaves thrown on leaves, at a plant that stands right against a wall: each night they sink together and rot, and the earth there is a little higher.
 // One day adds only so much, however many are thrown. st.hp=[[tile, height in tiles, leaves since last morning]]
@@ -395,7 +400,7 @@ function heaps(l){if(!v3(l)||l.deep)return null;const x=st(l);if(l._hp&&l._hp.sr
 const against=(l,i)=>{const x=i%l.W,y=i/l.W|0;let b=null;for(const[a,c]of DIR)if(isWall(l,x+a,y+c)){const B=beyond(l,x,y,a,c,1);if(B&&B.rise>0&&(!b||B.rise<b.rise))b={...B,dx:a,dy:c}}return b};
 const keepH=(l,m)=>{const x=st(l);x.hp=[...m.values()];m.src=x.hp};
 function throwOn(l,i){const m=heaps(l);if(!m||!against(l,i))return;let q=m.get(i);if(!q){q=[i,0,0];m.set(i,q)}q[2]++;keepH(l,m)}
-function heapDay(l){const m=heaps(l);if(!m||!m.size)return;const w=W_()&&W_().of(l);for(const[i,q]of m){const n=q[2],B=against(l,i);if(n){const damp=mx(l.wet[i],w&&w._M?w._M[i]:0)>.3;q[1]=+mn(HTOP,B?B.rise-.4:HTOP,q[1]+mn(HEAP,n*.1)*(damp?1.1:1)).toFixed(2);q[2]=0;enrich(l,i,.1);for(const d of[1,-1,l.W,-l.W]){const j=i+d;if(j>0&&j<l.N&&!l.solid[j]&&!l.water[j]&&!l.floor[j]&&!isWall(l,j%l.W,j/l.W|0))enrich(l,j,.08)}}else if(q[1]<.05)m.delete(i)}keepH(l,m)}
+function heapDay(l){const m=heaps(l);if(!m||!m.size)return;const w=W_()&&W_().of(l);for(const[i,q]of m){const n=q[2],B=against(l,i);if(n){const damp=mx(l.wet[i],w&&w._M?w._M[i]:0)>.3;q[1]=+mn(HTOP,B?B.rise-.4:HTOP,q[1]+mn(HEAP,n*.2)*(damp?1.1:1)).toFixed(2);q[2]=0;enrich(l,i,.1);for(const d of[1,-1,l.W,-l.W]){const j=i+d;if(j>0&&j<l.N&&!l.solid[j]&&!l.water[j]&&!l.floor[j]&&!isWall(l,j%l.W,j/l.W|0))enrich(l,j,.08)}}else if(q[1]<.05)m.delete(i)}keepH(l,m)}
 // a slope of old leaves is as good to go up as a tree, and slower
 const heapAt=(l,x,y)=>{const m=heaps(l);if(!m||!m.size)return 0;const q=m.get(y*l.W+x);return q&&q[1]>.8?q[1]:0};
 GRIP.push((l,x,y)=>{let h=0;const z=l.wall[l.I(x,y)];for(const[a,b]of[[0,0],...DIR])if(l.in(x+a,y+b)&&l.wall[l.I(x+a,y+b)]===z)h=mx(h,heapAt(l,x+a,y+b));return h?{h,slow:1.35}:0});
@@ -439,7 +444,7 @@ const keepSoon=()=>{soon(warm());soon([()=>Game.save()])};
 // ---------- the runner. The walls are far from the bed and nobody says so. From the fourth day the first plant sends a shoot over the bare ground, and it goes where the light is:
 // to the wall that leads out by the cheapest way, up it, on over the shelf to the next. It takes its time. Whoever plants with purpose is long gone before it is up;
 // whoever only plants and sleeps has a way out by the seventh week. Kept in x.rn = {s: day it began, p: tiles, w: walls [from, to, rise, dx, dy], g: how far it has come}
-const RUN=4,ARRIVE=21,TOP=47;
+const RUN=7,ARRIVE=21,TOP=47;
 const outOf=l=>{if(l._out)return l._out;const W=l.W,m=l._out=new Uint8Array(l.N),q=[l.I(l.pass[0],l.pass[1]+1)];m[q[0]]=1;for(let h=0;h<q.length;h++)for(const d of[1,-1,W,-W]){const j=q[h]+d;if(!m[j]&&!l.solid[j]){m[j]=1;q.push(j)}}return m};
 function*trailG(l){const W=l.W,s0=l.homeI,out=outOf(l),c=new Float32Array(l.N).fill(1e9),pr=new Int32Array(l.N).fill(-1),B=[[s0]];c[s0]=0;let end=-1,n=0;const put=(j,v,i)=>{if(v<c[j]){c[j]=v;pr[j]=i;const k=v|0;(B[k]=B[k]||[]).push(j)}};yield;
  for(let k=0;k<B.length&&end<0;k++){const q=B[k];if(!q)continue;for(let h=0;h<q.length;h++){const i=q[h];if((c[i]|0)<k)continue;if(out[i]){end=i;break}if(++n%1500===0)yield;const x=i%W,y=i/W|0;for(const[a,b]of DIR){const j=i+a+b*W;if(j<W*2||j>l.N-W*2)continue;
@@ -510,11 +515,15 @@ function pain(dt){if(ache<=0&&!fog)return;ache=mx(0,ache-dt);const u=ache/ACHE,b
 // ---------- what your hands do: cup water, pour it, plant, pick, dig with your fingers
 let dg={i:-1,n:0};const NEED=()=>G.tools?G.tools.shovel?1:G.tools.scrap?3:5:1;
 const rockAt=(l,o)=>l.props.find(p=>p.rock&&fl(p.x)===o.x&&fl(p.y-.01)===o.y),swing=t=>{G.me.sw=t;G.me.swT=G.time},belt=()=>{UI.sig='';UI.bar()},dirt=n=>{G.inv.dirt=mn(99,(G.inv.dirt||0)+n);if(G.tools&&!(G.tools.scrap||G.tools.shovel))G.inv.dirt=0};
-function dig(o,need){const l=G.land,i=o.i,x=o.x+.5,y=o.y+.7,rk=rockAt(l,o);if(l.plots.has(i)||i===l.homeI||l.can[i]||l.water[i]||(l.solid[i]||l.busy[i])&&!rk)return;swing(need>3?.5:.36);if(dg.i!==i)dg={i,n:0};dg.n++;if(l.finds.some(f=>f.trail&&f.x===o.x&&f.y===o.y)&&dg.n>=need){dg.n=0;return Finds.dig(o.x,o.y)}Juice.sound('dig');Juice.dust(x,y,need>3?4:8,l.L.dirt[0]);
+function dig(o,need){const l=G.land,i=o.i,x=o.x+.5,y=o.y+.7,rk=rockAt(l,o);if(l.plots.has(i)||i===l.homeI&&!(l.n&&typeof Drain!=='undefined'&&Drain.on())||l.can[i]||l.water[i]||(l.solid[i]||l.busy[i])&&!rk)return;swing(need>3?.5:.36);if(dg.i!==i)dg={i,n:0};dg.n++;if(l.finds.some(f=>f.trail&&f.x===o.x&&f.y===o.y)&&dg.n>=need){dg.n=0;return Finds.dig(o.x,o.y)}Juice.sound('dig');Juice.dust(x,y,need>3?4:8,l.L.dirt[0]);
  {const m=heaps(l),q=m&&m.get(i);if(q&&q[1]>.3&&dg.n>=need){dg.n=0;q[1]=+mx(0,q[1]-1).toFixed(2);q[2]=0;keepH(l,m);dirt(1);Juice.sound('crumble');l.dirty=true;return belt()}}
  if(rk){rk.hit=G.time;if(need>3||dg.n<need*3)return;dg.n=0;l.props.splice(l.props.indexOf(rk),1);l.solid[i]=0;l.ok=0;(l.gone=l.gone||[]).push(i);Juice.sound('crumble');Juice.dust(x,y,16,l.L.dirt[2]);dirt(1);return belt()}
  if(dg.n<need)return;dg.n=0;const w=W_();if(l.live[i]){l.live[i]=0;l.count()}if(w&&w.dug)w.dug(l,o.x,o.y);dirt(1);Juice.shake(.5);Juice.dust(x,y,9,l.L.dirt[1]);l.dirty=true;belt()}
 function pile(o){const l=G.land,i=o.i;if(!(G.inv.dirt>0)||l.solid[i]||l.can[i]||l.live[i]||l.plots.has(i)||l.busy[i])return;const w=W_();if(w&&w.piled&&w.piled(l,o.x,o.y)===false)return;swing(.25);G.inv.dirt--;Juice.sound('dig');Juice.dust(o.x+.5,o.y+.7,10,l.L.dirt[2]);l.dirty=true;belt()}
+// water comes before planting and shaking: a tap anywhere on the spring you see cups some, whatever the hand holds, and with water in the hands the next tap pours it, also over a grown plant
+const WETS=['seed','hand','trim','','axe','wood'];
+function wetAt(o){const l=G.land,w=W_();if(!o||!w||!w.scoop||!w.springAt||!G.tools||G.deep||!v3(l)||!WETS.includes(G.tool))return null;const q=(x,y)=>({x,y,i:l.I(x,y),wx:x+.5,wy:y+.6,wet:1});if(w.hands())return l.water[o.i]||l.solid[o.i]?null:q(o.x,o.y);if(l.water[o.i])return q(o.x,o.y);if(l.live[o.i])return null;let b=null,bd=9;for(let v=-1;v<3;v++)for(let u=-1;u<2;u++){const X=o.x+u,Y=o.y+v;if(!l.in(X,Y)||!l.water[l.I(X,Y)]||!w.springAt(l,X,Y))continue;const a=Math.abs(o.wx-X-.5),c=o.wy-Y-.5,d=Math.hypot(a,c);if(a<.95&&c>-1.6&&c<.8&&d<bd){bd=d;b=q(X,Y)}}return b}
+function wetDo(q){const w=W_(),l=G.land;if(w.hands()){if(!l.water[q.i]){swing(.25);w.pour(q.x,q.y)}}else if(w.scoop(q,1,1))swing(.3)}
 // true: the hands have done something, or there was nothing to do
 function bare(o,first){const l=G.land,w=W_(),i=o.i,at=w&&w.scoop?null:Math.hypot(o.x-l.spring[0],o.y-l.spring[1])<1.5;
  if(first){if(w&&w.scoop){if(w.hands()){if(!l.water[i]){swing(.25);w.pour(o.x,o.y);return true}}else if(!(curSeed()&&!l.water[i]&&takes(l,i))&&!(l.live[i]&&Seeds.ripe(l,i))&&w.scoop(o,1,1)){swing(.3);return true}}
@@ -523,7 +532,7 @@ function bare(o,first){const l=G.land,w=W_(),i=o.i,at=w&&w.scoop?null:Math.hypot
 const size=()=>{if(!G.tools)return;const n=G.tools.can?G.canMax||10:G.gourd?G.gourd.n:0;G.tools.gourd=G.gourd?1:0;G.maxWater=n;G.water=mn(G.water||0,n)};
 function gotTool(k){if(k==='can')return;if(G.tools)G.tools[k]=G.tools[k]||1;size();belt();const s=UI.slots.find(q=>q.k===({scrap:'shovel',gourd:'can'}[k]||k));if(s){G.tool=s.k;belt();UI.name(s.t)}}
 // ---------- what comes later
-const WHEN=.45,MANY=250;
+const WHEN=.45,MANY=8;
 // ---------- gourds. Now and then a plant changes so that its fruit swells and grows a rind, sooner where it is dry, and its children mostly keep that.
 // Nobody sees to it that it happens. The fruit lies at the foot of the plant, and if the ground is dry enough it turns hard and hollow
 const rind=(s,dry)=>{if(s.rind!==undefined)return s.rind;const p=s.parent&&s.parent!==s.id&&SP(s.parent),h=k=>hash2(s.id*7+k,(s.look.seed|0)%997+k*3);let q=0;if(s.id>1&&h(1)<(/pumpkin/.test(s.look.form)?.4:.07+.13*dry))q={n:2+fl(h(2)*3.4),w:h(3)};if(!q&&p&&p.rind&&h(4)<.8)q={n:clamp(p.rind.n+rd(h(2)*2-1),2,6),w:clamp(p.rind.w+(h(3)-.5)*.4)};return s.rind=q};
@@ -537,23 +546,25 @@ const flood=l=>{const W=l.W,o=new Uint8Array(l.N),q=[l.I(l.pod[0],l.pod[1]+1.2)]
 function site(l,x0,y0,w,h,min,max,others,gap,seed){const see=flood(l),r=new Rng(seed),hx=l.homeI%l.W,hy=l.homeI/l.W|0;let best=null;for(let t=0;t<1400;t++){const a=r.next()*TAU,d=min+r.next()*(max-min),x=rd(hx+Math.cos(a)*d*1.15),y=rd(hy+Math.sin(a)*d);if(!l.in(x+x0-1,y+y0-2)||!l.in(x+x0+w,y+y0+h+1)||x<6||x>l.W-7)continue;let bad=0;for(let b=0;b<h&&!bad;b++)for(let c=0;c<w;c++){const j=l.I(x+x0+c,y+y0+b);if(l.solid[j]||l.can[j]||l.water[j]||l.busy[j]||l.keep[j]||l.plots.has(j)||l.parts.has(j)||j===l.homeI)bad=1}if(bad||!see[l.I(x,y+1)])continue;const D=mn(99,...others.map(q=>Math.hypot(q[0]-x,q[1]-y)));if(D<gap)continue;const q=r.next()*4-d*.06-ab(l.low[l.I(x,y)]-.6)*3;if(!best||q>best[0])best=[q,x,y]}return best&&[best[1],best[2]]}
 const taken=l=>{const x=st(l),o=[[...l.pod],[...l.spring],...(l.sink?[[...l.sink]]:[]),[l.wake[0],l.wake[1]],[l.pass[0],l.pass[1]]];for(const k in x.at)o.push(x.at[k]);for(const h of G.homes||[])if(h.land===l.n)o.push([h.x,h.y-2]);return o};
 // put everything that is out where it belongs. Safe to run again, and run once after loading
+// the first cave of the third land leads to the room with the radio, as the first one at home leads to the picture house. A cave somebody has already been down keeps its place
+function first3(l){if(l.n!==2||l.mouthV!==undefined||!v3(l)||!l.mouth||!l.vaults||!l.vaults.length)return;const x=st(l),m=l.vaults.find(v=>v.th==='museum');if(m&&(x.rv||!(x.sk||[]).length&&!l.vaults.some(v=>v.dig||v.seen||v.done))){x.rv=1;l.mouthV=m.id}}
 function sync(l){if(!v3(l))return;const x=st(l),kp=(X,Y,w,h,sol)=>{for(let b=0;b<h;b++)for(let a=0;a<w;a++)if(l.in(X+a,Y+b)){const i=l.I(X+a,Y+b);l.keep[i]=1;if(sol)l.solid[i]=1;if(l.live[i]&&i!==l.homeI)l.live[i]=0}};
  if(x.home!==undefined){l.homeI=x.home;l.plantAt=[x.home%l.W,x.home/l.W|0]}
  if(x.at.timber){l.timber=[...x.at.timber];if(!l.props.some(p=>p.st==='timber'))l.put('st_trunk',l.timber[0]+.5,l.timber[1]+1,{v:l.n%5,b:[4,1],st:'timber'})}
- if(l.n===0&&l.mouth&&l.vaults&&l.vaults.length)l.mouthV=(l.vaults.find(v=>v.th==='cinema')||l.vaults[0]).id; x.sk=x.sk||[];l.sunk=x.sk;for(const q of x.sk)kp(q.x-4,q.y-3,9,7);
+ if(l.n===0&&l.mouth&&l.vaults&&l.vaults.length)l.mouthV=(l.vaults.find(v=>v.th==='cinema')||l.vaults[0]).id; x.sk=x.sk||[];first3(l);l.sunk=x.sk;for(const q of x.sk)kp(q.x-4,q.y-3,9,7);
  if(x.lit)l.fire=[...l.hearth];l._vx=0;l.hugKey=null;l.dirty=true}
 const begun=()=>!!(G.lore&&G.lore.seen&&Object.keys(G.lore.seen).length)||(G.lands||[]).some(l=>(l.vaults||[]).some(v=>v.seen||v.done));
 const named=l=>{if(l.n===0)l.name=begun()?l.L.name:'Nowhere you know'};
 const light=l=>{const x=st(l);if(x.lit)return;x.lit=1;l.fire=[...l.hearth];Juice.sound('fire');Juice.sparks(l.fire[0],l.fire[1]-.4,16,'#ffb35a');l.dirty=true};
 const fuel=l=>(G.inv.wood>0||G.gear&&G.gear.axe||Object.values(G.pantry||{}).some(n=>n>0))&&!st(l).lit;
-const scrapUp=l=>l.n===0&&G.tools&&!G.tools.scrap&&!G.tools.shovel&&G.day>=4&&!G.sprig;
+const scrapUp=l=>l.n===0&&G.tools&&!G.tools.scrap&&!G.tools.shovel&&G.day>=6&&!G.sprig;
 // ---------- the parts the game asks
-const S={hop:v=>{hopT=v===undefined?-1:v},posNow,resume,pieces,old:()=>!!(G.lands&&G.lands[0]&&!G.lands[0].v3),runOf,runDay,trailG,oldOnes,kinds:KINDS,building:()=>wanting>0,mayShow,keepSoon,heapArt,what2:()=>wat,what,mark,soon,flush,working,stepG,ways,heaps,heapAt,against,layLeaves,tended,taller,inShade,stOf:st,mouth:l=>mouthOf(l),missFast,packed,unpacked,soilOut,soilIn,gen,relief,walls,shade,climbable,bears,beyond,isWall,climbing,GRIP,climb,wayHere,down,SIZE,HALF,begun,hid,sunk,holding,lift,plant,takes,near,wake,lying:()=>lying()||!!cl,flood,sync,gotTool,own,dig,A,LINES,EARTH,
+const S={first3,I_:{ease,leads,clearAt,open,tiles,rock,fallen,dust},hop:v=>{hopT=v===undefined?-1:v},posNow,resume,pieces,old:()=>!!(G.lands&&G.lands[0]&&!G.lands[0].v3),runOf,runDay,trailG,oldOnes,kinds:KINDS,building:()=>wanting>0,mayShow,keepSoon,heapArt,what2:()=>wat,what,mark,soon,flush,working,stepG,cutAt,oneNew,ways,heaps,heapAt,against,layLeaves,tended,taller,inShade,stOf:st,mouth:l=>mouthOf(l),missFast,packed,unpacked,soilOut,soilIn,gen,relief,walls,shade,climbable,bears,beyond,isWall,climbing,GRIP,climb,wayHere,down,SIZE,HALF,begun,hid,sunk,holding,lift,plant,takes,near,wake,lying:()=>lying()||!!cl,flood,sync,gotTool,own,dig,A,LINES,EARTH,
  hold:()=>holding(),calm(){lie=null;ache=.001;pain(1)},
  bag(o){if(holding())o.unshift({g:'To plant',t:'A small plant',ic:sprite('sprig',A.sprig),d:'One leaf. It wants soft ground.'});if(G.inv.dirt>0)o.push({g:'To build with',t:'Dirt',n:G.inv.dirt,ic:sprite('dirt'+G.land.n%5,()=>A.dirt(G.land.L.dirt)),d:'It is dirt. You can put it down again.',hold(){G.tool='dirt'}});if(G.tools&&G.tools.scrap)o.push({g:'To dig with',t:'A flat piece of metal',ic:sprite('blade',A.blade),d:'A number is stamped under it. 41.',hold(){G.tool='shovel'}})},
  // the belt holds only what you have
  belt(o){const T=G.tools,q=[];for(const x of o){if(!T)q.push(x);else if(x.k==='shovel'){if(T.shovel)q.push(x);else if(T.scrap)q.push({...x,ic:sprite('blade',A.blade),t:'A flat piece of metal'})}else if(x.k==='can'){if(T.can)q.push(x);else if(T.gourd)q.push({...x,ic:sprite('gourd'+(G.gourd?G.gourd.n:3)+2,()=>A.gourd(G.gourd?G.gourd.n:3,2)),t:'A gourd'})}else if(x.k==='snips'){if(T.snips)q.push(x)}else if(x.k==='seed'){if(curSeed())q.push(x)}else q.push(x)}if(G.inv.dirt>0&&!G.deep&&v3(G.land))q.push({k:'dirt',ic:sprite('dirt'+G.land.n%5,()=>A.dirt(G.land.L.dirt)),t:'Dirt',n:G.inv.dirt});return q},
- init(){tie();dg={i:-1,n:0};if(G.time>5)ache=0;for(const l of G.lands||[])if(v3(l)){st(l);named(l);sync(l);if(G.sprig&&l===G.land&&l.live[l.homeI]){l.live[l.homeI]=0;l.count()}if(!l.live[l.homeI]&&!G.sprig&&!Game.demo&&l===G.land){l.live[l.homeI]=G.species[0].id;l.age[l.homeI]=mx(12,l.age[l.homeI]);l.root[l.homeI]=255;l.count()}}},
+ init(){tie();dg={i:-1,n:0};if(G.time>5)ache=0;for(const l of G.lands||[])if(v3(l)){st(l);named(l);sync(l);if(G.sprig&&l===G.land&&l.live[l.homeI]){l.live[l.homeI]=0;l.count()}if(!l.live[l.homeI]&&!G.sprig&&!Game.demo&&l===G.land&&!(typeof Drain!=='undefined'&&Drain.hold(l))){l.live[l.homeI]=G.species[0].id;l.age[l.homeI]=mx(12,l.age[l.homeI]);l.root[l.homeI]=255;l.count()}}},
  thing(o,l){if(!v3(l))return null;const x=st(l),n=(a,b,w,h)=>ab(o.wx-a)<w&&o.wy>b-h&&o.wy<b+.5;
   if(scrapUp(l)&&n(l.wake[0]+2.9,l.wake[1]+1.7,.9,.9))return{t:'scrap',own:S,x:l.wake[0]+2.9,y:l.wake[1]+1.9,name:'A flat piece of metal'};
   if(G.tools)for(const g of x.g||[])if(lies(l,g)&&n(g.x+.5,g.y+.8,.7,1))return{t:'gourd',own:S,g,x:g.x+.5,y:g.y+1,name:''};
@@ -562,17 +573,17 @@ const S={hop:v=>{hopT=v===undefined?-1:v},posNow,resume,pieces,old:()=>!!(G.land
   if(n(l.pass[0]+.5,l.pass[1]+.5,3,3))return{t:'pass',own:S,x:l.pass[0]+.5,y:l.pass[1]+1,name:'A way through'};
   if(fuel(l)&&n(l.hearth[0],l.hearth[1],1,1.2))return{t:'hearth',own:S,x:l.hearth[0],y:l.hearth[1]+.8,name:'A ring of stones'};
   if(l.timber&&!(typeof Homes!=='undefined'&&Homes.mine())&&n(l.timber[0]+.5,l.timber[1]+1,2.2,1.8)&&typeof Build!=='undefined')return{t:'crates',own:Build,x:l.timber[0]+.5,y:l.timber[1]+1.9,name:'A grey trunk',sub:'Enough for a house. '+(G.inv.clay<Build.need?'Needs '+Build.need+' clay':'Build it here')};return null},
- do(T){const l=G.land;if(T.t==='hearth')light(l);else if(T.t==='pass'){l.awake=true;Game.gate()}else if(T.t==='back')Game.travel(G.lands[l.n-1]);else if(T.t==='climb')climb(l,T.C);else if(T.t==='scrap'){Juice.sound('pick',2);gotTool('scrap')}else if(T.t==='gourd'){const x=st(l),old=G.gourd;x.g=x.g.filter(g=>g!==T.g);if(old)x.g.push({...old,x:T.g.x,y:T.g.y,a:9,r:0});G.gourd={n:T.g.n,w:T.g.w};G.water=0;Juice.sound('pick',3);gotTool('gourd')}},
+ do(T){const l=G.land;if(T.t==='hearth')light(l);else if(T.t==='pass'){if(!(typeof Ways!=='undefined'&&Ways.pass(l))){l.awake=true;Game.gate()}}else if(T.t==='back'){if(!(typeof Ways!=='undefined'&&Ways.home(l)))Game.travel(G.lands[l.n-1])}else if(T.t==='climb')climb(l,T.C);else if(T.t==='scrap'){Juice.sound('pick',2);gotTool('scrap')}else if(T.t==='gourd'){const x=st(l),old=G.gourd;x.g=x.g.filter(g=>g!==T.g);if(old)x.g.push({...old,x:T.g.x,y:T.g.y,a:9,r:0});G.gourd={n:T.g.n,w:T.g.w};G.water=0;Juice.sound('pick',3);gotTool('gourd')}},
  morning(l){if(!v3(l))return;l.finds=l.finds.filter(f=>f.trail);if(G.sprig){soften(l);l.dirty=true;return}const x=st(l),goal=l.goal||.5;
   gourds(l);tendDay(l);heapDay(l);runDay(l);soon(leanG(l));
   // the ground sinks: in later lands once halfway, then once more for each place that has been found, days apart. In the first land the hillside has the first way in
-  if(l.vaults&&l.vaults.length){x.sk=x.sk||[];const k=x.sk.length,V=l.vaults,m0=l.mouthV,p=k?V.find(q=>q.id===x.sk[k-1].v):m0!==undefined&&V.find(q=>q.id===m0),v=V.find(v=>v.id!==m0&&!x.sk.some(q=>q.v===v.id));if(p&&p.dig>=3&&!x.out['v'+p.id])x.out['v'+p.id]=G.day;
-   if(v&&(p?G.day-(x.out['v'+p.id]||1e9)>=6:l.part>=goal*WHEN||l.pop>=MANY)){const a=k||!l.sink?site(l,-4,-3,9,7,30,80,taken(l),16,l.seed+G.day):l.sink;if(a&&Math.hypot(a[0]-G.me.x,a[1]-G.me.y)>22){x.sk.push({x:a[0],y:a[1],v:v.id,d:G.day});sync(l)}}}
-  if(!x.at.timber&&l.pop>180){const a=site(l,-3,-1,7,3,12,26,taken(l),7,l.seed+G.day);if(a&&Math.hypot(a[0]-G.me.x,a[1]-G.me.y)>20){x.at.timber=a;x.out.timber=G.day;sync(l)}}
-  if(G.tip){if(l.live[l.homeI]&&l.age[l.homeI]<10)l.age[l.homeI]=10;Seeds.of(l)[l.homeI]=3|3<<3|3<<6|3<<9;G.tip=0;UI.help()}},
+  if(l.vaults&&l.vaults.length){first3(l);x.sk=x.sk||[];const k=x.sk.length,V=l.vaults,m0=l.mouthV,p=k?V.find(q=>q.id===x.sk[k-1].v):m0!==undefined&&V.find(q=>q.id===m0),v=V.find(v=>v.id!==m0&&!x.sk.some(q=>q.v===v.id));if(p&&p.dig>=3&&!x.out['v'+p.id])x.out['v'+p.id]=G.day;
+   if(v&&(p?G.day-(x.out['v'+p.id]||1e9)>=6:l.part>=goal*WHEN||l.pop>=MANY||l.pop>3&&G.day>11)){const a=k||!l.sink?site(l,-4,-3,9,7,30,80,taken(l),16,l.seed+G.day):l.sink;if(a&&Math.hypot(a[0]-G.me.x,a[1]-G.me.y)>22&&oneNew(l)){x.sk.push({x:a[0],y:a[1],v:v.id,d:G.day});sync(l)}}}
+  if(!x.at.timber&&l.pop>14){const a=site(l,-3,-1,7,3,12,26,taken(l),7,l.seed+G.day);if(a&&Math.hypot(a[0]-G.me.x,a[1]-G.me.y)>20&&oneNew(l)){x.at.timber=a;x.out.timber=G.day;sync(l)}}
+  if(G.tip){if(l.live[l.homeI]&&l.age[l.homeI]<10)l.age[l.homeI]=10;Seeds.of(l)[l.homeI]=3|3<<3;G.tip=0;UI.help()}},
  tick(l,dt){if(l===G.land&&l.face&&!l._ln&&!G.sprig&&!G.deep){l._ln=new Map();soon(leanG(l))}pieces(GL.q?3.5:5);pain(dt);if(G.gourd&&G.gourd.w<.3&&G.water>0)G.water=mx(0,G.water-dt*.012);if(v3(l)&&l===G.land&&!G.deep)climbTick(l,dt);if((S.kt=(S.kt||0)-dt)<0){S.kt=.15;S.sign&&S.sign()}if(S.key&&S.kT&&Game.cam)S.key.style.transform=`translate(${rd((S.kT.x*TS-Game.cam[0])*GL.scale-15)}px,${rd(((S.kT.y-2.9)*TS-Game.cam[1])*GL.scale)}px)`;const g=G.land;if(!v3(g)||l!==g)return;const x=st(g);if(lie!==null&&G.time-lie>=LIE)lie=null;
   if(G.sprig){G.tipT=(G.tipT||0)+dt;if(G.tipT>16&&!S.told){S.told=1;UI.help()}return}
-  if(!g.live[g.homeI]){g.live[g.homeI]=G.species[0].id;g.root[g.homeI]=255;g.age[g.homeI]=mx(12,g.age[g.homeI]);g.count()}
+  if(!g.live[g.homeI]&&!(typeof Drain!=='undefined'&&Drain.hold(g))){g.live[g.homeI]=G.species[0].id;g.root[g.homeI]=255;g.age[g.homeI]=mx(12,g.age[g.homeI]);g.count()}
   if(G.tip==='water'&&(g.wet[g.homeI]>.3||g.rain)){G.tip='bed';UI.help()}if(G.tip==='bed'){const e=G.hour>17.5||G.hour<5;if(e!==S.eve){S.eve=e;UI.help()}}
   if((S.t=(S.t||0)-dt)>0)return;S.t=1;named(g);if(!x.lit&&(G.people||[]).some(p=>p.land===g.n&&p.id!==G.self&&!p.dead))light(g)},
  draw(l,w){if(!v3(l))return;const D=l.L.dirt,{x0,x1,y0,y1,t}=w,see=(x,y,q=9)=>x>x0-q&&x<x1+q&&y>y0-q&&y<y1+q,x=st(l),m=G.me,q=l.n%5;
@@ -581,14 +592,15 @@ const S={hop:v=>{hopT=v===undefined?-1:v},posNow,resume,pieces,old:()=>!!(G.land
   if(typeof Cave==='undefined'&&l.sink&&sunk(l)&&see(...l.sink))GL.sprite(sprite('sink'+q,()=>A.sink(l.seed%3,D)),(l.sink[0]+.5)*TS,(l.sink[1]+.5)*TS+52,{flat:1,sink:0,z:-8e8});
   for(const g of x.g||[])if(see(g.x,g.y)){const k=mx(2,mn(g.n,1+g.a)),d=g.a<2?0:g.a<5?1:2;GL.sprite(sprite('gourd'+k+d,()=>A.gourd(k,d)),(g.x+.5)*TS,(g.y+.9)*TS,{sink:0})}
   if(fuel(l)&&see(...l.hearth))GL.sprite(sprite('hearth',()=>A.hearth(D)),l.hearth[0]*TS,l.hearth[1]*TS,{sink:0});
-  walls(l,x0,x1,y0,y1);drawRun(l,see);drawReach(l,see,D);drawDrift(l,see,D);drawHeaps(l,see,D);climber(l);if(l.face)horizon(l,GL.w);for(const c of l.fell||[])if(see(c.x,c.y,6))GL.sprite(sprite('st_f'+l.n+'_'+c.v+'_'+c.s,()=>fallen(l,c.v,c.s)),(c.x+c.s/2)*TS,(c.y+(c.s>3?2:1))*TS+3,{sink:0,solid:1,z:(c.y+(c.s>3?1.6:.7))*TS});
+  walls(l,x0,x1,y0,y1);drawRun(l,see);drawReach(l,see,D);drawDrift(l,see,D);drawHeaps(l,see,D);climber(l);if(l.face)(l.far||horizon)(l,GL.w);for(const c of l.fell||[])if(see(c.x,c.y,6))GL.sprite(sprite('st_f'+l.n+'_'+c.v+'_'+c.s,()=>fallen(l,c.v,c.s)),(c.x+c.s/2)*TS,(c.y+(c.s>3?2:1))*TS+3,{sink:0,solid:1,z:(c.y+(c.s>3?1.6:.7))*TS});
   for(const P of[l.pass,l.back])if(P&&see(...P))for(const s of[-1,1])GL.sprite(sprite('st_ps'+l.n+s,()=>fallen(l,s>0?4:2,s>0?4:3)),(P[0]+.5+s*3.1)*TS,(P[1]+1)*TS,{sink:0,z:(P[1]+.6)*TS});
   if(G.tip==='water'&&!G.sprig&&typeof Bag!=='undefined'&&Bag.thirst){const X=l.homeI%l.W,Y=l.homeI/l.W|0;if(see(X,Y)&&!(l.wet[l.homeI]>.3))Bag.thirst({dry:0},(X+.5)*TS,(Y+.86)*TS,t,20)}
   if(lying()){const u=G.time-lie,s=sprite('lie'+(u<2.1?0:1),()=>personArt(Family.mine(),0,0,u<2.1?'sleep':''));if(u<2.7)GL.sprite(s,m.x*TS+20,m.y*TS-2,{rot:-Math.PI/2,sink:0,z:m.y*TS,gy:m.y*TS,flat:1});else GL.sprite(sprite('up',()=>personArt(Family.mine(),0,0,'sit')),m.x*TS,m.y*TS+1,{z:m.y*TS+1,sink:0})}
   if(holding()&&!Game.busy&&!cl){const L_=lying(),f=m.flip?-1:1,b=m.mv?(fl(m.step)%2?-1:0):0,dn=L_&&G.time-lie<2.7;GL.sprite(sprite('sprig',A.sprig),L_?m.x*TS+(dn?3:0):m.x*TS+(m.dir===2?7*f:0),L_?m.y*TS-(dn?3:9):(m.y-.72)*TS+b,{z:m.y*TS+(m.dir===1&&!L_?-2:3),sink:0,flat:L_?0:1,flip:m.dir===2&&m.flip})}}};
 // ---------- joining on, once
 let tied=0;function tie(){if(tied)return;tied=1;const wrap=(o,k,f)=>{const was=o[k];if(was)o[k]=function(...a){return f.call(this,was.bind(this),...a)}};
- wrap(Game,'click',function(was,first){if(lying())return;if(!holding())return was(first);const o=this.over;if(!o||!first)return;G.me.go=null;const T=this.thing(o);if(T&&['pod','why'].includes(T.t)){this.act(o);return}const l=G.land;let i=o.i;if(!takes(l,i)){i=near(o.wx,o.wy,1.15);if(i<0)return hard(o.wx,o.wy)}const x=i%l.W,y=i/l.W|0,q={x,y,i,wx:x+.5,wy:y+.6};if(this.reach(x+.5,y+.7)){this.face(x+.5,y+.6);plant(i)}else this.walk(q,x+.5,y+.9)});
+ wrap(Game,'click',function(was,first){if(lying())return;if(!holding()){const o=this.over,q=first&&G.me.sw<=0&&wetAt(o);if(q){const T=this.thing(o);if(!T||['pluck','fruit'].includes(T.t)){G.me.go=null;if(this.reach(q.x+.5,q.y+.7)){this.face(q.wx,q.wy);wetDo(q)}else this.walk(q,q.x+.5,q.y+.9);return}}return was(first)}const o=this.over;if(!o||!first)return;G.me.go=null;const T=this.thing(o);if(T&&['pod','why'].includes(T.t)){this.act(o);return}const l=G.land;let i=o.i;if(!takes(l,i)){i=near(o.wx,o.wy,1.15);if(i<0)return hard(o.wx,o.wy)}const x=i%l.W,y=i/l.W|0,q={x,y,i,wx:x+.5,wy:y+.6};if(this.reach(x+.5,y+.7)){this.face(x+.5,y+.6);plant(i)}else this.walk(q,x+.5,y+.9)});
+ wrap(Game,'act',function(was,o,only){if(o&&o.wet){this.face(o.wx,o.wy);wetDo(o);return true}return was(o,only)});
  wrap(Game,'useAt',function(was,o,tool,first=true){if(holding()){if(takes(G.land,o.i)){this.face(o.x+.5,o.y+.6);plant(o.i)}return}if(G.time-donT<.5&&G.time>=donT)return;const l=G.land;if(G.deep||!v3(l)||G.me.sw>0)return was(o,tool,first);const T=()=>this.face(o.x+.5,o.y+.6);
   if(tool==='dirt'){T();return pile(o)}
   if(tool==='shovel'){if(!own('shovel')&&!own('scrap'))return;T();if(typeof Season!=='undefined'&&Season.depth(l,o.x,o.y)>.1)return was(o,tool,first);return dig(o,NEED())}
@@ -598,12 +610,12 @@ let tied=0;function tie(){if(tied)return;tied=1;const wrap=(o,k,f)=>{const was=o
  wrap(Plant,'put',function(was,i,k,id){if(k==='trim'&&layLeaves(L(),i,id))return true;return was(i,k,id)});
  wrap(Flora,'shown',function(was,l,i,s){let r=was(l,i,s);if(r<2&&l._tn&&l._tn.size&&cared(l,i)&&l.age[i]>9)r=2;return r>1&&young(l,i,s)?1:r});
  if(Flora.as)wrap(Flora,'as',function(was,l,i,s){const e=was(l,i,s),m=l._tn;if(m?!m.size||!m.has(i):0)return e;const t=taller(l,i,s);return t!==s&&(e===s||Flora.height(t.look)>Flora.height(e.look))?t:e});
- wrap(Plant,'shake',function(was,i){const l=G.land;if(hands()&&!G.tools.snips&&l.live[i]&&this.grown(i)&&!Seeds.ripe(l,i)&&G.inv.trims.length<G.pocket){if(!S.cut||S.cut.d!==G.day)S.cut={d:G.day};if(!S.cut[i]){S.cut[i]=1;const a=l.age[i];this.trim(i);l.age[i]=mx(l.age[i],a-6);return true}}return was(i)});
+ wrap(Plant,'shake',function(was,i){const l=G.land;if(hands()&&!G.tools.snips&&l.live[i]&&this.grown(i)&&!Seeds.ripe(l,i)&&G.inv.trims.length<G.pocket){if(cutAt(l,i)){const a=l.age[i];this.trim(i);l.age[i]=a>36?a-6:4;return true}}return was(i)});
  wrap(Game,'act',function(was,o,only){if(holding()&&o){const T=this.thing(o);if(T&&!['pod','why'].includes(T.t))return false;if(!T&&only&&!mouse.down){const i=near(o.wx,o.wy,1.4);if(i>=0){plant(i);return true}hard(o.wx,o.wy);return false}}if(only&&!this.thing(o)&&S.kT&&!mouse.down&&!(L().live[o.i]&&Plant.grown(o.i))){const T=S.kT;this.face(T.x,T.y-.4);this.do(T);return true}return was(o,only)});
  wrap(Game,'chill',function(was,l,m){const k=was(l,m);return m!==G.me?k:lying()?0:ache>0?k*(1-.55*Math.pow(ache/ACHE,.8)):k});
  if(HINTS.length>7)HINTS.length=7; // the line about old earth is gone
  wrap(UI,'menu',function(was,...q){const r=was(...q);if(S.key)S.key.style.visibility=this.open?'hidden':'';return r});
- wrap(UI,'help',function(was){const l=G.land,h=$('#hint');if(!v3(l)||G.deep||Game.demo)return was();const put=(a,b)=>{h.innerHTML=a&&!this.open?`<span>${a}</span><small>${b||''}</small>`:'';h.className=a&&!this.open?'show':''};if(G.tip){const ev=G.hour>17.5||G.hour<5;return put(G.tip==='hold'&&!(G.tipT>16)||G.tip==='bed'&&!ev?null:TIP[G.tip])}if(G.hint===3||G.hint===4)G.hint=5;if(!G.tools)return was();const q=HINTS[G.hint];if(G.hint===6&&!G.tools.snips||G.hint===5&&![...l.plots.values()].some(p=>p&&p.ready))return put();if(G.hint===1&&!Seeds.ripe(l,l.homeI))return put('It has put out a new shoot','click the plant');put(q&&q[0],q&&G.hint===3?'':q&&this.slotKey(q[1]))});
+ wrap(UI,'help',function(was){const l=G.land,h=$('#hint');if(!v3(l)||G.deep||Game.demo)return was();const put=(a,b)=>{h.innerHTML=a&&!this.open?`<span>${a}</span><small>${b||''}</small>`:'';h.className=a&&!this.open?'show':''};put(G.sprig&&G.tip==='hold'&&G.tipT>16?TIP.hold:null)});
  wrap(UI,'tools',function(was){return S.belt(was())});
  wrap(UI,'pick',function(was,k){if(this.slots.some(s=>s.k===k))return was(k)});
  wrap(UI,'bar',function(was){const r=was();document.body.classList.toggle('hands',!!G.tools&&!G.deep&&(holding()||!this.slots.length));return r});
