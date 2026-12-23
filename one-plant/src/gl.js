@@ -219,8 +219,13 @@ void main(){vec4 a=texture(gC,uv),g=texture(gN,uv),s=texture(gS,uv);vec3 L=textu
  o=vec4(c,1);}`;
 const DOWN=HEAD+`in vec2 uv;out vec4 o;uniform sampler2D t;uniform vec2 px;uniform float th;void main(){vec3 s=vec3(0);for(int y=-1;y<=1;y+=2)for(int x=-1;x<=1;x+=2)s+=texture(t,uv+vec2(x,y)*px).rgb;s*=.25;float m=max(s.r,max(s.g,s.b));o=vec4(s*smoothstep(th,th+.6,m),1);}`;
 const BLUR=HEAD+`in vec2 uv;out vec4 o;uniform sampler2D t;uniform vec2 px;void main(){vec3 s=texture(t,uv).rgb*.227;float w[4]=float[4](.194,.121,.054,.016);for(int i=0;i<4;i++){vec2 d=px*(float(i)+1.)*1.35;s+=(texture(t,uv+d).rgb+texture(t,uv-d).rgb)*w[i];}o=vec4(s,1);}`;
-const OUT=HEAD+`in vec2 uv;out vec4 o;uniform sampler2D t,b1,b2;uniform vec2 res,scr,off;uniform float scale,fade,vig,sat;uniform vec3 fadeC;
-void main(){vec2 p=(uv*scr)/scale;p.y=(scr.y/scale)-p.y;p+=off;vec2 u=(floor(p)+.5)/res;u.y=1.-u.y;vec3 c=texture(t,u).rgb;vec2 su=p/res;su.y=1.-su.y;
+const OUT=HEAD+`in vec2 uv;out vec4 o;uniform sampler2D t,b1,b2;uniform vec2 res,scr,off;uniform float scale,fade,vig,sat;uniform vec3 fadeC;uniform int crt;
+vec3 px(vec2 g){vec2 u=(clamp(g,vec2(0),res-1.)+.5)/res;u.y=1.-u.y;return min(texture(t,u).rgb,vec3(1.25));}
+// an old tube: every dot runs softly into the next along its line, lines are drawn by a round beam that is wider where it is bright
+vec3 tube(vec2 p){vec2 q=p-.5,b=floor(q),f=q-b;vec3 a=vec3(0);float n=0.,hk=crt>1?1.75:2.5;for(int j=-1;j<3;j++){vec3 r=vec3(0);float m=0.;for(int i=-1;i<3;i++){float d=float(i)-f.x,w=exp(-hk*d*d);vec3 z=px(b+vec2(i,j));r+=z*z*w;m+=w;}r/=m;float l=clamp(dot(r,vec3(.3,.59,.11))*1.6,0.,1.),d=float(j)-f.y,w=exp(-mix(4.2,2.6,l)*d*d);a+=r*w;n+=w;}
+ vec3 c=sqrt(a/n);float l=clamp(dot(c,vec3(.3,.59,.11))*1.3,0.,1.),e=.5+.5*cos(6.2831853*f.y),k=crt>1?.34:.13;if(scale<2.5)k*=.5;c*=1.+k*.5-k*(1.-e)*(1.-.55*l);
+ if(crt>1&&scale>2.5){int m=int(mod(gl_FragCoord.x,3.));c*=vec3(m==0?1.13:.95,m==1?1.1:.96,m==2?1.15:.95);}return c;}
+void main(){vec2 p=(uv*scr)/scale;p.y=(scr.y/scale)-p.y;p+=off;vec3 c;if(crt>0)c=tube(p);else{vec2 u=(floor(p)+.5)/res;u.y=1.-u.y;c=texture(t,u).rgb;}vec2 su=p/res;su.y=1.-su.y;
  c+=texture(b1,su).rgb*.42+texture(b2,su).rgb*.4;
  float pk=max(c.r,max(c.g,c.b));if(pk>.78){float k=.78+(1.-exp(-(pk-.78)*1.7))*.3;c*=k/pk;c=mix(c,vec3(k),clamp((pk-1.05)*.55,0.,.75));}                                // soft shoulder so lights never burn out
  float l=dot(c,vec3(.3,.59,.11));float mx=max(c.r,max(c.g,c.b)),mn=min(c.r,min(c.g,c.b));c=mix(vec3(l),c,sat*(1.+.34*(1.-clamp((mx-mn)*1.7,0.,1.))));   // dull colours gain most, strong ones keep their shape
@@ -244,6 +249,8 @@ GL.init=cv=>{gl=cv.getContext('webgl2',{antialias:false,alpha:false,preserveDraw
  liVao=gl.createVertexArray();gl.bindVertexArray(liVao);liBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,liBuf);gl.bufferData(gl.ARRAY_BUFFER,li.byteLength,gl.DYNAMIC_DRAW);for(let i=0;i<2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,i*16);gl.vertexAttribDivisor(i,1)}
  toVao=gl.createVertexArray();gl.bindVertexArray(toVao);toBuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,toBuf);gl.bufferData(gl.ARRAY_BUFFER,to.byteLength,gl.DYNAMIC_DRAW);for(let i=0;i<2;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,i*16);gl.vertexAttribDivisor(i,1)}
  GL.resize()};
+GL.crt=1;try{const k=localStorage.getItem('oneplant.screen');if(k!==null)GL.crt=+k||0}catch(e){}
+GL.screen=k=>{GL.crt=k;try{localStorage.setItem('oneplant.screen',k)}catch(e){}};
 GL.resize=()=>{const c=GL.cv,W=innerWidth,H=innerHeight;c.width=W;c.height=H;scale=Math.max(1,Math.round(H/(GL.viewH||310)));GL.scale=scale;const w=Math.ceil(W/scale)+2,h=Math.ceil(H/scale)+2;if(w===cw&&h===ch)return;cw=w;ch=h;GL.w=w;GL.h=h;
  const t8=(f=gl.NEAREST,a=w,b=h)=>tex(a,b,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,f),t16=(f,a=w,b=h)=>hdr?tex(a,b,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,f):t8(f,a,b);
  F.c=t8();F.n=t8();F.s=t8();F.l=t16(gl.NEAREST);F.o=t16(gl.LINEAR);const a=w>>1,b=h>>1,a2=w>>3,b2=h>>3;F.b=[t16(gl.LINEAR,a,b),t16(gl.LINEAR,a,b),t16(gl.LINEAR,a2,b2),t16(gl.LINEAR,a2,b2)];F.bs=[[a,b],[a,b],[a2,b2],[a2,b2]];
@@ -308,5 +315,5 @@ GL.end=e=>{ // e: cam, time, world size, palettes and the sky
  mk9&&mk9('combine');const [b0,b1,b2,b3]=F.bf,s=F.bs;p=P.down;full(p,b0,...s[0]);bind(p.u.t,F.o,0);gl.uniform2f(p.u.px,.5/cw,.5/ch);gl.uniform1f(p.u.th,.82);gl.drawArrays(gl.TRIANGLES,0,3);
  full(p,b2,...s[2]);bind(p.u.t,F.b[0],0);gl.uniform2f(p.u.px,1.5/s[0][0],1.5/s[0][1]);gl.uniform1f(p.u.th,-1.);gl.drawArrays(gl.TRIANGLES,0,3);
  p=P.blur;for(const[a,b,i]of[[0,1,0],[2,3,2]]){full(p,F.bf[b],...s[i]);bind(p.u.t,F.b[a],0);gl.uniform2f(p.u.px,1/s[i][0],0);gl.drawArrays(gl.TRIANGLES,0,3);full(p,F.bf[a],...s[i]);bind(p.u.t,F.b[b],0);gl.uniform2f(p.u.px,0,1/s[i][1]);gl.drawArrays(gl.TRIANGLES,0,3)}
- p=P.out;full(p,null,GL.cv.width,GL.cv.height);bind(p.u.t,F.o,0);bind(p.u.b1,F.b[0],1);bind(p.u.b2,F.b[2],2);gl.uniform2f(p.u.res,cw,ch);gl.uniform2f(p.u.scr,GL.cv.width,GL.cv.height);gl.uniform2f(p.u.off,e.cam[0]-cx,e.cam[1]-cy);gl.uniform1f(p.u.scale,scale);gl.uniform1f(p.u.fade,e.fade||0);gl.uniform3fv(p.u.fadeC,e.fadeC||[.05,.03,.08]);gl.uniform1f(p.u.vig,e.vig===undefined?.5:e.vig);gl.uniform1f(p.u.sat,e.sat||1.08);GL.uni&&GL.uni('out',gl,p.u,H);gl.drawArrays(gl.TRIANGLES,0,3);mk9&&mk9('glow+screen')};
+ p=P.out;full(p,null,GL.cv.width,GL.cv.height);bind(p.u.t,F.o,0);bind(p.u.b1,F.b[0],1);bind(p.u.b2,F.b[2],2);gl.uniform2f(p.u.res,cw,ch);gl.uniform2f(p.u.scr,GL.cv.width,GL.cv.height);gl.uniform2f(p.u.off,e.cam[0]-cx,e.cam[1]-cy);gl.uniform1f(p.u.scale,scale);gl.uniform1f(p.u.fade,e.fade||0);gl.uniform3fv(p.u.fadeC,e.fadeC||[.05,.03,.08]);gl.uniform1f(p.u.vig,e.vig===undefined?.5:e.vig);gl.uniform1f(p.u.sat,e.sat||1.08);gl.uniform1i(p.u.crt,GL.crt);GL.uni&&GL.uni('out',gl,p.u,H);gl.drawArrays(gl.TRIANGLES,0,3);mk9&&mk9('glow+screen')};
 })();
