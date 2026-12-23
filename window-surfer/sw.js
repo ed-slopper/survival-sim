@@ -1,5 +1,5 @@
 // Once the game has loaded it stays on the phone. The page itself is refreshed quietly for next time.
-const C='window-surfer',G='game.js?v=f52b15dc';
+const C='window-surfer',G='game.js?v=6f497606';
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(['./',G,'a/fog.woff2','icon.png'])))});
 self.addEventListener('activate',e=>e.waitUntil(clients.claim()));
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==location.origin||r.headers.has('range'))return;const page=r.mode==='navigate',k=page?'./':r;
