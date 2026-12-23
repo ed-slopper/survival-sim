@@ -2,7 +2,7 @@
 import sys,os,math,time,json
 import bpy,numpy as np
 from mathutils import Vector,Matrix,Euler,Quaternion
-HERE='/home/user/game-plan/one-plant-styles/puppets/demo-parts3d/';OUT3='/tmp/claude-0/s/948338513693/scratchpad/P3D/out/';os.makedirs(OUT3,exist_ok=True)
+HERE='/home/user/game-plan/one-plant-styles/puppets/demo-parts3d/';OUT3='/home/user/game-plan/one-plant-styles/puppets/demo-parts3d/out/';os.makedirs(OUT3,exist_ok=True)
 _l=open(HERE+'../demo-parts/lib.py').read().replace("OUTD=os.path.dirname(os.path.abspath(__file__))+'/raw/'","OUTD='"+OUT3+"'");exec(_l.replace("transparent_max_bounces=4","transparent_max_bounces=24").replace("S.view_settings.view_transform='AgX';S.view_settings.look='AgX - High Contrast';S.view_settings.exposure=exp","S.view_settings.view_transform=VT[0];S.view_settings.look=VT[1];S.view_settings.exposure=exp if VT[0]=='AgX'else 0"));VT=['AgX','AgX - High Contrast']
 SIL=[(.02,7),(.04,9),(.08,12),(.16,16),(9,22)]
 _help=_help.replace("def ball(p,r,m,rot=(0,0,0),lump=0,seg=40,shape=None):\n    r=(r,)*3 if not hasattr(r,'__len__')else r;","def ball(p,r,m,rot=(0,0,0),lump=0,seg=40,shape=None):\n    r=(r,)*3 if not hasattr(r,'__len__')else r;seg=SEG(max(r),seg);")

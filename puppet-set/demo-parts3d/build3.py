@@ -1,7 +1,7 @@
 # all finished models into models.bin and one or two pictures
 import json,os,struct,sys,numpy as np
 from PIL import Image
-O='/tmp/claude-0/s/948338513693/scratchpad/P3D/out/';D='/home/user/game-plan/puppet-3d/'
+O='/home/user/game-plan/one-plant-styles/puppets/demo-parts3d/out/';D='/home/user/game-plan/puppet-3d/'
 LIVE=['player','goat','hen','spade','can','cutting','bag'];Q=int(os.environ.get('Q',82))
 names=[f[:-4]for f in sorted(os.listdir(O))if f.endswith('.npz')and os.path.exists(O+f[:-4]+'_t.png')]
 groups=[[n for n in names if n in LIVE],[n for n in names if n not in LIVE]];tex=[];where={}

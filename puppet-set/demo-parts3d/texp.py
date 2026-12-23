@@ -1,7 +1,7 @@
 # solids and locks on one picture
 import sys,json,numpy as np
 from PIL import Image,ImageFilter
-O='/tmp/claude-0/s/948338513693/scratchpad/P3D/out/'
+O='/home/user/game-plan/one-plant-styles/puppets/demo-parts3d/out/'
 def bleed(a):# colour carried out past the edge of a lock, so that no dark rim shows
     c=a[...,:3].astype(float);al=a[...,3].astype(float);known=al>170;k=known.astype(float);c=c*k[...,None]
     def box(x,r):

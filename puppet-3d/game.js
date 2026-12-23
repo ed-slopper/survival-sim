@@ -17,11 +17,11 @@ const C3=a=>'vec3('+a.map(v=>v.toFixed(4)).join(',')+')';
 // only the drawing bends it: distance ahead becomes an angle round the roller.
 (()=>{
 const $=s=>document.querySelector(s),clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,ss=(a,b,x)=>{x=clamp((x-a)/(b-a));return x*x*(3-2*x)};
-const PRE={gentle:[16,22,34],story:[58,34,64],planet:[100,66,80]};
-let val=PRE.story.slice(),shown=val.slice();try{const v=JSON.parse(localStorage.getItem('puppet3d.view'));if(v&&v.length===3&&v.every(isFinite))val=v,shown=v.slice()}catch(e){}
+const PRE={movie:[0,0,0],gentle:[16,22,34],story:[58,34,64],planet:[100,66,80]};
+let val=PRE.movie.slice(),shown=val.slice();try{const v=JSON.parse(localStorage.getItem('puppet3d.view'));if(v&&v.length===3&&v.every(isFinite))val=v,shown=v.slice()}catch(e){}
 const V={R:20,ph:.6,D:18,dh:9};
 function view(){ // sliders to the shape of the roller
- V.b=.036*Math.pow(shown[0]/100,3); V.R=64*Math.pow(7.5/64,shown[0]/100);V.ph=(16+shown[1]*.38)*Math.PI/180;V.D=30*Math.pow(8.5/30,shown[2]/100);V.c=Math.cos(V.ph);V.s=Math.sin(V.ph);
+ V.b=.036*Math.pow(Math.max(0,shown[0])/100,3); V.R=64*Math.pow(7.5/64,shown[0]/100);V.ph=(16+shown[1]*.38)*Math.PI/180;V.D=30*Math.pow(8.5/30,shown[2]/100);V.c=Math.cos(V.ph);V.s=Math.sin(V.ph);
  let b=-1e9,a0=0;for(let i=0;i<400;i++){const a=i/400*1.5,s=up(a*V.R);if(s>b){b=s;a0=a}}for(let k=.002,n=0;n<24;n++){if(up((a0+k)*V.R)>up(a0*V.R))a0+=k;else if(up((a0-k)*V.R)>up(a0*V.R))a0-=k;else k*=.5}V.dh=a0*V.R;V.hs=up(V.dh);V.dm=V.R*1.5;for(let d=V.dh;d<V.R*1.5;d+=.25)if(up(d)+10.*V.D/depth(d)<V.hs){V.dm=d;break}V.dm=Math.min(V.dm,34)}
 // a place d tiles ahead: how high on the screen, in tiles, and how large
 const depth=d=>{const a=d/V.R;return V.D+V.R*Math.sin(a)*V.c-V.R*(Math.cos(a)-1)*V.s},up=d=>{const a=d/V.R;return V.D*(V.R*(Math.cos(a)-1)*V.c+V.R*Math.sin(a)*V.s)/depth(d)};
