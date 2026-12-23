@@ -6,6 +6,7 @@ _scarf=cut("sc=stripes('scarf'","known={o.name");_head=cut("known={o.name for o 
 _wv=_head[_head.index('def wavy(o'):_head.index('wavy(head,9000')];_head=_head.replace(_wv,'')
 fresh(4,True);run(_wv);_wavy=wavy;_strands=strands
 fuzz=lambda*a,**k:None
+LITE=int(os.environ.get('LITE',0));NAME='game/player'if LITE else'player'
 BON=[('body',-1,(0,0,.52)),('head',7,(0,.02,1.24)),('beard',1,(0,-.2,1.36)),('eyeR',1,(-.083,-.305,1.655)),('eyeL',1,(.083,-.305,1.655)),('lidR',1,(-.083,-.305,1.655)),('lidL',1,(.083,-.305,1.655)),('chest',0,(0,.01,.72)),('scarf',7,(.22,-.26,1.12)),('hat',1,(0,.04,1.86))]
 order=[0,7,1,2,3,4,5,6,8,9];BON=[BON[i]for i in order];BON=[(n,{-1:-1,0:0,7:1,1:2}[p],a)for n,p,a in BON]
 HV,HF,HB,HW,HN=hand_shape(.30);HJ=['thA','thB','ixA','ixB','fgA','fgB']
@@ -72,7 +73,7 @@ fuzzcards=[]
 def wavy(o,n,L,m,mask,flow,seed,k=12,r=.0032,amp=.035,fan=.12,spread=.55):
     global rng
     st=_wavy(o,n//2,L,m,mask,flow,seed,k,r*1.4,amp,fan,spread);STR.append(st)
-    main=n>5000;N=dict(moh=430,moh2=140)[m.name.split('.')[0]];p,q=surf(o,60000,mask);sel=[0];D=np.full(len(p),9.)# evenly spread roots
+    main=n>5000;N=(dict(moh=270,moh2=95)if LITE else dict(moh=430,moh2=140))[m.name.split('.')[0]];p,q=surf(o,60000,mask);sel=[0];D=np.full(len(p),9.)# evenly spread roots
     for _ in range(N-1):D=np.minimum(D,((p-p[sel[-1]])**2).sum(1));sel.append(int(D.argmax()))
     p,q=p[sel],q[sel];kk=3
     for a,nn in zip(p,q):
@@ -81,11 +82,11 @@ def wavy(o,n,L,m,mask,flow,seed,k=12,r=.0032,amp=.035,fan=.12,spread=.55):
         d=nn*spread*(.95-.60*up_)+np.array(flow)*.95+rng.normal(0,fan*1.3,3);d/=np.linalg.norm(d);ln=L*rng.uniform(1.0,1.4);h=math.sin(np.round(a*11)/11@np.array([12.9,78.2,37.7])+seed)*4.7;P=[]
         for i in range(kk):t=i/(kk-1);P.append(a-nn*(.012-.055*up_)+d*ln*t+np.array([0,0,-1])*ln*.28*t*t+amp*(.75-.4*up_)*t*np.array([math.sin(t*9+h)-math.sin(h)*(1-t),math.cos(t*8+h*1.7)-math.cos(h*1.7)*(1-t),.3*math.sin(t*7+h)]))
         sd=np.cross(nn,d);sd/=np.linalg.norm(sd)+1e-9;tw=rng.normal(0,.28);sd=sd*math.cos(tw)+np.cross(d,sd)*math.sin(tw)
-        card(P,sd,rng.uniform(.065,.095),int(rng.integers(0,8)),nn+np.array([0,0,.2]),(.40,1.),m.name.split('.')[0],(1,.9))
+        card(P,sd,rng.uniform(.065,.095)*(1.25 if LITE else 1),int(rng.integers(0,8)),nn+np.array([0,0,.2]),(.40,1.),m.name.split('.')[0],(1,.9))
 def strands(P,m,r0,r1=None):
     s=_strands(P[::2],m,r0*1.3,r1);STR.append(s);k=P.shape[1];b=k==10;ce=P.mean(0);j=np.linspace(0,k-1,5).round().astype(int);sg=np.sign(ce[-1][0])
-    rad=[.044,.046,.038,.024,.008]if b else[.022,.03,.03,.024,.010];t0=names();tube([tuple(x)for x in ce[j]],rad,m,4);RULE[since(t0)[0].name]=one('head')
-    for i in range(24 if b else 10):
+    rad=[.044,.046,.038,.024,.008]if b else[.022,.03,.03,.024,.010];t0=names();tube([tuple(x)for x in ce[j]],rad,m,2 if LITE else 4);RULE[since(t0)[0].name]=one('head')
+    for i in range((13 if b else 7)if LITE else 24 if b else 10):
         q=P[rng.integers(0,len(P))][j].copy();q=ce[j]+(q-ce[j])*(1.04);out=(q-ce[j]);nn=out[1]/(np.linalg.norm(out[1])+1e-9);nn=nn+np.array([0,-.6,.1]);card(q,np.cross(ce[-1]-ce[0],nn),.034 if b else .024,int(rng.integers(0,8)),nn,(.75,1),m.name.split('.')[0],(1,.8))
     return s
 k0=names();_h=_head
@@ -104,9 +105,13 @@ RULE[since(k0)[0].name]=lambda o,P:(IX['head'],IX['beard'],np.clip((HZ-.2-P[:,2]
 def brd(c,V):return IX['head'],IX['beard'],np.clip((HZ-.2-V[:,2])/.3,0,1)*np.clip((.05-V[:,1])/.15,0,1)*255
 # ---- fewer corners
 BUD={'skin':1400,'hskin':1050,'nail':24,'jack':400,'denim':400,'denim2':230,'under':380,'felt':1300,'boot':230,'nose':170,'eyew':150,'bead':60,'hl':12,'lid':190,'gold':36,'band':200,'leaf':60,'berry':50,'scarf':200,'mouth':90,'moh':0,'moh2':0}
+if LITE:BUD={k:int(v*dict(hskin=.62,felt=.62,skin=.72,jack=.8,denim=.8,nail=.75,nose=.7,lid=.7).get(k,1))for k,v in BUD.items()}
 objs=[]
 for o in list(meshes()):
     m=o.data.materials[0].name.split('.')[0];n0=o.name;t=BUD.get(m);big=o.dimensions.length;two=o.get('two',0);f=freeze(o,tris=t);f['two']=two;RULE[f.name]=RULE[n0];objs.append(f)
+    if m=='boot':# the sole closed and all faces outwards
+        import bmesh
+        b=bmesh.new();b.from_mesh(f.data);bmesh.ops.remove_doubles(b,verts=b.verts,dist=.004);ho=[e for e in b.edges if len(e.link_faces)==1];bmesh.ops.holes_fill(b,edges=ho,sides=0);bmesh.ops.dissolve_degenerate(b,dist=.002,edges=b.edges);bmesh.ops.recalc_face_normals(b,faces=b.faces);print('boot, open edges',len(ho),len([e for e in b.edges if len(e.link_faces)==1]));b.to_mesh(f.data);b.free();f.data.polygons.foreach_set('use_smooth',[True]*len(f.data.polygons))
 def grp(o):
     r=RULE[o.name];P=np.array([o.matrix_world@v.co for v in o.data.vertices]);a,b,w=r(o,P);a=int(np.ravel(a)[0]);return'h'if a in[IX[n]for n in('head','beard','eyeR','eyeL','lidR','lidL','hat')]else'b'if a<2 and o.data.materials[0].name[:5]!='scarf'else o.name
 if __name__=='__main__':
@@ -124,10 +129,10 @@ if __name__=='__main__':
     unwrap(objs,dens);plain();cycles(16)
     for o in objs:# the picture is wider than high and its right strip belongs to the locks
         u=o.data.uv_layers[0].data;a=np.zeros(len(u)*2,np.float32);u.foreach_get('uv',a);a=a.reshape(-1,2);o['uvm']=float(a[:,1].max());u.foreach_set('uv',a.ravel())
-    live(objs,'player',KW,H,int(os.environ.get('SPP',24)))
+    live(objs,NAME,KW,H,int(os.environ.get('SPP',24)))
     for o in objs:
         u=o.data.uv_layers[0].data;a=np.zeros(len(u)*2,np.float32);u.foreach_get('uv',a);a[0::2]*=KW/W;u.foreach_set('uv',a)
     LW,LH=60,184;reg={m:[(KW+4+(i%2)*62,4+(j*2+i//2)*190,LW,LH)for i in range(4)]for j,m in enumerate(('moh','moh2'))}
     sol=[rows(o,RULE[o.name])for o in objs if not o['two']];car=[rows(o,RULE[o.name])for o in objs if o['two']]+ribbons(brd,reg,W,H,.92)
-    pack('player',sol,car,BON,{},1,U,dict(w=W,h=H,solid='player_b.png',kw=KW,locks={m:reg[m]for m in reg}))
-    json.dump(dict(bones=BON,hands=HANDC,U=U,HB={k:[v[0],np.asarray(v[1]).tolist()]for k,v in HB.items()}),open(OUT3+'player_rig.json','w'))
+    pack(NAME,sol,car,BON,{},1,U,dict(w=W,h=H,solid=NAME+'_b.png',kw=KW,locks={m:reg[m]for m in reg}))
+    if not LITE:json.dump(dict(bones=BON,hands=HANDC,U=U,HB={k:[v[0],np.asarray(v[1]).tolist()]for k,v in HB.items()}),open(OUT3+'player_rig.json','w'))

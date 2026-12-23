@@ -3,7 +3,7 @@ import sys;A=sys.argv[1:]
 exec(open('/home/user/game-plan/one-plant-styles/puppets/demo-parts3d/lib3.py').read())
 def load(n):
     z=dict(np.load(OUT3+n+'.npz'));m=json.loads(str(z['meta']))
-    if os.path.exists(OUT3+n+'_moves.npz'):q=dict(np.load(OUT3+n+'_moves.npz'));m['moves']=json.loads(str(q.pop('meta')));m['bones']=[dict(n=a,p=b,at=c)for a,b,c in json.loads(str(q.pop('bones')))]if'bones'in q else m['bones'];z.update(q)
+    if os.path.exists(OUT3+n.split('/')[-1]+'_moves.npz'):q=dict(np.load(OUT3+n.split('/')[-1]+'_moves.npz'));m['moves']=json.loads(str(q.pop('meta')));m['bones']=[dict(n=a,p=b,at=c)for a,b,c in json.loads(str(q.pop('bones')))]if'bones'in q else m['bones'];z.update(q)
     return z,m
 def sheet(n,meta):# the baked part and the locks on one picture, as they will be in the page
     from subprocess import run as sh
@@ -21,9 +21,9 @@ def put(n,move=None,t=0.,yaw=0.,at=(0,0,0),held=False):
     P,N=z['P'].astype(float),z['N'].astype(float)
     if move:
         M=meta['moves'][move];Q,Rt=z['Q_'+move],z['R_'+move];k=len(Q);f=t*k if M['loop']else t*(k-1);i=int(f)%k;j=(i+1)%k if M['loop']else min(k-1,i+1);u=f-int(f);q=Q[i]*(1-u)+Q[j]*np.sign((Q[i]*Q[j]).sum(-1,keepdims=True))*u;q/=np.linalg.norm(q,axis=1)[:,None]
-        B=mats(meta['bones'],q,Rt[i]*(1-u)+Rt[j]*u);HAND[0]=(B[[b['n']for b in meta['bones']].index('handR')],[b['at']for b in meta['bones']if b['n']=='handR'][0])if n=='player'else None;w=z['Wt'][:,None,None]/255;X=B[z['A'].astype(int)]*(1-w)+B[z['B'].astype(int)]*w;P=np.einsum('nij,nj->ni',X[:,:3,:3],P)+X[:,:3,3];N=np.einsum('nij,nj->ni',X[:,:3,:3],N)
+        B=mats(meta['bones'],q,Rt[i]*(1-u)+Rt[j]*u);HAND[0]=(B[[b['n']for b in meta['bones']].index('handR')],[b['at']for b in meta['bones']if b['n']=='handR'][0])if n.split('/')[-1]=='player'else None;w=z['Wt'][:,None,None]/255;X=B[z['A'].astype(int)]*(1-w)+B[z['B'].astype(int)]*w;P=np.einsum('nij,nj->ni',X[:,:3,:3],P)+X[:,:3,3];N=np.einsum('nij,nj->ni',X[:,:3,:3],N)
     if held:
-        h=HELD[n];q=h['q'];r=np.array(Quaternion((q[3],q[0],q[1],q[2])).to_matrix());B0,pv=HAND[0];P=P@r.T+np.array(h['at'])+np.array(pv);N=N@r.T;P=P@B0[:3,:3].T+B0[:3,3];N=N@B0[:3,:3].T
+        h=HELD[n.split('/')[-1]];q=h['q'];r=np.array(Quaternion((q[3],q[0],q[1],q[2])).to_matrix());B0,pv=HAND[0];P=P@r.T+np.array(h['at'])+np.array(pv);N=N@r.T;P=P@B0[:3,:3].T+B0[:3,3];N=N@B0[:3,:3].T
     c,s=math.cos(yaw),math.sin(yaw);R=np.array([[c,-s,0],[s,c,0],[0,0,1]]);P=P@R.T+np.array(at);N=N@R.T;N/=np.linalg.norm(N,axis=1)[:,None]+1e-9
     T=z['T'];me=bpy.data.meshes.new(n);me.from_pydata(P.tolist(),[],T.tolist());me.update();o=bpy.data.objects.new(n,me);C.link(o);uv=me.uv_layers.new(name='u');li=np.zeros(len(me.loops),int);me.loops.foreach_get('vertex_index',li);U=z['U'].copy();U[:,1]=1-U[:,1];uv.data.foreach_set('uv',U[li].astype(np.float32).ravel());ca=me.color_attributes.new('occ','FLOAT_COLOR','POINT');X=z['X']/255.;X=X if meta['lit']else X**2.2;ca.data.foreach_set('color',np.concatenate([np.repeat(X[:,:1],3,1),X[:,1:2]],1).astype(np.float32).ravel())
     me.polygons.foreach_set('use_smooth',[True]*len(me.polygons));me.normals_split_custom_set(N[li].tolist())

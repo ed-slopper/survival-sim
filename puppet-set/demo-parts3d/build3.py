@@ -32,7 +32,7 @@ def order(T,n):# neighbours close together, good for the vertex cache
     return T
 for n in where:
     k,(x,y),(w,h),W,H=where[n];z=dict(np.load(O+n+'.npz'));m=json.loads(str(z['meta']))
-    if os.path.exists(O+n+'_moves.npz'):q=dict(np.load(O+n+'_moves.npz'));m['moves']=json.loads(str(q.pop('meta')));m['bones']=[dict(n=a,p=b,at=c)for a,b,c in json.loads(str(q.pop('bones')))]if'bones'in q else m['bones'];z.update(q)
+    if os.path.exists(O+n.split('/')[-1]+'_moves.npz'):q=dict(np.load(O+n.split('/')[-1]+'_moves.npz'));m['moves']=json.loads(str(q.pop('meta')));m['bones']=[dict(n=a,p=b,at=c)for a,b,c in json.loads(str(q.pop('bones')))]if'bones'in q else m['bones'];z.update(q)
     P=z['P'];lo,hi=P.min(0),P.max(0);off=(lo+hi)/2;sc=np.maximum((hi-lo)/2,1e-4);nv=len(P);assert nv<65536
     V=np.zeros(nv,np.dtype([('p','<i2',3),('a','u1'),('b','u1'),('n','i1',3),('w','u1'),('uv','<u2',2),('x','u1',4)]));assert V.itemsize==20
     V['p']=np.round((P-off)/sc*32767);V['a']=z['A'];V['b']=z['B'];V['n']=np.clip(np.round(z['N']*127),-127,127);V['w']=np.clip(z['Wt'],0,255)

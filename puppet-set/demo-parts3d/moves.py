@@ -151,6 +151,9 @@ act('dig',[(0,S0),(.30,S1,'over'),(.42,S1),(.54,S2,'snap'),(.72,S2),(.98,S3),(1.
 def can(q):g=Vector(q['TR'][:3]);p=float(q['TR'][3]);bar('R',g,(0,-math.cos(p),-math.sin(p)),(0,math.sin(p)*.6,-1),'can',q['Re'])
 W0=P(TR=(-.44,-.10,.55,0),Re=(.9,.5,-.3));W1=P(DOWN,o=(.02,.03,-.06),h=(.12,0,0),c=(.14,.04,.10),n=(.14,0,-.05),TR=(-.20,-.56,.92,.05),L=(.20,-.42,.72),Ld=(-.8,-.8,-.2),Ln=(-.2,.1,1),Lf='cup')
 act('water',[(0,W0),(.45,W1,'over'),(.70,P(W1,TR=(-.20,-.60,.96,.62))),(1.2,P(W1,TR=(-.10,-.61,.96,.66),c=(.15,.04,.20))),(1.75,P(W1,TR=(-.28,-.60,.96,.66),c=(.15,.04,.02))),(1.95,P(W1,TR=(-.2,-.56,.95,.10)),'snap'),(2.4,W0,'over')],extra=can,hit=.26)
+def short(q):bar('R',Vector(q['TR'][:3]),unit(q['TL'][:3]),q['Rd'],'can',q['Re'])
+D0=P(KN,h=(.36,0,0),c=(.34,0,0),n=(-.12,0,0),Rd=(.75,-.6,-.3),Re=(.9,.5,.1),TR=(-.17,-.55,.48),TL=(-.05,.20,1),L=(.26,-.52,.17),Ld=(-.3,-1,-.2),Ln=(0,.1,-1),Lf='flat',Le=(.9,.3,.1));D1=P(D0,h=(.42,0,0),c=(.42,0,0),TR=(-.15,-.64,.26),TL=(-.03,.25,1),lid=.4);D2=P(D0,h=(.38,0,0),c=(.36,0,0),TR=(-.17,-.48,.27),TL=(-.03,.95,.8));D3=P(D0,TR=(-.28,-.42,.42),TL=(-.5,.8,.7),n=(-.10,0,.08))
+act('scrape',[(0,D0),(.16,P(D0,TR=(-.16,-.54,.58),n=(-.05,0,0)),'over'),(.30,D1,'snap'),(.42,D1),(.66,D2),(.88,D3,'over'),(1.0,D3),(1.25,D0,'over')],loop=1,extra=short,hit=.24)
 # ---- climbing. the hold stands still, the body goes up past it: D is the height of one loop
 def climb(name,D,n,length,hold,hx,hy,footy,z1=1.60,rope=False):
     def fn(t):
@@ -199,10 +202,10 @@ def layer(name,sides,pose,grips,extra=None):
     for sd,g_ in grips.items():fingers(sd,FV(g_))
     rec(name,lambda t:None,1,1.,0,mask=[n+sd for sd in sides for n in(['up','lo','hand']if pose or extra else[])+FJ])
 layer('hold_spade','R',{},{},lambda q:bar('R',(-.40,-.30,.86),(.10,.10,1),(.75,-.75,-.1),'spade',(.9,.6,-.4)));layer('hold_cutting','R',{},{},lambda q:bar('R',(-.24,-.42,.90),(.05,.0,1),(.55,-.9,.1),'stem',(.9,.4,-.5)))
-layer('hold_can','R',{},{'R':'can'});layer('hold_bag','R',{},{'R':'can'});layer('hold_water','RL',CUP,{'R':'cup','L':'cup'})
+layer('hold_torch','R',{},{},lambda q:bar('R',(-.50,-.42,1.02),(-.30,-.25,1),(.75,-.7,-.1),'spade',(1,.5,-.4)));layer('hold_scrap','R',{},{},lambda q:bar('R',(-.43,-.16,.60),(0,.55,1),(.75,-.7,-.4),'can'));layer('hold_can','R',{},{'R':'can'});layer('hold_bag','R',{},{'R':'can'});layer('hold_water','RL',CUP,{'R':'cup','L':'cup'})
 for n_ in('relaxed','open','flat','point','pinch','cup','fist'):layer('hand_'+n_,'RL',{},{'R':n_,'L':n_})
 layer('point','R',dict(R=(.34,-.46,1.02),Rd=(-.05,-1,.05),Rn=(-.7,0,-.7)),{'R':'point'})
 # ---- how a thing sits in the fist
 qm=lambda K:(lambda k:[k.x,k.y,k.z,k.w])(Matrix((MH['R']@np.array(K,float).T).tolist()).to_quaternion());at=lambda k:((MH['R']@np.array(GP[k][1]))*U).tolist();UPR=[(0,0,-1),(1,0,0),(0,-1,0)];HNG=[(1,0,0),(0,1,0),(0,0,1)]
-json.dump(dict(spade=dict(bone='handR',at=at('spade'),q=qm(UPR)),cutting=dict(bone='handR',at=at('stem'),q=qm(UPR)),can=dict(bone='handR',at=at('can'),q=qm(HNG)),bag=dict(bone='handR',at=at('can'),q=qm(HNG))),open(OUT3+'held.json','w'))
+_sc=dict(bone='handR',at=at('can'),q=qm(UPR));_to=dict(bone='handR',at=at('spade'),q=qm(UPR));_la=dict(bone='handR',at=at('can'),q=qm(HNG));json.dump(dict(scrap=_sc,torch=_to,lantern=_la,spade=dict(bone='handR',at=at('spade'),q=qm(UPR)),cutting=dict(bone='handR',at=at('stem'),q=qm(UPR)),can=dict(bone='handR',at=at('can'),q=qm(HNG)),bag=dict(bone='handR',at=at('can'),q=qm(HNG))),open(OUT3+'held.json','w'))
 np.savez_compressed(OUT3+'player_moves.npz',meta=json.dumps({k:{a:b for a,b in v.items()if a not in('Q','R')}for k,v in MV.items()}),bones=json.dumps([[n,p,[c*U for c in a]]for n,p,a in BON]),**{'Q_'+k:v['Q']for k,v in MV.items()},**{'R_'+k:v['R']*U for k,v in MV.items()});print(len(MV),'moves',sum(v['keys']for v in MV.values()),'poses',list(MV))
