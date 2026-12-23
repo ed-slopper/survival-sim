@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Window Surfer</title>
-<meta name="claude:search" content="Window Surfer is a browser game about riding in the back seat of a car and skating two fingers along whatever goes by outside the window. Tap to jump, hold to go higher, swipe to twirl. It looks like a photo collage road trip seen from inside a 3D car.">
+<meta name="claude:search" content="Window Surfer is a browser game about riding in the back seat of a car and skating two fingers along whatever goes by outside the window. Tap to jump, hold to go higher, swipe for tricks, two fingers to grab. It looks like a photo collage road trip seen from inside a 3D car.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="description" content="You are a kid in the back seat. Two fingers, one window.">
 <meta name="theme-color" content="#1a1613"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -18,7 +18,7 @@ h1{font:400 clamp(64px,17vmin,150px)/.8 Fog,cursive;margin:0;text-shadow:0 2px 3
 button{font:400 34px/1 Fog,cursive;color:#1a1613;background:#f3eee4;border:0;border-radius:40px;padding:14px 32px 12px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .5s}
 .ready button{opacity:1;pointer-events:auto}#tv{background:none;color:#f3eee4;font-size:27px;padding:10px 18px;min-height:44px}
 button:focus-visible{outline:3px solid #ffd35c;outline-offset:3px}
-#how{margin:0;font:400 30px/1 Fog,cursive;opacity:0;transition:opacity .5s}.ready #how{opacity:.85}#load{width:180px;height:3px;background:#fff3;border-radius:2px}#kb{padding-top:12px;font-size:15px;white-space:nowrap}#bar{height:3px;width:0;background:#f3eee4;border-radius:2px;transition:width .2s}
+#how{background:none;color:#f3eee4;font-size:30px;padding:8px 18px;min-height:44px}#list{position:absolute;inset:0;display:grid;place-content:center;grid-template-columns:auto auto;gap:2px 44px;background:#1a1613f0;font:400 clamp(21px,7.2vmin,34px)/1.12 Fog,cursive;cursor:pointer;padding:10px}#list b{font-weight:400;color:#ffd35c}#list i{font-style:normal;grid-column:1/-1;text-align:center;opacity:.7}#load{width:180px;height:3px;background:#fff3;border-radius:2px}#kb{padding-top:12px;font-size:15px;white-space:nowrap}#bar{height:3px;width:0;background:#f3eee4;border-radius:2px;transition:width .2s}
 #cap{position:absolute;left:0;right:0;bottom:max(22px,env(safe-area-inset-bottom));text-align:center;margin:auto;width:fit-content;max-width:86%;padding:5px 13px;border-radius:7px;background:#000a;font-size:17px;opacity:0;transition:opacity .3s;pointer-events:none}#cap.on{opacity:1}
 #pause,#pad{position:absolute;inset:0;display:grid;place-items:center;background:#1a1613d0;font:400 38px/1.1 Fog,cursive;text-align:center;padding:30px;cursor:pointer}#pad{background:#0c0a09;touch-action:none}
 #link{position:absolute;inset:0;margin:auto;width:300px;height:fit-content;background:#fff;color:#1a1613;border-radius:12px;padding:16px;text-align:center}#link svg{width:100%;height:auto;display:block}#link p{margin:8px 0 0}
@@ -27,11 +27,12 @@ button:focus-visible{outline:3px solid #ffd35c;outline-offset:3px}
 <div id="stage">
 <canvas id="c"></canvas>
 <div id="cap" aria-live="polite"></div>
-<div id="title"><h1>window surfer</h1><div id="load"><div id="bar"></div><div id="kb"></div></div><button id="go">get in the car</button><p id="how">tap = jump &nbsp; hold = higher &nbsp; swipe = twirl</p><button id="tv">use a phone as the hand</button></div>
+<div id="title"><h1>window surfer</h1><div id="load"><div id="bar"></div><div id="kb"></div></div><button id="go">get in the car</button><button id="how">tricks</button><button id="tv">use a phone as the hand</button></div>
+<div id="list" hidden><span><b>tap</b> &nbsp;jump</span><span><b>hold</b> &nbsp;higher</span><span><b>swipe &rarr; or &larr;</b> &nbsp;360</span><span><b>swipe &uarr;</b> &nbsp;kickflip</span><span><b>swipe &darr;</b> &nbsp;backflip</span><span><b>swipe &#8600;</b> &nbsp;frontflip</span><span><b>swipe &#8599;</b> &nbsp;heelflip</span><span><b>swipe &#8598;</b> &nbsp;360 flip</span><span><b>swipe &#8601;</b> &nbsp;shove-it</span><span><b>hold two fingers</b> &nbsp;grab</span><span><b>slide both fingers</b> &nbsp;change grab</span><span><b>land still holding</b> &nbsp;special grind</span><span><b>two finger tap</b> &nbsp;bang (later on)</span><i>tap to close</i></div>
 <div id="link" hidden></div>
 <div id="pause" hidden><p>tap to get back in the car</p></div>
 </div>
 <div id="pad" hidden><p>tap to be the hand</p></div>
 <script>window.WS_PACK={"first":[["a/p0-27141e7b.woff2",102331],["a/p1-508443ad.woff2",106938],["a/p2-06eb0316.woff2",94178],["a/p3-3e6a7992.woff2",105083],["a/p4-6c6d10c1.woff2",47677],["a/p5-c12625ff.woff2",127569]],"rest":[["a/r0-f756065b.woff2",102818]],"late":["jersey","corn","picket","br","store","shop","church","motel","gas","tractor","horse","scarecrow","barrel","cone","portapotty","trash","sedan","pickup","semi"]}</script>
-<script src="game.js?v=5c140692" defer onerror="(function f(){setTimeout(function(){var s=document.createElement('script');s.src='game.js?v=5c140692';s.onerror=f;document.head.append(s)},1500)})()"></script>
+<script src="game.js?v=e0503f57" defer onerror="(function f(){setTimeout(function(){var s=document.createElement('script');s.src='game.js?v=e0503f57';s.onerror=f;document.head.append(s)},1500)})()"></script>
 </body></html>
