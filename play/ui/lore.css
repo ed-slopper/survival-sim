@@ -1,0 +1,49 @@
+/* things you read, people who speak in turns, and the board. Papers are in ui/lore (made by ui/lore/make.py) */
+@font-face{font-family:Pix;src:url(../fonts/jersey-10-latin-400-normal.woff2)}
+/* ---- one sheet, in the middle, nothing else */
+#menu.lread{display:grid;place-content:center;cursor:default}#menu.lread::after{display:none!important}
+.lpaper{--k:var(--s,2px);position:relative;width:calc(208*var(--k));height:calc(232*var(--k));background:url(lore/letter.png) 0 0/100% 100%;image-rendering:pixelated;cursor:pointer;color:#3b2a2c;animation:lput .32s cubic-bezier(.2,1.2,.4,1) both}
+@keyframes lput{from{opacity:0;transform:translateY(26px) rotate(-1.6deg)}}
+.lpaper.letter2{background-image:url(lore/letter2.png)}.lpaper.exercise{background-image:url(lore/exercise.png)}.lpaper.log{background-image:url(lore/log.png)}
+.lpaper.card{height:calc(148*var(--k));background-image:url(lore/card.png)}.lpaper.note{width:calc(168*var(--k));height:calc(132*var(--k));background-image:url(lore/note.png)}
+.ltx{position:absolute;inset:calc(19*var(--k)) calc(19*var(--k)) calc(16*var(--k)) calc(20*var(--k));overflow:hidden;font-size:100%}
+.lpaper{font:400 calc(var(--f,18px)*1.42)/1.2 "Covered By Your Grace",Kreon,serif;letter-spacing:.012em}
+.lpaper.typed{font:500 calc(var(--f,18px)*1.06)/1.42 Kreon,Georgia,serif;letter-spacing:0}
+.lpaper.log{font:400 calc(var(--f,18px)*1.24)/1.24 Pix,monospace;letter-spacing:.02em;color:#2c3a34}
+.lpaper.lead{background-image:url(lore/lead.png);color:#dfe3e2;text-shadow:0 1px 0 #23262c}.lpaper.lead :is(h3,.lby,.lft){color:#b9c0c4!important}.lpaper:is(.exercise,.card){--l:calc(11*var(--k));line-height:var(--l);font-size:calc(var(--f,18px)*1.36)}.lpaper:is(.exercise,.card) :is(h3,p){margin:0 0 var(--l)!important;line-height:var(--l)}
+.ltx h3{margin:0 0 .5em;font:inherit;font-size:1.16em;line-height:1.1;color:#8c2f22}.lpaper.log h3{color:#1f5a44}.lpaper.card h3{margin-bottom:calc(3*var(--k))!important;height:auto}
+.ltx p{margin:0 0 .55em}.ltx .lby{text-align:right;margin-top:.7em;color:#6e4a34}.lpaper.card .ltx{inset:calc(14*var(--k)) calc(16*var(--k)) calc(10*var(--k)) calc(13*var(--k));}
+.lpaper.exercise .ltx{left:calc(33*var(--k));top:calc(21*var(--k));right:calc(13*var(--k))}.lpaper.log .ltx{left:calc(24*var(--k));right:calc(24*var(--k))}.lpaper.note .ltx{inset:calc(17*var(--k)) calc(16*var(--k)) calc(14*var(--k))}
+.lft{position:absolute;right:0;bottom:0;font:500 calc(var(--f,18px)*.72)/1 Kreon,serif;color:#7d5f4a}
+.lpaper.lf .ltx{animation:lturn .26s ease-out both}.lpaper.lb .ltx{animation:lturnb .26s ease-out both}@keyframes lturn{from{opacity:0;transform:translateX(10px)}}@keyframes lturnb{from{opacity:0;transform:translateX(-10px)}}
+/* ---- the talk box, when somebody speaks a sentence at a time */
+#talk.ltalk .fbox{cursor:pointer;min-height:calc(var(--f,18px)*6.4)}#talk.ltalk .ftx{align-self:stretch;display:flex;flex-direction:column}#talk.ltalk p{flex:1;font-size:calc(var(--f,18px)*1.12)!important;min-height:2.7em}
+#talk.ltalk .lph{margin-top:calc(4*var(--s,2px))}#talk.ltalk .fch{min-height:calc(var(--f,18px)*2);align-items:center}.lph{width:calc(64px*var(--z,1)*1.6)!important;height:calc(64px*var(--z,1)*1.6)!important;object-fit:contain;image-rendering:pixelated;background:none!important;box-shadow:none!important;border:0!important}
+.lmore{width:0;height:0;margin-left:auto;border:calc(3.5*var(--s,2px)) solid transparent;border-left-color:#a8432f;border-right:0;animation:lnod 1s steps(2) infinite}.lmore.end{border:0;width:calc(5*var(--s,2px));height:calc(5*var(--s,2px));background:#a8432f88;animation:none}@keyframes lnod{50%{transform:translateX(calc(2*var(--s,2px)))}}
+.lin{flex:1 1 100%;font:400 calc(var(--f,18px)*1.4)/1.2 "Covered By Your Grace",serif;color:#2a2233;background:#fbf3da;border:0;border-bottom:2px solid #6e4a34;padding:.3em .5em;outline:none;margin:0 0 .4em!important;width:auto!important}
+/* words on a wall, on a brass plate, on a glass screen: the thing itself, not a box about it */
+html[data-ui] #talk:is(.lwall,.lplate,.lscreen){--ink:#f3ead8;background:none;border:calc(12*var(--s,2px)) solid transparent;border-image:url(lore/wall.png) 14 fill/calc(14*var(--s,2px)) repeat;text-align:center;width:min(calc(var(--f,18px)*30),90vw);padding:calc(5*var(--s,2px)) calc(8*var(--s,2px))}
+html[data-ui] #talk.lplate{border-image-source:url(lore/plate.png)}html[data-ui] #talk.lscreen{border-image-source:url(lore/screen.png)}
+#talk:is(.lwall,.lplate,.lscreen)::before{display:none!important}#talk:is(.lwall,.lplate,.lscreen) .fbox{min-height:0}#talk:is(.lwall,.lplate) .fch{display:none}
+#talk:is(.lwall,.lplate,.lscreen) p{white-space:pre-line;min-height:0;margin:0!important}html[data-ui] #talk.lwall p{font:400 calc(var(--f,18px)*1.9)/1.15 "Covered By Your Grace",serif;font-size:calc(var(--f,18px)*1.9)!important;color:#f3ead8;text-shadow:0 2px 0 #3a3038}
+html[data-ui] #talk.lplate p{font:700 calc(var(--f,18px)*1.2)/1.3 Jost,Kreon,sans-serif;letter-spacing:.05em;color:#3a2412;text-shadow:0 1px 0 #f0d68c}html[data-ui] #talk.lplate b{color:#5a3a16}
+html[data-ui] #talk.lscreen :is(p,b){font:400 calc(var(--f,18px)*1.6)/1.15 Pix,monospace;font-size:calc(var(--f,18px)*1.5)!important;color:#8af0c0;text-shadow:0 0 6px #3fae8088}html[data-ui] #talk.lscreen b{color:#f4b04a}
+/* ---- the board */
+html[data-ui] #menu>.page.lboard{display:block;position:relative;padding:0;background:#dcc196 url(lore/board.png) 0 0/calc(420*var(--s,2px));background-clip:padding-box}.lboard::after{display:none!important}
+.lbv{position:absolute;inset:calc(-3*var(--s,2px));overflow:auto!important;scrollbar-width:none!important;cursor:grab;padding:0!important}.lbv::-webkit-scrollbar{display:none}.lbv.drag{cursor:grabbing}
+.lbi{position:relative;background:url(lore/board.png) 0 0/calc(420*var(--s,2px));image-rendering:pixelated;min-height:100%}.lbi>*{position:absolute}.lbs{left:0;top:0;z-index:3;pointer-events:none;image-rendering:pixelated}
+.lbp{visibility:hidden;width:max-content;position:absolute}.lpin{z-index:4;width:calc(9*var(--s,2px));height:calc(11*var(--s,2px));background:url(lore/pin.png) 0 0/100% 100%;image-rendering:pixelated;pointer-events:none}
+.lslip,.lbit{border:calc(7*var(--s,2px)) solid transparent;border-image:url(lore/slip.png) 12 fill/calc(12*var(--s,2px)) round;image-rendering:pixelated;color:#3b2a2c;box-sizing:border-box}
+.lslip{z-index:1;width:calc(178*var(--s,2px));padding:calc(3*var(--s,2px)) calc(5*var(--s,2px)) calc(3*var(--s,2px));text-align:center}.lslip.v1{border-image-source:url(lore/slip2.png)}.lslip.v2{border-image-source:url(lore/slip3.png)}
+.lslip b{display:block;font:400 calc(var(--f,18px)*1.5)/1.08 "Covered By Your Grace",serif;color:#8c2f22;margin-top:.12em}.lslip.done b{font-size:calc(var(--f,18px)*1.1);color:#7d5f4a}.lslip p{margin:.15em 0 0;font:400 calc(var(--f,18px)*1.45)/1.1 "Covered By Your Grace",serif;color:#26406a}
+.lbit{z-index:2;width:calc(104*var(--s,2px));padding:calc(3*var(--s,2px)) calc(3*var(--s,2px)) 0 calc(4*var(--s,2px));border-image-source:url(lore/bit.png);cursor:pointer}.lbit.v1{border-image-source:url(lore/bit2.png)}.lbit.v2{border-image-source:url(lore/bit3.png)}.lbit:hover{filter:brightness(1.05)}
+.lbit>canvas{float:left;margin:0 .4em 0 0;image-rendering:pixelated}.lbit p{margin:0;font:500 calc(var(--f,18px)*.9)/1.2 Kreon,serif}.lbit small{display:block;font:500 calc(var(--f,18px)*.76)/1.2 Kreon,serif;color:#7d5f4a}
+.ldr{cursor:default;border-image-source:url(lore/slip2.png)}.ldr p{font:400 calc(var(--f,18px)*1.2)/1.1 "Covered By Your Grace",serif;color:#26406a}.lbr{display:flex;flex-wrap:wrap;gap:4px;margin-top:.35em}html[data-ui=mix] .lbit button{font-size:calc(var(--f,18px)*.82);padding:calc(1.4*var(--s,2px)) calc(4*var(--s,2px)) calc(3.4*var(--s,2px));margin:0}
+.lch{width:calc(150*var(--s,2px));border-image-source:url(lore/slip3.png)}.lch div{margin:0 0 .5em}.lch b{font:400 calc(var(--f,18px)*1.25)/1.1 "Covered By Your Grace",serif;color:#26406a}.lch p{font-size:calc(var(--f,18px)*.78);color:#7d5f4a}
+.lbit.new{animation:lpinup .5s cubic-bezier(.2,1.4,.4,1) both}@keyframes lpinup{from{opacity:0;translate:0 -24px}}
+.lnone{left:8%;top:12%;max-width:24em;font:400 calc(var(--f,18px)*1.5)/1.2 "Covered By Your Grace",serif;color:#6e4a34}
+.lsm{width:calc(176*var(--s,2px))}.lsmh{font:400 calc(var(--f,18px)*1.3)/1 "Covered By Your Grace",serif;color:#6e4a34}.lsm .lands{display:block}.lsm .land{border:calc(7*var(--s,2px)) solid transparent!important;border-image:url(lore/bit2.png) 12 fill/calc(12*var(--s,2px)) round!important;background:none!important;box-shadow:none!important;margin:0 0 calc(4*var(--s,2px))!important;padding:calc(1*var(--s,2px))!important;font-size:calc(var(--f,18px)*.86)}.lsm .land b{font-size:calc(var(--f,18px)*1.15)!important}.lsm .land p{margin:.15em 0;font-size:calc(var(--f,18px)*.86)!important;line-height:1.2}.lsm p.dim{font-size:calc(var(--f,18px)*.8);color:#6e4a34}
+/* ---- the last evening */
+.lend{display:grid;place-content:center;justify-items:center}.lend .go{margin-top:1.2em;font-size:calc(var(--f,18px)*1.5)!important}
+.lslip small{font:500 calc(var(--f,18px)*.76)/1.2 Kreon,serif;color:#7d5f4a}.lfar{position:absolute!important;right:calc(4*var(--s,2px));bottom:calc(3*var(--s,2px));z-index:9}
+#talk.ltalk .fch{padding-bottom:calc(5*var(--s,2px))}#talk.ltalk .fbox{height:auto!important;overflow:visible}
