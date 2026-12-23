@@ -76,10 +76,10 @@ bool pile(float k){return k>.5&&k<6.5;}
 vec4 rd(sampler2D t,ivec2 p){vec4 s=texelFetch(t,p&WR,0);if(s.g<.01)return vec4(0,0,0,999);float a=mod(now-floor(s.b*255.+.5)*256.-floor(s.a*255.+.5),65536.)/30.;float g=s.r*6.2831853;return vec4(cos(g),sin(g),s.g,a);}
 // how the pile lies here. xy = lean, z = pressed by a sole
 vec3 lie(ivec2 p,float h){vec2 w=vec2(p);vec2 L=vec2(vn(w/43.)-.5,vn(w/37.+20.)-.5)*.75;
- vec4 b=rd(bT,p);if(b.w<12.){float a=b.w/(3.6+5.*h);float k=b.z*(1.-smoothstep(.12,1.,a));k+=b.z*sin(b.w*15.+h*2.)*exp(-b.w*3.2)*.3;L=mix(L,b.xy*.95,clamp(k,-.4,1.));}
- float pr=0.;vec4 f=rd(fT,p);if(f.w<16.){float a=f.w/(6.+8.*h);float k=1.-smoothstep(.25,1.,a);if(f.z>.7){pr=k;L=mix(L,f.xy,k);}else L=mix(L,f.xy*.95,k*.8);}
+ vec4 b=rd(bT,p);if(b.w<12.){float a=b.w/(1.3+1.5*h);float k=b.z*(1.-smoothstep(.12,1.,a));L=mix(L,b.xy*.6,clamp(k*.8,0.,1.));}
+ float pr=0.;vec4 f=rd(fT,p);if(f.w<16.){float a=f.w/(2.5+2.5*h);float k=1.-smoothstep(.1,1.,a);if(f.z>.7){pr=k;L=mix(L,f.xy*.7,k*.8);}else L=mix(L,f.xy*.6,k*.4);}
  // fibres shiver a little round the shoe while it moves
- vec2 d=(w-me.xy)*vec2(1.,1.3);float r=length(d);if(r<22.&&me.z>.01)L+=d/max(r,1.)*sin(r*.9-time*17.)*(1.-r/22.)*.45*me.z;
+ vec2 d=(w-me.xy)*vec2(1.,1.3);float r=length(d);if(r<22.&&me.z>.01)L+=d/max(r,1.)*sin(r*.9-time*17.)*(1.-r/22.)*.08*me.z;
  return vec3(L,pr);}
 void main(){
  cm=ivec2(cam);ivec2 p=ivec2(int(gl_FragCoord.x),res.y-1-int(gl_FragCoord.y))+cm;vec2 w=vec2(p);
@@ -91,8 +91,8 @@ void main(){
   float th=h21(floor(w/vec2(2.,3.))+9.);vec3 L=lie(p,th);float lean=min(.98,length(L.xy)),tall=H*mix(1.,.5,L.z);
   L.x+=(h21(w+5.)-.5)*.2*(1.-L.z);
   // velvet: the pile looks pale when it lies away from you, deep when it lies toward you
-  float lay=smoothstep(.3,.9,lean),dc=1.-smoothstep(.12,.36,max(c.r,max(c.g,c.b))),nap=1.+lay*mix(.3,.62,dc)-(L.y*.34+L.x*.09)*smoothstep(.04,.5,lean);
-  if(q<1){if(!pile(k)){o0=c;o1=n;return;}float a=h21(w);c.rgb*=nap*(a>.6?1.1:a<.25?.84:.98)*(1.-L.z*.35);c.rgb+=mix(c.rgb*.9,vec3(.5,.4,.7),dc)*max(0.,nap-1.)*(1.-L.z)*(.6+.6*a);o0=vec4(c.rgb,1);o1=vec4(n.xy+L.xy*.1,n.b,0);return;}
+  float lay=smoothstep(.3,.9,lean),dc=1.-smoothstep(.12,.36,max(c.r,max(c.g,c.b))),nap=1.+lay*mix(.14,.24,dc)-(L.y*.12+L.x*.03)*smoothstep(.04,.5,lean);
+  if(q<1){if(!pile(k)){o0=c;o1=n;return;}float a=h21(w);c.rgb*=nap*(a>.6?1.1:a<.25?.84:.98)*(1.-L.z*.16);c.rgb+=mix(c.rgb*.9,vec3(.5,.4,.7),dc)*max(0.,nap-1.)*(1.-L.z)*(.6+.6*a);o0=vec4(c.rgb,1);o1=vec4(n.xy+L.xy*.1,n.b,0);return;}
   vec2 v=vec2(L.x*tall*1.05,L.y*tall*.8-tall*sqrt(max(.05,1.-lean*lean))*.92);
   float hit=-1.;ivec2 r=p;float hh=0.;
   for(int i=0;i<6;i++){float s=1.-float(i)*.18;ivec2 z=p-ivec2(round(v*s));if(z==p&&i<5)continue;float h=h21(vec2(z)+31.);if(h>dens)continue;float len=.5+h/dens*.5;if(s>len+.06)continue;if(!pile(kd(z).x))continue;hit=min(1.,s/len);r=h21(vec2(z)+71.)<.13?z:p-ivec2(round(v*clamp(s,.5,.7)));if(!pile(kd(r).x))r=z;hh=h/dens;break;}
@@ -102,7 +102,7 @@ void main(){
    sh*=nap;
    // the sole's edge: shade under the far lip, a pale roll of pile at the near one
    vec4 f=rd(fT,p-ivec2(0,1));
-   if(L.z>.3){sh*=.7;if(f.z<.7)sh*=.7;}else if(f.z>.7&&f.w<7.)sh*=1.16;
+   sh*=1.-.17*L.z;if(L.z>.3){if(f.z<.7)sh*=.88;}else if(f.z>.7&&f.w<2.5)sh*=1.05;
    float dk=1.-smoothstep(.12,.36,max(a.r,max(a.g,a.b))),sheen=max(0.,nap-1.)*(.45+.55*max(hit,0.))*(L.z>.3?.08:1.);vec3 cc=a.rgb*sh+mix(a.rgb*1.05+.03,vec3(.62,.5,.86),dk)*sheen*(.75+.5*hh)+vec3(.075,.06,.13)*dk*max(0.,hit-.45)*nap*nap*(L.z>.3?.3:1.);cc=mix(cc,cc*vec3(.93,.92,1.06),clamp(.9-sh,0.,.4));
    o0=vec4(cc,1);o1=vec4(clamp(na.xy+vec2(L.x*.2+(hh-.5)*.16*step(0.,hit),L.y*.2-(hit>.75?.12:0.)),.02,.98),na.b*mix(.55,1.05,max(hit,0.)),0);return;}
  }
