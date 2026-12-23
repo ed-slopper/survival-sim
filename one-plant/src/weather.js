@@ -13,7 +13,7 @@ let live=false;
 
 // ================= 1 how snow sits on a thing
 // from the drawing alone: its outline, its bumps, and its height surface when it still has one
-const capMap=(c,n,w,h,z,leafy,kind=0)=>{const o=new Uint8Array(w*(h+UP)),A=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&c[(y*w+x)*4+3]>127,seat=new Uint8Array(w*h),L=new Uint16Array(w*h),R=new Uint16Array(w*h);
+const capMap=(c,n,w,h,z,leafy,kind=0,cut=0)=>{const o=new Uint8Array(w*(h+UP)),A=(x,y)=>x>=0&&y>=0&&x<w&&y<h&&c[(y*w+x)*4+3]>127||cut&&y===-1&&x>=0&&x<w&&c[x*4+3]>127,seat=new Uint8Array(w*h),L=new Uint16Array(w*h),R=new Uint16Array(w*h);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(!A(x,y))continue;const i=y*w+x;if(!A(x,y-1))seat[i]=1;else if(z&&z[i]-z[i-w]>2.2&&n[i*4+1]<150)seat[i]=2}
  const near=(a,x,y)=>{let v=0;for(let d=-1;d<2;d++){const Y=y+d;if(Y>=0&&Y<h&&x>=0&&x<w&&seat[Y*w+x])v=Math.max(v,a[Y*w+x])}return v};
  for(let x=0;x<w;x++)for(let y=0;y<h;y++)if(seat[y*w+x])L[y*w+x]=1+near(L,x-1,y);
@@ -38,7 +38,7 @@ const SKIP=/^(i_|dot|fire|wisp|heart|marker|glint|arc|rain|sd|sg|seedgl|takes|fo
 const hookAtlas=()=>{const add=Atlas.add;if(add.wx)return;const sub0=GL.sub,cells=new Map();let cg=-1;
  // people are painted over in the same places again and again, so their snow has to be worked out again too
  GL.sub=(x,y,c,n)=>{const g=Atlas.gen;if(cg!==g){cg=g;cells.clear()}const s=cells.get(x+','+y);if(!s||!c.data||c.width!==s.w||c.height!==s.h)return sub0(x,y,c,n);try{const w=s.w,h=s.h,m=capMap(c.data,n.data,w,h,null,false,1),C=new ImageData(w,h+UP),N=new ImageData(w,h+UP),off=UP*w*4;C.data.set(c.data,off);N.data.set(n.data,off);for(let i=0;i<m.length;i++){const k=i*4,on=i>=UP*w&&c.data[k-off+3]>127,v=m[i];C.data[k+3]=on?(v&&v<127?128+v:255):v}sub0(x,y-UP,C,N)}catch(e){sub0(x,y,c,n)}};Atlas.add=function(name,b){if(this.y<UP)this.y=UP;const s=add.call(this,name,b);if(s.name==='blank')return s;this.row=Math.max(this.row,b.h+UP);
- if(!SKIP.test(name)&&b.c&&b.c.data&&s.y>=UP)try{const{w,h}=b,z=b.sc&&b.sc.w===w&&b.sc.h===h?b.sc.z:null,cd=b.c.data,nd=b.n.data,leafy=s.flex===1,m=capMap(cd,nd,w,h,z,leafy,PEOPLE.test(name)?1:/^(p\d|fo_|rt|wb~|b_|w_)/.test(name)?0:2),C=new ImageData(w,h+UP),N=new ImageData(w,h+UP),off=UP*w*4;C.data.set(cd,off);N.data.set(nd,off);
+ if(!SKIP.test(name)&&b.c&&b.c.data&&s.y>=UP)try{const{w,h}=b,z=b.sc&&b.sc.w===w&&b.sc.h===h?b.sc.z:null,cd=b.c.data,nd=b.n.data,leafy=s.flex===1,m=capMap(cd,nd,w,h,z,leafy,PEOPLE.test(name)?1:/^(p\d|fo_|rt|wb~|b_|w_)/.test(name)?0:2,/^(st_[wp]\d|fo_t.*_\d$)/.test(name)),C=new ImageData(w,h+UP),N=new ImageData(w,h+UP),off=UP*w*4;C.data.set(cd,off);N.data.set(nd,off);
   for(let i=0;i<m.length;i++){const k=i*4,on=i>=UP*w&&cd[k-off+3]>127,v=m[i];C.data[k+3]=on?(v&&v<127?128+v:255):v}sub0(s.x,s.y-UP,C,N);s.wx=1;if(PEOPLE.test(name))cells.set(s.x+','+s.y,s)}catch(e){console.warn('weather',e)}return s};Atlas.add.wx=1};
 hookAtlas();
 
@@ -84,7 +84,7 @@ let warm=[];
 // eight numbers for every sprite: snow on it, whether the ground snow reaches it, wet, icicles / turned, bare, colours, where its twigs are
 const panes=new Map();
 GL.fx=(a,k,s,X,Y,o)=>{a[k]=a[k+1]=a[k+2]=a[k+3]=a[k+4]=a[k+5]=a[k+6]=a[k+7]=0;if(!live){if(s.name&&s.name[0]==='h'&&s.name[1]==='w')panes.set(X,s);return}const c=s._wx||(s._wx=cls(s));if(c===none)return;if(c.front){const p=ph(c);a[k+4]=p[0];a[k+5]=Math.min(1,p[1]*1.3);a[k+6]=c.pal;return}if(o.par||(o.z||0)>=9e5||o.em>.3)return;
- const up=!o.flat||o.canopy||/^fo_/.test(c.n);if(up&&c.cap){let v=c.man?W.hat*c.cap:W.cap;if(!c.man&&v>0){for(const f of warm){const d=Math.hypot((X-f[0])/T,(Y-f[1])/T*1.3);if(d<f[2])v*=clamp((d-f[2]*.35)/(f[2]*.65))}
+ const up=(!o.flat||o.canopy||/^fo_/.test(c.n))&&!/^fo_t/.test(c.n);if(up&&c.cap){let v=c.man?W.hat*c.cap:W.cap;if(!c.man&&v>0){for(const f of warm){const d=Math.hypot((X-f[0])/T,(Y-f[1])/T*1.3);if(d<f[2])v*=clamp((d-f[2]*.35)/(f[2]*.65))}
    if(shook.size){const q=shook.get((X>>3)+'.'+(Y>>3));if(q)v*=1-q.k*clamp(1-(W.acc-(q.a===undefined?q.a=W.acc:q.a))/90)}
    if(s.h<30)v=Math.min(v,W.under*1.2+.1)}a[k]=v}
  a[k+1]=c.bury&&(W.cover>.004||W.men)&&(o.z===undefined||Math.abs(o.z-Y)<9)&&!o.lift&&!o.canopy?(o.flat?2:c.man?3:1):0;
@@ -241,7 +241,7 @@ float hit=0.;
   // fallen leaves: single ones, lying where the wind left them
   if(li.x>0.&&D.a>.01&&!pu){float G=gust(p);vec4 To=texelFetch(tT,f,0);float ps=To.b*To.a;for(int j=0;j<2;j++){vec2 S=vec2(6.,5.),o=vec2(float(j)*3.,float(j)*2.),dr=vec2(floor(G*3.*h21(floor(p/40.))+ps*(To.r-.5)*9.),floor(ps*(To.g-.5)*6.));vec2 ce=floor((p-dr+o)/S);float r=h21(ce+float(j)*31.);if(r>D.a*li.x*1.25)continue;vec2 e=p-dr+o-ce*S-vec2(1.+floor(h21(ce+1.)*4.),1.+floor(h21(ce+2.)*3.));float sg=h21(ce+4.)<.5?1.:-1.,k=h21(ce+9.);bool on=k<.35?(abs(e.x)<=1.&&e.y==0.)||(e.x==0.&&e.y*sg==1.):k<.7?(e.x==0.&&abs(e.y)<=1.)||(e.x==sg&&e.y==0.):(e.x>=0.&&e.x<=1.&&e.y>=0.&&e.y<=1.);if(on){hit=1.;int ix=int(h21(ce+floor(p/34.)*.0+21.)*5.99);col=lf[ix]*(e.y<0.?1.1:e.y>0.?.74:.94);nn=vec2(.5,.42);al=1.;}else if(D.a*li.x>.3&&e.y==2.&&abs(e.x)<=1.)col*=.8;}}
   // white frost on whatever stands up, and it glitters
-  if(se.w>0.&&!pu){float g=vn(p/21.)*.42+vn(p/3.)*.2+(lu-.2)*1.5+(by-.5)*.1;g+=gn*.16-.09;if(g>1.12-se.w*.44){hit=1.;col=mix(col,vec3(.74,.88,1.)*(.6+lu*.8),g>1.2-se.w*.44?.74:.4);if(wx.z>0.&&h21(p+9.)>.982&&fract(h21(p)*71.+dot(cam,vec2(.02,.03)))>.6)em=.8*wx.z;}}
+  if(se.w>0.&&!pu){float lo=lu,Q;for(int i=0;i<4;i++){ivec2 q=f+(i==0?ivec2(0,-2):i==1?ivec2(0,2):i==2?ivec2(2,0):ivec2(-2,0));Q=dot(texelFetch(cT,q,0).rgb,vec3(.3,.6,.1));lo=min(lo,Q);}float g=smoothstep(.035,.12,lu-lo)*.62*(1.-gn*.35)+gn*.04+(vn(p/19.)-.5)*.5+(vn(p/2.6)-.5)*.5+(by-.5)*.1;col=mix(col,vec3(dot(col,vec3(.33)))*vec3(1.02,1.05,1.12),.16*se.w);if(g>.86-se.w*.42){hit=1.;col=mix(col,vec3(.95,.97,1.)*(.7+lu*.45),g>1.-se.w*.42?.78:.42);if(wx.z>0.&&h21(p+9.)>.982&&fract(h21(p)*71.+dot(cam,vec2(.02,.03)))>.6)em=.8*wx.z;}}
   // the foot of a bank throws a little shade
   if(maxS>0){if(s<.5&&(hh(p-vec2(0,1))>.9||hh(p-vec2(0,2))>2.5))col*=vec3(.66,.68,.8);else if(hh(p-vec2(1,1))>1.5)col*=.84;}}
 

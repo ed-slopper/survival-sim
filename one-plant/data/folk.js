@@ -375,10 +375,10 @@ const FOLK=[
    "Once I heard a man read out a list of names. It took him four nights. I wrote them all down.",
    "I grew up in a loud house. This is not a sacrifice.",
    "There were six of us. The others wanted an answer. I just like listening.",
-   "Somebody up on the ships hums while they work. They leave the button down. I have not told anyone.",
+   "Somebody out at sea hums while they work. They leave the button down. I have not told anyone.",
    "At ten past three it goes quiet on every channel. All of them. It lasts for four minutes."],
   love:[
-   "I have listened to the whole sky. I would rather hear you put the kettle on.",
+   "I have listened to the whole dial. I would rather hear you put the kettle on.",
    "I did not speak for two years. I am out of practice. Be patient with me.",
    "I leave the set off when you are here. I have not done that for anyone."],
   sad:[
@@ -391,7 +391,7 @@ const FOLK=[
    "Built a small chapel out of old aerials after the others left.",
    "Has a book full of voices, written down word for word.",
    "Heard their own name on the air once, in the middle of the night.",
-   "Has a sister on the ships and has never found her voice."]},
+   "Has a sister on the boats and has never found her voice."]},
 {id:"beekeeper",n:"Smells of Smoke and Bees",job:"beekeeper",land:null,age:null,sells:["honey","food"],st:{"heart":2,"hands":1,"spd":-1},
  look:{"hair":[7,3],"hairC":"#b98a4a","top":0,"topC":["#dda032","#cf9128"],"pantC":["#5a4632","#4a3a52"],"hat":1,"hatC":"#5c5a70","body":1,"face":1,"brow":2,"nose":2,"extra":["gloves","scarf"]},
  likes:["sweet","honey","dawn"],hates:["smoke","wind"],
@@ -481,7 +481,7 @@ const FOLK=[
    "Once ran back into a flooding hall for a stranger and will not discuss it.",
    "Has slept with a lamp on every night since the frost.",
    "Knows every way out of every building for miles.",
-   "Stayed home the day everyone else went to the ships."]},
+   "Stayed home the day everyone else went to the boats."]},
 {id:"brave",n:"First Through the Door",job:"guard",land:null,age:null,sells:null,st:{"str":3,"heart":1,"wits":-3},
  look:{"hair":[7,12],"hairC":"#a8482a","top":9,"topC":["#5f7088","#54667f"],"pantC":["#6a4a3a","#3f4a6a"],"hat":0,"body":2,"face":4,"brow":1,"nose":1,"extra":["scar","armplate","bandolier"]},
  likes:["mudlings","under","meat"],hates:["quiet","waiting"],
@@ -540,7 +540,7 @@ const FOLK=[
  back:[
    "Sang to a full hall once and to a wall every night since.",
    "Has a trunk of costumes and only one still fits.",
-   "Turned down the ships because they would not take the piano player.",
+   "Turned down the boats because they would not take the piano player.",
    "Teaches a neighbour's child to sing and takes no money for it."]},
 {id:"vain",n:"The Tailor",job:"tailor",land:null,age:null,sells:null,st:{"charm":3,"str":-1,"hands":-1},
  look:{"hair":[3,21],"hairC":"#e0a040","top":7,"topC":["#c9557a","#b84a6e"],"pantC":["#3f4a6a","#3f4f3f"],"hat":0,"body":5,"face":2,"brow":3,"nose":2,"extra":["earring","necklace","scarf"]},
@@ -571,7 +571,7 @@ const FOLK=[
    "Was plain and mocked until fifteen and still sleeps badly before parties.",
    "Lied about being married, for years, out of pride.",
    "Sews a name inside every coat, so that nobody is ever unknown again.",
-   "Stayed behind when the ships left and says it was the uniform."]},
+   "Stayed behind when the boats left and says it was the uniform."]},
 {id:"lazy",n:"Tomorrow Will Do",job:"sleeper",land:null,age:null,sells:null,st:{"luck":3,"spd":-3,"str":-1},
  look:{"hair":[1,22],"hairC":"#5a3424","top":0,"topC":["#c08a2e","#b0762a"],"pantC":["#5a4632","#4a3a52"],"hat":1,"hatC":"#3a3f78","body":1,"beard":2,"face":0,"brow":0,"nose":0,"extra":["pipe"]},
  likes:["sweet","rain","quiet"],hates:["work","dawn"],
@@ -599,7 +599,7 @@ const FOLK=[
    "You came all this way to shout at me? Sit down and do it properly."]},
  back:[
    "Built the whole village a water pipe, so as not to carry a bucket.",
-   "Missed the last ship by an hour and has never said if it was on purpose.",
+   "Missed the last boat by an hour and has never said if it was on purpose.",
    "Has a brother who did all the work and is not around to be thanked.",
    "Was the hardest worker on the farm until one particular summer."]},
 {id:"dangerface",n:"Kinder Than They Look",job:"animal keeper",land:null,age:null,sells:null,st:{"str":2,"heart":3,"charm":-3},
@@ -642,7 +642,7 @@ const FOLK=[
    "Sign the book, please. Everybody signs the book."],
   talk:[
    "There were eleven thousand people in this valley. I have the old list. I have crossed out the ones I am sure of.",
-   "I counted the ships again. There is one more than there should be.",
+   "Nine boats went. I have that from four people, and one of them says ten.",
    "Someone has a teaspoon of mine. I know who. I am giving them time.",
    "Everybody says roughly. Roughly is how you run out of flour in February.",
    "Nobody here knows their own birthday any more. I give people one, if they ask.",
@@ -689,7 +689,7 @@ const FOLK=[
    "You do not call a person a cheat at their own table. Not when it is true."]},
  back:[
    "Won a church in a card game and gave it back the next day.",
-   "Owes a debt to somebody on the ships who cannot come and collect.",
+   "Owes a debt to somebody on the boats who cannot come and collect.",
    "Has the same losing ticket in every coat.",
    "Has a son who plays, and is good at it, and that is the worst of it."]},
 {id:"birdvoice",n:"Keeper of the Crows",job:"bird keeper",land:null,age:null,sells:null,st:{"heart":1,"wits":1,"luck":1},
@@ -953,7 +953,7 @@ const FOLK=[
    "I look through things all day. Then you come in, and I look at you."],
   sad:[
    "The big one cracked in the night. Four weeks of work. I heard it go.",
-   "I had a girl to help me. She was better than I am. She went on the ships."],
+   "I had a girl to help me. She was better than I am. She went on the boats."],
   angry:[
    "You slammed the door. Look at the shelf. Look at it.",
    "I have been standing next to that fire since four. Pick another day."]},
@@ -961,7 +961,7 @@ const FOLK=[
    "Made the last window put into the church, and hid a name in it.",
    "Has not blown one good piece since the apprentice left, and says it is the sand.",
    "Lost a brother in the furnace house and built the new one alone.",
-   "Lost an apprentice to the ships and saves the good blowpipe."]},
+   "Lost an apprentice to the boats and saves the good blowpipe."]},
 {id:"sleepless",n:"Has Not Slept Since Spring",job:"night watch",land:2,age:null,sells:null,st:{"wits":2,"str":-1,"luck":-1},
  look:{"hair":[1,3],"hairC":"#2b1f33","top":14,"topC":["#743a6a","#84406a"],"pantC":["#3f4f3f","#6a4a3a"],"hat":0,"body":4,"face":5,"brow":1,"nose":4,"extra":["lantern","book"]},
  likes:["moon","night","glow"],hates:["clocks","company"],
@@ -1274,7 +1274,7 @@ const FOLK=[
    "The stone heads do not speak. I have told them so to their faces.",
    "Everybody saw a ghost. Nobody saw its shoes.",
    "They say the mud came by itself. Mud does not come by itself. It comes from somewhere.",
-   "I will believe in the ships when somebody comes down out of one and shakes my hand.",
+   "I will believe in the boats when somebody gets out of one and shakes my hand.",
    "People love a mystery. I love a man with a ladder.",
    "The mudling that lives in my shed is a draught."],
   love:[
@@ -1918,7 +1918,7 @@ const FOLK=[
    "A fake? It is a great deal better than that.",
    "I could have you owing money to nine different people by Friday."]},
  back:[
-   "Forged a passage on the ships for somebody else's child and stayed behind.",
+   "Forged a passage on the boats for somebody else's child and stayed behind.",
    "Painted a saint with the face of a landlady.",
    "Has a copy of everything and the original of nothing.",
    "Wrote the most famous speech of the old city, for somebody who got a statue."]},
@@ -2026,20 +2026,20 @@ const FOLK=[
    "A chicken has wings and does not try. I have never understood it.",
    "The trick to falling is to look as if you had an appointment.",
    "I sewed forty feathers on a coat. It did nothing. They looked surprised that I was surprised.",
-   "If they have ships that can sit up there, then there is a way to sit up there."],
+   "A gull can stand still up there, on nothing. So there is a way to do it."],
   love:[
    "I took you up on the ridge because it is the best thing I have, and I forgot to look at the view.",
    "I always want to be up there. This week I noticed I was looking down, to see where you were.",
    "It is the same as the moment before I jump. Just that. Every time you knock."],
   sad:[
    "The string broke. I watched it until it was a dot, and then I watched where the dot had been.",
-   "They would not take me. Too many broken bones, they said. For a ship."],
+   "They would not take me. Too many broken bones, they said. For a boat."],
   angry:[
    "You cut it down. It was not in anybody's way. It was in the sky.",
    "You are a very ground sort of person."]},
  back:[
    "Jumped off the church in a coat made from a tent, and was fine for most of it.",
-   "Has a letter from the ships that says no, and keeps it folded in a glove.",
+   "Has a letter from the boats that says no, and keeps it folded in a glove.",
    "Taught a crow to tow string.",
    "Broke the same ankle in four different lands."]},
 {id:"widower",n:"Still Lays Two Plates",job:"carpenter",land:null,age:[52,70],sells:null,st:{"hands":2,"heart":2,"spd":-1},
@@ -2220,7 +2220,7 @@ const FOLK=[
  back:[
    "Drew a map of a prison so well that the prisoners used it.",
    "Got a mayor thrown out with one drawing.",
-   "Has a drawing of everybody on the last ship, from the dock.",
+   "Has a drawing of everybody on the last boat, from the quay.",
    "Is not in any of the pictures and has not mentioned it."]},
 {id:"packrat",n:"There Is a Path Through It",job:"keeper of things",land:null,age:null,sells:["tool","furniture","clay"],st:{"luck":2,"heart":1,"spd":-2},
  look:{"hair":[22,2],"hairC":"#9a94a8","top":2,"topC":["#c08a2e","#b0762a"],"pantC":["#3f4f3f","#6a4a3a"],"hat":2,"hatC":"#2f3448","body":1,"face":5,"brow":3,"nose":0,"extra":["glasses","scarf","shawl","backpack"]},
@@ -2609,7 +2609,7 @@ const FOLK=[
    "It is not a doll's house. There were two thousand people in that street."]},
  back:[
    "Built the lost town from memory and gets letters correcting the chimneys.",
-   "Made a mechanical bird for a child who left on the ships.",
+   "Made a mechanical bird for a child who left on the boats.",
    "Was a maker of real guns and changed the size.",
    "Has a small figure of an enemy and keeps it out in the rain."]},
 {id:"noblethief",n:"Steals It Back",job:"roof runner",land:4,age:null,sells:null,st:{"spd":3,"hands":2,"str":-1},
@@ -2663,7 +2663,7 @@ const FOLK=[
    "I asked you to stay behind. I had no reason ready. I still have not."],
   sad:[
    "The front desk has been empty since the frost. I still leave the good chalk on it.",
-   "He was the brightest one I had, and he went on the ships. I taught him to read the poster."],
+   "He was the brightest one I had, and he went on the boats. I taught him to read the poster."],
   angry:[
    "I am not angry. I am disappointed. No, I have checked. I am angry.",
    "See me afterwards. No. See me now."]},
@@ -2753,12 +2753,12 @@ const FOLK=[
    "I have got you a pig. It is the best I can say it."],
   sad:[
    "She did not get up for her breakfast. I had it with her on the floor.",
-   "They all went off on the ships. No animals, they said. So that was that settled."],
+   "They all went off on the boats. No animals, they said. So that was that settled."],
   angry:[
    "I would say that again to her face, if I were you. If you can get over the gate.",
    "I have seen better manners at a trough, and I will see them again at six."]},
  back:[
-   "Turned down a place on the ships over one line in the rules.",
+   "Turned down a place on the boats over one line in the rules.",
    "Owns the only pig that has found a tomb.",
    "Was a banker, with shoes, and does not look back.",
    "Has a silver cup from a fair, and the pig drinks from it."]},

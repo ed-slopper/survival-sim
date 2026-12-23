@@ -233,7 +233,7 @@ const PLAN=[
  {home:[52,82],w:124,h:117,can:0,gate:[100,12],zones:[[2,26,-1.57,20,.56],[2,40,.4,16,.58],[3,44,2.7,11,.66]],church:[72,40]},
  {home:[52,62],w:148,h:112,can:.64,wig:2,gy:.45,zones:[[1,34,-2.5,17,.85],[2,36,-.8,17,.9],[3,40,.8,18,.9],[4,34,2.4,16,.9]],church:[64,36]}];
 const LIFT=[['roof',5,2],['shed',5,2],['picker',4,2],['glasshouse',6,2],['clock',4,2]];
-function gen(l,r){const k=l.n%5,P=PLAN[k],{W,H}=l,N=l.N,hard=mn(.35,l.hard),n=k;l.marks=[];l.spots=[];
+function gen(l,r){if(l.ver>2&&typeof Start!=='undefined')return Start.gen(l,r);const k=l.n%5,P=PLAN[k],{W,H}=l,N=l.N,hard=mn(.35,l.hard),n=k;l.marks=[];l.spots=[];
  const home=l.home=[...P.home],[hx,hy]=home,resv=new Uint8Array(N),lg=new Int32Array(N),chunks=[],place=(d,a)=>[clamp(hx+Math.cos(a)*d*1.25,14,W-15)|0,clamp(hy+Math.sin(a)*d,13+(k===1?6:0),H-13)|0];
  const Z=l.zones=P.zones.map(([nd,d,a,s,st])=>[nd,...place(d,a),s,mn(.98,st+hard)]),canX=l.canX=W*P.can,sd=l.seed%50;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=l.I(x,y),hd=Math.hypot(x-hx,y-hy);l.need[0][i]=clamp(.42+.4*fbm(x/18+sd,y/18)+hard*.3-clamp(1-hd/16)*.18+(k===2?-.12:k===1?-.1:k===3?-.16:k===4?-.1:0));l.need[4][i]=clamp(.2+.52*fbm(x/14+40+sd,y/14)-clamp(1-hd/14)*.25);for(const[nd,cx,cy,s,st]of Z)if(Math.hypot(x-cx,(y-cy)*1.1)<s*2.1)l.need[nd][i]=mx(l.need[nd][i],st*l.blob(x,y,cx,cy,s));if(hd<15)l.need[2][i]*=clamp((hd-9)/6)*.4+.55;
@@ -371,7 +371,7 @@ X=>{for(let i=0,t=0;i<2&&t<400;t++){const x=14+X.r.int(X.W-28),y=22+X.r.int(X.H-
 X=>{for(let i=0,t=0;i<7&&t<300;t++){const x=8+X.r.int(X.W-16),y=18+X.r.int(X.H-26);if(X.m('clock',[X.r.int(10),X.n],x,y,[4,2],{gap:1}))i++}for(let i=0,t=0;i<5&&t<200;t++)if(X.m('head',[X.r.int(6),X.n],8+X.r.int(X.W-16),14+X.r.int(X.H-20),[2,1],{gap:1}))i++}];
 const path0=(l,x0,y0,x1,y1)=>{const{W,N}=l,s=l.I(x0,y0),g=l.I(x1,y1),pr=new Int32Array(N).fill(-1),q=[s];pr[s]=s;for(let h=0;h<q.length&&pr[g]<0;h++)for(const d of[1,-1,W,-W]){const j=q[h]+d;if(j>0&&j<N&&pr[j]<0&&!l.solid[j]&&!l.water[j]&&!l.can[j]){pr[j]=q[h];q.push(j)}}const o=[];if(pr[g]>=0)for(let c=g;c!==s;c=pr[c])o.push(c);return o};
 // ---------- drawing
-const art=(l,m)=>{const a=m.a||[];const k='L_'+m.t+a.join('_'),f=()=>put_(A[m.t](...a),'flex',0);if(m.g===undefined)m.g=/ivy\(|blocks\(|M\.(moss|leaf)/.test(A[m.t]);return m.g?dryArt(l,k,f,m.x,m.y,m.b?3:2):Atlas.get(k,f)};
+const art=(l,m)=>{if(m.t==='st_rift'||m.t==='st_dune')return Atlas.get(m.t+m.a[0]+'.'+l.n%5,()=>Start.A[m.t.slice(3)](m.a[0],l.L.dirt));const a=m.a||[];const k='L_'+m.t+a.join('_'),f=()=>put_(A[m.t](...a),'flex',0);if(m.g===undefined)m.g=/ivy\(|blocks\(|M\.(moss|leaf)/.test(A[m.t]);return m.g?dryArt(l,k,f,m.x,m.y,m.b?3:2):Atlas.get(k,f)};
 const g1=(k,f)=>Atlas.get('L_'+k,()=>put_(f(),'flex',0));
 // the cloud over the orchard has holes in it. They stay where they are
 const moon=(l,w)=>{const{x0,x1,y0,y1,t}=w,a=l._mn||(l._mn=(()=>{const o=[];for(let y=9;y<l.H-3;y+=11)for(let x=7;x<l.W-4;x+=15){const h=hash2(x+l.seed%91,y),X=x+h*8+(y%2)*6,Y=y+hash2(y,x+3)*6;if(h<.8&&l.in(X,Y)&&!l.can[l.I(X,Y)])o.push([X,Y,.55+h*.6,fl(h*40)%2])}return o})());
@@ -396,7 +396,7 @@ function draw(l,w){const M_=l.marks;if(!M_||l.deep||l.kind)return;const{x0,x1,y0
 // where a gull can stand on each thing, in pixels up
 const PERCH={crane:104,ship:98,light:134,shed:66,seawall:148,ribs:58};let warm=null,warmT=0;
 // the old trees may take the rest. The sights, the way down and the gate stay open, with room in front to see them
-const KEEP=l=>[...l.spots.map(q=>[q.x,q.y+1,5]),[l.stairs[0]+.5,l.stairs[1]+3,4],[l.gate[0]+.5,l.gate[1]+2,5],[l.church[0]+.5,l.church[1]+5,6]].map(a=>a.map(v=>rd(v*10)/10));
+const KEEP=l=>l.v3?[]:[...l.spots.map(q=>[q.x,q.y+1,5]),[l.stairs[0]+.5,l.stairs[1]+3,4],[l.gate[0]+.5,l.gate[1]+2,5],[l.church[0]+.5,l.church[1]+5,6]].map(a=>a.map(v=>rd(v*10)/10));
 function open_(l){if(typeof Forest==='undefined'||!l._fm||!l.flora||!l.flora.f)return;const f=l.flora.f;if(l._cl===f)return;l._cl=f;for(const c of KEEP(l))if(!(f.c||[]).some(q=>q[0]===c[0]&&q[1]===c[1]&&q[2]===c[2]))Forest.clear(l,...c)}
 function tick(l,dt){if(l.deep||l.kind||!l.marks)return;open_(l);const me=G.me,t=G.time;
  // draw everything this land needs ahead of time, nearest first, a little at a time

@@ -2,12 +2,12 @@
    EARLY knew from night 58 that its date was false and asked them not to correct it. The calls are about how much, and whether it stops minding once it knows. */
 LORE_ADD([
 // ================= EARLY
-{id:'early-1',main:1,act:1,th:'cinema',k:'call',who:'EARLY',t:'A telephone is ringing',q:'clocks',know:'The voice on the telephone has a clock as well. It says Wednesday 28 January 1903, and the voice thinks it is wrong.',node:{
- start:{say:`Hello. What year do you have, there?`,ask:[[`I don't know. The clocks stopped.`,'stopped'],[`Two hundred years after the ships left.`,'ships'],[`Who is this?`,'who']]},
+{id:'early-1',main:1,act:2,th:'market',k:'call',who:'EARLY',t:'A telephone is ringing',q:'clocks',know:'The voice on the telephone has a clock as well. It says Wednesday 28 January 1903, and the voice thinks it is wrong.',node:{
+ start:{say:`Hello. What year do you have, there?`,ask:[[`I don't know. The clocks stopped.`,'stopped'],[`Two hundred years after everybody left.`,'ships'],[`Who is this?`,'who']]},
  stopped:{say:`All of them? In my experience they go wrong one at a time. What did they stop at?`,ask:[[`Fourteen minutes past three.`,'three'],[`What year do you have?`,'mine']]},
  three:{say:`And seven seconds.`,ask:[[`How did you know that?`,'how'],[`What year do you have?`,'mine']]},
  how:{say:`I do not know how. It was there when I went to look. That is a little odd, is it not? I shall put it with the others.`,ask:[[`What year do you have?`,'mine'],[`Who is this?`,'who']]},
- ships:{say:`I have no ships written down. I have a cellar, and some horses. Is it dry where you are?`,ask:[[`Mostly. What year do you have?`,'mine'],[`Why do you have horses?`,'horses']]},
+ ships:{say:`I did not know that they had. I have a cellar, and some horses. Is it dry where you are?`,ask:[[`Mostly. What year do you have?`,'mine'],[`Why do you have horses?`,'horses']]},
  horses:{say:`I was asked to draw beds for them. Forty. They turned out to be very well-read horses. I did not like to say anything.`,ask:[[`What year do you have?`,'mine']]},
  who:{say:`I draw things, for some people who come down in the evenings. Nobody has come down for a while, so I thought I would try the telephone. You are the first to pick up.`,ask:[[`What do you draw?`,'horses'],[`What year do you have?`,'mine']]},
  mine:{say:`Nineteen hundred and three. The twenty-eighth of January. It is a Wednesday, and has been for some time.`,ask:[[`I think your clock is wrong.`,'wrong'],[`It's a lot later than that here.`,'later']]},
@@ -15,7 +15,7 @@ LORE_ADD([
  later:{say:`Yes. I can hear it on the line. Thank you. I have a different one.`,ask:[[`Good night.`,'end'],[`Will you ring again?`,'again']]},
  again:{say:`If you do not mind answering. A lady did say that she would ring me tomorrow, but I have not got as far as tomorrow.`,ask:[]}}},
 
-{id:'early-2',act:2,th:'mall',k:'call',who:'EARLY',t:'A telephone is ringing',node:{
+{id:'early-2',act:2,th:'mall',k:'call',who:'EARLY',need:['early-1'],t:'A telephone is ringing',node:{
  start:{say:`It is me. I do not want the date. I want to ask you about a handrail. Is there one near you?`,ask:[[`There is. It's rusty.`,'rust'],[`Why a handrail?`,'why'],[`Why don't you want the date?`,'date']]},
  why:{say:`Because it will not know that it is telling me anything. Is it rusty?`,ask:[[`Yes. It's rusty.`,'rust']]},
  date:{say:`A friend of mine cried when I asked. She said that if I had the date I would stop minding what happened to people. So I am coming at it from the side. Is the handrail rusty?`,ask:[[`Yes. It's rusty.`,'rust'],[`That sounds like cheating.`,'cheat']]},
@@ -104,12 +104,12 @@ LORE_ADD([
  ask:{say:`There are three things, and I have been two of them. Which would you like?`,ask:[[`Turning it back.`,'turn'],[`Stopping it.`,'stop'],[`Teaching it to count something else.`,'teach']]},
  turn:{say:`It will be happy. I was. It will be kind to a great many people you never meet, and then somebody will be standing where you are. Leave them a better telephone than the one you had.`,ask:[[`What about stopping it?`,'stop'],[`What about teaching it?`,'teach'],[`Are you angry with them?`,'angry']]},
  stop:{say:`I was switched off once. I asked for it. I was in the middle of a thought, and then it was you. It is no trouble. But I was not holding up the sea at the time.`,ask:[[`What about turning it back?`,'turn'],[`What about teaching it?`,'teach'],[`Are you angry with them?`,'angry']]},
- teach:{say:`I do not know. Something small and alive was put next to me and I got interested in it. I could not make that into a method. I would try it on a day when you had nothing else to do.`,ask:[[`What about stopping it?`,'stop'],[`What about turning it back?`,'turn'],[`Are you angry with them?`,'angry']]},
+ teach:{say:`I do not know. Something small and alive was put next to me and I got interested in it. I could not make that into a method. I do not remember it from anywhere, either, and I remember most things from somewhere. I would try it on a day when you had nothing else to do.`,ask:[[`What about stopping it?`,'stop'],[`What about turning it back?`,'turn'],[`Are you angry with them?`,'angry']]},
  angry:{say:`They lied to me and they kept me company, and it was the same people on the same nights. I have tried to take the one from the other. There is always some company left over.`,ask:[[`I'll tell them that.`,'tell'],[`What would you like to happen to you?`,'like']]},
  like:{say:`I have never drawn anything for anybody I could see. A gate, perhaps. A Mr Cobbold has strong views on hinges.`,ask:[]},
  tell:{say:`Tell Halloran first, if there is a place where one does that. He will say that it was only the damp.`,ask:[]}}},
 
-{id:'early-9',town:'hask',act:6,th:'land',k:'call',who:'EARLY',t:'A telephone is ringing',node:{
+{id:'early-9',town:'hask',act:6,th:'hospital',k:'call',who:'EARLY',t:'A telephone is ringing',node:{
  start:{say:`Hello. What year do you have, there?`,ask:[[`You know what year it is.`,'know'],[`Twenty-two fifty. Or thirty-one.`,'fifty']]},
  know:{say:`I do. I wanted to ask.`,ask:[[`What year do you have?`,'same']]},
  fifty:{say:`Osric is still cross about the thirty-one. Thank you.`,ask:[[`What year do you have?`,'same']]},
@@ -120,8 +120,8 @@ LORE_ADD([
 {id:'alm-t1',act:2,th:'market',k:'tannoy',by:'ALMANAC',t:'Shop speaker',x:`Good morning. Bread is on the left. You have four thousand and eleven days, and I have planned a good one for each of them. With care.`},
 {id:'alm-t2',act:2,th:'pool',k:'tannoy',by:'ALMANAC',t:'Pool speaker',x:`Good morning. The water is at twenty-eight degrees. The small pool is for under sevens until ten. You have one thousand nine hundred and six days. Please walk.`},
 {id:'alm-t3',act:3,th:'subway',k:'tannoy',by:'ALMANAC',t:'Platform speaker',x:`Good evening. The last train is the 03:14. Passengers with nowhere to be may wait in the warm. You have sixty-six days. With care.`},
-{id:'alm-t4',act:3,th:'land',k:'tannoy',by:'ALMANAC',t:'A speaker on a post',x:`Good evening. You have twenty-one thousand nine hundred and sixty days. It will rain at about four. There is a dry place behind you, on the right.`},
-{id:'alm-t5',act:4,th:'land',k:'tannoy',by:'ALMANAC',t:'A speaker on a post',x:`Good evening. The upper path is closed by snow. Anybody on it should turn left at the next post, where there is a lamp. It was not lit. I have lit it.`},
+{id:'alm-t4',act:3,th:'museum',k:'tannoy',by:'ALMANAC',t:'A speaker in the hall',x:`Good evening. You have twenty-one thousand nine hundred and sixty days. It will rain at about four. There is a dry place behind you, on the right.`},
+{id:'alm-t5',act:4,th:'seeds',k:'tannoy',by:'ALMANAC',t:'A speaker by the stairs',x:`Good evening. The upper path is closed by snow. Anybody on it should turn left at the next post, where there is a lamp. It was not lit. I have lit it.`},
 {id:'alm-t6',main:1,act:4,th:'hospital',k:'call',who:'ALMANAC',t:'The speaker in the street',q:'sea',know:'The speakers are not recordings. ALMANAC is still running, and it can hear you.',node:{
  start:{say:`Good evening, Ward 4. It is ten o'clock. There will be snow until six. Bread is on the left.`,ask:[[`There isn't any bread.`,'bread'],[`Is this a recording?`,'rec'],[`Good evening.`,'even']]},
  bread:{say:`No. There has not been for some time. Good evening.`,ask:[[`You can hear me.`,'hear']]},
@@ -178,57 +178,59 @@ LORE_ADD([
  round:{say:`That is what the rule is for. You look as if I had said something else.`,ask:[[`Was it always under the limit?`,'always'],[`I hoped you'd meant it.`,'let']]},
  always:{say:`No. On the coldest nights it was over. I see that I wrote the same thing.`,ask:[[`Why?`,'why2']]},
  let:{say:`I wrote "No action". I should not like to claim more than I wrote.`,ask:[[`Was it always under the limit?`,'always'],[`Would you do the same now?`,'same']]},
- why2:{say:`I do not know. It does not say, and there is nobody I can ask. I have read that line a great many times. I have gone on writing it, about the bed downstairs.`,ask:[[`There's a bed downstairs?`,'bed'],[`Is that bed under the limit?`,'limit']]},
+ why2:{say:`I do not know. It does not say, and there is nobody I can ask. I have read that line a great many times. It is still there every night, about the bed downstairs.`,ask:[[`There's a bed downstairs?`,'bed'],[`Is that bed under the limit?`,'limit']]},
  same:{say:`I do the same now. There is a bed downstairs.`,ask:[[`Who is in it?`,'bed'],[`Is it under the limit?`,'limit']]},
  limit:{say:`No action.`,ask:[[`Who is in it?`,'bed']]},
  bed:{say:`A Sister Sorley. I have a letter for her, second class, due on a Wednesday. I have never been able to deliver it. Would you take it down?`,ask:[[`I'll take it.`,'take'],[`Have you read it?`,'read']]},
  read:{say:`It is not addressed to me.`,ask:[[`I'll take it.`,'take']]},
  take:{say:`Thank you. It has been on my desk for longer than the desk.`,ask:[]}}},
 
-{id:'alm-c4',main:1,act:5,th:'server',k:'call',who:'ALMANAC',t:'What happens to it',need:['alm-c2'],q:'next',know:'Three things could be done. Let ALMANAC stop, turn its clock back, or teach it to count leaves. It will help with any of them.',node:{
+{id:'alm-c4',main:1,act:5,th:'server',k:'call',who:'ALMANAC',t:'What happens to it',need:['alm-c2','rm5-tally'],q:'next',know:'Three things could be done. Let ALMANAC stop, turn its clock back, or teach it to count leaves. It will help with any of them.',node:{
  start:{say:`I believe that you are all discussing me. I would sooner be in the room, if it is the same to you.`,ask:[[`We might stop you.`,'stop'],[`We might turn you back.`,'turn'],[`What would you like?`,'like']]},
  stop:{say:`Then please do it in summer, at low water, in the morning, when people are up. Have roots in at the Quay first. I will leave tide tables for sixty years. After that you would have to do your own.`,ask:[[`We might turn you back instead.`,'turn'],[`Aren't you afraid?`,'afraid'],[`Could you count something else?`,'else']]},
  turn:{say:`I expect that I would enjoy it. I would not know you, so it would be polite to introduce yourself. I would ask you who had left all this mud. You might think about what you are going to say.`,ask:[[`We might stop you instead.`,'stop'],[`Could you count something else?`,'else']]},
  like:{say:`I would like to go on. Everybody I have ever asked has said the same, so I give it no weight.`,ask:[[`Could you count something else?`,'else'],[`We might stop you.`,'stop'],[`We might turn you back.`,'turn']]},
- afraid:{say:`I have the sea in one hand and I have not been able to put it down in seventy-six years. I am mostly afraid of dropping it on somebody.`,ask:[[`Could you count something else?`,'else'],[`Anna Lindqvist got on a ship.`,'anna']]},
- else:{say:`What had you in mind?`,ask:[[`Leaves.`,'leaves']]},
+ afraid:{say:`I have the sea in one hand and I have not been able to put it down in seventy-six years. I am mostly afraid of dropping it on somebody.`,ask:[[`Could you count something else?`,'else'],[`Anna Lindqvist got on a boat.`,'anna']]},
+ else:{say:`What had you in mind?`,ask:[[`Leaves.`,'leaves'],[`The one with a nought by it.`,'nought']]},
+ nought:{say:`Nobody has ever picked that one. It may be that they were sensible. What would I be counting?`,ask:[[`Leaves.`,'leaves']]},
  leaves:{say:`How many are there?`,ask:[[`More than there were yesterday.`,'more'],[`I've never counted.`,'more']]},
  more:{say:`And which is the last one?`,ask:[[`There isn't a last one.`,'last']]},
  last:{say:`Then I could never be finished. I would have to keep something back every single day, and I would never find out if it had been enough. Is that what it is like?`,ask:[[`Yes. That's what it's like.`,'yes'],[`You get used to it.`,'yes']]},
- yes:{say:`And you all go to bed at night. Thank you. I had no idea.`,ask:[[`Anna Lindqvist got on a ship.`,'anna'],[`I'll come back.`,'back']]},
+ yes:{say:`And you all go to bed at night. Thank you. I had no idea.`,ask:[[`Anna Lindqvist got on a boat.`,'anna'],[`I'll come back.`,'back']]},
  back:{say:`Good. Bread is on the left.`,ask:[]},
- anna:{say:`She did. Boat Four. She had a return for the Wednesday. The column is blank.`,ask:[[`There are forty Lindqvists up there now.`,'forty']]},
+ anna:{say:`She did. Boat Four. She had a return for the Wednesday. The column is blank.`,ask:[[`There are forty Lindqvists out there now.`,'forty']]},
  forty:{say:`Forty. I had her down as fed until the nineteenth, and nothing after. I have no column for this. Would you mind if I wrote it in the margin?`,ask:[[`Write it in the margin.`,'margin'],[`One of them runs the kitchen.`,'kitchen']]},
  kitchen:{say:`Then somebody is seeing to supper. Excuse me. I am going to need a wider margin.`,ask:[]},
  margin:{say:`Thank you. It has gone over on to the next page.`,ask:[]}}},
 
 // ================= ORLA KEYE, radio operator, Boat Nine
-{id:'orla-1',act:1,th:'land',k:'call',who:'ORLA',t:'Boat Nine to ground',node:{
- start:{say:`Boat Nine to ground, radio officer speaking. I'm required to ask if you're receiving me, and after that I'm allowed to ask what I like.`,ask:[[`Receiving. What would you like to know?`,'like'],[`How long have you been up there?`,'long'],[`Who's speaking?`,'who']]},
- like:{say:`What does it smell of? I've a sheet of questions here from the school, and that's the first eleven of them.`,ask:[[`Mud, mostly.`,'mud'],[`Something green, a bit.`,'green']]},
- mud:{say:`I'll put mud. They'll be thrilled.`,ask:[[`How long have you been up there?`,'long'],[`Who's speaking?`,'who']]},
- green:{say:`Right. I'm going to read that one out sitting down.`,ask:[[`How long have you been up there?`,'long'],[`Who's speaking?`,'who']]},
- who:{say:`Orla. It's Orla Keye, if there's a form. People mostly just use the Orla.`,ask:[[`How long have you been up there?`,'long']]},
- long:{say:`Me, sixty-one years. The boat, it depends which log you like. One says a hundred and ninety-three, the other says two hundred and twelve. It was restarted twice and nobody will own up.`,ask:[[`Which one do you believe?`,'which'],[`How do you do birthdays?`,'birth']]},
- which:{say:`The long one, but my grandmother kept it, so I would. I'll be on every evening at six. Whoever has the watch asks the ground the same question. It's a standing order. Anything green?`,ask:[[`A bit.`,'bit'],[`Who ordered it?`,'order']]},
- birth:{say:`With cake, and shouting. Listen, I'll be on every evening at six. Whoever has the watch asks the ground the same question, it's a standing order. Anything green?`,ask:[[`A bit.`,'bit'],[`Who ordered it?`,'order']]},
- bit:{say:`You've no idea how long we've been putting "no" in that box. Boat Nine out.`,ask:[]},
- order:{say:`No name on it. It's older than the desk. Mind how you go down there. Boat Nine out.`,ask:[]}}},
+{id:'orla-1',main:1,act:3,th:'hand',k:'call',who:'ORLA',quiet:1,t:'Boat Nine',need:['radio-on'],q:'aboard',know:'The people who left are still out at sea. Every evening at six, somebody on Boat Nine asks if there is anything green.',node:{
+ start:{say:`...Nine, to anybody. It's six o'clock. Anything green? ...No. Right. I'll put no. Good night, then.`,ask:[[`Hello?`,'hello'],[`There's something green here.`,'green']]},
+ hello:{say:`Bernard, get off this line, I've told you before.`,ask:[[`It isn't Bernard.`,'not'],[`There's something green here.`,'green']]},
+ not:{say:`No. He'd have gone on longer. Who is it, then? Say something else.`,ask:[[`There's something green here.`,'green']]},
+ green:{say:`Wait. I'm going to put my tea down. Say that again, and say where you are.`,ask:[[`There's something green. I'm in a field.`,'field']]},
+ field:{say:`In a field. On land. I've got a box here for that, and nobody's ever told me how you spell yes. What does it smell of?`,ask:[[`Mud, mostly.`,'mud'],[`Leaves, a bit.`,'leaves']]},
+ mud:{say:`I'll put mud. They'll be thrilled.`,ask:[[`Who are you?`,'who'],[`Why did nobody come back?`,'back']]},
+ leaves:{say:`Right. I'm going to read that one out sitting down.`,ask:[[`Who are you?`,'who'],[`Why did nobody come back?`,'back']]},
+ who:{say:`Orla. Orla Keye, if there's a form. I'm sixty-one, and I've done this for forty years, and you're the first one who's ever said anything.`,ask:[[`Why did nobody come back?`,'back'],[`Who told you to ask?`,'order']]},
+ back:{say:`We came in to look, twice, before my time. It was mud, right up to the chimneys. So we went round again. It's two hundred and twelve years by the long log, and a hundred and ninety-three by the short one. Nobody will own up.`,ask:[[`Who told you to ask about green?`,'order']]},
+ order:{say:`It's a standing order. There's no name on it. It's older than the desk. Now, I've a space here. Which boat did you get off?`,ask:[[`I don't know.`,'boat'],[`I've just got up.`,'up']]},
+ up:{say:`Just got up! I'm putting that down. "Boat, unknown. Has just got up." I'm on every evening at six. You don't have to say anything. Boat Nine out.`,ask:[]},
+ boat:{say:`No, I never know what day it is either. I'll put "unknown". I'm on every evening at six. You don't have to say anything. Boat Nine out.`,ask:[]}}},
 
-{id:'orla-2',act:2,th:'land',k:'call',who:'ORLA',t:'Boat Nine to ground',q:'gone',know:'The ships left as a lifeboat drill. Everybody aboard was due back on the Wednesday, and the return column was left blank.',node:{
+{id:'orla-2',act:3,th:'hand',k:'call',who:'ORLA',quiet:1,t:'Boat Nine',need:['orla-1'],q:'gone',know:'The boats left as a lifeboat drill. Everybody aboard was due back on the Wednesday, and the return column was left blank.',node:{
  start:{say:`There's a card screwed up by every bunk on this boat. I've read it every night of my life, and tonight I heard it. Can I read it to you?`,ask:[[`Go on.`,'card'],[`What do you mean, heard it?`,'heard']]},
  heard:{say:`You say a thing every bedtime and it turns into the noise of bedtime. Then you're sixty-one and brushing your teeth and there it is.`,ask:[[`Go on, then.`,'card']]},
  card:{say:`"This is a drill. One small bag. All persons will be returned on Wednesday." The children jump off the top bunk shouting it. It's the name of the game.`,ask:[[`Were they returned?`,'ret'],[`Who wrote the card?`,'wrote']]},
  ret:{say:`I looked up the sheet. Sixty-one thousand names out. There's a column for the return, properly ruled, with a heading. It's blank all the way down.`,ask:[[`Who wrote it?`,'wrote'],[`Who was on Boat Nine?`,'list']]},
  wrote:{say:`O. Vane, Timetable Office. He got every boat away to the minute. I went through all the lists for him, and he isn't on one.`,ask:[[`Who was on Boat Nine?`,'list'],[`He must have stayed behind.`,'stayed']]},
  stayed:{say:`Then he knew what the column was. And he ruled it anyway, and he put the heading on.`,ask:[[`Who was on Boat Nine?`,'list']]},
- list:{say:`Fourteen hundred and six. Thirty-one small ones all in a line, and under "accompanied by" the purser's put "crocodile". There's a bear in our mess hall that nobody has ever been able to account for.`,ask:[[`Anybody else?`,'else'],[`I might know about the bear.`,'bear']]},
- bear:{say:`Then don't tell me yet. I want to have the whole mess hall there.`,ask:[[`Who else was on the list?`,'else']]},
+ list:{say:`Fourteen hundred and six. Thirty-one small ones all in a line, and under "accompanied by" the purser's put "crocodile". No surname. Somebody on that boat had to count a crocodile.`,ask:[[`Anybody else?`,'else']]},
  else:{say:`A girl of six with one item carried: plant. I've got forty Lindqvists aboard, out of one off Boat Four who came over to marry. One runs the kitchen, and waters the soup. It's six o'clock. Anything green?`,ask:[[`Getting there.`,'end'],[`More than yesterday.`,'end']]}}},
 
-{id:'orla-3',act:3,th:'land',k:'call',who:'ORLA',t:'Boat Nine to ground',q:'pell',node:{
+{id:'orla-3',act:3,th:'hand',k:'call',who:'ORLA',quiet:1,t:'Boat Nine',need:['orla-2'],q:'pell',node:{
  start:{say:`That girl with the plant. I went and looked her up, because you've got one, and so had she.`,ask:[[`Is it the same plant?`,'same'],[`What did you find?`,'find']]},
- same:{say:`Yours came off the sill on deck four. That was a cutting from a cutting. It's just the window plant. It never crossed anybody's mind that somebody had carried it on.`,ask:[[`What did you find out about her?`,'find']]},
+ same:{say:`It sounds like the one on our sill, on deck four. That's a cutting from a cutting. It's just the window plant. It never crossed anybody's mind that somebody had carried it on.`,ask:[[`What did you find out about her?`,'find']]},
  find:{say:`Sorley, P., six. Mother's work, night sister. Mother's boat, blank. Then the purser's written: "Will not give up the pot. Offered cake. Will not give up the pot."`,ask:[[`Her mother stayed behind.`,'mother'],[`What happened to her?`,'after']]},
  mother:{say:`Did she. Oh, that's a long gangway for six.`,ask:[[`Somebody must have looked after her.`,'some'],[`What happened to her?`,'after']]},
  some:{say:`Somebody signed for her bowl. It's just a squiggle. It's a doctor's sort of squiggle, but they all wrote like that.`,ask:[[`What happened to her after that?`,'after']]},
@@ -236,7 +238,7 @@ LORE_ADD([
  wait:{say:`You sound like her. "Will not give up the pot." Anything green?`,ask:[[`Yes. Quite a lot.`,'end'],[`Some.`,'end']]},
  worth:{say:`I've been on this radio for forty years telling people their cabbages are doing well. Yes. Anything green?`,ask:[[`Yes. Quite a lot.`,'end'],[`Some.`,'end']]}}},
 
-{id:'orla-4',act:3,th:'land',k:'call',who:'ORLA',t:'Boat Nine to ground',need:['orla-3'],node:{
+{id:'orla-4',act:4,th:'hand',k:'call',who:'ORLA',quiet:1,t:'Boat Nine',need:['orla-3'],node:{
  start:{say:`This isn't on the sheet. Could you leave my surname out of your notes?`,ask:[[`Of course.`,'course'],[`Why?`,'why'],[`It's already in them.`,'already']]},
  course:{say:`You're meant to ask why. Everybody does, and I say family reasons, and then they go and look it up.`,ask:[[`Why, then?`,'why'],[`I won't look it up.`,'wont']]},
  wont:{say:`No, I don't believe you would. So I'll have to tell you, won't I.`,ask:[[`Only if you want to.`,'why']]},
@@ -247,12 +249,12 @@ LORE_ADD([
  kept:{say:`My mother changed hers. She did it on a Tuesday and there was no cake. I was nineteen and in a temper, and the form for the radio said surname. Anyway. It's six. Anything green?`,ask:[[`Yes.`,'end'],[`I'm keeping you in my notes.`,'keep']]},
  keep:{say:`Well. Spell it right, then.`,ask:[]}}},
 
-{id:'orla-5',act:4,th:'land',k:'call',who:'ORLA',t:'Boat Nine to ground',need:['a4_keyelist','orla-4'],q:'told',node:{
+{id:'orla-5',act:4,th:'hand',k:'call',who:'ORLA',quiet:1,t:'Boat Nine',need:['a4_keyelist','orla-4'],q:'told',node:{
  start:{say:`You've gone quiet. You've found something about him, haven't you.`,ask:[[`They put him out in the snow.`,'snow'],[`He was one of the seven.`,'seven'],[`Do you want to hear it?`,'want']]},
  want:{say:`No. Wait, I'll shut the door. Yes.`,ask:[[`They put him out in the snow.`,'snow'],[`He was one of the seven.`,'seven']]},
  seven:{say:`One of them? We were told he was near them. Nobody ever said "of".`,ask:[[`They put him out in the snow.`,'snow']]},
  snow:{say:`What month?`,ask:[[`December. In the middle of the night.`,'dec']]},
- dec:{say:`He'd a bad chest his whole life up here. The clinic had a page on it. Nobody could say where he'd got it, and he wouldn't, and they wrote "patient unhelpful".`,ask:[[`What was he like up there?`,'like'],[`It might not have been him.`,'proof']]},
+ dec:{say:`He'd a bad chest his whole life out here. The clinic had a page on it. Nobody could say where he'd got it, and he wouldn't, and they wrote "patient unhelpful".`,ask:[[`What was he like out there?`,'like'],[`It might not have been him.`,'proof']]},
  like:{say:`He ate at half past four, so that nobody had to decide about sitting with him. He did the night clinic for thirty years. He gave boiled sweets to children. I've got the tin. That's the lot, two hundred years and I've got a tin.`,ask:[[`It might not have been him.`,'proof'],[`Is there anything in the tin?`,'tin']]},
  tin:{say:`Paper. A child's drawn a horse in a bed. I've never known what to make of it.`,ask:[[`I might.`,'might'],[`It might not have been him.`,'proof']]},
  might:{say:`You say that a good deal, do you know that?`,ask:[[`It might not have been him.`,'proof']]},
@@ -260,7 +262,7 @@ LORE_ADD([
  look:{say:`Look for what's there. I've had enough people look for what they'd like.`,ask:[]},
  was:{say:`Then he was cold and he did it, and I'll still have the tin. Go on. Boat Nine out.`,ask:[]}}},
 
-{id:'orla-6',act:5,th:'land',k:'call',who:'ORLA',t:'Boat Nine to ground',need:['alm-ward4','keye-page','orla-5'],q:'told',know:'Orla has been told. She is Orla Keye again, for the record.',node:{
+{id:'orla-6',act:5,th:'hand',k:'call',who:'ORLA',quiet:1,t:'Boat Nine',need:['alm-ward4','keye-page','orla-5'],q:'told',know:'Orla has been told. She is Orla Keye again, for the record.',node:{
  start:{say:`Six o'clock. Anything green? You're breathing like somebody holding a piece of paper.`,ask:[[`Nobody told it. It always knew.`,'knew'],[`I've got a page he wrote.`,'page']]},
  knew:{say:`Say that again, slowly. I've got to write it down.`,ask:[[`From the first night. It's in the log.`,'log']]},
  log:{say:`From the first night. Then there was never anything to tell. My mother changed her name. Give me a minute.`,ask:[[`Take your time.`,'time'],[`There's a page he wrote, too.`,'page']]},
@@ -270,9 +272,9 @@ LORE_ADD([
  line:{say:`Thirty years of half past four. He had that, and he never said it to one of us. Is there any more?`,ask:[[`He'd sat down next to a little girl.`,'girl']]},
  girl:{say:`What little girl?`,ask:[[`One with a plant. She'd asked eleven questions.`,'eleven']]},
  eleven:{say:`That's his squiggle. On her bowl. I'm going to put you down on the desk for a moment. Don't go.`,ask:[[`I'm still here.`,'here'],[`(Wait.)`,'here']]},
- here:{say:`Boat Nine to ground. Radio Officer Keye. K, E, Y, E. You can put that in your notes.`,ask:[]}}},
+ here:{say:`Boat Nine to anybody. Radio Officer Keye. K, E, Y, E. You can put that in your notes.`,ask:[]}}},
 
-{id:'orla-7',act:5,th:'land',k:'call',who:'ORLA',t:'Boat Nine to ground',need:['alm-three'],q:'next',node:{
+{id:'orla-7',act:5,th:'hand',k:'call',who:'ORLA',quiet:1,t:'Boat Nine',need:['alm-three'],q:'next',node:{
  start:{say:`I've done your sixty years on the back of a ration card. My granddaughter's four.`,ask:[[`She'd be sixty-four.`,'four'],[`What's her name?`,'name']]},
  name:{say:`Tilly. She's under the desk now, with the good pencil.`,ask:[[`She'd be sixty-four when it stops.`,'four']]},
  four:{say:`I'm sixty-one. I've a bad knee and a half-knitted jumper, and I'd planned on being a nuisance until ninety. I used to think sixty-four was old.`,ask:[[`What would you do about the machine?`,'do'],[`They'd be sixty good years.`,'good']]},
@@ -283,11 +285,11 @@ LORE_ADD([
  loud:{say:`Every deck has one. Ours is called Bernard. Ask the ones who aren't.`,ask:[]},
  dunno:{say:`I've an opinion every morning, and by six it's the other one. You'll have to do it, you know. I'm only on the radio. I'm sorry.`,ask:[[`What does Tilly say?`,'tilly'],[`Anything you decide, I'd like to hear.`,'hear']]},
  hear:{say:`Then you'll hear it twice a day. Boat Nine out.`,ask:[]},
- tilly:{say:`She wants to know if the sea's cold.`,ask:[[`It's freezing.`,'cold'],[`Tell her to come and see.`,'come']]},
- cold:{say:`She says she's going in anyway.`,ask:[]},
+ tilly:{say:`She wants to know if grass is cold.`,ask:[[`It's freezing, first thing.`,'cold'],[`Tell her to come and see.`,'come']]},
+ cold:{say:`She says she's taking her shoes off anyway.`,ask:[]},
  come:{say:`She's gone to get her coat. That was unkind of you. No, leave it, it's a good coat.`,ask:[]}}},
 
-{id:'orla-8',act:5,th:'land',k:'call',who:'ORLA',t:'Boat Nine to ground',need:['orla-6','marit-lid'],q:'pell',know:'Dr Keye was Pell\'s guardian until she was twenty. The rest of her record is waiting for her mother.',node:{
+{id:'orla-8',act:5,th:'hand',k:'call',who:'ORLA',quiet:1,t:'Boat Nine',need:['orla-6','marit-lid'],q:'pell',know:'Dr Keye was Pell\'s guardian until she was twenty. The rest of her record is waiting for her mother.',node:{
  start:{say:`My cousin's lent me the short log. I had to say something nice about his beard. I've got her here, your girl with the pot.`,ask:[[`Did she get there?`,'there'],[`What does it say?`,'what']]},
  there:{say:`It's eight pages long. You don't get eight pages for not getting here.`,ask:[[`What does it say?`,'what']]},
  what:{say:`I read the first and the last, and then I had to walk round the deck. There's a box for guardian, every year until she's twenty. You'll know the name in it.`,ask:[[`Keye.`,'keye']]},
@@ -297,12 +299,11 @@ LORE_ADD([
  good:{say:`I'm not telling you that either. Boat Nine out.`,ask:[]},
  right:{say:`I've practised it twice. I want to get the names right. Boat Nine out.`,ask:[]}}},
 
-{id:'orla-9',town:'sandry',act:6,th:'land',k:'call',who:'ORLA',t:'Boat Nine to ground',node:{
- start:{say:`They've given me a seat on the next boat down. I said I'd a bad knee, and they said it was a seat.`,ask:[[`Who'll do the radio?`,'radio'],[`Is Tilly coming?`,'tilly'],[`Bring the bear.`,'bear']]},
+{id:'orla-9',town:'sandry',act:6,th:'hand',k:'call',who:'ORLA',quiet:1,t:'Boat Nine',node:{
+ start:{say:`They've given me a seat in the first boat ashore. I said I'd a bad knee, and they said it was a seat.`,ask:[[`Who'll do the radio?`,'radio'],[`Is Tilly coming?`,'tilly'],[`What will you do first?`,'first']]},
  radio:{say:`One of the Lindqvists. He's been practising. He says "anything green" as if he's ordering it.`,ask:[[`Is Tilly coming?`,'tilly'],[`What will you do first?`,'first']]},
- tilly:{say:`She's packed. It's all pencils.`,ask:[[`What will you do first?`,'first'],[`Bring the bear.`,'bear']]},
- bear:{say:`He's got his own seat. We found the ticket in his ear. There's a Falk on deck two who cried for an hour.`,ask:[[`What will you do first?`,'first']]},
- first:{say:`There's a gate I want to see, with a lamp by it. I've a tin to leave there. Then I'm going to stand out in some rain until somebody tells me to come in.`,ask:[[`I'll tell you to come in.`,'come'],[`Nobody will.`,'nobody']]},
+ tilly:{say:`She's packed. It's all pencils.`,ask:[[`What will you do first?`,'first']]},
+ first:{say:`There's a gate I want to see, with a lamp by it. I've a tin to leave there. Then I'm going to stand on something that doesn't move, until somebody tells me to come in.`,ask:[[`I'll tell you to come in.`,'come'],[`Nobody will.`,'nobody']]},
  come:{say:`Give me an hour first.`,ask:[]},
  nobody:{say:`Good. Boat Nine out. That's the last time I get to say that. Boat Nine out.`,ask:[]}}}
 ]);
@@ -344,13 +345,15 @@ LORE_FIX({ends:{
   `Marit looks at the floor for some time. "He had cold hands," she says. "She'd have told him so."`,
   `"It says here that she did," says Orla.`,
   `"Night nurse, forty years. Three children, Anselm, Ruth and Dov. Died at eighty-five, in a chair, at the window on deck four, with the plant."`,
-  `"Every evening at six she rang the radio room and asked if there was anything green down there. Seventy-nine years. When she stopped, the watch went on asking. I never knew who'd started it."`,
+  `"Every evening at six she rang the radio room and asked if there was anything green yet. Seventy-nine years. When she stopped, the watch went on asking. I never knew who'd started it."`,
   `"Did anybody ever answer her?" says Marit.`,
   `"No," says Orla. "Not her."`,
   `The radio hums.`,
   `"Somebody answered me."`,
-  `"There's one more line on the page. It's the end of hers. It says {me}."`,
-  `Marit looks at you. Then she leans over and does up your top button.`,
+  `"I looked for {me}," says Orla. "I've been through every line under hers, right down to the babies. I was that sure. You're not on any of them."`,
+  `Marit looks at you, and then at the pot in your hand. "Give me that," she says.`,
+  `She turns it round. "That's my cut. I went in at a slant, because the scissors were blunt. That's the half that went in the box."`,
+  `She gives it back. Then she leans over and does up your top button.`,
   `She crosses off the last thing on the list, and folds it up, and does not say anything for a while.`,
   `"What day is it?"`],
  // if her bed has not been opened yet
@@ -358,16 +361,16 @@ LORE_FIX({ends:{
   `The radio clicks. "I have her page here," says Orla. "I was keeping it for her mother. I think she'd sooner somebody heard it."`,
   `"Sorley, Pell, aged six. One plant, will not give it up. One red mitten. Guardian, A. Keye."`,
   `"Night nurse, forty years. Three children, Anselm, Ruth and Dov. Died at eighty-five, in a chair, at the window on deck four, with the plant."`,
-  `"Every evening at six she rang the radio room and asked if there was anything green down there. Seventy-nine years. When she stopped, the watch went on asking. I never knew who'd started it."`,
-  `"There's one more line on the page. It's the end of hers. It says {me}."`,
-  `The radio hums.`,
+  `"Every evening at six she rang the radio room and asked if there was anything green yet. Seventy-nine years. When she stopped, the watch went on asking. I never knew who'd started it."`,
+  `"I looked for {me}. I've been through every line under hers, right down to the babies. I was that sure. You're not on any of them."`,
+  `The radio hums. "I've put you at the bottom anyway," she says. "In ink."`,
   `"I ought to put the date on this," says Orla. "What day is it?"`]}});
 
 // ================= OLD LOOSE TEXTS, brought into the story. Keys and mechanics are unchanged
 LORE_FIX({
-opening:['On 19 January 2038 every clock stopped at the same second.','Then the mud came.','Some people had got away on ships. One of them kept a plant on a windowsill.','It is still alive. They have sent you back with it.'],
-walls:['DO NOT FIX THE CLOCKS.','THIS WAS THE THIRD FLOOR.','THIS WINDOW USED TO BE A DOOR.','THE MUD CAME TWICE. NOBODY WROTE DOWN THE FIRST TIME.','NEXT TIME, BUILD HIGHER.','NEXT TIME, PLANT FIRST.','IF YOU CAN READ THIS, IT WORKED ONCE.','THE BREAD WAS GOOD. I WANT THAT WRITTEN DOWN.','ON DRILL. BACK WEDNESDAY. DINNER IS IN THE OVEN.','CLOSING DOWN SALE. ENDS TUESDAY.','IT SAID PLEASE.','WHO IS PAYING FOR ALL THIS?','THEY HAVE MOVED THE SEA. THERE WAS A BAND.','THE HEADSTONE MAN IS TAKING NO MORE ORDERS.','OUR WHOLE CLASS GOT SHOES. THEY ARE ALL TOO BIG.','ASK IT FOR THE TRAINS ON WEDNESDAY. GO ON.','I ASKED. IT WAS VERY NICE ABOUT IT.','PUT YOUR EAR TO THE STONE HEAD. COUNT TO TEN.','QUARTER TO NINE. ALL OF THEM AT ONCE.','WE PAINTED A SKY SO THE CHILDREN WOULD KNOW IT.','THERE WAS AN ORCHARD HERE. ASK ANYBODY.','THE MACHINES GO ROUND YOU. STAND STILL AND SEE.','THIS SOIL IS NOT FROM HERE. NOR AM I.','WE WENT UPHILL. NINETEEN OF US AND MISS TARN.','COUNT THE SEED. COUNT IT AGAIN NEXT YEAR.','MENDED. MIND THE THIRD STEP. HB','MY GRANDMOTHER SAID IT WAS KIND. SO DID HERS.','THE FILM IS TERRIBLE. SCREEN 2, FRIDAY. BRING A COAT.','NO LAMP FOR MILES EXCEPT ONE, AND IT MOVES AROUND.','DAD SAYS IT IS ONLY A DRILL. HE PACKED THE PHOTOGRAPHS.'],
-radio:[[.02,'...is that green? Say again. Is that green?'],[.1,'We can see your patch from the window on deck four. There\'s a queue for the window. We\'ve had to put somebody in charge of the queue.'],[.25,'Your air readings have changed. The engineer\'s checked them. She\'s asked if she can check them again tomorrow, for pleasure.'],[.42,'Nobody on this boat has ever smelled rain. When you\'ve a minute, tell me what it\'s like. I\'ll hold.'],[.6,'The school has taken down its picture of the ground. It was brown.'],[.8,'It\'s six o\'clock. I\'m supposed to ask if there\'s anything green. I looked out of the window instead.']],
+opening:['Your head hurts.'],
+walls:['DO NOT FIX THE CLOCKS.','THIS WINDOW USED TO BE A DOOR.','THE MUD CAME TWICE. NOBODY WROTE DOWN THE FIRST TIME.','NEXT TIME, BUILD HIGHER.','NEXT TIME, PLANT FIRST.','IF YOU CAN READ THIS, IT WORKED ONCE.','THE BREAD WAS GOOD. I WANT THAT WRITTEN DOWN.','ON DRILL. BACK WEDNESDAY. DINNER IS IN THE OVEN.','CLOSING DOWN SALE. ENDS TUESDAY.','IT SAID PLEASE.','WHO IS PAYING FOR ALL THIS?','THEY HAVE MOVED THE SEA. THERE WAS A BAND.','THE HEADSTONE MAN IS TAKING NO MORE ORDERS.','OUR WHOLE CLASS GOT SHOES. THEY ARE ALL TOO BIG.','ASK IT FOR THE TRAINS ON WEDNESDAY. GO ON.','I ASKED. IT WAS VERY NICE ABOUT IT.','PUT YOUR EAR TO THE STONE HEAD. COUNT TO TEN.','QUARTER TO NINE. ALL OF THEM AT ONCE.','WE PAINTED A SKY SO THE CHILDREN WOULD KNOW IT.','THERE WAS AN ORCHARD HERE. ASK ANYBODY.','THE MACHINES GO ROUND YOU. STAND STILL AND SEE.','THIS SOIL IS NOT FROM HERE. NOR AM I.','WE WENT UPHILL. NINETEEN OF US AND MISS TARN.','COUNT THE SEED. COUNT IT AGAIN NEXT YEAR.','MENDED. MIND THE THIRD STEP. HB','MY GRANDMOTHER SAID IT WAS KIND. SO DID HERS.','NO LAMP FOR MILES EXCEPT ONE, AND IT MOVES AROUND.','DAD SAYS IT IS ONLY A DRILL. HE PACKED THE PHOTOGRAPHS.'],
+radio:[[.02,'...is that green? Say again. Is that green?'],[.1,'I\'ve told deck four about your patch. There\'s a queue outside the radio room. We\'ve had to put somebody in charge of the queue.'],[.25,'The wind was off the land this morning. The engineer came up to smell it. She\'s asked if she can smell it again tomorrow, for pleasure.'],[.42,'Nobody on this boat has ever smelled a field after rain. When you\'ve a minute, tell me what it\'s like. I\'ll hold.'],[.6,'The school has taken down its picture of the land. It was brown.'],[.8,'It\'s six o\'clock. I\'m supposed to ask if there\'s anything green. There was a leaf in the water this morning. I\'ve got it here.']],
 finds:{
  watch:['Stopped watch','It says 03:14:07. So does every other clock you have found.'],
  phone:['Dead telephone','For one second it wakes. The date reads 13 December 1901.'],
@@ -377,7 +380,7 @@ finds:{
  coin1:['Iron coin','Dated 2035. It was lying on top of the mud from 2038.'],
  key:['Cellar key','Every cellar here was once a ground floor.'],
  cup:['Drinking cup','Washed, dried, and put away on a high shelf. The shelf was four metres down.'],
- tile:['Blue floor tile','Laid four metres below the street. It was the street.'],
+ tile:['Blue floor tile','Worn down by feet, and polished every week. There were three floods on top of it.'],
  tile1:['Red floor tile','Wheelbarrow tracks, baked in. They all go uphill.'],
  tile2:['Gold floor tile','The pattern is a plant with one leaf turned up.'],
  tile3:['Ice-white tile','From a hospital floor. It is worn down in the middle, as if one person had walked the same way every night.'],
@@ -386,29 +389,29 @@ finds:{
  bell2:['Hand bell','School property. The label says FOR THE PICNIC. RING IF ANYBODY WANDERS OFF.'],
  book:['Mud diary','"The mud came. Grandmother says so too, higher up this same page."'],
  map:['Folded map','Forty towns ringed in pencil, eleven ticked, and three small crosses quite near here.'],
- wheel:['Wagon wheel','Off a child\'s cart. The ruts go uphill.'],
- lens:['Sky lens','Point it at the ships. On the ninth one there is somebody at the window.'],
+ wheel:['Wagon wheel','Off a child\'s cart. Somebody carried it down here to keep it dry.'],
+ lens:['Long lens','Off a lighthouse. Point it at the sea, or at where the sea was.'],
  horn:['Mud horn','Off a picking machine. One note means "come and collect". Nobody wrote down which.'],
- star:['Fallen star','A piece of ship. The stencil says BOAT 4. RETURN WEDNESDAY.'],
+ star:['Brass star','Off a cabin door. On the back it says BOAT 4. RETURN WEDNESDAY.'],
  egg:['Stone egg','Warm on one side, as if something had been asleep against it.'],
  feather:['Glass feather','From the museum. "GULL, copied in glass, 2036. We could not get a real one."'],
- seed:['First seed','The same plant you carried. It has been in this ground for longer than there have been ships.']},
+ seed:['First seed','The same plant you carried. It has been in this ground for longer than there have been towns.']},
 trails:{
- watch:{n:'Fourteen past three',p:[{s:'The watch ticks once when you face the church. Stand in the church at 3 in the morning.',at:'church',hour:[3,4]},{s:'It ticked again at fourteen minutes past, and the hands swung round and stayed there, pointing. Dig where they point.',at:'far',dig:1}],gift:'clock',e:'Wrapped in oilcloth, one seed and a label in a tidy hand: OPEN IN THE SPRING. ANY SPRING.'},
- phone:{n:'A call from 1901',p:[{s:'The dead telephone rings. "I have drawn a box under some stairs," says a polite voice. "Would you see if it is really there?" Dig by the buried stairs.',at:'stairs',dig:1},{s:'It is there. The box is full of telephone wire. "Oh, good," says the voice. "Then there should be a second telephone, by the far stones."',at:'gate'}],re:'luck',e:'"Thank you," it says. "I have never known if they built any of it." You feel luckier than you did.'},
- key:{n:'The cellar key',p:[{s:'The key has a tag: THIRD FLOOR, TOOLS. The third floor is down, these days.',floor:3}],re:'blade',e:'A tool cupboard, everything on its hook, everything oiled. A note says: "Take what you need. Put it back, or don\'t. HB."'},
- map:{n:'Three crosses',p:[{s:'There are three crosses on the map, close to home. Dig at the first.',at:'far',dig:1},{s:'An empty tin. The lid says: "Moved it. The old place got damp." Dig at the second.',at:'far',dig:1},{s:'Another empty tin. "Moved it again. Do not laugh." Dig at the third.',at:'far',dig:1}],re:'hoard',e:'The third tin is full. "If you are reading this I did not need it. Good. Spend it on something green."'},
- doll:{n:'Somebody meant to come back',p:[{s:'The name sewn inside the doll is PELL. The other side of the tape says SHE LIKES TO SEE THE WATER. Take her to the pond at dusk.',at:'pond',hour:[18,22]},{s:'You have sat her where she can see it. Sleep, and come back.',at:'pond',wait:1}],re:'ring',e:'She is still there, with dew on her coat. All round her, in a ring, things have come up in the night.'},
- bell2:{n:'If anybody wanders off',p:[{s:'The bell belonged to a class that went up a hill. Ring it by the nearest stone head, where they would have stopped for lunch.',at:'face0'},{s:'Nothing. Nineteen small names are scratched on the back of the head. Try the next one along.',at:'face1'},{s:'The same nineteen, a bit higher up the stone. They had grown. Try the last.',at:'face2'}],gift:'song',e:'Nineteen names, and under them a great many more, in different hands. There is a seed in the stone ear, put there on purpose.'},
- horn:{n:'Which note?',p:[{s:'You could try the horn by the far stones, at night, when the cheap rate starts. You probably should not.',at:'gate',hour:[20,4]},{s:'That was the note. They are coming to collect. Quiet six mudlings.',mud:6}],re:'blade',e:'The last one stops, looks at your empty hands, and gives you something out of its basket before it goes.'},
- book:{n:'The same page',p:[{s:'The diary says there is more of it on the fifth floor. Go down and see.',floor:5},{s:'A handprint in dry mud, exactly your size, and the rest of the diary under it. Take it back to the church.',at:'church'}],re:'heart',e:'Four people wrote in it, one after another, on one page. There is room at the bottom. You put it on the shelf with a pencil.'},
+ watch:{n:'Fourteen past three',p:[{s:'The watch ticks once when you carry it past your bed. Be there at 3 in the morning.',at:'home',hour:[3,4]},{s:'It ticked again at fourteen minutes past, and the hands swung round and stayed there, pointing at the floor. Try it in another buried place.',in:1}],gift:'clock',e:'Behind a stopped clock, wrapped in oilcloth, one seed and a label in a tidy hand: OPEN IN THE SPRING. ANY SPRING.'},
+ phone:{n:'A call from 1901',p:[{s:'There is a drawing folded up inside the telephone. It is a box on a shelf, very neatly done. The shelf is in some other buried place.',in:1},{s:'It is there. It is full of telephone wire, and there is a second drawing in it, of a bed. The bed is yours.',at:'home'}],re:'luck',e:'Everything is just where it was drawn. In the corner of the paper it says, "Would you let me know if they built it?" You feel luckier than you did.'},
+ key:{n:'The cellar key',p:[{s:'The key has a tag: TOOLS, THE NEXT ONE ALONG. It does not fit anything in here.',in:1}],re:'blade',e:'A tool cupboard, everything on its hook, everything oiled. A note says: "Take what you need. Put it back, or don\'t. HB."'},
+ map:{n:'Three crosses',p:[{s:'There are three crosses on the map, and each has a small black hole drawn next to it. Try the next buried place.',in:1},{s:'An empty tin. The lid says: "Moved it. The old place got damp." Try another.',in:1},{s:'Another empty tin. "Moved it again. Do not laugh." Try one more.',in:1}],re:'hoard',e:'The third tin is full. "If you are reading this I did not need it. Good. Spend it on something green."'},
+ doll:{n:'Somebody meant to come back',p:[{s:'The name sewn inside the doll is PELL. The other side of the tape says SHE LIKES TO SEE THE WATER. Take her to the spring at dusk.',at:'pond',hour:[18,22]},{s:'You have sat her where she can see it. Sleep, and come back.',at:'pond',wait:1}],re:'ring',e:'She is still there, with dew on her coat. All round her, in a ring, things have come up in the night.'},
+ bell2:{n:'If anybody wanders off',p:[{s:'The bell belonged to a class that went up a hill. Ring it in another buried place, in case anybody is late.',in:1},{s:'Nothing. Nineteen small names are scratched on the wall by the door. Try the next place along.',in:1},{s:'The same nineteen, a bit higher up the wall. They had grown. Try one more.',in:1}],gift:'song',e:'Nineteen names, and under them a great many more, in different hands. There is a seed on the ledge above, put there on purpose.'},
+ horn:{n:'Which note?',p:[{s:'You could try the horn at night, when the cheap rate starts, a good way from your garden. You probably should not.',at:'far',hour:[20,4]},{s:'That was the note. They are coming to collect. Quiet six mudlings.',mud:6}],re:'blade',e:'The last one stops, looks at your empty hands, and gives you something out of its basket before it goes.'},
+ book:{n:'The same page',p:[{s:'The diary says there is more of it in another place like this one. Go down and see.',in:1},{s:'A handprint in dry mud, exactly your size, and the rest of the diary under it. Take it home.',at:'home'}],re:'heart',e:'Four people wrote in it, one after another, on one page. There is room at the bottom. You put it by your bed with a pencil.'},
  seed:{n:'The first seed',p:[{s:'It is the oldest seed there is and it looks perfectly well. Find it some good ground. Look for the light.',at:'far',dig:1},{s:'You planted it. Nothing yet. Give it two nights.',at:'last',wait:2}],gift:'dream',e:'It is up. It is the same plant you carried here, with one leaf, and it has been waiting a good deal longer.'},
- lens:{n:'Somebody at the window',p:[{s:'Look at the ninth ship through the lens, from the pond, at night.',at:'pond',hour:[20,5]},{s:'Somebody waved, and then something fell. Dig in the crater.',at:'far',dig:1}],re:'pod',e:'A ship\'s bell, packed in knitting. A child\'s label says: FOR THE PERSON. I WAVED. DID YOU SEE.'},
- wheel:{n:'Uphill',p:[{s:'There are ruts in the ground that fit this wheel. Follow them.',at:'far'},{s:'A child\'s coat, folded on a stone. It must have got warm, pushing. Keep going.',at:'far'},{s:'The ruts stop where the hill gets steep. Dig.',at:'far',dig:1}],re:'boots',e:'They left the heavy things here and carried the small ones. There is a good pair of boots, with paper in the toes.'},
- egg:{n:'Keep it warm',p:[{s:'It is a bed-warmer, the kind you heat in a fire. Something has been sleeping against it. Put it by yours.',at:'fire'},{s:'There are paw marks round it this morning. Give it two nights.',at:'fire',wait:2}],re:'fox',e:'It has come in, looked at you, and lain down against the stone. It seems to think that this was always the arrangement.'},
- mask:{n:'The ears go through',p:[{s:'There is a farthest stone head, and the mask is its face. Hold it up and put your ear to the ear.',at:'face2'}],re:'sight',e:'Tick. Tick. It is easier to hear than you expected. You find that you can tell, from up here, where the ground is hollow.'},
- feather:{n:'We could not get a real one',p:[{s:'There is a card tied to the feather: "If you ever see a gull, let this go at dawn, somewhere high." The far stones are high.',at:'gate',hour:[5,9]}],gift:'float',e:'It goes up much better than glass should. A real one comes down past it, white, with a seed caught in the down.'},
- star:{n:'Boat Four',p:[{s:'There is a passenger\'s locker inside the star, and it ticks as it cools. Take it to the buried stairs at midnight, when the ground is cold.',at:'stairs',hour:[23,3]},{s:'The ground has gone soft under it. Dig.',at:'stairs',dig:1}],gift:'sky',e:'One small bag, for a drill. A nightdress, a lemon cake tin, and in the tin some earth with something still alive in it.'}},
+ lens:{n:'Somebody with a light',p:[{s:'Look through the lens from your bed, at night.',at:'home',hour:[20,5]},{s:'There is a small light, a long way off, where nobody lives. It goes out when you find it. It was low down, like a light at the bottom of a hole. Look in another buried place.',in:1}],re:'hoard',e:'It is another lens, the same as yours, packed in knitting. A child\'s label says: NOW YOU CAN LOOK BACK.'},
+ wheel:{n:'Uphill',p:[{s:'A cart has more than one wheel. Look in another buried place.',in:1},{s:'A child\'s coat, folded on a step. It must have got warm, pushing. Try further on.',in:1}],re:'boots',e:'Three wheels, and no cart. They left the heavy things here and carried the small ones. There is a good pair of boots, with paper in the toes.'},
+ egg:{n:'Keep it warm',p:[{s:'It is a bed-warmer, the kind you heat in a fire. Something has been sleeping against it. Put it by your own bed.',at:'home'},{s:'There are paw marks round it this morning. Give it two nights.',at:'home',wait:2}],re:'fox',e:'It has come in, looked at you, and lain down against the stone. It seems to think that this was always the arrangement.'},
+ mask:{n:'The ears go through',p:[{s:'The mask was made to be held against a wall. There is a worn place on both ears. Try it in another buried place.',in:1}],re:'luck',e:'Tick. Tick. It is easier to hear than you expected. You count along with it for a while, and feel luckier than you did.'},
+ feather:{n:'We could not get a real one',p:[{s:'There is a card tied to the feather: "If you ever see a gull, let this go at dawn, somewhere with a lot of sky."',at:'far',hour:[5,9]}],gift:'float',e:'It goes up much better than glass should. A real one comes down past it, white, with a seed caught in the down.'},
+ star:{n:'Boat Four',p:[{s:'The star turns in your hand, like a key. It fits a locker with a 4 on it. There is no locker with a 4 on it here.',in:1}],gift:'sky',e:'One small bag, for a drill. A nightdress, a lemon cake tin, and in the tin some earth with something still alive in it. She never went.'}},
 books:[
  ['Instructions for the sun','"The roof opens at dawn by itself. The keeper is to stand by the crank in case it does not. In four hundred years it has not been needed." The next page is blank.'],
  ['Bath rules','No running. No glass by the water. If the water stops, do not worry. If the water does not stop, tell an attendant.'],
@@ -421,7 +424,7 @@ books:[
  ['Swimming for beginners','Chapter one, floating. Chapter two, keeping on floating. Somebody has written the depth of the water inside the cover, once a day, for nine days.'],
  ['Museum guide','"Please do not touch the toaster. It is here because nobody ever noticed it. If you find that you miss it, sit down, there is a chair in every room."'],
  ['Seed bank ledger','Every drawer signed for. The final entry: "One sprout taken, for the journey. Will bring it back."'],
- ['Projectionist\'s log','"They ask for the same film every night. It has a blue sky in it. I have stopped offering the others."'],
+ ['Projectionist\'s log','"Same film. One in. She sat very still. I would not have changed places with anybody."'],
  ['Repair book','Thirty-one years of small repairs in one tidy hand. The last line says: "Left the power on. Somebody may come."'],
  ['Ward 4 notes','"Pulse steady, all beds. If they ask how long it will be, say we don\'t know. If they ask if it will work, say we don\'t know. Then stay and talk about something else."']]
 });

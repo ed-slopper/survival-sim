@@ -24,9 +24,9 @@ const hintsOf=habits=>{const t=JSON.stringify(habits||'').toLowerCase(),o={};for
 const SZ=[['knee',18],['waist',26],['head',28],['tree',20],['great tree',8]];
 const random=(rng,habits)=>{const r=rng||R,h=hintsOf(habits),b={};for(const k of KEYS){const a=k==='size'?0:h[k];b[k]=k==='size'?pickW(r,SZ):a&&r.next()<(k==='plan'?.72:.5)?r.pick(a):r.pick(LIST[k])}const arm=armsOf(habits);if(arm.length&&r.next()<.88)b.plan=r.pick(arm);if(b.plan==='mat'&&TIER[b.size]>2)b.size='head';if(r.next()<.3)b.skin='green';if(r.next()<.25)b.extra='nothing';b.seed=r.int(1e4);return b};
 // a child: one part changed, now and then two. The number that sets proportions stays, so the family stays recognisable
-const near=(body,rng)=>{const r=rng||R,b=norm(body),n=r.next()<.3?2:1,ks=[['skin',22],['top',20],['leaf',18],['extra',16],['size',12],['stem',12],['plan',5]];for(let i=0;i<n;i++){const k=pickW(r,ks);if(k==='size'){const j=LIST.size.indexOf(b.size),q=clamp(j+(r.next()<.6?1:-1),0,b.plan==='mat'?2:4);b.size=LIST.size[q===j?(j?j-1:1):q]}else{const a=(k==='plan'&&armed(b)?ARMS:LIST[k]).filter(x=>x!==b[k]);b[k]=r.pick(a)}ks.splice(ks.findIndex(q=>q[0]===k),1)}return b};
-const norm=b=>{const o={};b=b||{};for(const k of KEYS)o[k]=LIST[k].includes(b[k])||k==='plan'&&ARMS.includes(b[k])?b[k]:LIST[k][k==='size'?2:0];o.seed=abs(b.seed|0)%1e4;return o};
-const ok=b=>!!b&&KEYS.every(k=>LIST[k].includes(b[k])||k==='plan'&&ARMS.includes(b[k]));
+const near=(body,rng)=>{const r=rng||R,b=norm(body),n=r.next()<.3?2:1,ks=[['skin',22],['top',20],['leaf',18],['extra',16],['size',12],['stem',12],['plan',5]];for(let i=0;i<n;i++){const k=pickW(r,ks);if(k==='size'){const j=LIST.size.indexOf(b.size),q=clamp(j+(r.next()<.6?1:-1),0,b.plan==='mat'?2:4);b.size=LIST.size[q===j?(j?j-1:1):q]}else{const a=(k==='plan'&&armed(b)?ARMS:k==='plan'&&!LIST.plan.includes(b.plan)?[]:LIST[k]).filter(x=>x!==b[k]);if(a.length)b[k]=r.pick(a)}ks.splice(ks.findIndex(q=>q[0]===k),1)}return b};
+const norm=b=>{const o={};b=b||{};for(const k of KEYS)o[k]=LIST[k].includes(b[k])||k==='plan'&&!!PLAN[b[k]]?b[k]:LIST[k][k==='size'?2:0];o.seed=abs(b.seed|0)%1e4;return o};
+const ok=b=>!!b&&KEYS.every(k=>LIST[k].includes(b[k])||k==='plan'&&!!PLAN[b[k]]);
 // ---------- colours
 let BK,rich;const hand=()=>{if(!BK){BK=Flora._.BK;rich=Flora._.rich}};
 const FR=['#33456f','#5b86a3','#93c4c6','#cfeae0','#ffffff'],SV=['#2c3044','#53606f','#8a9a9c','#c5d0c4','#f6f8e4'],INK=['#120e1e','#1e1a33','#2d2b4a','#48547a','#8fc0b4'];
@@ -439,7 +439,7 @@ const metas=new Map(),meta=b=>{if(b.dud)return DUDM;const k=b.plan+b.size;let m=
 // how the axe meets it: only tree sized ones with one trunk in the middle. [wood, trunk half width, lowest and highest cut]
 const WOODK={bark:'oak','white bark':'birch',vine:'pith',reed:'pith',braid:'cherry',bone:'bottle',coral:'cherry',mossy:'oak',thorny:'cherry',strings:'pith',striped:'oak',glass:'grey'};
 const chop=l=>{const b=isOdd(l);if(!b||b.dud)return null;const n=norm(b),P=PLAN[n.plan];return P.trunk&&TIER[n.size]>2&&!['wheel','sail','cage','knot'].includes(n.plan)?[WOODK[n.stem],TALL[n.size]*.043*1.15,6,round(TALL[n.size]*.36)]:null};
-const keyOf=(b,l)=>(b.dud||KEYS.map(k=>k==='plan'&&armed(b)?100+ARMS.indexOf(b.plan):LIST[k].indexOf(b[k])).join('.')+'.'+b.seed)+'_'+[l.hue,l.bloom,l.sat,l.lit].map(x=>round((x||0)*20)).join('.')+(l.glow?'g':'')+(l.ember?'e':'')+(l.woolly?'w':'')+(l.crystal?'c':'');
+const keyOf=(b,l)=>(b.dud||KEYS.map(k=>k==='plan'&&armed(b)?100+ARMS.indexOf(b.plan):k==='plan'&&!LIST.plan.includes(b.plan)?b.plan:LIST[k].indexOf(b[k])).join('.')+'.'+b.seed)+'_'+[l.hue,l.bloom,l.sat,l.lit].map(x=>round((x||0)*20)).join('.')+(l.glow?'g':'')+(l.ember?'e':'')+(l.woolly?'w':'')+(l.crystal?'c':'');
 // a sprite in the sheet. The name starts with p1 so that the wind knows it is a plant
 const nameA=(body,look,st,v,o)=>'p1o'+keyOf(body,look||{})+'_'+st+'_'+v+(o&&o.open?'o':'')+(o&&o.turn?'t'+o.turn:'')+(o&&o.state&&o.state!=='rest'?'s'+STATE.indexOf(o.state):'');
 const sprite=(body,look,st,v,o)=>{if(armed(body)&&st>1)v=0;return Atlas.get(nameA(body,look,st,v,o),()=>made(body,look||{},st,v,o))};

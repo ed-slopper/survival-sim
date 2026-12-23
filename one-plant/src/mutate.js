@@ -8,7 +8,7 @@ const ODDS={easy:[40,31,18,6,1],poor:[29,29,21,10,3],harsh:[19,28,26,15,6],old:[
 const has=(o,k)=>o&&typeof o[k]==='function',HB=()=>typeof Habit!=='undefined'?Habit:null,OD=()=>typeof Odd!=='undefined'?Odd:null;
 const S=()=>{const m=G.mu||(G.mu={});m.duds=m.duds||{};m.out=m.out||[0,0,0,0,0];for(const k of['run','hn','wn','gone','k'])m[k]=m[k]||0;return m};
 // what the weather did here lately counts as hard ground, and colours what wakes
-const cx=(l,i)=>{const c=l.ctx(i);if(typeof Season!=='undefined'&&Season.hard){const q=Season.hard(l,i);if(q&&q.v>.2&&q.k){c.hard=Math.max(c.hard,q.v);c.wx=q.k}}return c},WX={lightning:['lit','warmed'],fire:['warmed','by fire'],frost:['frost'],snow:['frost'],hail:['pushed','hurt'],flood:['rain','watered','by water'],drought:['dry spell']};
+const cx=(l,i)=>{const c=l.ctx(i);if(typeof Guild!=='undefined'){const g=Guild.around(l,i);if(g)c.gd=g}if(typeof Season!=='undefined'&&Season.hard){const q=Season.hard(l,i);if(q&&q.v>.2&&q.k){c.hard=Math.max(c.hard,q.v);c.wx=q.k}}return c},WX={lightning:['lit','warmed'],fire:['warmed','by fire'],frost:['frost'],snow:['frost'],hail:['pushed','hurt'],flood:['rain','watered','by water'],drought:['dry spell']};
 const ground=c=>c.old?'old':c.hard>=.45?'harsh':c.poor?'poor':'easy';
 const duds=l=>l.ex?l.ex.duds||[]:[],dudAt=(l,i)=>duds(l).find(d=>d.i===i);
 // ---------- failed plants: what is left standing, and what it is good for
@@ -45,7 +45,7 @@ function roll(l,p,s){const m=S(),c=cx(l,p.i),o=odds(l,p.i,s,p),g=ground(c),w=g==
 const need0=k=>k===0||k===4?.5:.16;
 // how far a plant can get used to a place in one generation
 function harden(s,c,top){const t=s.tr=s.tr||{},n=t.need=(t.need||[0,0,0,0,0]).slice();let b=-1,bv=.02;for(let k=0;k<5;k++){const v=c.need[k]-need0(k)-speciesPower(s,k,c);if(v>bv){bv=v;b=k}if(v>0&&top>.3)n[k]=+Math.min(.8,n[k]+Math.min(top,v+.04)).toFixed(2)}if(b>=0&&top<=.3)n[b]=+Math.min(.8,n[b]+Math.min(top,bv+.04)).toFixed(2);if(!n.some(Boolean))delete t.need;return b}
-const copy=(s,r)=>{const L={...s.look,seed:r.int(9999),gen:(s.look.gen||0)+1};return{id:-1,k:++S().k+'k',name:s.name,body:'',rule:s.rule,genes:s.genes.map(q=>({...q})),parent:s.id,rar:s.rar,count:0,best:0,day:G.day||1,look:L,...(s.hab&&s.hab.length?{hab:s.hab.slice()}:0),...(s.unk?{unk:1,...(s.nq?{nq:s.nq}:0)}:0),...(s.tr?{tr:{...s.tr}}:0),...(s.body&&typeof s.body==='object'?{body:s.body}:0),...(s.dr?{dr:{...s.dr}}:0)}};
+const copy=(s,r)=>{const L={...s.look,seed:r.int(9999),gen:(s.look.gen||0)+1};return{id:-1,k:++S().k+'k',name:s.name,body:'',rule:s.rule,genes:s.genes.map(q=>({...q})),parent:s.id,rar:s.rar,count:0,best:0,day:G.day||1,look:L,...(s.hab&&s.hab.length?{hab:s.hab.slice()}:0),...(s.unk?{unk:1,...(s.nq?{nq:s.nq}:0)}:0),...(s.tr?{tr:{...s.tr}}:0),...(s.body&&typeof s.body==='object'?{body:s.body}:0),...(s.dr?{dr:{...s.dr}}:0),...(s.use?{use:s.use}:0)}};
 const COLW=[[14,'Red'],[42,'Orange'],[66,'Yellow'],[170,'Green'],[200,'Teal'],[250,'Blue'],[292,'Violet'],[345,'Pink'],[361,'Red']],colw=h=>COLW.find(q=>((h%360)+360)%360<q[0])[1];
 const HARD=['Dry','Salt','Frost','Shade','Stone'],WN={always:'Constant','at dawn':'Dawn','at night':'Night','in rain':'Rain','in frost':'Winter','in strong wind':'Wind','in midday sun':'Noon','when touched':'Shy'};
 const taken=n=>G.species.some(s=>s.name===n);
@@ -97,7 +97,7 @@ function think(par,c,wild,r){const H=HB();let a,b;try{a=H.random(r,wild?{...c,ch
 function judge(c,a,b,late){const v=sane(a,b);if(v<=0||due()&&!late&&!dgr(a)&&!(b&&dgr(b)))return null;return[(c.wx&&(WX[c.wx]||[]).includes(a.on)?1.5:0)+v,b?[a,b]:[a]]}
 const idea=(par,c,wild,r,late)=>{const t=think(par,c,wild,r);return t&&judge(c,t[0],t[1],late)};
 const stock=new WeakMap();let wt=0,job=null;
-function ahead(s,l,i){const c=cx(l,i),w=wants();if(w){c.want=w===guard?'mud':'people';c.bold=1}try{Muse.ahead(s,c)}catch(e){console.warn(e)}}
+function ahead(s,l,i){if(typeof Use!=='undefined')Use.ahead(s,l,i,l.plots.get(i));const c=cx(l,i),w=wants();if(w){c.want=w===guard?'mud':'people';c.bold=1}try{Muse.ahead(s,c)}catch(e){console.warn(e)}}
 function warm(l,dt){if(typeof Muse!=='undefined'&&has(Muse,'can')&&Muse.can()&&has(Muse,'invent'))return;if(job){let done=1;try{done=Habit.slice(job.t[0],job.t[1])}catch(e){}if(!done&&job.n++<90)return;const j=job;job=null;const q=done&&judge(j.c,j.t[0],j.t[1]);if(q)j.w[j.k].push(q);return}
  if((wt-=dt)>0||!has(HB(),'random')||!has(HB(),'slice')&&wt>-4&&Math.hypot(G.me.vx||0,G.me.vy||0)>.3)return;wt=has(HB(),'slice')?.5:1.6;for(const p of l.plots.values()){if(p.kind!=='seed'||p.mut||p.ready)continue;let w=stock.get(p);if(!w)stock.set(p,w={n:0,new:[],wild:[]});if(w.n>4)continue;const k=w.n++%5>2?'wild':'new',s=SP(p.sp);if(!s)continue;const W=k==='wild',c=mood(cx(l,p.i),W,R),t=think(s,c,W,R);if(!t)return;if(has(HB(),'slice')){job={w,k,c,t,n:0};return}const q=judge(c,t[0],t[1]);if(q)w[k].push(q);return}}
 function invent(par,c0,kind,r=R,ready,now=1){const H=HB();if(!H)return null;const wild=kind==='wild',c=mood(c0,wild,r),old=new Set((G.species||[]).map(sig).filter(Boolean));let d=null;
@@ -115,7 +115,8 @@ function invent(par,c0,kind,r=R,ready,now=1){const H=HB();if(!H)return null;cons
  const dg=danger(s);if(dg){s.tr=s.tr||{};s.tr.spread=dg>1?-.8:-.5}harden(s,c,.6);s.name=d&&d.name&&!taken(d.name)?d.name:plain(r);s.note=d&&(d.note||d.words)||'';s.rule=has(H,'say')?H.say(s.hab[0]):'';s.fate=kind;s.rar=wild?3:Math.max(1,Math.min(2,(s.hab[0].then||s.hab.length>1?1:0)+((s.hab[0].amt||1)>1?1:0)+1));if(d&&d.ai)s.ai=1;try{if(!dgr(s.hab[0])&&has(H,'try')&&/^(nothing|never)$/.test(H.try(hs[0],hs[1]).bad||''))s.unk=1}catch(e){}drift(s,par,c,r);delete s.fam;delete s.base;return hide(s,r)}
 // one of the old abilities, answering the ground
 function gene(par,c,kind,r=R){const d=Muse.take(par,c),s=makeSpecies(par,d);s.k=++S().k+'k';if(s.body&&has(OD(),'near')){s.body=Odd.near(s.body,r);s.look.odd=s.body}harden(s,c,.35);if(par.dr)s.dr={...par.dr};drift(s,par,c,r);s.fate=kind;s.g=d.g;return s}
-function child(par,c,kind,ready,now=1){if(kind==='small')return small(par,c);const bad=[0,1,2,3,4].reduce((m,k)=>Math.max(m,c.need[k]-need0(k)-speciesPower(par,k,c)),0);
+function child(...a){let s=null;if(typeof Use!=='undefined')s=Use.child(a[0],a[1],a[2],{copy,harden,plain,drift});if(!s)s=child0(...a);return typeof Use!=='undefined'?Use.keep(s,a[0]):s}
+function child0(par,c,kind,ready,now=1){if(kind==='small')return small(par,c);const bad=[0,1,2,3,4].reduce((m,k)=>Math.max(m,c.need[k]-need0(k)-speciesPower(par,k,c)),0);
  if(kind==='wild'||due()||!R.chance(bad>.3?.5:.33)){const s=invent(par,c,kind,R,ready,now);if(s)return s}
  const s=gene(par,c,kind);if(kind==='wild'){const d=Muse.take(s,c),t=makeSpecies({...s,id:par.id},d);Object.assign(t,{k:s.k,note:s.note,name:s.name,fate:'wild',g:d.g,rar:3});return t}return s}
 // ---------- keeping the list short. A quiet strain goes back into its family, and its number is used again
@@ -136,7 +137,7 @@ const cousin=(l,i,par)=>{const f=par.fam||par.id,o=[SP(f),...kids(f)].filter(s=>
 // a changed child bears its first seed about a day sooner, so a line you care for moves on faster than a wild one
 const early=(l,i)=>{try{if(Seeds.of&&Seeds.bears(l,i)){const sd=Seeds.of(l);sd[i]=sd[i]&~7|2}}catch(e){}};
 // ---------- the second morning
-function turn(l,p,T,now){const s=SP(p.sp),c=cx(l,p.i),k=p.hk||OUT[roll(l,p,s)],first=!S().shown&&!now;if(T&&!(k==='small'&&first))p.hk||(T[k]=(T[k]||0)+1);const x=p.i%l.W+.5,y=(p.i/l.W|0)+.9;
+function turn(l,p,T,now){if(typeof Use!=='undefined')Use.spot_=[l,p];const s=SP(p.sp),c=cx(l,p.i),k=p.hk||OUT[roll(l,p,s)],first=!S().shown&&!now;if(T&&!(k==='small'&&first))p.hk||(T[k]=(T[k]||0)+1);const x=p.i%l.W+.5,y=(p.i/l.W|0)+.9;
  if(k==='fail'){const id=fail(l,p);if(id&&T)T.new_=id;return}
  if(k==='same'||k==='small'&&!first&&!now){let q=s;if(k==='small')q=enlist(small(s,c))||cousin(l,p.i,s);l.plots.delete(p.i);Plant.settle(p,q);if(k==='small'&&q!==s)early(l,p.i);if(k==='small'&&q!==s)(l.fresh_=l.fresh_||[]).push([p.i,G.day]);for(let n=0;n<2;n++)Drops.add('seed',x,y-.4,{id:q.id});return}
  S().shown=1;const q=child(s,c,k,stock.get(p),now||p.held||k==='small'?1:0);
@@ -215,7 +216,8 @@ function stray(l){const D=DR();if(!D||l.deep||G.day<4||!l.live)return 0;const n=
 // A changed line that suits the ground at least as well as the plant it came from takes the edge of its patch a little further every night; one that suits it less gives ground
 function creep(l){if(!DR()||l.deep||!l.live)return 0;let n=0;const ch=[],{W,N}=l,par=s=>s&&s.parent>0?SP(s.parent):null;for(let i=0;i<N;i++){const a=l.live[i];if(!a||i===l.homeI||l.can[i]||l.root[i]>120||l.age[i]<6)continue;const j=i+[1,-1,W,-W][(rnd()*4)|0];if(j<0||j>=N)continue;const b=l.live[j];if(!b||b===a||l.age[j]<9)continue;const A=SP(a),B=SP(b);if(!A||!B||!B.dr)continue;let up=0,q=B;for(let k=0;k<6&&(q=par(q));k++)if(q===A){up=1;break}if(!up||danger(B)>danger(A))continue;const d=l.miss(i,A)-l.miss(i,B);if(rnd()<(d>.01?.6:d>-.01?.35:.04))ch.push(i,b)}
  for(let k=0;k<ch.length;k+=2){l.live[ch[k]]=ch[k+1];n++}if(n)l.count();return n}
-function morning(l){stray(l);creep(l);for(const id in S().sh||{}){const H=handOf(SP(+id));if(H)S().sh[id]=H.max}thin(l);const a=duds(l);if(!a.length)return;l.ex.duds=a.filter(d=>{if(l.live[d.i]||l.plots.has(d.i)||l.busy[d.i])return false;if(G.day-d.day<DUDDAYS){give_(l,d);return true}Soil.feed(l,d.i%l.W+.5,(d.i/l.W|0)+.5,1.3,.12);return false})}
-return{stray,creep,reveal,soft,ahead,saw,wants,sharp,guard,warm,cx,danger,dgr,guns,hurtYou,hurtFolk,canHurt,sore,tools,handOf,budArt,taught,init,morning,draw,plot,odds,day,turn,tell,open,tick2:tick,child,small,invent,gene,enlist,fail,dudAt,duds,DUDS,GIVES,ground,kids,S,dudArt,
+function morning(l){for(const _ of morningG(l));}
+function*morningG(l){stray(l);yield;creep(l);yield;for(const id in S().sh||{}){const H=handOf(SP(+id));if(H)S().sh[id]=H.max}thin(l);yield;const a=duds(l);if(!a.length)return;l.ex.duds=a.filter(d=>{if(l.live[d.i]||l.plots.has(d.i)||l.busy[d.i])return false;if(G.day-d.day<DUDDAYS){give_(l,d);return true}Soil.feed(l,d.i%l.W+.5,(d.i/l.W|0)+.5,1.3,.12);return false})}
+return{stray,creep,reveal,soft,ahead,saw,wants,sharp,guard,warm,cx,danger,dgr,guns,hurtYou,hurtFolk,canHurt,sore,tools,handOf,budArt,taught,init,morning,morningG,draw,plot,odds,day,turn,tell,open,tick2:tick,child,small,invent,gene,enlist,fail,dudAt,duds,DUDS,GIVES,ground,kids,S,dudArt,
  clear(l,i){if(l.ex&&l.ex.duds)l.ex.duds=l.ex.duds.filter(d=>d.i!==i)},
  tick(l,dt){regrow(dt||0);if(!l.deep&&l.plots)warm(l,dt||0);if(show&&G.time>show.t){const q=show;show=null;if(l===q.l&&l.live[q.i]===q.s.id)try{Habit.show(q.l,q.i,q.s)}catch(e){}}}}})();

@@ -27,8 +27,9 @@ const fresh=l=>{ // an old save: read the age of what stands there
 const grow=(l,days)=>{const m=l._fm,{N}=l,S=G.species;for(let i=0;i<N;i++){const id=l.live[i];if(id&&S[id-1]){const g=l.green[i],ms=l.miss(i,S[id-1]),v=(3.5+6.5*g*g)*(1+.35*l.wet[i])*clamp(1.15-ms)*days*(l.worn[i]>60?.3:1);m[i]=Math.min(255,m[i]+v+(hash2(i,G.day)<v%1?1:0))}else m[i]=Math.max(0,m[i]-5*days)}};
 const blur=(l,src,r,out)=>{const{W,H,N}=l,a=new Float32Array(N),b=out||new Float32Array(N),k=1/(2*r+1);for(let y=0;y<H;y++){let s=0;const o=y*W;for(let x=-r;x<W;x++){if(x+r<W)s+=src[o+x+r];if(x-r-1>=0)s-=src[o+x-r-1];if(x>=0)a[o+x]=s*k}}for(let x=0;x<W;x++){let s=0;for(let y=-r;y<H;y++){if(y+r<H)s+=a[(y+r)*W+x];if(y-r-1>=0)s-=a[(y-r-1)*W+x];if(y>=0)b[y*W+x]=s*k}}return b};
 // clearings and trails: the same places for good, so you can learn them
-const glade=(l,x,y)=>{const s=l.seed%71;return vnoise(x/10.5+s,y/8.5+s*.7)};
-const trail=(l,x,y)=>{const s=l.seed%53;return Math.min(Math.abs(vnoise(x/13+s,y/10)-.5),Math.abs(vnoise(x/11+40,y/14+s)-.5))};
+const once=(k,f)=>(l,x,y)=>{if(x!==(x|0)||y!==(y|0)||x<0||y<0||x>=l.W||y>=l.H)return f(l,x,y);let m=l[k];if(!m||m.length!==l.N||m.sd!==l.seed){Object.defineProperty(l,k,{value:m=new Float64Array(l.N).fill(-1),enumerable:false,writable:true,configurable:true});m.sd=l.seed}const i=y*l.W+x;return m[i]<0?m[i]=f(l,x,y):m[i]};
+const glade=once('_glad',(l,x,y)=>{const s=l.seed%71;return vnoise(x/10.5+s,y/8.5+s*.7)});
+const trail=once('_trai',(l,x,y)=>{const s=l.seed%53;return Math.min(Math.abs(vnoise(x/13+s,y/10)-.5),Math.abs(vnoise(x/11+40,y/14+s)-.5))});
 const size=g=>{if(g.log)return g.fz||0;const d=(G.day-g.d)*(g.r||1);return d<4?0:d<12?1:d<34||!g.old?2:3};
 const sk=g=>SCALE[size(g)];
 const tw=g=>KIND[g.k].w*sk(g)/T; // half width of the trunk in tiles
@@ -60,12 +61,14 @@ const safe=l=>{const pts=[l.stairs&&[l.stairs[0]+.5,l.stairs[1]+1.4],l.gate&&[l.
 // ---------- shade map for the graphics card: r canopy overhead, g age of the forest, b litter kind
 const shade=l=>{const{W,H,N}=l,c=new Float32Array(N),D=l._fd;for(const g of l.flora.f.g){if(g.log)continue;const K=KIND[g.k],k=sk(g),rx=K.cw*k/T*1.02,ry=rx*.62,cy=g.y-1.2;for(let y=Math.floor(cy-ry);y<=cy+ry;y++)for(let x=Math.floor(g.x-rx);x<=g.x+rx;x++){if(!l.in(x,y))continue;const d=Math.hypot((x+.5-g.x)/rx,(y+.5-cy)/ry);if(d>1)continue;const i=y*W+x;c[i]=1-(1-c[i])*(1-Math.min(1,(1-d)*2.1)*.95)}}
  for(let i=0;i<N;i++){const x=i%W,y=i/W|0,q=clamp((D[i]-95)/110)*.62*(glade(l,x,y)>.7?.35:1);c[i]=(1-(1-c[i])*(1-q))*(trail(l,x,y)<.038?.72:1)}const s=blur(l,c,1),a=l._ft||(l._ft=new Uint8Array(N*4));for(let i=0;i<N;i++){a[i*4]=clamp(s[i])*255;a[i*4+1]=D[i];a[i*4+2]=l.worn[i];a[i*4+3]=255}l._fc=s;l._fup=1;l._gaps=null};
-const settle=(l,first)=>{const feed=typeof Soil!=='undefined'&&Soil.feed&&l.soil;{const f=l.flora.f;f.g=f.g.filter(g=>!g.log||G.day-(g.fd||G.day)<30);if(feed){for(const g of f.g)if(g.log)Soil.feed(l,g.x,g.y+1,g.log/2+1,.05);for(const q of l._logs||[])Soil.feed(l,q.x+q.n/2,q.y+.5,2.5,.05)}}l._fd=blur(l,blur(l,l._fm,2),2);if(first)sprout(l,true).forEach(g=>{g.d=Math.max(0,Math.round(G.day-(l._fd[l.I(g.x,g.y)]-150)/7))});else sprout(l);if(!l._logs||first||G.day%3===0){l._logs=[];mark(l);logs(l)}mark(l);safe(l);
+const settle=(l,first)=>{for(const _ of settleG(l,first));};
+const settleG=function*(l,first){const feed=typeof Soil!=='undefined'&&Soil.feed&&l.soil;{const f=l.flora.f;f.g=f.g.filter(g=>!g.log||G.day-(g.fd||G.day)<30);if(feed){for(const g of f.g)if(g.log)Soil.feed(l,g.x,g.y+1,g.log/2+1,.05);for(const q of l._logs||[])Soil.feed(l,q.x+q.n/2,q.y+.5,2.5,.05)}}yield;const b1=blur(l,l._fm,2);yield;l._fd=blur(l,b1,2);yield;if(first)sprout(l,true).forEach(g=>{g.d=Math.max(0,Math.round(G.day-(l._fd[l.I(g.x,g.y)]-150)/7))});else sprout(l);yield;if(!l._logs||first||G.day%3===0){l._logs=[];mark(l);logs(l)}mark(l);yield;safe(l);yield;
  const f=l.flora.f;for(const g of f.g)if(!g.log)for(const[x,y]of feet(g).concat([[g.x|0,(g.y|0)+1]])){const i=l.I(x,y);if(l.in(x,y)&&!l.busy[i]&&!l.can[i]&&!l.water[i]&&soilOk(l,i)){l.live[i]=g.sp;l.age[i]=Math.max(l.age[i],12);l.root[i]=255}}
- shade(l);f.d=G.day;f.m=b64(l._fm);l._tileG=null;l._room2=null};
+ yield;shade(l);yield;f.d=G.day;f.m=b64(l._fm);l._tileG=null;l._room2=null};
 const ready=l=>{if(l._fm)return;l.flora=l.flora||{};const f=l.flora.f;if(f&&f.m){l._fm=un(f.m);const gone=G.day-f.d;if(gone>0)grow(l,Math.min(40,gone));settle(l)}else{l._fm=fresh(l);l.flora.f={d:G.day,m:'',g:[]};settle(l,true)}};
 me.init=()=>{elders.clear();if(G.land&&!Game.demo)ready(G.land)};
-me.morning=l=>{if(!l.live||l.deep)return;if(!l._fm)return ready(l);const n=Math.max(1,Math.min(40,G.day-(l.flora.f.d||G.day)));grow(l,n);if(!l._cam)l._cam=0;settle(l)};
+me.morning=l=>{for(const _ of me.morningG(l));};
+me.morningG=function*(l){if(!l.live||l.deep)return;if(!l._fm)return ready(l);const n=Math.max(1,Math.min(40,G.day-(l.flora.f.d||G.day)));grow(l,n);yield;if(!l._cam)l._cam=0;yield*settleG(l)};
 // something new was built here
 me.clear=(l,x,y,r=3)=>{if(!l._fm)return;const f=l.flora.f;(f.c=f.c||[]).push([x,y,r]);f.g=f.g.filter(g=>Math.hypot(g.x-x,g.y-y)>r+tw(g)+1);l._logs=(l._logs||[]).filter(q=>Math.hypot(q.x+q.n/2-x,q.y-y)>r+q.n/2);mark(l);shade(l)};
 // ---------- which living tiles belong to the old forest, and what they show
@@ -80,7 +83,7 @@ const rung=(l,i,s)=>{const D=l._fd[i],x=i%l.W,y=i/l.W|0;if(D<44)return 0;const M
  return D>90?(tr>0||hash2(i,12)<.93?-1:0):0};
 me.rung=rung;
 const elderAt=(l,i,s)=>{if(!l._fd||l.deep||l===G.deep)return s;const r=rung(l,i,s);return r>0&&Flora.tier(s.look)<=r+(r===3?0:0)?elder(s,r-1):s};
-me.as=elderAt;
+me.as=elderAt;me.elder=elder;
 // called first by Flora.shown: undefined = not mine
 me.shown=(l,i,s)=>{if(!l._fd||l.deep||l===G.deep||i===l.homeI||l.can[i])return;for(const g of l.flora.f.g)if(!g.log&&(g.y|0)+1===(i/l.W|0)&&Math.abs((g.x|0)-i%l.W)<1)return l.age[i]<10?1:2;const r=rung(l,i,s);if(r<0)return-1;if(r===0)return;const a=l.age[i],e=elder(s,r-1);if(a<4)return 0;if(a<10||r>1&&l._fm[i]<(r===3?120:80))return 1;return Flora.food(e.look)&&e===s&&Flora.ripe(l,i,s)?3:2};
 me.seedAt=(l,i,s,u,v)=>{const e=elderAt(l,i,s);if(e===s)return null;const x=i%l.W,y=i/l.W|0,h=hash2(x,y),sp=plantSprite(e,2,(h*3|0)),flip=h>.5;if(!sp||sp.w<3)return null;for(let k=0;k<14;k++){const a=(u+k*.137)%1,b=(v*.35+k*.05)%1,px=Math.floor(sp.w*(.18+a*.64)),py=Math.floor(sp.h*(1-.2-b*.4));if(Atlas.cx.getImageData(sp.x+px,sp.y+py,1,1).data[3])return[(px-sp.w/2)*(flip?-1:1)|0,py-sp.h]}return null};
@@ -224,7 +227,7 @@ me.draw=(l,e)=>{if(l.deep||l===G.deep||l!==G.land||Game.demo){GL.see=[0,0,1,0];r
  budget=me.eager||Game.fade>.4||!me._warm?1e9:Q()?7:4;waiting=0;const cam=e.cam,m=G.me,F={cam,w:GL.w,h:GL.h,cx:cam[0]+GL.w/2,mx:cam[0]+GL.w/2,y0:cam[1],y1:cam[1]+GL.h,cov:l._fc[l.I(clamp(m.x,0,l.W-1),clamp(m.y,0,l.H-1))]||0,col:s=>hex(hsl(s.look.bloom,.7,.72)).map(v=>v/255)};me._warm=1;
  if(l._fup||GL._fl!==l){GL.data('dD',l.W,l.H,l._ft,true);l._fup=0;GL._fl=l}
  // how wide the leaves open: a small hole from outside, a wide one when you stand in the forest
- const dt=clamp(e.t-(me.lt||0),0,.1);me.lt=e.t;const k=1-Math.exp(-dt*3.2),want=lerp(58,GL.h*.5,smooth(clamp((F.cov-.12)*1.5)));me.r=me.r===undefined||dt===0?want:lerp(me.r,want,k);const px=m.x*T,py=(m.y-.9)*T,S=me.s=me.s&&Math.hypot(me.s[0]-px,me.s[1]-py)<160?me.s:[px,py],kk=1-Math.exp(-dt*7);S[0]=lerp(S[0],px,kk);S[1]=lerp(S[1],py,kk);GL.see=[S[0],S[1],me.r,1];
+ const dt=clamp(e.t-(me.lt||0),0,.1);me.lt=e.t;const k=1-Math.exp(-dt*3.2),want=lerp(58,GL.h*.36,smooth(clamp((F.cov-.12)*1.5)));me.r=me.r===undefined||dt===0?want:lerp(me.r,want,k);const px=m.x*T,py=(m.y-.9)*T,S=me.s=me.s&&Math.hypot(me.s[0]-px,me.s[1]-py)<160?me.s:[px,py],kk=1-Math.exp(-dt*7);S[0]=lerp(S[0],px,kk);S[1]=lerp(S[1],py,kk);GL.see=[S[0],S[1],me.r,1];
  const night=e.night;if(F.cov>.3)GL.light(m.x*T,(m.y-.7)*T,84,[.86,.86,.66],.5*(F.cov-.3)*(1-night*.6),0,26);
  for(let y=Math.max(1,e.y0-1);y<Math.min(l.H-1,e.y1);y++)for(let x=e.x0;x<e.x1;x++){const i=y*l.W+x,D=l._fd[i];if(D<58)continue;if(l._tileG&&l._tileG[i]===2||l.solid[i]||l.can[i]||l.water[i]||l.busy[i]||l.keep[i]||l.plots.has(i)||!l.live[i]&&l._fm[i]<60)continue;F.any=1;if(!soilOk(l,i))continue;const u=ugAt(l,i,x,y,D,l._fc[i]);if(!u)continue;const s=SP(l.live[i]);if(s&&Flora.shown(l,i,s)>0)continue;const sp=ug(l,u[0],u[1]);if(!sp)continue;const h=hash2(y*3,x*7),X=(x+.2+h*.6)*T,Y=(y+.45+hash2(x,y*5)*.5)*T,J=typeof Juice.jolt==='function'?Juice.jolt(i):0;GL.sprite(sp,X,Y,{flip:h>.5,sink:u[0]==='stick'?0:2,leafy:u[0]==='caps'||u[0]==='stick'?0:1,jolt:J,flat:u[0]==='stick'?1:0});if(u[0]==='caps'&&u[1]%2&&Q())GL.light(X,Y-9,40,[[.45,1,.85],[.4,.9,1],[.75,.5,1],[.45,.85,1],[1,.85,.45]][l.n%5],.5+.12*Math.sin(e.t*1.3+x),0,10)}
  for(const q of l._logs||[])if(q.y>=e.y0-1&&q.y<e.y1&&q.x+q.n>e.x0&&q.x<e.x1){const sp=pic('fo_k'+l.n%5+q.n+q.v%6,()=>logArt(l,q.n,q.v%6));if(sp)GL.sprite(sp,(q.x+q.n/2)*T,(q.y+.95)*T,{sink:3,solid:1,lean:0,flip:q.v%2})}

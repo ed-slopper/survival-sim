@@ -78,7 +78,7 @@ const GREET={
 };
 const CHILD={
  baby:['(Looks at you as if you owe it money.)','(Looks at you. Goes back to its own hand.)','(Holds on to your thumb and will not discuss it.)','(Laughs at your hat.)','(Is asleep, with both arms up.)','(Is trying to eat its own foot.)','(Says a long and important thing. None of it is words.)','(Sneezes, and looks at you as if you did it.)'],
- small:['I am three. I was two, but I stopped.','That is my stick. This is also my stick.','Do you live in the ship?','I put the egg to bed. You have to be quiet.','I can count. One, two, seven, a hundred.','Why have you got a face like that?','I am a mudling. You have to run now.','I ate a bean, and it was a bug.','My shadow is following me. Tell it.','I am not tired. I am only lying on the floor.','Can you hold my crab? It is a rock. But it is a crab.','I said a bad word to the goose, and I had to say sorry to my gran.'],
+ small:['I am three. I was two, but I stopped.','That is my stick. This is also my stick.','Do you live under the rock?','I put the egg to bed. You have to be quiet.','I can count. One, two, seven, a hundred.','Why have you got a face like that?','I am a mudling. You have to run now.','I ate a bean, and it was a bug.','My shadow is following me. Tell it.','I am not tired. I am only lying on the floor.','Can you hold my crab? It is a rock. But it is a crab.','I said a bad word to the goose, and I had to say sorry to my gran.'],
  kid:['I am the fastest one here, if you do not count the dog.','I dug a hole as deep as me. I am still in it, if you want to look.','Do you have to be old to go down the steps? How old? How about nearly?','I am saving up my teeth. I have four. I am not telling you what for.','We have a club. You cannot be in it. You can carry the water for it.','The stone head looked at me. I did not tell anybody but you, and Bo.','I am growing a plant in a shoe. It is not my shoe.','I had to say sorry to my cousin. In front of people.','What did people do before the mud? Were they bored?','When I grow up I am going to be tall.','I made a map to my house. I am in it now, so it works.','I do not like turnips. I have said so.','Swap you. A button for a seed. It is a very good button.','I held my breath for a hundred. I counted quite fast.'],
  teen:['I am not doing anything. Why does everybody ask what I am doing?','I have grown out of all my trousers. Nobody has said anything.','You used to be my age? Here?','I am building something. No, you cannot see. It is meant to look like that.','Everyone here is related to me. Do you see the problem?','I am going to walk to the ice and back. Do not tell them.','They said, when I was your age. I counted. They have said it nine times today.','I can do your job. I have been watching. It is mostly bending.','I am not in a mood. This is my face.','I wrote a song. It is about nobody. Stop looking at me like that.','Do you ever feel like the ground is about to do something? No? Just me, then.','I am nearly twenty. They still cut my bread.','I fixed the pump. Nobody has noticed. I am waiting to see how long it takes.','I like it better up on the roof. You can come up. You have to be quiet, though.']
 };
@@ -531,10 +531,10 @@ const EVENTS={
   i:["The dog died. He was only a dog. I still step over where he slept."]},
  skylights:{w:0,p:3,mood:1,solo:1,needs:[],
   t:[
-   "{a} saw a light drop from one of the ships and walked all night to look for it.",
-   "{a} waved a sheet at the ships for an hour, and something blinked.",
+   "{a} saw a light, a long way out, and walked all night towards it.",
+   "{a} waved a sheet at the sea for an hour, and something blinked.",
    "{a} heard a voice on an old radio. It was reading out names."],
-  i:["One of the ships blinked at me. Twice. I did not know what to do, so I waved."]},
+  i:["There was a light out at sea, and it blinked at me. Twice. I did not know what to do, so I waved."]},
  kidfrost:{w:0,p:3,mood:-2,solo:1,adult:1,needs:["kid","adult"],
   t:[
    "{a}'s child ran off to see the frost and was found asleep against a warm rock.",
@@ -1071,24 +1071,24 @@ const PROBLEMS={
     ways:[
      {"do":"gene","k":"glow","n":1,"label":"Put a glowing plant behind them, so {a} has something to look at","say":"I looked at the light, over all their heads, and I just told it. When I stopped, there was this noise. It was clapping. It was for me.","tie":0,"love":4,"mood":3,"next":-1},
      {"do":"wait","n":1,"label":"Stand at the front, and nod","say":"I looked at you the whole time. I think everybody thinks I am in love with you. It went well, though.","tie":0,"love":3,"mood":3,"next":-1}]}]},
- letterhome:{n:"A Letter to the Ships",
+ letterhome:{n:"A Letter to the Boats",
   solo:1,
   needs:[],
   need:["charm",1],
-  help:"Send it up with a strange seed",
+  help:"Send it off with a strange seed",
   good:"She knows I am here. I do not need any more than that. I would like more than that. But I do not need it.",
-  side:"She is up there. I know she is. Thank you for not doing the face.",
-  anti:"Everyone does that voice. Oh, dear, the ships are very far away. I can see how far they are. I look every night.",
-  say:"My sister is on one of those. I do not know which. I have written to her. How do you post a thing to the sky?",
+  side:"She is out there. I know she is. Thank you for not doing the face.",
+  anti:"Everyone does that voice. Oh, dear, the boats are very far away. I know how far away they are. I look every night.",
+  say:"My sister is on one of those. I do not know which. I have written to her. How do you post a thing to the sea?",
   stages:[
-   {say:"My sister is on one of those. I do not know which. I have written to her. How do you post a thing to the sky?",
+   {say:"My sister is on one of those. I do not know which. I have written to her. How do you post a thing to the sea?",
     ways:[
-     {"do":"gene","k":"float","n":1,"label":"Bring something that floats","say":"We tied it on, and it went up, and it went up. I shouted my name after it, like an idiot. In case she needed it.","tie":0,"love":3,"mood":2,"next":1},
-     {"do":"vault","label":"Look for an old radio under the ground","say":"It lit up. I said, hello. I said it about four hundred times. I said, it is me, I am at the bottom.","tie":0,"love":3,"mood":2,"next":1}]},
-   {say:"I sit out every night now. I know. It is a big sky. But I have got the chair out there, so I may as well.",
+     {"do":"gene","k":"float","n":1,"label":"Bring something that floats","say":"We tied it on, and it went up, and it went out. I shouted my name after it, like an idiot. In case she needed it.","tie":0,"love":3,"mood":2,"next":1},
+     {"do":"vault","label":"Look for an old radio under the ground","say":"It lit up. I said, hello. I said it about four hundred times. I said, it is me, I am still here.","tie":0,"love":3,"mood":2,"next":1}]},
+   {say:"I sit out every night now. I know. It is a big sea. But I have got the chair out there, so I may as well.",
     ways:[
-     {"do":"gift","k":"charm","n":1,"label":"Plant something new where a ship could see it","say":"I put them in the shape of an S. That is her. Last night one of the lights went off, and on. Off, and on. It could have been anything. It was not, though.","tie":0,"love":4,"mood":3,"next":-1},
-     {"do":"wait","n":3,"label":"Sit with {a} for a few nights","say":"You fell asleep, so you missed it. Something came down. A small tin. There is a button in it. It is off my old coat. She kept the button.","tie":0,"love":4,"mood":3,"next":-1}]}]},
+     {"do":"gift","k":"charm","n":1,"label":"Plant something new where a boat could see it","say":"I put them in the shape of an S. That is her. Last night one of the lights went off, and on. Off, and on. It could have been anything. It was not, though.","tie":0,"love":4,"mood":3,"next":-1},
+     {"do":"wait","n":3,"label":"Sit with {a} for a few nights","say":"You fell asleep, so you missed it. A gull came, and it had something with it. A small tin. There is a button in it. It is off my old coat. She kept the button.","tie":0,"love":4,"mood":3,"next":-1}]}]},
  cold:{n:"No Wood for Winter",
   needs:[],
   need:["food",4],

@@ -93,7 +93,7 @@ twin|seed pods|star|pink|Sister Star|Two flowers, back to back. They never face 
 giant|leaves|rosette|mint|Long Joan|One leaf would cover your bed.
 giant|stem|reed|orange|Beanpole|You lean back to see the top, then a little more.
 giant|flowers|tulip|red|Tub Tulip|It holds a bath's worth of rain.
-giant|leaves|fern|teal|Whale Fern|Each frond is as long as the ship's door.
+giant|leaves|fern|teal|Whale Fern|Each frond is as long as a rowing boat.
 giant|flowers|star|gold|Big Sunday|One flower, as wide as a table. The stem has given up holding it.
 jaw|leaves|rosette|rose|Red Judith|Two red leaves with fringed edges. They were open a moment ago.
 jaw|flowers|bell|red|Gulletbell|The flower shuts with a small wet click.
@@ -116,7 +116,7 @@ clock|flowers|orb|coral|Dial Flower|A small dial of petals. One of them is alway
 clock|flowers|tulip|cream|Hourtulip|You could set your day by it. There is nothing else to set it by.
 gold|leaves|tree|gold|Goldmoney Tree|The leaves chink softly in the wind. The dust under it shines.
 gold|flowers|bush|lemon|King's Gilt|Gold runs along the edge of every petal, thin as breath.
-gold|leaves|rosette|gold|Magpie Leaf|It shines hard enough to be seen from the ships.
-sky|flowers|star|blue|Homecoming|All its flowers face the same empty piece of sky. That is where the ships are.
-sky|stem|reed|violet|Comet Reed|It leans. You checked. It is following them.
+gold|leaves|rosette|gold|Magpie Leaf|It shines hard enough to be seen from out at sea.
+sky|flowers|star|blue|Homecoming|All its flowers face the same way. There is nothing that way but sea.
+sky|stem|reed|violet|Comet Reed|It leans. You checked. It is following something.
 sky|flowers|tree|sky|Uprain Tree|Blue petals fall off it slowly, upwards.

@@ -102,7 +102,7 @@ const Sound={
  danger(sec=8){this.hot=Math.max(this.hot,sec)}, // call it while something is hunting or being hunted
  // what would suit this moment. Changes nothing, so anyone may ask
  mood(){if(typeof Game!=='undefined'&&Game.demo||!G.land)return'title';const d=G.deep,l=G.land,h=G.hour||12;
-  if(this.hot>0)return'hunt';if(d){if(d.kind==='home')return h>20.5||h<5?'night':'evening';return/mall|shop|market|store|pool|cinema|picture house|arcade|museum/i.test((d.name||'')+' '+(d.v&&d.v.th||''))?'mall':'temple'}
+  if(this.hot>0)return'hunt';if(d&&!d.cave&&!d.dark){if(d.kind==='home')return h>20.5||h<5?'night':'evening';return/mall|shop|market|store|pool|cinema|picture house|arcade|museum/i.test(d.v&&d.v.ver>3&&!d.v.known?'':(d.name||'')+' '+(d.v&&d.v.th||''))?'mall':'temple'}
   if(h>=21||h<5)return'night';if(h>=17.3)return'evening';const gr=clamp((l.part||0)/(l.goal||.5)),first=(l.n||0)===0&&gr<.16,k=(l.n||0)%5;
   if(first)return h<9&&gr>.05?'morning':'dust';if(gr>.75)return h<11?'morning':'green';if(k===1)return'salt';if(k===2)return'orchard';if(k===3)return'frost';if(gr>.45&&h>11)return'green';return h<12?'morning':'dust'},
  hard:{hunt:1,temple:1,mall:1,title:1},whole:{title:1,green:1,dust:1},once:{birth:1,goodbye:1,love:1},soft:{mall:.5,night:.8,temple:.95},

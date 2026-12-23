@@ -27,10 +27,14 @@ if (-not $NoAI) {
   }
   if (-not $vram) { $vram = 0 }
   # smallest first. The game never waits for the model, so speed is not critical.
+  $Asked = $Model
   if (-not $Model) { if ($vram -ge 6) { $Model = "qwen3.5:4b"; $size = "3.4 GB" } elseif ($vram -ge 3) { $Model = "qwen3.5:2b"; $size = "2.7 GB" } else { $Model = "qwen3.5:0.8b"; $size = "1 GB" } }
+  $ram = 16; try { $ram = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB, 1) } catch {}
+  if (-not $Asked -and $vram -lt 3 -and $ram -lt 7.5) { $NoAI = $true; Write-Host "This PC has $ram GB of memory. The game keeps it for itself and plays without the AI. To use it anyway, start with -Model $Model" }
+  $env:OLLAMA_CONTEXT_LENGTH = "4096"; $env:OLLAMA_NUM_PARALLEL = "1"; $env:OLLAMA_MAX_LOADED_MODELS = "1"; $env:OLLAMA_KEEP_ALIVE = "3m"
   Write-Host "Graphics memory: $vram GB. AI model: $Model"
-  $exe = Find-Ollama
-  if (-not (Test-Ollama) -and -not $exe) {
+  $exe = if ($NoAI) { $null } else { Find-Ollama }
+  if (-not $NoAI -and -not (Test-Ollama) -and -not $exe) {
     Write-Host "The game plays fine without an AI. With one, it invents what new plants do."
     if (Ask "Install Ollama, the free program that runs the AI on your own PC?") { winget install --id Ollama.Ollama -e; $exe = Find-Ollama }
   }
@@ -54,7 +58,7 @@ for ($k = 0; $k -lt 10; $k++) {
 if (-not $srv) { Write-Host "Could not start. You can still open index.html directly."; exit 1 }
 $url = "http://localhost:$Port/"
 if ($Port -ne $First) { Write-Host "Another program is using address $First, so this is $Port. Gardens saved at $First will not show here." -ForegroundColor Yellow }
-if ($Model -and -not $NoAI) { $url += "?model=" + [uri]::EscapeDataString($Model) }
+if ($NoAI) { $url += "?ai=off" } elseif ($Model) { $url += "?model=" + [uri]::EscapeDataString($Model) }
 Write-Host "One Plant is running. Keep this window open while you play."
 Write-Host "If the browser does not open, go to $url"
 try { Start-Process $url } catch {}

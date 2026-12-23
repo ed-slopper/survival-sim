@@ -9,8 +9,9 @@ wednesday:{n:'What is Wednesday?',act:2},good:{n:'Was it a good machine?',act:2}
 pickers:{n:'What are the mudlings doing?',act:3},beds:{n:'Who designed the beds?',act:3},
 lunchbox:{n:'What is in the headboard?',act:4},told:{n:'Who told it about Ward 4?',act:4},hal:{n:'Who was he?',act:4},sea:{n:'Who is holding back the sea?',act:4},
 engine:{n:'What was it counting by?',act:5},pell:{n:'Did she get there?',act:5},next:{n:'What do we do about it?',act:5}};
-var LORE_TH={1:['baths','cinema','arcade','land'],2:['market','mall','pool','hospital','land'],3:['subway','seeds','museum','land'],4:['hospital','mirror','land'],5:['server','clocks','sun','land'],
-6:['baths','cinema','arcade','market','mall','pool','hospital','subway','seeds','museum','mirror','server','clocks','sun','land']};
+/* nothing lies above the ground. 'hand': it lies nowhere, code opens it */
+var LORE_TH={1:['cinema','baths','hand'],2:['market','mall','pool','hospital'],3:['subway','seeds','museum','hand'],4:['hospital','mirror','seeds','hand'],5:['server','clocks','sun','hand'],
+6:['baths','cinema','market','mall','pool','hospital','subway','seeds','museum','mirror','server','clocks','sun','hand']};
 function LORE_ADD(a){for(const e of a){if(LORE.by[e.id])LORE.dup.push(e.id);else{LORE.by[e.id]=e;LORE.all.push(e)}}}
 function LORE_FOLK(o){for(const k of ['kids','grown','sleepers'])if(o[k])LORE[k].push(...o[k]);Object.assign(LORE.drift,o.drift||{});
 for(const n in o.cast||{}){const c=LORE.cast[n]=LORE.cast[n]||{wake:[],days:{},topics:[]},s=o.cast[n];for(const k in s)c[k]=Array.isArray(s[k])?(c[k]||[]).concat(s[k]):s[k]&&typeof s[k]=='object'?Object.assign(c[k]||{},s[k]):s[k]}}

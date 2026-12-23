@@ -13,7 +13,7 @@ const ms=(type,button=0)=>dispatchEvent(new MouseEvent(type,{button,clientX:mous
 const playing=()=>typeof Game!=='undefined'&&Game.ready&&!Game.demo&&!Game.paused&&!UI.open&&!document.querySelector('.maker');
 const bag=()=>{if(typeof Game==='undefined'||!Game.ready||Game.demo||Game.paused||document.querySelector('.maker'))return;UI.untalk();UI.menu(UI.open?null:'Bag')};
 const next=d=>dispatchEvent(new WheelEvent('wheel',{deltaY:d}));
-const special=(n,on)=>{if(n==='bag'){if(on)bag()}else if(n==='seeds'){if(on&&playing()){G.tool='seed';Pouch.toggle();UI.sig='';UI.bar()}}else if(n==='same'){if(on&&playing())Pouch.same()}else if(n==='next'){if(on&&playing())next(1)}else if(n==='use'){if(on){if(playing()||UI.talking)ms('mousedown')}else ms('mouseup')}};
+const special=(n,on)=>{if(n==='bag'){if(on)bag()}else if(n==='seeds'){if(on&&playing()){G.tool='seed';Pouch.toggle();UI.sig='';UI.bar()}}else if(n==='same'){if(on&&playing())Pouch.same()}else if(n==='next'){if(on&&playing())next(1)}else if(n==='use'){if(on){if(playing()&&!UI.talking)ahead();if(playing()||UI.talking)ms('mousedown')}else ms('mouseup')}};
 const typing=e=>e.target&&/^(INPUT|TEXTAREA)$/.test(e.target.tagName||'')&&e.target.type!=='range';
 const held={};
 const hear=e=>{if(!e.isTrusted&&!e.testKey)return;const k=(e.key||'').toLowerCase(),on=e.type==='keydown';if(!k)return;
@@ -25,7 +25,10 @@ const hear=e=>{if(!e.isTrusted&&!e.testKey)return;const k=(e.key||'').toLowerCas
  if(a[3]){e.stopImmediatePropagation();e.preventDefault();if(!e.repeat)special(a[0],on);return}
  if(a[2]===k)return;e.stopImmediatePropagation();e.preventDefault();if(!e.repeat)key(e.type,a[2])};
 addEventListener('keydown',hear,true);addEventListener('keyup',hear,true);
-addEventListener('mousemove',e=>{if(e.isTrusted&&(e.movementX||e.movementY))pad=false},true);
+let seen=null;addEventListener('mousemove',e=>{if(e.isTrusted&&(e.movementX||e.movementY)){pad=false;const m=typeof G!=='undefined'&&G.me;seen=m?[m.x,m.y]:null}},true);
+// who has walked on since the mouse last moved is not pointing with it
+const ahead=()=>{const m=G.me;if(m&&!(seen&&Math.hypot(m.x-seen[0],m.y-seen[1])<1.2)){aim=null;at=0;point(0,0)}};
+addEventListener('keydown',e=>{if(e.repeat||e.key!=='Enter')return;const s=document.querySelector('.story:not(.out)'),g=document.querySelector('.maker .go');if(s){s.click();e.preventDefault()}else if(g){g.click();e.preventDefault()}});
 // ---- a controller
 const I={ax:0,ay:0,get pad(){return pad},ACTS,PADS,nameOf,get binds(){return B},
  label:n=>nameOf(B[n]),

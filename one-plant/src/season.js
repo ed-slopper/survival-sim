@@ -56,7 +56,7 @@ const mean=(l,T)=>{const C=clime(l);let v=C.m+C.a*Math.cos((ysOf(T)-1.35)/4*TAU)
 function sky2(ys){const c=Math.cos((ys-1.1)/4*TAU);return[12.9-(13.8+2.3*c)/2,12.9+(13.8+2.3*c)/2]}
 function calc(l,s,T,o){const C=clime(l),ys=ysOf(T),h=T%24,sd=s.seed%617,g=green(l),[rise,set]=sky2(ys),day=clamp(Math.sin(clamp((h-rise)/(set-rise))*Math.PI)*1.5);
  let cl=.06+.34*vnoise(T/7.3,sd)*(.6+.4*g)+.12*day*g,rain=0,sn=0,fog=0,storm=0,dust=0,hail=0,dT=0,wd=0,calm=0,turn=0,wl=0,near=99,kind='',force=0,frost=0,high=0,goal=0,left=0;
- for(const f of s.f){const a=T-f.t,S=SHAPE[f.k];if(a<-f.p||a>f.d+f.o+72)continue;const e=a<0?sm((a+f.p)/f.p):a<f.d?1:1-sm((a-f.d)/f.o),post=a>0?sm(a/3)*Math.exp(-Math.max(0,a-f.d)/26):0;dT+=f.q*post;
+ for(let f of s.f){if(typeof Water!=='undefined')f=Water.front(l,f);const a=T-f.t,S=SHAPE[f.k];if(a<-f.p||a>f.d+f.o+72)continue;const e=a<0?sm((a+f.p)/f.p):a<f.d?1:1-sm((a-f.d)/f.o),post=a>0?sm(a/3)*Math.exp(-Math.max(0,a-f.d)/26):0;dT+=f.q*post;
   if(a<f.d+f.o){if(S.c<0)high=Math.max(high,e);else{const tex=f.k==='cold'&&a>f.d?.55+.75*vnoise(T*.9,f.n):f.k==='shower'?.85+.3*vnoise(T*2,f.n):1;cl=Math.max(cl,S.c*tex*(a<0?Math.pow(e,.8):e))}
    if(S.w<0)calm=Math.max(calm,-S.w*e);else if(f.k==='cold'||f.k==='storm'||f.k==='dust'){const q=Math.exp(-Math.pow((a-.2)/(a<0?.8:1.9),2));wd+=S.w*f.s*(q*.9+e*.25)}else wd+=S.w*f.s*e*(f.k==='gale'?1.9:1);turn+=f.a*e;
    if(f.k==='warm'||f.k==='cold')dT+=(f.k==='warm'?-1.2:1.4)*(a<0?e:0)}
@@ -102,7 +102,8 @@ function cover(l,s){let c=0,n=0,wt=0;const{N}=l;for(let i=l.W*3+7;i<N-l.W*3;i+=1
 const mk=()=>({temp:0,cloud:0,wind:[0,0],gust:0,rain:0,snow:0,hail:0,fog:0,storm:0,dust:0,season:0,ys:0,dayLen:13,rise:0,set:20,hum:.4,str:.2,ang:0,year:0,day:1,sun:1,coming:99,kind:'',cap:0,cover:0,hoar:0,damp:0,T:0,fall:0,melt:0});
 const W1=mk(),W2=mk();
 // many hours at once: a night slept through, or a land come back to
-function run(l,s,to,quiet){if(to-s.T>24*14)s.T=to-24*14;let n=0;while(s.T<to-.001&&n++<400){const h=Math.min(1,to-s.T);s.T+=h;if(s.nx<s.T+AHEAD)plan(l,s,s.T+AHEAD);const w=calc(l,s,s.T,W2);strip(l,s,w,h,0,l.N);sums(l,s,w,h);cover(l,s);if(!quiet)note(l,s,w,1)}s._c=0;s._st=s.T}
+function run(l,s,to,quiet){for(const _ of runG(l,s,to,quiet));}
+function*runG(l,s,to,quiet){if(to-s.T>24*14)s.T=to-24*14;let n=0;while(s.T<to-.001&&n++<400){const h=Math.min(1,to-s.T);s.T+=h;if(s.nx<s.T+AHEAD)plan(l,s,s.T+AHEAD);const w=calc(l,s,s.T,W2);for(let a=0;a<l.N;a+=l.W*60){strip(l,s,w,h,a,Math.min(l.N,a+l.W*60));yield}sums(l,s,w,h);cover(l,s);yield;if(!quiet)note(l,s,w,1)}s._c=0;s._st=s.T}
 // ---- events
 const ears={};const on=(n,f)=>((ears[n]=ears[n]||[]).push(f),f),off=(n,f)=>{if(ears[n])ears[n]=ears[n].filter(q=>q!==f)},emit=(n,d)=>{for(const f of ears[n]||[])try{f(d)}catch(e){console.warn(e)}};
 // tells the others when something begins and ends. Each has a gap between its on and its off so nothing flickers
@@ -120,9 +121,10 @@ const loves=q=>(q.genes||[]).some(g=>PL.includes(g.g))||q.id>1&&hash2(q.id,771)<
 function bite(l,s){const lo=s.lo;if(lo>-3.8||l.pop<60)return 0;const S=G.species,hd=S.map(hardy),{N,W}=l,k=clamp((-3.2-lo)/9)*.05,cap=Math.ceil(l.pop*.03);let n=0;const st=rnd()*N|0;for(let q=0;q<N&&n<cap;q++){const i=(st+q)%N,id=l.live[i];if(!id||i===l.homeI||!S[id-1]||l.root[i]>0||s._sn[i]>.09||s._heat[i]>70||s._crown[i]>120)continue;const p=k*(1-hd[id-1]*1.6)*(l.age[i]<12?1.8:1)*(l.green[i]>.7?.55:1.2);if(p>0&&rnd()<p){n++;if(rnd()<.25)l.live[i]=0;else l.age[i]=Math.min(l.age[i],3)}}
  if(n){for(let q=0;q<4;q++){const i=(rnd()*N)|0;if(l.live[i])mark(s,'frost',i%W+.5,(i/W|0)+.5,4,.6)}l.dirty=true}return n}
 // ---- mornings. Called first thing by newDay; says whether the day's ground was watered from above
-function dawn(l0){const l=real(l0),s=of(l);const T=Math.max(s.T,(G.day-1)*24+6.6);if(T>s.T)run(l,s,T);const w=calc(l,s,s.T,W2),wet=s.r24>.3||s.cover>.05;s.nip=bite(l,s);s.wetDay=s.r24;s.lo0=s.lo;s.hi0=s.hi;s.lo=w.temp;s.hi=w.temp;s.r24=0;s.hard=s.hard.filter(h=>G.day-h.d<3);
+function dawn(l0){const g=dawnG(l0);let r;while(!(r=g.next()).done);return r.value}
+function*dawnG(l0){const l=real(l0),s=of(l);const T=Math.max(s.T,(G.day-1)*24+6.6);if(T>s.T)yield*runG(l,s,T);const w=calc(l,s,s.T,W2),wet=s.r24>.3||s.cover>.05;s.nip=bite(l,s);s.wetDay=s.r24;s.lo0=s.lo;s.hi0=s.hi;s.lo=w.temp;s.hi=w.temp;s.r24=0;s.hard=s.hard.filter(h=>G.day-h.d<3);
  if(s.cover>.1&&rnd()<.5&&l.pop){const i=(rnd()*l.N)|0;mark(s,'snow',i%l.W+.5,(i/l.W|0)+.5,6,.4)}
- heat(l,s);sweepSteps(l,s);figures(l,s);
+ yield;heat(l,s);yield;sweepSteps(l,s);figures(l,s);yield;
  if(w.ys>2.35&&w.ys<3)for(let i=0;i<l.N;i++)if(l.green[i]>.3&&!l.floor[i]&&!l.water[i]&&l.soil[i]<.9)l.soil[i]+=.006; // leaf fall feeds the ground
  l.rain=wet;return wet}
 // people sweep in front of their doors, and leave a path to the fire
@@ -138,7 +140,7 @@ const wetAt=(l0,x,y)=>{const l=real(l0),i=I(l,x,y);return i<0?0:l.wet[i]},puddle
 const holds=(l,i)=>!l.deep&&!l.kind&&!!l.water[i]&&of(l)._ic[i]>.5;
 // ---- tracks. A ring of prints for the painter, and trodden snow per tile
 const PN=900,prints={n:0,N:PN,W:7,a:new Float32Array(PN*7),land:null}; // x,y,angle,radius,strength,T,kind (0 foot, 1 paw, 2 mud creature)
-function press(x,y,r=.35,k=.5,l=G.land,ang,kind=0){l=real(l);const s=of(l);if(!s)return;if(prints.land!==l){prints.land=l;prints.a.fill(0);prints.n=0}const i0=I(l,x,y);if(i0<0)return;const soft=s._sn[i0]>.015||s.hoar>.3||l.wet[i0]>.45&&!l.floor[i0]&&!l.live[i0];
+function press(x,y,r=.35,k=.5,l=G.land,ang,kind=0){l=real(l);const s=of(l);if(!s)return;if(prints.land!==l){prints.land=l;prints.a.fill(0);prints.n=0}const i0=I(l,x,y);if(i0<0)return;const soft=s._sn[i0]>.015||s.hoar>.3||(l.wet[i0]>.45||l.v3&&!l.solid[i0])&&!l.floor[i0]&&!l.live[i0];
  if(ang!==undefined&&soft){const o=prints.n++%PN*7,a=prints.a;a[o]=x;a[o+1]=y;a[o+2]=ang;a[o+3]=r;a[o+4]=k;a[o+5]=s.T;a[o+6]=kind}
  const R0=Math.ceil(r-.5);for(let b=-R0;b<=R0;b++)for(let c=-R0;c<=R0;c++){const i=I(l,x+c,y+b);if(i<0||s._sn[i]<=.01&&l.wet[i]<.45)continue;const v=k*.34*(R0?clamp(1.2-Math.hypot(c,b)/(r+.4)):1);s._tr[i]+=(1-s._tr[i])*Math.min(.9,v)}}
 // shovelled aside. The snow goes to the tiles around
@@ -206,7 +208,7 @@ const coat=l0=>{const t=at(l0).temp;return t<2?2:t<10?1:0};
   Family.goal=function(p,l,s,n){if(s!=='storm')return go.call(this,p,l,s,n);const h=typeof P_HOME==='function'?P_HOME(p):null;if(h)return{x:h.x+.5,y:h.y+1.5,in:1};return go.call(this,p,l,'fire',n)}}}
 const fc=new Map();let fk='';
 const fruitNow=(l,s)=>{const k=l.n+'.'+(G.day)+'.'+(G.hour|0);if(k!==fk){fk=k;fc.clear()}let v=fc.get(s.id);if(v===undefined)fc.set(s.id,v=fruit(l,s));return v};
-return{at,ahead,depth,wetAt,puddleAt,iceAt,press,clear,strike,on,off,holds,pace,clock,name,word,coat,hide,gustAt,leaf,bloom,loves,hardy,hard,vigor,fruit,fruitNow,dawn,tick,prints,fires,
+return{at,ahead,depth,wetAt,puddleAt,iceAt,press,clear,strike,on,off,holds,pace,clock,name,word,coat,hide,gustAt,leaf,bloom,loves,hardy,hard,vigor,fruit,fruitNow,dawn,dawnG,tick,prints,fires,
  // for the painter: whole-land tables, one number per tile, never replaced while the land is loaded. snow 0..1.2, the others 0..1
  maps:l=>{const s=of(l);return{snow:s._sn,track:s._tr,puddle:s._pd,ice:s._ic,crown:s._crown,heat:s._heat,wet:real(l).wet}},
  men:l=>of(l).men,sway:()=>clamp(.12+cur.gust*.75,.1,1),state:of,now,

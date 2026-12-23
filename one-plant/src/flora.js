@@ -33,7 +33,7 @@ class Pen{
   this.L=rich(h,s,l);this.L2=rich(h-16,s*.95,l*.84);this.L3=rich(h+14,s*.9,l*1.1);this.B=ramp(look.bloom,.72,.57);this.B2=ramp(look.bloom+28,.78,.66);this.stem=ramp(h-10,.42,.36);
   if(look.ember)for(const k of['L','L2','L3'])this[k]=this[k].map((c,i)=>mix(c,['#2a0f1c','#4a1a1c','#7a2f1c','#c25a22','#ffb347'][i],[.35,.3,.26,.26,.45][i]));
   if(look.crystal)for(const k of['L','L2','L3'])this[k]=this[k].map((c,i)=>mix(c,M.ice[i],[.05,.08,.1,.18,.42][i]));
-  if(look.woolly)for(const k of['L','L3'])this[k]=this[k].map((c,i)=>mix(c,'#eef0f0',[0,.02,.06,.14,.3][i]));this.ge=look.glow?.7:0}
+  if(look.woolly)for(const k of['L','L3'])this[k]=this[k].map((c,i)=>mix(c,'#eef0f0',[0,.02,.06,.14,.3][i]));if(typeof Pale!=='undefined')Pale.paint(this,look);this.ge=look.glow?.7:0}
  X(x){return this.cx+x*this.S}Y(y){return this.by-y*this.S}q(a){return a.map(([x,y])=>[this.X(x),this.Y(y)])}
  rr(a,b){return this.r.range(a,b)}
  // wood: rounded, with long broken grain lines
@@ -185,14 +185,15 @@ const room=l=>{if(l._room)return l._room;const{W,H}=l,h=new Float32Array(l.N),o=
 me.shown=(l,i,s)=>{if(OLDW()){const q=Forest.shown(l,i,s);if(q!==undefined)return q}const f=of(s),a=l.age[i],x=i%l.W,y=i/l.W|0,h=hash2(x*3+1,y*5+2),keep=l.root[i]>150||s.count<8||i===l.homeI||l.can[i];const full=()=>me.ripe(l,i,s)?3:2;if(keep)return a<4?0:a<10?1:full();
  const c=vnoise(x/6+s.id*3.7,y/6+s.id*1.3);
  if(f.rad<1){const d=f.d*(.45+c*1.1);return a<4?(h<.42?0:-1):a<10?(h<.4?1:-1):h<d?full():h<d+.12?1:-1}
- const q=room(l)[i],need=Math.max(1,f.rad-(c>.47?1:0)),W=l.W;let win=(q&63)>=need&&c>.2;if(win&&f.tall>2.6&&((q&64)||l.floor[i]||l.solid[i-W]||l.solid[i-2*W]||l.solid[i-3*W]))win=false;if(win&&f.rad===1&&h>.85)win=false;
+ const q=room(l)[i],need=Math.max(1,f.rad-(c>.47?1:0)),W=l.W;let win=(q&63)>=need&&c>.2;if(win&&f.tall>2.6&&((q&64)||l.floor[i]||[i-W,i-2*W,i-3*W].some(j=>l.solid[j]&&!(l.face&&(l.face[j]||l.bank[j])))))win=false;if(win&&f.rad===1&&h>.85)win=false;
  if(a<4)return win||h<.1?0:-1;if(a<10)return win||h<.05?1:-1;return win?full():h<.035?1:h<.1?0:-1};
 const SPAN=5; // in fruit three days out of every five, unless you picked it
 me.ripe=(l,i,s)=>{const f=of(s);if(!f.fruit||l.age[i]<10||l.deep)return false;const d=G.day||1,p=G.picked&&G.picked[l.n]&&G.picked[l.n][i];if(p)return d-p>=FRUIT[f.fruit].days;return(d+(hash2(i,77)*SPAN|0))%SPAN<3};
 me.gather=(l,i)=>{const s=SP(l.live[i]);if(!s||!me.ripe(l,i,s))return false;const f=of(s),q=FRUIT[f.fruit],x=i%l.W+.5,y=(i/l.W|0)+.95,n=q.give+(hasGene(s,'twin')?2:0)+(s.look.giant?1:0)+(rnd()<.25?1:0),hi=f.tier>2;((G.picked||(G.picked={}))[l.n]||(G.picked[l.n]={}))[i]=G.day;for(let k=0;k<n;k++)Drops.add('fruit',x+(rnd()-.5)*(hi?2:.7),y+(hi?rnd()*.5:0),{id:f.fruit,z:hi?1.4+rnd()*1.4:.5,vz:hi?0:2.6});(Juice.rustle?Juice.rustle(i):Juice.wob(i,.4));Juice.leaves(x,y-f.tall*.5,8,leafRamp(s));Juice.sound('fruit');l.dirty=true;return true};
 // hooks
 me.init=()=>{G.picked=G.picked||{};const a=G.species&&G.species[0];if(a&&!a.genes.length&&a.look.form==='bush')a.look.form='weed';for(const s of G.species||[])if(s.look.gen===undefined)s.look.gen=s.genes.reduce((n,q)=>n+(q.n||1),0);if(OLDW())Forest.init()};
-me.morning=l=>{const p=G.picked&&G.picked[l.n];if(p)for(const i in p)if(G.day-p[i]>12)delete p[i];if(OLDW())Forest.morning(l)};
+me.morning=l=>{for(const _ of me.morningG(l));};
+me.morningG=function*(l){const p=G.picked&&G.picked[l.n];if(p)for(const i in p)if(G.day-p[i]>12)delete p[i];if(OLDW())yield*Forest.morningG(l)};
 me.block=(l,x,y)=>{if(l.deep||!l.live||l===G.deep)return false;const i=(y|0)*l.W+(x|0),id=l.live[i];if(!id||i===l.homeI||l.can[i])return false;const s=SP(id);return!!s&&of(me.as(l,i,s)).solid&&me.shown(l,i,s)>1};
 // the front-most ripe plant whose drawing is under the mouse, so you can click the fruit itself
 me.thing=(o,l)=>{if(!l.live||l===G.deep)return null;const wx=o.wx===undefined?o.x+.5:o.wx,wy=o.wy===undefined?o.y+.5:o.wy;for(let b=9;b>=0;b--)for(let a=-3;a<4;a++){const x=o.x+a,y=o.y+b;if(!l.in(x,y))continue;const i=y*l.W+x,id=l.live[i];if(!id)continue;const s=SP(id),f=s&&of(s);if(!f||!f.fruit)continue;const up=y+.88-wy,k=s.look.giant?1.25:1;if(up<-.15||up>f.tall*k||Math.abs(wx-x-.5)>f.wide*k*.85||f.tier>2&&up<f.tall*.3&&a)continue;if(me.shown(l,i,s)===3)return{t:'fruit',x:x+.5,y:y+.95,own:me,i,l,name:s.name,sub:'Pick '+FRUIT[f.fruit].many}}return null};
