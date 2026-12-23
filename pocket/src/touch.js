@@ -191,7 +191,7 @@ const frame=()=>{if(!put())return;const play=playing(),tch=!Input.pad;
  if(st){Input.ax=st.vx;Input.ay=st.vy}
  else if(walk){const w=walk;w.t+=.016;while(w.p.length&&Math.hypot(w.p[0][0]-m.x,w.p[0][1]-m.y)<.26)w.p.shift();if(!w.p.length||m.stuck>.5||w.t>4+w.n*.35||m.go)walk=null;else{const[a,b]=w.p[0],n=Math.hypot(a-m.x,b-m.y)||1;Input.ax=(a-m.x)/n;Input.ay=(b-m.y)/n}}
  if(nT--<=0){nT=7;actT=findAct();const T=actT&&actT.T,s=T?icoOf(T):'';if(s!==sigA){sigA=s;if(s)actI.replaceChildren(pic(s));actB.classList.toggle('on',!!s)}}
- const q=UI.slots.find(q=>q.k===G.tool);if(q){const s=q.k+q.ic.name+(q.n||'')+(q.low?1:0);if(s!==sigU){sigU=s;useI.replaceChildren(artOf(q.ic,40));if(q.n!==undefined){const u=D.createElement('u');u.textContent=big(q.n);useI.append(u)}useB.classList.toggle('low',!!q.low)}}
+ const q=UI.slots.find(q=>q.k===G.tool);if(q){const s=q.k+q.ic.name+(q.n||'')+(q.low?1:0);if(s!==sigU){sigU=s;useI.replaceChildren(artOf(q.ic,40));if(q.n!==undefined){const u=D.createElement('u');u.textContent=big(q.n);useI.append(u)}useB.classList.toggle('low',!!q.low)}}else if(sigU!=='none'){sigU='none';useI.replaceChildren(pic('hand'));useB.classList.remove('low')}
  // a finger on the land is the pointer; otherwise the hand decides
  if(ms_!==null||F.size&&[...F.values()].some(f=>f.k==='land'&&f.held)||look>now()&&!us&&!st)return;
  if(us)aimNow();else if(actT&&actT.T.t!=='part'){[mouse.x,mouse.y]=seePt(actT.o.wx,actT.o.wy);mouse.moved=now()}else{aimNow();mouse.moved=-1e5}};
