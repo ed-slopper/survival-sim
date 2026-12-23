@@ -90,9 +90,16 @@ void main(){
  float ch0=B.a+wob*.2;float chU=ch0<=.5?1.:texture(dB,(t-vec2(0,1.9))/size).a+((fbm((t-vec2(0,1.9))*1.7)-.5)*.7)*.2;
  if(ch0>.5){float deep=clamp((ch0-.5)*3.,0.,1.);c=mix(vec3(.13,.08,.17),vec3(.05,.03,.1),deep);
   // far below, slower than the ground you stand on
-  if(indoor<.5){vec2 f1=p-floor(cen*.28),f2=p-floor(cen*.5);float a1=fbm(f2/vec2(46.,21.)),a2=fbm(f1/vec2(30.,12.)+40.);if(a1>.56){c=pal(dirt,a1>.6?1.:0.)*(a1<.575?.42:.2);}else if(a2>.52)c=pal(dirt,0.)*(a2<.54?.5:.3)*(.7+.5*vn(f1/5.));else c+=vec3(.05,.03,.09)*step(.55,vn(f1/vec2(60.,9.)+vec2(time*.05,0.)));}
+  if(indoor<.5){vec2 f1=p-floor(cen*.28),f2=p-floor(cen*.5);float a1=fbm(f2/vec2(46.,21.)),a2=fbm(f1/vec2(30.,12.)+40.);// small ridges, each with a lit top and a shaded side, bluer the lower they lie
+   float b0=fbm(f1/vec2(34.,17.)+40.),b1=fbm((f1+vec2(3.,4.))/vec2(34.,17.)+40.);vec3 haze=vec3(.30,.27,.42);c=mix(pal(dirt,1.3+floor((b0-b1)*26.+.5)*.55+floor(b0*5.)*.35),haze,.62);
+   if(a1>.55){float a3=fbm((f2-vec2(0.,5.))/vec2(46.,21.));c=mix(pal(dirt,a1<.565?3.4:a3<.55?.4:1.9+floor(vn(f2/6.)*2.)*.4),haze,.36);}
+   // mist drifts between, in long flat bands
+   float ms=vn(f1/vec2(74.,13.)+vec2(time*.035,0.))*.6+vn(f2/vec2(120.,17.)-vec2(time*.05,3.))*.6;c=mix(c,vec3(.66,.6,.72),floor(clamp((ms-.52+(d-.5)*.07)*2.6,0.,.72)*5.)/5.);c*=.5;nrm=vec3(0,0,1);gloss=0.;em=0.;
+   // the first step out is the darkest, so the lip stands clear of what is under it
+   float nr=0.;for(int i=1;i<7;i++){float q=float(i)*.17;vec4 e4=vec4(texture(dB,(t+vec2(q,0.))/size).a,texture(dB,(t-vec2(q,0.))/size).a,texture(dB,(t+vec2(0.,q))/size).a,texture(dB,(t-vec2(0.,q))/size).a)+wob*.2;if(min(min(e4.x,e4.y),min(e4.z,e4.w))<.5){nr=1.-float(i)/8.;break;}}c*=1.-nr*.8;}
   if(chU<.5){float k=0.;for(int i=1;i<10;i++){vec2 tt=t-vec2(0,float(i)*.2);if(texture(dB,tt/size).a+((fbm(tt*1.7)-.5)*.7)*.2<.5){k=float(i)/10.;break;}}
    float st=floor(p.y/4.+vn(vec2(p.x/7.,p.y/9.))*2.);vec3 r=pal(dirt,2.4-k*2.2+h21(vec2(floor(p.x/6.+st*.5),st))*.9);c=r*(1.-k*.72);nrm.y=.6;}}
+ else if(indoor<.5){vec4 e4=vec4(texture(dB,(t+vec2(.13,0.))/size).a,texture(dB,(t-vec2(.13,0.))/size).a,texture(dB,(t+vec2(0.,.13))/size).a,texture(dB,(t-vec2(0.,.13))/size).a)+wob*.2;if(max(max(e4.x,e4.y),max(e4.z,e4.w))>.5)c=mix(c,vec3(1.,.9,.74),.5);}
  else if(texture(dB,(t+vec2(0,.12))/size).a+wob*.2>.5)c*=1.18;
  // water: bank on the far side, depth, moving light
  float w=A.g+wob*.3;

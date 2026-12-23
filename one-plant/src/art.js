@@ -242,6 +242,7 @@ const ICON={
  seed:(p,v)=>{const m=v===undefined?M.wood:v;p.ball(6,12,3,3.9,m,{});p.ball(12,13,3,3.7,m,{z:2,t:.2});p.ball(9,6.5,2.9,3.8,m,{z:3,t:.4});p.px(8,5,'#fff6d6',0)},
  trim:(p,v)=>{const m=v||M.leaf;p.stroke([[9,17],[9,7]],1,.8,M.moss,{});p.stroke(p.curve(9,11,-2.7,8,.7),2.3,0,m,{leaf:1,z:2});p.stroke(p.curve(9,10,-.5,8,-.7),2.3,0,m,{leaf:1,z:2});p.stroke(p.curve(9,8,-1.6,7,.2),2.1,0,m,{leaf:1,z:3})},
  soil:p=>{p.ball(9,13,7.5,4.4,M.mud,{t:-.6});p.ball(9,10,4.6,3.6,M.mud,{z:3,t:-.4});p.px(7,9,'#e8d8b8',0);p.px(11,12,'#e8d8b8',0)},
+ sack:p=>{p.ball(10,12.4,7,6.2,M.wood,{});p.ball(10,7,4.2,2.6,M.wood,{z:3});p.stroke([[6.2,7.6],[13.8,7.6]],1.1,1.1,M.red,{z:9});p.stroke([[12.6,8],[14.4,11.4]],.8,.5,M.red,{z:9});p.ball(10,4,3.4,1.6,M.cream,{z:4})},
  clay:p=>{p.ball(9,11,6.8,5.6,M.red,{t:-.5});p.ball(6,8,3.2,2.6,M.red,{z:4})},
  honey:p=>{p.ball(9,11,5.6,5.8,M.gold,{e:.15});p.rect(5,3,8,3,M.wood,{z:9})},
  bloom:(p,v)=>{const m=v||M.red;for(let i=0;i<5;i++){const a=i/5*TAU-1.57;p.ball(9+Math.cos(a)*4.3,8+Math.sin(a)*4.1,3.3,3.1,m,{})}p.ball(9,8,2.4,2.2,M.gold,{z:6});p.stroke([[9,12],[8,18]],.9,.7,M.moss,{z:-2})},
