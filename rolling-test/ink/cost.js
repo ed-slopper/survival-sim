@@ -1,0 +1,2 @@
+const E=require('./engine.js'),T=require('./things.js');const sc=new E.Scene(700,600);const tm=(n,f,k=3)=>{const t=process.hrtime.bigint();for(let i=0;i<k;i++)f();console.log(n,(Number(process.hrtime.bigint()-t)/1e6/k).toFixed(0)+'ms')};
+tm('tree 440',()=>T.tree(sc,350,560,440,{gnarl:1.3,w:.09}));tm('tree 200',()=>T.tree(sc,350,560,200,{}));tm('fern',()=>T.fern(sc,350,400,80));tm('flower',()=>T.flower(sc,350,400,80));tm('player',()=>T.player(sc,350,400,100));tm('goat',()=>T.goat(sc,350,400,84));

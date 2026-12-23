@@ -1,0 +1,6 @@
+// near the eye: dark leaves low along the bottom edge
+const E=require('./engine.js'),T=require('./things.js'),P=require('./paint.js');const {R,rr,Ink,spline,wob}=E;
+const broad=(sc,x,y,h,a,w,c=[.33,.29,.2])=>{const q=wob(T.leafPoly(x,y,a,h,h*w,rr(-.7,.7),18),2,.04,true);sc.lay([q],c,1,{knock:1,flow:.4,edge:.4,eR:5});const m=q.length,mid=[];for(let i=0;i<=18;i++)mid.push([(q[i][0]+q[m-1-i][0])/2,(q[i][1]+q[m-1-i][1])/2]);sc.lay([q.slice(0,19).concat(mid.slice().reverse())],[.6,.5,.5],.7,{clip:[q],disp:1});const I=new Ink(sc);I.contour(q.slice(0,19),1.6);I.contour(q.slice(18),1.3);I.line(mid,1.2);for(let i=2;i<16;i++)for(const s of[0,1]){const e=s?q[Math.min(18,i+3)]:q[m-1-Math.min(18,i+3)];if(R()<.8)I.line(spline([mid[i],[(mid[i][0]+e[0])/2,(mid[i][1]+e[1])/2-3],e]),rr(.5,.9),{taper:.5})}I.flush()};
+const bunch=(sc,x,y,s=1,c)=>{for(const[a,h,w]of[[-2.5,190,.42],[-.7,200,.42],[-2,230,.4],[-1.2,235,.4],[-1.6,200,.42]])broad(sc,x+rr(-14,14)*s,y,h*rr(.85,1.1)*s,a+rr(-.1,.1),w,c)};
+const row=(sc,o={})=>{const W=sc.w,H=sc.h;for(let i=0;i<26;i++){const u=i/25,x=u*W,e=Math.abs(u-.5)*2;if(e<(o.gap??.32))continue;P.thicket(sc,x+rr(-20,20),H+rr(10,34),rr(120,190)*(.55+.55*e),{cols:o.cols||[[.36,.31,.2],[.27,.22,.16],[.2,.15,.13]],fern:6,blades:20,leaf:11})}for(const x of o.at||[70,1840,1650])bunch(sc,x,H+30,1,o.c)};
+module.exports={broad,bunch,row};
