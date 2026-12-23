@@ -7,13 +7,13 @@ const pond={x:50,y:49,a:4.8,b:3.3},home={x:31.6,y:56.8,door:-1.21},gate=[39.4,44
 const things=[],flats=[],solids=[];const add=(k,x,y,o={})=>{const t={k,x,y,s:1,f:0,...o};things.push(t);return t},flat=(k,x,y,s=1,f=0,sy=1)=>flats.push({k,x,y,s,f,sy}),solid=(kind,x,y,a,b)=>solids.push({kind,x,y,a,b});// a,b: half width, half depth. walls and the house are boxes with round ends
 const seg=(px,py,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((px-a[0])*dx+(py-a[1])*dy)/(dx*dx+dy*dy)));return Math.hypot(px-a[0]-dx*t,py-a[1]-dy*t)};
 const dP=(P,x,y)=>{let d=99;for(let i=1;i<P.length;i++)d=Math.min(d,seg(x,y,P[i-1],P[i]));return d},dPath=(x,y)=>Math.min(dP(path,x,y),dP(side,x,y)+.12,dP(side2,x,y)+.12,dP(side3,x,y)+.2);
-const inPond=(x,y,m=0)=>((x-pond.x)/(pond.a+m))**2+((y-pond.y)/(pond.b+m))**2<1,nearHome=(x,y,m)=>Math.abs(x-home.x)<4.6+m&&y>home.y-2.2-m&&y<home.y+1.6+m;
+const inPond=(x,y,m=0)=>((x-pond.x)/(pond.a+m))**2+((y-pond.y)/(pond.b+m))**2<1,nearHome=(x,y,m)=>Math.abs(x-home.x)<4.6+m&&y>home.y-3.8-m&&y<home.y+1.6+m;
 const beds=[{x:33.2,y:62.4,a:2.6,b:.55},{x:33.4,y:64.2,a:2.7,b:.55}],nearBed=(x,y,m)=>beds.some(b=>Math.abs(x-b.x)<b.a+m&&Math.abs(y-b.y)<b.b+m);
 // a tree with its feet: roots and shade flat on the ground, the tree, leaves and blades before it
 let nt=0;const tree=(k,x,y,s,f)=>{nt++;const dry=k==='bare',sm=k==='grey'||dry;add(k,x,y,{s,f,tree:1});solid('tree',x,y-.1*s,(dry?.66:sm?.88:1.08)*s,(dry?.34:.46)*s)};
 const rock=(x,y,s,dry)=>{const k='rock'+(nt++&1);add(k,x,y,{s,f:nt>>1&1,rock:1});solid('rock',x,y-.12*s,.78*s,.3*s)};
 let nw=0;const wall=(x,y,s,f)=>{const i=nw++&1;add('wall'+i,x,y,{s,f,wall:1});solid('wall',x,y-.55,4.75*s,.62)};
-add('home',home.x,home.y,{home:1});solid('home',home.x,home.y-.85,4.15,.9);
+add('home',home.x,home.y,{home:1});solid('home',home.x,home.y-1.65,4.15,1.7);
 for(const[k,x,y,s]of[['grey',23.4,59.6,1.05],['green',46.4,58.6,1.1],['grey',30.6,51,1.05],['grey',37.6,51.6,.95],['green',35.6,45.6,1.1],['grey',45.2,42.6,1.02],['grey',45.6,36.6,1.1],['green',36,34.8,1.05],['green',58.4,56.4,1],['bare',56.4,41.2,1.1],['green',22,69.4,1.05],['grey',52.6,68.6,1.05],['grey',30,74.4,1.05],['green',45.4,73.2,1.05],['bare',47.6,30.6,1],['bare',35.6,29,.9],['grey',16.6,54,1.05],['green',66.6,60.4,1.05],['grey',69,47,1]])tree(k,x,y,s,k==='green'&&x>40||k==='grey'&&x<40?1:0);
 const clear=(x,y,m)=>solids.every(s=>Math.hypot(Math.max(0,Math.abs(s.x-x)-(s.kind==='wall'?s.a:0)),(s.y-y)*1.2)>m+(s.kind==='wall'?1:.6));
 // the ravine: broken faces stand like the wings of a stage, left and right in turn, and the way winds between them
