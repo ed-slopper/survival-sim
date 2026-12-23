@@ -1,7 +1,7 @@
 'use strict';
 // ---------- solid puppets: models with bones, lit by the lamps of the stage, bent with the land
 // models.bin: uint32 length of the description, the description, then the data (see PUPPET3D.md)
-const STEP=16; // limbs are held on this many poses a second, like puppets moved by hand. 0 = perfectly smooth
+const STEP=12; // limbs are held on this many poses a second, like puppets moved by hand. 0 = perfectly smooth
 const Solid=(gl,prog,COM,LOOK,LITE)=>{
 const KEY=[-.50,-.70,.51],kl=Math.hypot(...KEY),L=KEY.map(v=>v/kl),ul=Math.hypot(L[0],L[1]),UX=[-L[1]/ul,L[0]/ul,0],UY=[L[1]*UX[2]-L[2]*UX[1],L[2]*UX[0]-L[0]*UX[2],L[0]*UX[1]-L[1]*UX[0]];
 const f3=a=>'vec3('+a.map(v=>v.toFixed(5)).join(',')+')',SR=11.5,SD=26,SZ=LITE===2?512:1024;
@@ -16,7 +16,7 @@ precision highp float;precision highp int;
 `+COM+SHC+`layout(location=0)in vec3 p;layout(location=1)in vec2 b;layout(location=2)in vec3 nn;layout(location=3)in float wb;layout(location=4)in vec2 t;layout(location=5)in vec4 m;
 layout(location=6)in vec4 i0;layout(location=7)in vec4 i1;layout(location=8)in vec4 i2;
 uniform vec3 uSc,uOf;uniform vec3 uBx;uniform float uLn; // uBx: front edge, height, live
-${sk?'uniform vec4 uQ[56];vec3 rot(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}':''}
+${sk?'uniform vec4 uQ[80];vec3 rot(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}':''}
 out vec2 u;${sh?'':'out vec3 n,e,fl;out vec4 mm;flat out vec4 col;out vec3 k;'}
 void main(){vec3 q=p*uSc+uOf,N=nn;u=t;
 ${sk?'int A=int(b.x+.5)*2,B=int(b.y+.5)*2;vec3 qa=rot(uQ[A],q)+uQ[A+1].xyz,na=rot(uQ[A],N);if(wb>0.){qa=mix(qa,rot(uQ[B],q)+uQ[B+1].xyz,wb);na=mix(na,rot(uQ[B],N),wb);}q=qa;N=na;':''}
@@ -81,15 +81,20 @@ const read=(buf,atlas)=>{const n=new DataView(buf).getUint32(0,true),J=JSON.pars
 // ---- movements. A pose is worked out only when the limbs move to their next hold, and they glide softly into it
 const nlerp=(o,a,b,t,n)=>{for(let i=0;i<n*4;i+=4){const s=a[i]*b[i]+a[i+1]*b[i+1]+a[i+2]*b[i+2]+a[i+3]*b[i+3]<0?-1:1;let l=0;for(let j=0;j<4;j++){const v=a[i+j]+(b[i+j]*s-a[i+j])*t;o[i+j]=v;l+=v*v}l=1/Math.sqrt(l||1);for(let j=0;j<4;j++)o[i+j]*=l}for(let i=n*4;i<n*4+3;i++)o[i]=a[i]+(b[i]-a[i])*t};
 const sample=(m,v,ph,o)=>{const n=m.bones.length,K=v.keys,f=v.loop?((ph%1)+1)%1*K:Math.min(1,Math.max(0,ph))*(K-1),i=Math.min(K-1,Math.floor(f)),j=v.loop?(i+1)%K:Math.min(K-1,i+1),t=f-i,a=TA,b=TB;for(let k=0;k<n*4;k++){a[k]=v.Q[i*n*4+k]/32767;b[k]=v.Q[j*n*4+k]/32767}for(let k=0;k<3;k++){a[n*4+k]=v.R[i*3+k]/8192;b[n*4+k]=v.R[j*3+k]/8192}nlerp(o,a,b,t,n)};
-const TA=new Float32Array(131),TB=new Float32Array(131),TC=new Float32Array(131);
-const actor=name=>({name,mv:null,k:1,A:null,tk:-1,U:new Float32Array(224)});
+const TA=new Float32Array(163),TB=new Float32Array(163),TC=new Float32Array(163),TQ=new Float32Array(4);
+const actor=name=>({name,mv:null,k:1,A:null,tk:-1,U:new Float32Array(320)});
 const qm=(a,b,o,i)=>{const[ax,ay,az,aw]=a,[bx,by,bz,bw]=b;o[i]=aw*bx+ax*bw+ay*bz-az*by;o[i+1]=aw*by-ax*bz+ay*bw+az*bx;o[i+2]=aw*bz+ax*by-ay*bx+az*bw;o[i+3]=aw*bw-ax*bx-ay*by-az*bz};
 const qr=(q,i,x,y,z)=>{const a=q[i],b=q[i+1],c=q[i+2],w=q[i+3],tx=2*(b*z-c*y),ty=2*(c*x-a*z),tz=2*(a*y-b*x);return[x+w*tx+b*tz-c*ty,y+w*ty+c*tx-a*tz,z+w*tz+a*ty-b*tx]};
 // t: the clock, ph: how far the movement is (0..1), fast: a movement that starts at once
-const pose=(a,mv,ph,t)=>{const m=M[a.name];if(!m||!m.skin)return;const n=m.bones.length,N=n*4+3,v=m.moves[mv]||m.moves.stand||Object.values(m.moves)[0];
- if(!a.A){a.A=new Float32Array(N);a.B=new Float32Array(N);a.S=new Float32Array(N);a.C=new Float32Array(N);sample(m,v,ph,a.B);a.A.set(a.B);a.mv=mv}
- const tk=STEP?Math.floor(t*STEP):t;if(tk!==a.tk){a.tk=tk;a.A.set(a.B);if(mv!==a.mv){a.mv=mv;a.S.set(a.B);a.k=0}a.k=Math.min(1,a.k+(STEP?.34:.12));sample(m,v,ph,TC);if(a.k<1)nlerp(a.B,a.S,TC,a.k,n);else a.B.set(TC.subarray(0,N))}
- const f=STEP?t*STEP-tk:1,e=Math.min(1,f/.7);nlerp(a.C,a.A,a.B,e*e*(3-2*e),n);const U=a.U,C=a.C;
+const pose=(a,mv,ph,t,lay,yw)=>{const m=M[a.name];if(!m||!m.skin)return;const n=m.bones.length,N=n*4+3,v=m.moves[mv]||m.moves.stand||Object.values(m.moves)[0],go=v.dist&&v.loop,tk=Math.floor(t*STEP),key=mv+'|'+(lay||'');
+ if(!a.A){for(const k of['A','B','S','C'])a[k]=new Float32Array(N);sample(m,v,ph,a.B);a.A.set(a.B);a.C.set(a.B);a.mv=key;a.t=t}
+ if(key!==a.mv){a.mv=key;a.S.set(a.C);a.k=0;if(!go){sample(m,v,ph,a.B);a.A.set(a.B);a.tk=tk}}a.k=Math.min(1,a.k+Math.min(.1,Math.max(0,t-a.t))/.2);a.t=t;
+ // what walks follows the way covered in every picture, what acts goes from hold to hold
+ if(go)sample(m,v,ph,TC);else{if(tk!==a.tk){a.tk=tk;a.A.set(a.B);sample(m,v,ph,a.B)}const e=Math.min(1,(t*STEP-tk)/.7);nlerp(TC,a.A,a.B,e*e*(3-2*e),n)}
+ const w=lay&&m.moves[lay];if(w&&w.mask){if(!w.ix){w.ix=w.mask.map(q=>m.bones.findIndex(b=>b.n===q));w.F=Float32Array.from(w.Q.subarray(0,n*4),q=>q/32767)}for(const i of w.ix)for(let k=i*4;k<i*4+4;k++)TC[k]=w.F[k]}
+ const U=a.U,C=a.C;if(a.k<1)nlerp(C,a.S,TC,a.k*a.k*(3-2*a.k),n);else C.set(TC.subarray(0,N));
+ // the head looks first where one is going to turn, the chest a little
+ if(yw){if(!m.hd)m.hd=['head','chest'].map(q=>m.bones.findIndex(b=>b.n===q));m.hd.forEach((i,j)=>{if(i<0)return;const h=yw*(j?.09:.24);qm([0,0,Math.sin(h),Math.cos(h)],[C[i*4],C[i*4+1],C[i*4+2],C[i*4+3]],TQ,0);C.set(TQ,i*4)})}
  for(let i=0;i<n;i++){const b=m.bones[i],o=i*8,p=b.p,at=b.at;if(p<0){for(let k=0;k<4;k++)U[o+k]=C[i*4+k];for(let k=0;k<3;k++)a.h=0;const r=qr(U,o,-at[0],-at[1],-at[2]);for(let k=0;k<3;k++)U[o+4+k]=at[k]+r[k]+C[n*4+k]}
   else{const q=p*8;qm(U.subarray(q,q+4),C.subarray(i*4,i*4+4),U,o);const w=qr(U,q,at[0],at[1],at[2]),r=qr(U,o,-at[0],-at[1],-at[2]);for(let k=0;k<3;k++)U[o+4+k]=w[k]+U[q+4+k]+r[k]}}};
 // what a hand holds: held.at is counted from the pivot of the hand, held.q turns the thing against the resting hand
@@ -98,14 +103,14 @@ const grip=(a,it,out)=>{const m=M[a.name],h=M[it].held||{},i=m.bones.findIndex(b
 let used=[],n=0;
 const begin=()=>{for(const m of used)m.L.length=0;used=[];n=0};
 const add=(name,x,y,z,yaw,s,tilt=0,fade=0,glow=0,tint=null,sway=0,bones=null,cast=true)=>{const m=M[name];if(!m||n>=MAXI)return;n++;if(!m.L.length)used.push(m);m.L.push([x,y,z,yaw,s,tilt,fade,glow,tint?tint[0]:1,tint?tint[1]:1,tint?tint[2]:1,sway,bones,cast])};
-const ID=new Float32Array(224);for(let i=3;i<224;i+=8)ID[i]=1;
+const ID=new Float32Array(320);for(let i=3;i<320;i+=8)ID[i]=1;
 // runs of like things: cast first, then without fade, then fading
 const pack=()=>{let c=0;for(const m of used){m.L.sort((a,b)=>(a[6]!==0)-(b[6]!==0));m.at=c;m.nf=0;for(const q of m.L){if(q[6]===0)m.nf++;for(let i=0;i<12;i++)D[c*NI+i]=q[i];c++}}gl.bindBuffer(gl.ARRAY_BUFFER,ib);gl.bufferSubData(gl.ARRAY_BUFFER,0,D,0,c*NI)};
 const point=i=>{gl.bindBuffer(gl.ARRAY_BUFFER,ib);for(let k=0;k<3;k++)gl.vertexAttribPointer(6+k,4,gl.FLOAT,false,NI*4,(i*NI+k*4)*4)};
 let tris=0,calls=0;
 const run=(p,m,part,from,cnt,setup)=>{if(!cnt||!part||!part[1])return;const u=setup(p);gl.uniform3f(u.uSc,...m.scale);gl.uniform3f(u.uOf,...m.off);gl.uniform3f(u.uBx,m.box[0][1],m.box[1][2],m.lit);u.tA&&gl.uniform1i(u.tA,m.tx);gl.bindVertexArray(m.va);
  const go=(i,c)=>{point(i);gl.drawElementsInstanced(gl.TRIANGLES,part[1],gl.UNSIGNED_SHORT,part[0]*2,c);tris+=part[1]/3*c;calls++};
- const held=m.L[from]&&m.L[from][12];if(m.skin||held)for(let i=0;i<cnt;i++){gl.uniform4fv(u.uQ,(m.L[from+i][12]||ID).subarray(0,56*4));go(m.at+from+i,1)}else go(m.at+from,cnt)};
+ const held=m.L[from]&&m.L[from][12];if(m.skin||held)for(let i=0;i<cnt;i++){gl.uniform4fv(u.uQ,(m.L[from+i][12]||ID).subarray(0,80*4));go(m.at+from+i,1)}else go(m.at+from,cnt)};
 let cx=0,cy=0;const lean=.0;
 const center=(x,y)=>{ // the map moves in whole dots, so that no edge crawls
  const px=SR*2/SZ,X=x,Y=-y,a=X*UX[0]+Y*UX[1],b=X*UY[0]+Y*UY[1],da=Math.round(a/px)*px-a,db=Math.round(b/px)*px-b;return[X+UX[0]*da+UY[0]*db,Y+UX[1]*da+UY[1]*db,UY[2]*db]};
