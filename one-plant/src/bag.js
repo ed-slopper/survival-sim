@@ -3,7 +3,7 @@
 const Bag=(()=>{
 const N=(n,a,b)=>n===1?a:b||a+'s';
 const things=()=>{const v=G.inv,o=[];
- for(const id in v.seeds)if(v.seeds[id]>0&&SP(+id))o.push({g:'To plant',t:SP(+id).name+' seeds',n:v.seeds[id],ic:icon('seed',seedRamp(SP(+id))),d:'Plant them in dark, soft earth. Water them every day.',hold(){G.seedSel=+id;G.tool='seed'}});
+ for(const id in v.seeds)if(v.seeds[id]>0&&SP(+id))o.push({g:'To plant',t:SP(+id).name+' seeds',n:v.seeds[id],ic:plantSprite(SP(+id),2,1),d:Pouch.use(SP(+id))+' '+Pouch.what(SP(+id),2).join(' ')+' Water it every day until it stands.',hold(){G.seedSel=+id;G.tool='seed'}});
  const T={};for(const id of v.trims||[])T[id]=(T[id]||0)+1;for(const id in T)if(SP(+id))o.push({g:'To plant',t:SP(+id).name+' cutting',n:T[id],ic:icon('trim',leafRamp(SP(+id))),d:'It grows into an exact copy of the plant you cut it from.',hold(){const i=v.trims.lastIndexOf(+id);if(i>=0)v.trims.push(v.trims.splice(i,1)[0]);G.tool='trim'}});
  if(v.charm>0)o.push({g:'To plant',t:'Strange seed',n:v.charm,ic:icon('star'),d:'Plant it. What comes up will not be ordinary.',hold(){G.tool='charm'}});
  if(v.clay>0)o.push({g:'To build with',t:'Clay',n:v.clay,ic:icon('clay'),d:'From digging, and from breaking rocks. It holds things together: helpers need a little, a house needs '+(typeof Build!=='undefined'?Build.need:30)+'.'});
@@ -16,7 +16,7 @@ UI.tabBag=function(p){const w=el('div','baglist'),d=el('div','detail'),L_=things
  let g=null,r;for(const q of L_){if(q.g!==g){g=q.g;w.append(el('b','bagh',esc(g)));r=el('div','row bagr');w.append(r)}const c=el('div','cell');c.title=q.t;c.append(artOf(q.ic,44));if(q.n!==undefined)c.append(el('u','',big(q.n)));c.onmousedown=()=>{show(q,c);Juice.sound('ui',3)};c.q=q;r.append(c)}
  p.append(w,d);if(!L_.length){w.append(el('p','','Empty. Dig where the ground glints, or break a rock.'));return}const f=[...w.querySelectorAll('.cell')];const n=f.find(c=>c.q.t===Bag.last)||f[0];show(n.q,n)};
 // the last pocket on the belt opens it
-const bar=UI.bar;UI.bar=function(){bar.call(this);const b=$('#bar');let s=b.querySelector('.bagslot');if(!s){s=el('div','slot bagslot');s.append(artOf(icon('sack'),40),el('i','',''));s.title='Bag';s.onmousedown=e=>{e.stopPropagation();UI.menu('Bag')};b.append(s)}const k=Input.pad?'Y':Input.label('bag'),i=s.querySelector('i');if(i.textContent!==k)i.textContent=k};
+const bar=UI.bar;UI.bar=function(){if(typeof Pouch!=='undefined')Pouch.init();bar.call(this);const b=$('#bar');let s=b.querySelector('.bagslot');if(!s){s=el('div','slot bagslot');s.append(artOf(icon('sack'),40),el('i','',''));s.title='Bag';s.onmousedown=e=>{e.stopPropagation();UI.menu('Bag')};b.append(s)}const k=Input.pad?'Y':Input.label('bag'),i=s.querySelector('i');if(i.textContent!==k)i.textContent=k};
 // a word when something goes in
 const NAME={clay:n=>n+' clay',honey:n=>n+' honey',wood:n=>n+' wood',charm:n=>n===1?'A strange seed':n+' strange seeds',find:()=>null};let got={},tm=0;
 const take=Drops.take;Drops.take=function(d){take.call(Drops,d);if(d.k==='seed'||d.k==='trim')return;const s=$('#bar .bagslot');if(s){s.classList.remove('hop');void s.offsetWidth;s.classList.add('hop')}if(!NAME[d.k]||d.k==='find'){if(d.k==='find')Bag.last=FIND[d.id]&&FIND[d.id][2];return}got[d.k]=(got[d.k]||0)+(d.n||1);clearTimeout(tm);tm=setTimeout(()=>{for(const k in got){UI.toast(NAME[k](got[k])+', in your bag');Bag.last=k==='clay'?'Clay':k==='charm'?'Strange seed':null}got={}},650)};

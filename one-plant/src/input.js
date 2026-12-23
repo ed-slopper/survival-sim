@@ -1,8 +1,8 @@
 'use strict';
 // ---------- hands. Any key can be moved, and a controller works. Everything else in the game goes on hearing the first set of keys
 const Input=(()=>{
-const ACTS=[['up','Walk up','w'],['left','Walk left','a'],['down','Walk down','s'],['right','Walk right','d'],['use','Use what you hold','f',1],['act','Open, talk, pick up','e'],['next','Next tool','q',1],['bag','Bag','i',1],['book','Journal','tab'],['slow','Walk slowly','shift'],['turn','Turn a vine','r'],['take','Take a helper out','x']];
-const PADS=[['Left stick','Walk'],['Right stick','Point'],['A','Use what you hold'],['X','Open, talk, pick up'],['B','Back'],['Y','Bag'],['LB and RB','Change tool'],['LT','Walk slowly'],['View','Journal'],['Menu','Settings']];
+const ACTS=[['up','Walk up','w'],['left','Walk left','a'],['down','Walk down','s'],['right','Walk right','d'],['use','Use what you hold','f',1],['act','Open, talk, pick up','e'],['next','Next tool','q',1],['seeds','Choose a seed','c',1],['same','Take seeds of the plant you point at','v',1],['bag','Bag','i',1],['book','Journal','tab'],['slow','Walk slowly','shift'],['turn','Turn a vine','r'],['take','Take a helper out','x']];
+const PADS=[['Left stick','Walk'],['Right stick','Point'],['A','Use what you hold'],['X','Open, talk, pick up'],['B','Back'],['Y','Bag'],['LB and RB','Change tool'],['RT','Choose a seed'],['LT','Walk slowly'],['View','Journal'],['Menu','Settings']];
 let B={},wait=null,pad=false,down=null;const def=()=>Object.fromEntries(ACTS.map(a=>[a[0],a[2]]));
 try{B={...def(),...JSON.parse(localStorage.getItem('oneplant.keys')||'{}')}}catch(e){B=def()}
 const keep=()=>{try{localStorage.setItem('oneplant.keys',JSON.stringify(B))}catch(e){}};
@@ -13,7 +13,7 @@ const ms=(type,button=0)=>dispatchEvent(new MouseEvent(type,{button,clientX:mous
 const playing=()=>typeof Game!=='undefined'&&Game.ready&&!Game.demo&&!Game.paused&&!UI.open&&!document.querySelector('.maker');
 const bag=()=>{if(typeof Game==='undefined'||!Game.ready||Game.demo||Game.paused||document.querySelector('.maker'))return;UI.untalk();UI.menu(UI.open?null:'Bag')};
 const next=d=>dispatchEvent(new WheelEvent('wheel',{deltaY:d}));
-const special=(n,on)=>{if(n==='bag'){if(on)bag()}else if(n==='next'){if(on&&playing())next(1)}else if(n==='use'){if(on){if(playing()||UI.talking)ms('mousedown')}else ms('mouseup')}};
+const special=(n,on)=>{if(n==='bag'){if(on)bag()}else if(n==='seeds'){if(on&&playing()){G.tool='seed';Pouch.toggle();UI.sig='';UI.bar()}}else if(n==='same'){if(on&&playing())Pouch.same()}else if(n==='next'){if(on&&playing())next(1)}else if(n==='use'){if(on){if(playing()||UI.talking)ms('mousedown')}else ms('mouseup')}};
 const typing=e=>e.target&&/^(INPUT|TEXTAREA)$/.test(e.target.tagName||'')&&e.target.type!=='range';
 const held={};
 const hear=e=>{if(!e.isTrusted&&!e.testKey)return;const k=(e.key||'').toLowerCase(),on=e.type==='keydown';if(!k)return;
@@ -34,7 +34,7 @@ const I={ax:0,ay:0,get pad(){return pad},ACTS,PADS,nameOf,get binds(){return B},
 const was={};let sel=null,rep=0,aim=null,at=0,kd={};
 const vis=e=>{const r=e.getBoundingClientRect();return r.width>3&&r.height>3&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).pointerEvents!=='none'};
 // everything on the open page that can be pressed
-const root=()=>{const q=s=>{const e=document.querySelector(s);return e&&vis(e)?e:null};return q('#tripask')||q('#menu.show')||(UI.open==='cook'&&q('#wcook'))||(UI.talking&&q('#talk button')&&q('#talk'))||(q('#tray.show'))};
+const root=()=>{const q=s=>{const e=document.querySelector(s);return e&&vis(e)?e:null};return q('#tripask')||q('#menu.show')||(UI.open==='cook'&&q('#wcook'))||(UI.talking&&q('#talk button')&&q('#talk'))||q('#pouch.show')||(q('#tray.show'))};
 const list=r=>[...r.querySelectorAll('*')].filter(e=>(e.tagName==='BUTTON'||e.tagName==='INPUT'||e.onmousedown||e.onclick)&&!e.classList.contains('page')&&vis(e));
 const mark=e=>{if(sel&&sel!==e)sel.classList.remove('padsel');sel=e;if(e){e.classList.add('padsel');e.scrollIntoView&&e.scrollIntoView({block:'nearest'})}};
 const mid=e=>{const r=e.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]};
@@ -54,12 +54,12 @@ I.poll=(P=[...(navigator.getGamepads?navigator.getGamepads():[])].find(p=>p&&p.c
  if(typeof Game==='undefined'||!Game.ready&&!document.querySelector('.maker'))return done();if(Juice.wake&&any)Juice.wake();
  const st=document.querySelector('.story:not(.out)');if(st){if(hit[0])st.click();return done()}
  if(wait){if(hit[1]){const w=wait;wait=null;w('escape')}return done()}
- const r=root();if(r){clear();mouse.down=false;const X=Math.abs(x)>.5&&Math.abs(x)>=Math.abs(y)?Math.sign(x):0,Y=!X&&Math.abs(y)>.5?Math.sign(y):0,t=performance.now();if(!sel||!sel.isConnected||!r.contains(sel))go(r,0,0);if(!X&&!Y)rep=0;else if(t>rep){rep=t+(rep?130:320);go(r,X,Y)}
-  if(hit[0])press();if(hit[4])tab(-1);if(hit[5])tab(1);if((hit[1]||hit[3]||hit[9]||hit[8])&&!document.querySelector('.maker')&&r.id!=='tripask'){mark(null);if(r.id==='tray')UI.tray(false);else key('keydown','escape'),key('keyup','escape')}return done()}
+ const r=root();if(r){clear();mouse.down=false;const X=Math.abs(x)>.5&&Math.abs(x)>=Math.abs(y)?Math.sign(x):0,Y=!X&&Math.abs(y)>.5?Math.sign(y):0,t=performance.now();if(r.id==='pouch'){if(!X&&!Y)rep=0;else if(t>rep){rep=t+(rep?140:320);X?Pouch.step(X):Pouch.strain(Y)}if(hit[0]||hit[1]||hit[7])Pouch.close();return done()}if(!sel||!sel.isConnected||!r.contains(sel))go(r,0,0);if(!X&&!Y)rep=0;else if(t>rep){rep=t+(rep?130:320);go(r,X,Y)}
+  if(hit[0])press();if(hit[4])tab(-1);if(hit[5])tab(1);if((hit[1]||hit[3]||hit[9]||hit[8])&&!document.querySelector('.maker')&&r.id!=='tripask'){mark(null);if(r.id==='tray')UI.tray(false);else if(r.id==='pouch')Pouch.close();else key('keydown','escape'),key('keyup','escape')}return done()}
  mark(null);
  if(Game.paused){hold('a',x<-.4);hold('d',x>.4);hold('w',y<-.4);hold('s',y>.4);hold(' ',now[0]);if(hit[1]){key('keydown','escape');key('keyup','escape')}return done()}
  if(kd[' '])clear();if(kd.a||kd.d||kd.w||kd.s)clear();I.ax=x;I.ay=y;
  if(UI.talking){if(hit[0]||hit[1]||hit[2]){UI.untalk()}return done()}
- if(!Game.busy)point(rx,ry);if(hit[0])ms('mousedown');if(up(0))ms('mouseup');if(hit[2])ms('mousedown',2);if(hit[3])bag();if(hit[4])next(-1);if(hit[5])next(1);hold('shift',now[6]);if(hit[8])key('keydown','tab'),key('keyup','tab');if(hit[9])key('keydown','escape'),key('keyup','escape');done()};
+ if(!Game.busy)point(rx,ry);if(hit[0])ms('mousedown');if(up(0))ms('mouseup');if(hit[2])ms('mousedown',2);if(hit[3])bag();if(hit[7])special('seeds',1);if(hit[4])next(-1);if(hit[5])next(1);hold('shift',now[6]);if(hit[8])key('keydown','tab'),key('keyup','tab');if(hit[9])key('keydown','escape'),key('keyup','escape');done()};
 const loop=()=>{try{I.poll()}catch(e){console.warn(e)}requestAnimationFrame(loop)};requestAnimationFrame(loop);
 return I})();
