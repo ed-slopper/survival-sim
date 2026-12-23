@@ -189,9 +189,9 @@ const snd=k=>{if(!ac||ac.state!=='running'||G.mute)return;try{if(k==='dig'){puff
 // ---------- hands
 const ITEMS=['hand','spade','cut','water','seed'],btn=[...document.querySelectorAll('#bar button')],hold=i=>{G.held=(i+5)%5;btn.forEach((b,n)=>b.classList.toggle('on',n===G.held));dot()};
 const dot=()=>{const c=KC[G.seed].map(v=>Math.round(Math.min(1,v*1.12)*255));$('#kind').style.background='rgb('+c+')'};
-btn.forEach((b,i)=>b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();wake();G.keys=0;hold(i)}));
+btn.forEach((b,i)=>b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();wake();G.keys=0;hold(G.held===i?0:i)}));
 const keys={},stick={id:null,x:0,y:0,ox:0,oy:0,on:false,t:0};let was={},hit=false;
-const KM={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};addEventListener('keydown',e=>{wake();const k=e.key.toLowerCase();if(/^arrow|^ $|^tab$/.test(k))e.preventDefault();keys[KM[k]||k]=1;G.keys=1;if(!e.repeat){if(k==='e'||k===' '||k==='f'||k==='enter')hit=true;if(k>='1'&&k<='5')hold(+k-1);if(k==='tab')hold(G.held+(e.shiftKey?4:1));if(k==='escape')pan()}});addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[KM[k]||k]=0});addEventListener('blur',()=>{for(const k in keys)keys[k]=0;letgo()});
+const KM={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};addEventListener('keydown',e=>{wake();const k=e.key.toLowerCase();if(/^arrow|^ $|^tab$/.test(k))e.preventDefault();keys[KM[k]||k]=1;G.keys=1;if(!e.repeat){if(k==='e'||k===' '||k==='f'||k==='enter')hit=true;if(k>='1'&&k<='5')hold(G.held===+k-1?0:+k-1);if(k==='tab')hold(G.held+(e.shiftKey?4:1));if(k==='escape')pan()}});addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[KM[k]||k]=0});addEventListener('blur',()=>{for(const k in keys)keys[k]=0;letgo()});
 cv.addEventListener('wheel',e=>hold(G.held+(e.deltaY>0?1:4)),{passive:true});
 const st=$('#st'),nub=$('#st i'),letgo=()=>{stick.id=null;stick.on=false;stick.x=stick.y=0;st.style.display='none'},DRAG=11;
 // a short touch acts on the ground there. A finger that moves is the walking stick. Whichever comes first, the other is off until the finger lifts
