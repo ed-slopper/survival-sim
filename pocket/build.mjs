@@ -13,7 +13,7 @@ const html=rd(GAME+'/index.html'),have=f=>fs.existsSync(f);
 const key=(...a)=>crypto.createHash('md5').update(a.map(String).join('|')).digest('hex').slice(0,14);
 // ---- code
 const list=[...html.matchAll(/<script[^>]*src="?([^">\s]+)/g)].map(m=>[m[1],GAME+'/'+m[1]]).filter(l=>!HALF||!like(HALF.drop,l[0])),main=list.findIndex(l=>/main\.js$/.test(l[0]));
-for(const f of['seedbook.js','phone.js','herd.js','touch.js','pace.js'])if(have(D+'/src/'+f)){const e=[f,D+'/src/'+f];/^(seedbook|phone|herd)/.test(f)?list.splice(list.findIndex(l=>/main\.js$/.test(l[0])),0,e):list.push(e)}
+for(const f of['seedbook.js','phone.js','herd.js','grass.js','tapgo.js','touch.js','pace.js'])if(have(D+'/src/'+f)){const e=[f,D+'/src/'+f];/^(seedbook|phone|herd|grass)/.test(f)?list.splice(list.findIndex(l=>/main\.js$/.test(l[0])),0,e):list.push(e)}
 if(HALF)list.splice(list.findIndex(l=>/main\.js$/.test(l[0])),0,['half.js',D+'/src/half.js']);
 // pictures as letters (half/pics.py), painted when the game opens
 const PIC=HALF&&JSON.parse(rd(D+'/half/pics.json')),PN=HALF?Object.keys(PIC):[];

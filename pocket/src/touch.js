@@ -91,12 +91,15 @@ const tap=f=>{const{x,y}=f;let t=f.t.isConnected?f.t:D.elementFromPoint(x,y)||D.
 const shut=()=>{if(D.activeElement&&D.activeElement.blur)D.activeElement.blur();if(typeof Pouch!=='undefined'&&Pouch.on)Pouch.close();else if(UI.open==='cook'&&typeof Wild!=='undefined')Wild.closeCook();else{key('keydown','Escape');key('keyup','Escape')}};
 
 // ---- the land under a finger
-const findT=(x,y)=>{const k=GL.scale*TS;for(const d of[0,.35,.7])for(let a=0;a<(d?8:1);a++){const wx=(x/GL.scale+Game.cam[0])/TS+Math.cos(a*.785)*d,wy=(y/GL.scale+Game.cam[1])/TS+Math.sin(a*.785)*d,T=thing(over(wx,wy));if(T)return[T,wx,wy]}return null};
+// what works the ground is not drawn aside to a thing next to the spot
+const earth=()=>/^(shovel|can|snips|seed|trim|charm|gseed|hay|grow)$/.test(G.tool)&&!homey(),wide=()=>earth()?[0]:[0,.35,.7];
+const findT=(x,y,wd=wide())=>{const k=GL.scale*TS;for(const d of wd)for(let a=0;a<(d?8:1);a++){const wx=(x/GL.scale+Game.cam[0])/TS+Math.cos(a*.785)*d,wy=(y/GL.scale+Game.cam[1])/TS+Math.sin(a*.785)*d,T=thing(over(wx,wy));if(T)return[T,wx,wy]}return null};
 const tapLand=(x,y)=>safe(()=>{walk=null;const h=findT(x,y);let X=x,Y=y;if(h)[X,Y]=seePt(h[1],h[2]);mouse.x=X;mouse.y=Y;mouse.moved=now();Game.aimMouse();const o=Game.over,m=G.me;if(!o)return;look=now()+1500;
  if(h&&!LONG()){press('mousedown',homey()?0:2);press('mouseup',homey()?0:2);return}
+ if(!h&&G.tool==='blade'&&!Game.reach(o.wx,o.wy,2.6)&&!(Foes.list||[]).some(f=>!f.dead&&Math.hypot(f.x-o.wx,f.y-o.wy)<2)){go(o);return}
  if(h||LONG()||G.tool==='axe'){press('mousedown');setTimeout(()=>press('mouseup'),60);return}
- if(!L().deep&&L().live[o.i]&&Plant.grown(o.i)&&!Game.reach(o.x+.5,o.y+.7,3.4)){go(o);return}
- if(Game.reach(o.x+.5,o.y+.7)){press('mousedown');press('mouseup');return}go(o)});
+ // anywhere on the ground: the person goes there and does it (tapgo.js)
+ if(L().deep&&!Game.reach(o.x+.5,o.y+.7)){go(o);return}if(!Game.reach(o.x+.5,o.y+.7)&&Juice.ring)Juice.ring(o.wx,o.wy,'#fff3d2');press('mousedown');press('mouseup')});
 const homey=()=>G.deep&&G.deep.kind==='home';
 const go=o=>{const m=G.me,p=Game.path(L(),m.x,m.y,o.wx,o.wy,.6);if(!p.length)return;walk={p,t:0,x:o.wx,y:o.wy,n:p.length};if(Juice.ring)Juice.ring(o.wx,o.wy,'#fff3d2')};
 const holdLand=f=>safe(()=>{ // held still: what is this? At home it lifts the furniture
