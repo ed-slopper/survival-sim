@@ -1,0 +1,114 @@
+/* hands on glass (touch.js). Loaded last. Everything hangs on two numbers: --s, one dot of the pages, and --f, the reading size.
+   html.touch: there is a touch screen. html.phone: it is small. .upright and .sideways: how it is held */
+html.touch{--zl:max(10px,env(safe-area-inset-left,0px));--zr:max(10px,env(safe-area-inset-right,0px));--zt:max(8px,env(safe-area-inset-top,0px));--zb:max(8px,env(safe-area-inset-bottom,0px));overscroll-behavior:none;touch-action:none;-webkit-text-size-adjust:100%}
+html.touch,html.touch body{height:100%;width:100%;overflow:hidden}html.touch body{position:fixed;inset:0;height:auto}
+html.touch *{-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+html.touch input{-webkit-user-select:text;user-select:text;font-size:max(16px,1em)}
+html.touch canvas{touch-action:none}
+html.touch :is(.page>div,.opts,.look,#talk,#pouch,.prow,#wcook,.tabs,.settings,.lread){touch-action:pan-x pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+html.touch .tpress{filter:brightness(1.18)!important}html.touch button.tpress{translate:0 2px}
+
+/* ---- the controls */
+#tpad,#ttop{position:fixed;inset:0;pointer-events:none;transition:opacity .35s;image-rendering:pixelated}#tpad *,#ttop *,#tx *{pointer-events:none;image-rendering:pixelated}#tpad canvas,#ttop canvas,#tx canvas{display:block}
+#tpad.off,#ttop.off{opacity:0;transition:opacity .12s;visibility:hidden}html.tpad :is(#tpad,#ttop,#tx){display:none}
+#tstick{position:absolute;left:0;top:0;width:112px;height:112px;transform:translate(calc(var(--zl) + 14px),calc(var(--vh,100vh) - var(--zb) - 128px));opacity:.42;transition:opacity .3s}
+html.upright #tstick{transform:translate(calc(var(--zl) + 4px),calc(var(--vh,100vh) - var(--zb) - 192px))}
+#tstick.live{opacity:.86;transition:opacity .08s}#tpad.idle #tstick:not(.live){opacity:.2}
+#tknob{position:absolute;left:30px;top:30px;width:52px;height:56px}
+#tuse,#tact,#tbag{position:absolute;display:grid;place-items:center;opacity:.86;transition:opacity .3s,scale .16s cubic-bezier(.3,1.7,.5,1)}
+#tuse>canvas,#tact>canvas,#tbag>canvas{grid-area:1/1}#tuse>div,#tact>div,#tbag>div{grid-area:1/1;position:relative;z-index:1;display:grid;place-items:center;filter:drop-shadow(0 2px 0 #150f22)}
+#tuse{right:calc(var(--zr) + 8px);bottom:calc(var(--zb) + 8px);width:84px;height:90px}#tuseI{margin-top:-6px}#tuseI u{position:absolute;right:-6px;bottom:-7px;text-decoration:none;font:700 15px/1 Kreon,serif;color:#fff4d0;text-shadow:0 0 2px #150f22,0 0 2px #150f22,0 1px 0 #150f22,0 0 3px #150f22}#tuse.low u{color:#ff9c7c}
+#tact{right:calc(var(--zr) + 92px);bottom:calc(var(--zb) + 52px);width:64px;height:70px;opacity:0;scale:.6}#tact.on{opacity:.95;scale:1}#tactI{margin-top:-6px}
+html.upright #tuse{bottom:calc(var(--zb) + 84px)}html.upright #tact{right:calc(var(--zr) + 34px);bottom:calc(var(--zb) + 184px)}
+#tpad.idle #tuse{opacity:.5}#tuse.down,#tact.down,#tbag.down{opacity:1!important;translate:0 3px;filter:brightness(1.15)}
+#tbag{left:var(--zl);top:var(--zt);width:50px;height:56px}#tbagI{margin-top:-6px}
+#tx{position:fixed;right:calc(var(--zr) + 2px);top:calc(var(--zt) + 2px);width:48px;height:54px;display:none;place-items:center;z-index:61}#tx.on{display:grid}#tx>canvas{grid-area:1/1}#tx>div{grid-area:1/1;z-index:1;margin-top:-6px}
+#ttip{position:fixed;left:0;top:0;z-index:70;pointer-events:none;max-width:min(300px,80vw);padding:6px 12px 8px;background:#241d3a;color:#f6e8c8;font:500 16px/1.25 Kreon,serif;box-shadow:0 0 0 2px #1a0f1d,0 0 0 4px #b8713c,0 0 0 6px #1a0f1d;opacity:0}#ttip.on{opacity:1}
+
+/* ================= small screens */
+html.phone[data-ui]{--s:1.33333px;--f:17px;--z:1;--face:85.333px;--body:2;--gap:6px;font-size:17px}
+html.phone[data-ui=mix]{--barh:46}
+html.phone #ui>div:not(#menu){max-width:calc(100vw - var(--zl) - var(--zr))}
+/* what is glanced at */
+html.phone[data-ui] #sky{right:var(--zr);top:var(--zt)}html.phone[data-ui] #sky b{font-size:21px;line-height:.95}html.phone[data-ui] #sky span{font-size:15px;line-height:1}
+html.phone[data-ui] #hp{left:calc(var(--zl) + 60px);top:calc(var(--zt) + 4px)}
+html.phone[data-ui] :is(#bar,#tray){--s:1px}html.phone[data-ui] #bar{bottom:calc(var(--zb) - 2px);max-width:calc(100vw - var(--zl) - var(--zr) - 330px);overflow-x:auto;overflow-y:hidden;scrollbar-width:none;gap:2px;justify-content:flex-start;padding:4px 5px 5px;touch-action:none;transition:opacity .25s}html.phone #bar::-webkit-scrollbar{display:none}
+html.phone.upright[data-ui] #bar{max-width:calc(100vw - var(--zl) - var(--zr));bottom:var(--zb)}
+html.phone[data-ui] :is(#bar,#tray) .slot{width:46px;height:46px;flex:none}html.phone #bar .slot.bagslot,html.touch .slot i{display:none}
+html.phone[data-ui] .slot u{font-size:15px}html.phone[data-ui=mix] :is(#bar,#tray) .slot.on::before{inset:-3px}
+html.phone[data-ui] #tray{bottom:calc(var(--zb) + 78px);flex-wrap:wrap;justify-content:center}html.touch .slot.peek{filter:brightness(1.4)}
+html.phone.upright[data-ui] #tray{bottom:calc(var(--zb) + 84px)}
+html.phone[data-ui] #near{bottom:auto;top:var(--zt);max-width:min(330px,calc(100vw - var(--zl) - var(--zr) - 290px));font-size:15px;line-height:1.15;translate:-20px 0}html.phone[data-ui] #near b{font-size:18px}
+html.phone.upright[data-ui] #near{top:calc(var(--zt) + 64px);max-width:calc(100vw - 30px);translate:0 0}
+html.phone[data-ui] #hint{bottom:calc(var(--zb) + 82px);width:min(420px,calc(100vw - 320px));}html.phone.upright[data-ui] #hint{bottom:auto;top:calc(var(--zt) + 78px);width:calc(100vw - 40px)}html.phone[data-ui] #hint span{font-size:23px}html.phone[data-ui] #hint small{font-size:18px}
+html.phone[data-ui] #toasts{left:calc(var(--zl) + 4px);bottom:auto;top:calc(var(--zt) + 58px);max-width:min(260px,60vw)}html.phone[data-ui] #toasts div{font-size:16px;max-width:100%}
+html.phone.upright[data-ui] #toasts{top:calc(var(--zt) + 60px)}
+html.phone[data-ui][data-ui] #ui #card{bottom:auto!important;top:calc(var(--zt) + 58px)!important;right:var(--zr);width:min(330px,calc(100vw - var(--zl) - var(--zr)));--s:1px;gap:8px}html.phone[data-ui] #card>canvas{max-width:62px;max-height:80px}html.phone[data-ui] #card b{font-size:22px}html.phone[data-ui] #card :is(p,small){font-size:15px;line-height:1.2}
+/* the pouch */
+html.phone #pouch{position:fixed;bottom:calc(var(--zb) + 4px);max-height:calc(var(--vh,100vh) - var(--zt) - var(--zb) - 8px);overflow:auto;max-width:min(560px,calc(100vw - var(--zl) - var(--zr) - 8px));padding:8px 12px;font-size:16px;z-index:3}
+html.phone .pinfo{min-height:74px;width:auto;grid-template-columns:70px 1fr}html.phone .pinfo canvas{max-width:68px;max-height:68px}html.phone .pinfo p{margin:2px 0;line-height:1.2}
+html.phone .prow.big{max-height:none;overflow:visible}html.phone.sideways .prow.big{max-height:128px;overflow:auto}html.phone #pouch .pk,html.phone #pouch .small .pk{width:50px;height:50px}
+/* ---- pages */
+html.phone[data-ui] #menu:not(.maker):not(.lread){place-content:stretch;grid-template-rows:auto minmax(0,1fr);grid-template-columns:minmax(0,1fr);padding:var(--zt) calc(var(--zr) - 4px) var(--zb) calc(var(--zl) - 4px)}
+html.phone[data-ui] #menu.show::after{display:none!important}
+html.phone[data-ui] #menu>.page{width:100%;height:auto;min-height:0;grid-row:2;gap:22px;padding:4px 6px;grid-template-columns:minmax(0,1fr) minmax(0,42%);grid-template-rows:minmax(0,1fr)}
+html.phone[data-ui] #menu:not(:has(.tabs))>.page{grid-row:1/3}
+html.phone[data-ui] .page>div{padding:0 2px 14px;min-width:0}
+html.phone[data-ui] .page :is(.settings,.lands){grid-column:1/-1!important}
+html.phone[data-ui=mix] #menu>.page:not(.lboard){background:linear-gradient(90deg,transparent,#6e4a3438 45%,#4a2f2460 50%,#6e4a3428 56%,transparent) right calc(42% - 10px) top 0/44px 100% no-repeat,var(--field) center/480px;background-clip:padding-box}
+html.phone[data-ui=mix] #menu>.page:not(.lboard):not(:has(.detail)){background:var(--field) center/480px;background-clip:padding-box}
+html.phone[data-ui] .tabs{padding:0 14px;gap:3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;flex-wrap:nowrap}html.phone .tabs::-webkit-scrollbar{display:none}
+html.phone[data-ui=mix] .tabs button{flex:none;font-size:17px;min-height:44px;padding:0 5px 4px;border-width:8px 8px 4px}html.phone[data-ui=mix] .tabs .x{position:sticky;right:0;z-index:4;min-width:46px;font-size:26px;filter:none}
+html.phone[data-ui=mix].sideways .tabs{justify-content:space-between}html.phone[data-ui=mix].sideways .tabs .x{margin-left:0}
+html.phone[data-ui] button{min-height:44px;font-size:17px}
+html.phone[data-ui] :is(.dim,.detail>small,.detail :is(p,ul,li),button small,.fbox small,.fdet small,.set small,.cell small,.fcell,.known small){font-size:15px;line-height:1.28}
+html.phone[data-ui] :is(.detail,.fdet) h2{font-size:25px}html.phone[data-ui] .detail>canvas{max-width:72px;max-height:72px;object-fit:contain;margin-bottom:2px}
+html.phone[data-ui] .cell{--cs:56px}html.phone[data-ui] .row .cell{width:52px;min-height:52px}
+html.phone[data-ui] .sets{grid-template-columns:1fr}
+html.phone[data-ui] .land{gap:14px;padding:4px 6px}html.phone .globe{width:46px;height:46px}
+html.phone.upright[data-ui] #menu>.page{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,44%);gap:10px}html.phone.upright[data-ui] #menu>.page:not(:has(.detail)){grid-template-rows:minmax(0,1fr)}
+html.phone.upright[data-ui=mix] #menu>.page:not(.lboard):has(.detail){background:var(--field) center/480px;background-clip:padding-box}
+html.phone.upright[data-ui] .detail{border-top:2px dashed #b98c5c;padding-top:8px}
+/* settings and keys */
+html.phone[data-ui] .settings{gap:8px 10px}html.phone[data-ui=mix] .settings>label{flex:1 1 300px;width:auto;min-height:44px}html.phone[data-ui] input[type=range]{--s:2px;width:170px;height:44px;touch-action:none}html.phone[data-ui] input[type=range]::-webkit-slider-runnable-track{height:14px}
+html.phone[data-ui] .page .ctl.settings{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}html.phone.upright[data-ui] .page .ctl.settings{grid-template-columns:1fr}html.phone .ctr button{min-width:96px}
+/* ---- making a person */
+html.phone[data-ui] #menu.maker{grid-template:minmax(0,1fr)/minmax(0,40%) minmax(0,60%);gap:0;place-content:stretch;padding:var(--zt) calc(var(--zr) - 4px) var(--zb) calc(var(--zl) - 4px)}
+html.phone[data-ui] .maker>div{min-height:0;width:auto;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;padding:0 6px;border-width:calc(12*var(--s))}html.phone .maker>div::-webkit-scrollbar{display:none}
+html.phone[data-ui] .look{gap:6px;align-content:space-evenly;--th:66}html.phone[data-ui] .look::before{height:58px;background-position:center}html.phone[data-ui] .look .both{gap:12px}
+html.phone[data-ui=mix] input:not([type]){width:100%;max-width:220px;font-size:20px;min-height:44px;padding:4px 6px}
+html.phone[data-ui] .opts{display:block;position:relative}
+html.phone[data-ui] .maker .opt{min-height:48px;grid-template-columns:92px minmax(0,1fr)}html.phone[data-ui] .maker .opt:not(:has(.sw,.seg)){grid-template-columns:92px 48px minmax(0,1fr) 48px}
+html.phone[data-ui] .maker .opt:not(:has(.sw,.seg)) button{width:44px;height:44px;background-size:28px 26px;background-repeat:no-repeat;background-position:center;min-height:0;justify-self:center}
+html.phone[data-ui] .sw{flex-wrap:wrap;gap:6px;padding:5px 0}html.phone[data-ui] .sw i{width:34px;height:34px}
+html.phone[data-ui=mix] .maker .seg{flex-wrap:nowrap}html.phone[data-ui=mix] .maker .seg button{height:42px;font-size:16px;flex:1;padding:0 4px 2px}
+html.phone[data-ui=mix] .maker .go{position:sticky;bottom:0;margin:6px 0 0;width:100%;z-index:3;font-size:23px;min-height:50px;padding:2px 10px 6px}
+html.phone.upright[data-ui] #menu.maker{grid-template:auto minmax(0,1fr)/minmax(0,1fr);gap:0}
+html.phone.upright[data-ui] .look{grid-template-columns:auto minmax(0,1fr);justify-items:center;align-items:center;gap:4px 14px}html.phone.upright[data-ui] .look::before{grid-column:1/-1;height:98px}html.phone.upright[data-ui] .look .both{grid-row:2/4}
+/* ---- talking */
+html.phone[data-ui] #talk{bottom:calc(var(--zb) + 2px);width:min(620px,calc(100vw - var(--zl) - var(--zr)));max-height:calc(var(--vh,100vh) - var(--zt) - var(--zb) - 10px);overflow-y:auto;overflow-x:hidden;scrollbar-width:none}
+html.phone[data-ui] #ui:has(#talk.show) :is(#bar,#near,#hint,#tray){visibility:hidden}
+html.phone[data-ui] #talk p{font-size:17px;line-height:1.28}html.phone[data-ui] #talk :is(.txt>b,.ftx>b){font-size:24px}
+html.phone[data-ui] .fbox{gap:12px}html.phone[data-ui] .fbox>canvas{margin:0}
+html.phone[data-ui] .fbox:has(.flove){min-height:178px}html.phone[data-ui] .fbox:has(.flove) :is(.ftx>b,.ftx>small,.flove){left:-6px;width:calc(var(--face) + 2*var(--pw)*var(--s) + 12px);top:calc(var(--face) + 2*var(--pw)*var(--s) + 2px)}
+html.phone[data-ui] .fbox:has(.flove) .ftx>b{font-size:20px!important}html.phone[data-ui] .fbox:has(.flove) .ftx>small{margin-top:34px}
+html.phone[data-ui] .fch{gap:6px}
+/* ---- cooking */
+html.phone[data-ui] #wcook{bottom:var(--zb);width:min(600px,calc(100vw - var(--zl) - var(--zr)));max-width:none;max-height:calc(var(--vh,100vh) - var(--zt) - var(--zb) - 6px);overflow:auto;padding:4px 8px}html.phone[data-ui] .wslot{width:58px;height:58px}html.phone[data-ui] .wrow .slot{width:50px;height:50px}html.phone .wname{margin:4px 0;font-size:16px}html.phone .wres{min-width:0;flex-wrap:wrap}html.phone[data-ui] .wres :is(p,small){font-size:16px}html.phone[data-ui] .wres h2{font-size:25px}
+/* ---- letters: the paper as large as the screen lets it be */
+html.phone #menu.lread{place-content:safe center;overflow:auto;padding:var(--zt) 0 var(--zb)}html.phone .lpaper{--k:min(1.9px,calc((100vw - var(--zl) - var(--zr) - 4px)/208));font-size:23px}html.phone .lpaper:is(.exercise,.card){font-size:21px}html.phone .lpaper.typed{font-size:17px}html.phone .lpaper.log{font-size:20px}html.phone .lft{font-size:15px}
+/* ---- pages of story */
+html.phone[data-ui] .story{padding:var(--zt) var(--zr) var(--zb) var(--zl)}html.phone[data-ui] .story p{font-size:min(8vw,30px);max-width:22em;padding:0 18px}
+/* ---- the long walk */
+html.phone #tripsay{font-size:21px;top:var(--zt);max-width:calc(100vw - var(--zl) - var(--zr) - 20px)}html.phone #tripask{top:auto;bottom:calc(var(--zb) + 30px);gap:10px}html.phone #tripask button{min-height:46px;font-size:22px}html.touch #tripask button:before{display:none}html.phone #tripskip{right:var(--zr);bottom:calc(var(--zb) + 4px);font-size:18px;opacity:.55}
+html.phone .detail .bagb,html.phone .detail>.bagb{position:sticky;bottom:0;margin:6px auto 0;display:block}
+html.phone .page::after{display:none!important}html.phone #ui:has(#menu.show) #sky{visibility:hidden}
+html.phone.sideways[data-ui] #menu:not(.maker) .detail{padding-left:12px}html.phone.sideways[data-ui] .look{gap:3px}html.phone.sideways[data-ui] .look .both{margin:-4px 0}
+html.phone .ctk{display:none}html.phone[data-ui] .page .ctl.settings{grid-template-columns:1fr!important}html.phone .ctp{padding:0;max-width:460px}html.phone .ctr{min-height:32px}
+html.phone #ui:has(#pouch.show) :is(#sky,#near){visibility:hidden}html.phone[data-ui] #menu .tabs{padding-right:0;margin-right:12px}html.phone #tx{right:calc(var(--zr) - 2px);top:calc(var(--zt) - 2px)}
+html.phone #ui.cooking #sky{visibility:hidden}
+html.phone[data-ui] #menu>.page:not(:has(.detail)){grid-template-columns:minmax(0,1fr)}
+html.phone[data-ui] .grid .cell{--cs:84px;width:84px;min-height:104px}
+html.phone[data-ui] .grid .cell canvas{zoom:1;width:72px!important;height:72px!important;object-fit:contain}html.phone[data-ui] .grid .cell small{width:78px;overflow:hidden;line-height:1.05}
+#arc>div{display:grid;justify-items:center}html.phone #arc>div{font-size:20px!important}
+html.phone #ui:has(#menu.show) :is(#near,#hint,#toasts){visibility:hidden}

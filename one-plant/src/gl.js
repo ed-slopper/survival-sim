@@ -223,8 +223,8 @@ const OUT=HEAD+`in vec2 uv;out vec4 o;uniform sampler2D t,b1,b2;uniform vec2 res
 vec3 px(vec2 g){vec2 u=(clamp(g,vec2(0),res-1.)+.5)/res;u.y=1.-u.y;return min(texture(t,u).rgb,vec3(1.25));}
 // an old tube: every dot runs softly into the next along its line, lines are drawn by a round beam that is wider where it is bright
 vec3 tube(vec2 p){vec2 q=p-.5,b=floor(q),f=q-b;vec3 a=vec3(0);float n=0.,hk=crt>1?1.75:2.5;for(int j=-1;j<3;j++){vec3 r=vec3(0);float m=0.;for(int i=-1;i<3;i++){float d=float(i)-f.x,w=exp(-hk*d*d);vec3 z=px(b+vec2(i,j));r+=z*z*w;m+=w;}r/=m;float l=clamp(dot(r,vec3(.3,.59,.11))*1.6,0.,1.),d=float(j)-f.y,w=exp(-mix(4.2,2.6,l)*d*d);a+=r*w;n+=w;}
- vec3 c=sqrt(a/n);float l=clamp(dot(c,vec3(.3,.59,.11))*1.3,0.,1.),e=.5+.5*cos(6.2831853*f.y),k=crt>1?.34:.13;if(scale<2.5)k*=.5;c*=1.+k*.5-k*(1.-e)*(1.-.55*l);
- if(crt>1&&scale>2.5){int m=int(mod(gl_FragCoord.x,3.));c*=vec3(m==0?1.13:.95,m==1?1.1:.96,m==2?1.15:.95);}return c;}
+ vec3 c=sqrt(a/n);float l=clamp(dot(c,vec3(.3,.59,.11))*1.3,0.,1.),e=.5+.5*cos(6.2831853*f.y),k=crt>1?.34:.18;if(scale<2.5)k*=.5;c*=1.+k*.5-k*(1.-e)*(1.-.55*l);
+ if(scale>2.5){int m=int(mod(gl_FragCoord.x,3.));c*=mix(vec3(1),vec3(m==0?1.13:.95,m==1?1.1:.96,m==2?1.15:.95),crt>1?1.:.27);}return c;}
 void main(){vec2 p=(uv*scr)/scale;p.y=(scr.y/scale)-p.y;p+=off;vec3 c;if(crt>0)c=tube(p);else{vec2 u=(floor(p)+.5)/res;u.y=1.-u.y;c=texture(t,u).rgb;}vec2 su=p/res;su.y=1.-su.y;
  c+=texture(b1,su).rgb*.42+texture(b2,su).rgb*.4;
  float pk=max(c.r,max(c.g,c.b));if(pk>.78){float k=.78+(1.-exp(-(pk-.78)*1.7))*.3;c*=k/pk;c=mix(c,vec3(k),clamp((pk-1.05)*.55,0.,.75));}                                // soft shoulder so lights never burn out
@@ -251,7 +251,9 @@ GL.init=cv=>{gl=cv.getContext('webgl2',{antialias:false,alpha:false,preserveDraw
  GL.resize()};
 GL.crt=1;try{const k=localStorage.getItem('oneplant.screen');if(k!==null)GL.crt=+k||0}catch(e){}
 GL.screen=k=>{GL.crt=k;try{localStorage.setItem('oneplant.screen',k)}catch(e){}};
-GL.resize=()=>{const c=GL.cv,W=innerWidth,H=innerHeight;c.width=W;c.height=H;scale=Math.max(1,Math.round(H/(GL.viewH||310)));GL.scale=scale;const w=Math.ceil(W/scale)+2,h=Math.ceil(H/scale)+2;if(w===cw&&h===ch)return;cw=w;ch=h;GL.w=w;GL.h=h;
+// k 2 every pixel of the screen, 0 and below fewer: the drawing stays the same, only the last step gets coarser
+GL.reView=k=>{const f=k>1||(GL.dpr||1)<2?1:k>0?.67:.5;if(f!==(GL.fine||1)){GL.fine=f;GL.resize()}};
+GL.resize=()=>{const c=GL.cv,D0=GL.dpr||1,H0=innerHeight*D0,S0=Math.max(1,Math.round(H0/((typeof GL.viewH==='function'?GL.viewH(innerWidth,innerHeight):GL.viewH)||310)));scale=(GL.fine||1)<1?Math.min(S0,Math.max(2,Math.round(S0*GL.fine))):S0;const D=D0*scale/S0,W=Math.round(innerWidth*D),H=Math.round(innerHeight*D);if(c.width!==W||c.height!==H){c.width=W;c.height=H}GL.scale=scale/D;const w=Math.ceil(W/scale)+2,h=Math.ceil(H/scale)+2;if(w===cw&&h===ch)return;cw=w;ch=h;GL.w=w;GL.h=h;
  const t8=(f=gl.NEAREST,a=w,b=h)=>tex(a,b,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,f),t16=(f,a=w,b=h)=>hdr?tex(a,b,gl.RGBA16F,gl.RGBA,gl.HALF_FLOAT,f):t8(f,a,b);
  F.c=t8();F.n=t8();F.s=t8();F.l=t16(gl.NEAREST);F.o=t16(gl.LINEAR);const a=w>>1,b=h>>1,a2=w>>3,b2=h>>3;F.b=[t16(gl.LINEAR,a,b),t16(gl.LINEAR,a,b),t16(gl.LINEAR,a2,b2),t16(gl.LINEAR,a2,b2)];F.bs=[[a,b],[a,b],[a2,b2],[a2,b2]];
  F.gc=F.gn=null;F.t=[t8(),t8()];F.tf=F.t.map(t=>fbo(t));for(const f of F.tf){gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.clearColor(.5,.5,0,0);gl.clear(gl.COLOR_BUFFER_BIT)}toCam=null;F.s2=t8();F.r=t8();F.s2f=fbo(F.s2);F.rf=fbo(F.r);F.g=fbo(F.c,F.n);{const rb=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,rb);gl.renderbufferStorage(gl.RENDERBUFFER,gl.STENCIL_INDEX8,w,h);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.STENCIL_ATTACHMENT,gl.RENDERBUFFER,rb)}F.sf=fbo(F.s);F.lf=fbo(F.l);F.of=fbo(F.o);F.bf=F.b.map(t=>fbo(t))};

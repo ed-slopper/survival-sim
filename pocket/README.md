@@ -1,0 +1,8 @@
+# ONE PLANT, PHONE VERSION ("pocket")
+Owner's words: "I want this to be a 5 megabyte video game that runs on my phone, iPhone 15, in the web browser. I can hook up a bluetooth controller to my phone or use touch controls. The AI features only work if you like on a real computer. Set this as a separate idea like the phone version or the optimized version. Do all that research and build it so I can see how it looks in place, and then in the future all those ideas you make, the optimized version is easier."
+Deadline today 05:10 UTC. Finished pieces beat perfect pieces: something playable every half hour.
+- ONE SOURCE, TWO OUTPUTS. `node /home/user/game-plan/pocket/build.mjs [game folder] [out folder]` turns any version of the game (default ../one-plant) into the phone version. Phone-only code lives in pocket/src/ (touch.js, phone.css, phone.js) and is added by the builder; it must bear a changing game: hook by name, check a thing exists, never copy game code.
+- Everything together at most 5,000,000 bytes on disk. No outside requests.
+- iPhone 15: 393 x 852 points, three device pixels a point, 60 frames, Safari engine below 26.2 (Brave uses the same engine). Upright and sideways, sideways best. Safe areas (notch, home bar). No fullscreen in the browser, so the bars of the browser take height: visualViewport / dvh.
+- Player stays in the middle of the screen. Pixel art stays, soft screen (GL.crt=1) stays the default. Little on screen. No em dashes, no tutorial texts beyond one word on a button where a picture cannot say it.
+- Phone: AI off, no request to a local server. On a real computer the same page may use it if the person switches it on.

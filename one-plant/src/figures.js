@@ -305,6 +305,8 @@ const LONG={coat:1,cardigan:1,wrapj:1,cape:1,skirt:1};
 function leaned(L,a){const b={...BODY,...L.body},H=b.leg+b.tor,q={...L};const fit=l=>Math.min(l,1+(b.leg-1.2)/b.tor);if(a){const m=k=>1+k*a;b.leg*=m(.12);b.up*=m(.1);b.fo*=m(.1);b.neck*=m(.12);b.tor*=m(.02);b.lw*=m(-.05);b.aw*=m(-.04);b.flare=(b.flare||2.4)*m(.3);if(b.belly){b.wa*=m(.1);b.hi*=m(.08);b.belly*=m(.12)}if(b.sh>7.6)b.sh*=m(.09);
   const r=(b.leg+b.tor)/H;q.sleeve={...L.sleeve};if(L.sleeve.roll==null)q.sleeve.w=Math.max(-.3,(L.sleeve.w||0)+.55*a);if(L.pose){const P={...L.pose};for(const h of['hL','hR'])if(P[h])P[h]=[P[h][0]*m(.05),P[h][1]*r];P.tS=(P.tS||0)*m(.6);P.tH=(P.tH||0)*m(.6);P.hip=(P.hip||0)*m(.6);q.pose=P}
   if(L.play)q.play=L.play.map(([x,y])=>[x,GY-(GY-y)*r]);q.hatK=m(.32);q.brimK=m(.16)}
+ // short: legs above all, then trunk, arms and neck, so the head is a larger part of the whole. Children are nearly as before
+ const S=api.short;if(S){const H1=b.leg+b.tor,ad=clamp((b.leg-12.5)/7),z=k=>1-k*S*(.35+.65*ad);b.leg*=z(.22);b.tor*=z(.08);b.up*=z(.13);b.fo*=z(.13);b.neck*=z(.25);b.lw*=1+.06*S*ad;const r=(b.leg+b.tor)/H1;if(q.pose){const P={...q.pose};for(const h of['hL','hR'])if(P[h])P[h]=[P[h][0],P[h][1]*r];q.pose=P}if(q.play)q.play=q.play.map(([x,y])=>[x,GY-(GY-y)*r])}
  q.wear=(L.wear||[]).map(([k,c,o])=>{o=o?{...o}:{};if(LONG[k]&&o.len){if(a&&(o.len>1.2||a>0))o.len=1+(o.len-1)*(1+.32*a);o.len=fit(o.len)}if(a&&(k==='coat'||k==='cardigan'))o.wide=(o.wide||1.1)+.07*a;return[k,c,o]});q.body=b;return q}
 const DIG={spade:[ // G top hand, T tip, dy knees bent, lean; from the ground point
   {G:[6,-29],T:[12,-5],lean:.5},{G:[8.5,-23],T:[12.5,2],lean:2.4,dy:1.4},{G:[4,-20],T:[12,2.4],lean:1.4,dy:2.6},{G:[4,-22],T:[17,-11],lean:.2,dy:.6,soil:1}],
@@ -903,7 +905,7 @@ const sleeperFix=(p,age,asleep)=>{if(!p||!p.look||!p.cap&&!asleep)return p;const
 // ---------- 12. THE DOOR. who = a name from WHO, or a description (from person() or by hand). Side faces right; mirror it for left.
 // draw(who, dir, frame, act, options): dir front|side|back; act idle|walk|carry|dig|water|sit|talk|blink|sleep
 const ORDER=['man','woman','wizard','shop','soldier','miner','music','gran','child','hunter'],ACTS={idle:1,walk:4,carry:4,dig:4,water:4,sit:1,talk:4,blink:1,sleep:1};
-const api={ORDER,ACTS,EXTRA:['manWalk','hunterBack'],WHO,SK,lean:0,person,HAIR,HAT,BEARD,W_,PROP,CAPS,SKINS,of,figure,visage,sleeperLook,castLook,sleeperWear,sleeperFix,CAST:Object.keys(CASTS),JOBS:Object.keys(JOBF),mixTraits,toneOf,
+const api={ORDER,ACTS,EXTRA:['manWalk','hunterBack'],WHO,SK,lean:0,short:1,person,HAIR,HAT,BEARD,W_,PROP,CAPS,SKINS,of,figure,visage,sleeperLook,castLook,sleeperWear,sleeperFix,CAST:Object.keys(CASTS),JOBS:Object.keys(JOBF),mixTraits,toneOf,
  draw(n,dir,fr,act,o={}){const m=typeof n==='string'&&!WHO[n]&&/^(.*?)(Walk|Back)$/.exec(n);if(m){n=m[1];dir=m[2]==='Walk'?'side':'back';if(m[2]==='Walk')fr=fr||0}const L=typeof n==='object'?n:WHO[n],f=build(L,dir||'front',fr===undefined?null:fr,act,o);
   if(act==='sleep'){if(dir==='side'){const g=f.turned();return g.done()}return f.done()}return f.done(GY+1)},
  // head and shoulders, 64 x 64. options: mouth (open), shut (eyes)
