@@ -1,0 +1,21 @@
+const{film}=require('./lib.cjs');const sd=+process.argv[2]||5;const pic=n=>__dirname+'/pic_'+n+'.jpg';
+film(async p=>{const shot=async(n,Q=+(process.env.Q||2))=>{await p.evaluate(Q=>{GL.crt=0;GL.qForce=Q;for(const k in Pace.v)Pace.v[k]=k==='parts'?1:Q;GL.q=Q;Game.cam=null;Game.draw();Game.draw()},Q);await p.screenshot({path:pic(n),type:'jpeg',quality:88})};
+await p.ev(()=>{Pace.self=false;calm();G.hint=9;if(Start.calm)Start.calm();const l=G.land;for(let d=0;d<9;d++){for(let k=0;k<6;k++)l.step();Game.newDay();calm()}G.hour=11;if(G.tools)for(const k in G.tools)G.tools[k]=1;const q=JSON.parse(JSON.stringify(SP(1)));delete q.id;delete q.k;q.look.glow=1;q.name='Lamp';addSpecies(q);G.glow={s:q.id,n:9};
+ window.u=Under.st(l);const s=u.sp[0];G.me.x=s.x+2;G.me.y=s.y+2;run(6);window.s1=Cave.level(l,u.id,1);window.g=Under.gate(s1);window.f1=Cave.kit.foot(s1);return[u,g]});await shot('above0');
+if(process.env.TOP)await p.ev(()=>{Water.rise(G.land,u.sp[0].x,u.sp[0].y,1);u.sp[0].d=G.day;u.sp[0].n=15;run(40)}).then(()=>shot('top')).then(()=>{throw Error('enough')});await p.ev(()=>{G.back=[G.land.mouth[0],G.land.mouth[1]+1];G.deep=s1;G.me.x=g[0]+1;G.me.y=g[1]+1.3;run(6)});await shot('gate0');await p.ev(()=>{const L=s1.runs[0],n=Math.min(L.length/2-2,44)*2;for(let r=0;r<4;r+=.25){let k=0;for(let a=0;a<12;a++){const X=L[n]+Math.cos(a*.52)*r,Y=L[n+1]+Math.sin(a*.52)*r;if(Cave.stand(s1,X,Y)){G.me.x=X;G.me.y=Y;k=1;break}}if(k)break}run(6)});await shot('trail');
+await p.ev(()=>{while(u.g<Under.K.gate){G.me.sw=0;Under.act(s1,{t:'uway',g})}G.me.sw=0;run(12)});await shot('gate1');
+await p.ev(()=>{G.me.sw=0;Under.act(s1,{t:'uway',g});run(45);window.a=G.deep;return a.way});await shot('way0');
+await p.ev(()=>{const L=a.runs[0],n=(L.length>>2)*2;for(let r=0;r<4;r+=.25){let k=0;for(let q=0;q<12;q++){const X=L[n]+Math.cos(q*.52)*r,Y=L[n+1]+Math.sin(q*.52)*r;if(Cave.stand(a,X,Y)){G.me.x=X;G.me.y=Y;k=1;break}}if(k)break}run(6)});await shot('way1');if(process.env.SHORT)throw Error('enough');
+await p.ev(()=>{Under.pass(a);run(45);window.b=G.deep;const h=b.hub;for(let r=0;r<4;r+=.3)if(Cave.stand(b,h[0]+r*.7,h[1]+.6+r*.3)){G.me.x=h[0]+r*.7;G.me.y=h[1]+.6+r*.3;break}run(6);return[b.way,b.sp.map(q=>[q.x,q.y])]});await shot('hub');
+await p.ev(()=>{window.q=b.sp[0];G.me.x=q.x+1.2;G.me.y=q.y+1.4;run(6)});await shot('wall0');
+await p.ev(()=>{for(let i=0;i<4;i++){G.me.sw=0;Under.act(b,{t:'uwall',q})}G.me.sw=0;let wq=null;for(let r=2.6;r<6&&!wq;r+=.25)for(const s of[1,-1])if(Cave.stand(b,q.x+r*s,q.y+1.9)){wq=[q.x+r*s,q.y+1.9];break}window.wq=wq||[G.me.x,G.me.y];run(9)});await shot('wall1');
+await p.ev(()=>{G.me.sw=0;Under.act(b,{t:'uwall',q});G.me.x=wq[0];G.me.y=wq[1];run(50);return[u.sp[0].d]});await shot('go');
+await p.ev(()=>{while(!u.sp[0].d)run(1);run(4);return u.sp[0].t});await shot('b0');await p.ev(()=>{run(12);return u.sp[0].t});await shot('b1');await p.ev(()=>{run(50);return u.sp[0].t});await shot('b2');
+await p.ev(()=>{while(u.sp[0].t<22){G.me.x=wq[0];G.me.y=wq[1];b.cold=0;run(5)}return[b._T.filter(v=>v>.5).length,b.fl.length]});await shot('fill');
+await p.ev(()=>{Under.taken(b,q);run(52)});await shot('lift');await p.ev(()=>{let n=0;while(G.deep&&n++<200)run(1);while(Space.dim>.05&&n++<300)run(1);run(8);return[n,Under.hid()]});await shot('heave');
+await p.ev(()=>{let n=0;while(Under.hid()&&n++<200)run(1);run(5);return n});await shot('up0');await p.ev(()=>run(40));await shot('up');
+
+await p.ev(()=>{u.sp[0].s=1;G.hour=11;run(330);for(let d=0;d<3;d++){for(let k=0;k<6;k++)G.land.step();Game.newDay();calm()}G.hour=11;run(20);return Water.of(G.land).sp});await shot('later');
+await p.ev(()=>{G.deep=Under.place(G.land,1);window.b=G.deep;const q=b.sp[0];G.me.x=q.x+1;G.me.y=q.y+1.8;run(6)});await shot('rest');
+if(process.env.TIME)await p.ev(()=>{const T=(n,f)=>{const t=performance.now();for(let i=0;i<n;i++)f();return +((performance.now()-t)/n).toFixed(3)};const w={t:G.time,x0:G.me.x-20,x1:G.me.x+20,y0:G.me.y-12,y1:G.me.y+12,night:0};u.sp[0].d=G.day;u.sp[0].t=5;const q=b.sp[0];return{drawBurst:T(100,()=>Under.draw(b,w)),tick:T(100,()=>{G.deep=b;Under.tick(b,.016)}),wash:T(30,()=>Under.wash(b)),rows:T(60,()=>Under.rows(b,10,16))}});
+console.log('errors',[...new Set(p.errs)])},{seed:sd});

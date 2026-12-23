@@ -1,10 +1,12 @@
 # One Plant: read this first
 The owner builds only with AI, reads replies on a phone or PC: short, plain, friendly words, no jargon. Dictated messages may be garbled. They want the best game, cozy, not the most sellable. They/them.
 
+**Then read `HANDOFF.md`: where everything stands and what to do first.**
+
 ## Files
 - `one-plant/` live pixel game (plain scripts, one global scope, WebGL2, TS=16). `puppet-game/` source of the claymation game, `puppet-game-out/` the packed state that is online, `puppet-game-out2/` its next state. `puppet-3d/` demo. `pocket/` phone editions (`node build.mjs ../one-plant <out>`, `EDITION=half`).
 - `one-plant-next/` work in progress, one folder per part, each with a `patch*.py` for a copy of the live game; joined states in `one-plant-next/JOINED/`.
-- Plans at the top level. `SIMPLE.md` and `GOAL.md` win over all others, then the newest block in each file. `TODAY.md`: order in which parts go live. `OWNER-EYES.md`: how to play-test.
+- Plans at the top level. `SIMPLE.md` and `GOAL.md` win over all others, then the newest block in each file. `OWNER-EYES.md`: how to play-test.
 - `tools/`: test scripts from the cloud. Their paths (`/home/user/game-plan`, `/tmp/claude-0/...`, `/opt/node-tools`) belong to that Linux machine and must be adapted; Playwright has to be installed here.
 - Online pages: branch `gh-pages` of github.com/ed-slopper/survival-sim. Its folder `apoc/` belongs to another project: never touch it.
 - Left out here: old backups, voice models, raw videos.

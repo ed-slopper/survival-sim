@@ -1,0 +1,2 @@
+const S=require('./off.js'),sd=+process.argv[2]||7;let a=sd*7919;Math.random=()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+S.run("Game.manual=true;Game.draw=()=>{};Game.fresh({name:'x'})");console.log(S.run(`(()=>{const l=G.land,[x,y]=l.mouth,o=[x+','+y];for(let b=-10;b<20;b++){let s='';for(let a=-24;a<26;a++){const i=l.I(x+a,y+b);s+=l.face[i]?(l.face[i]).toString(36):l.bank[i]===1?'|':l.bank[i]===2?'-':l.solid[i]?'#':l.wall[i]?'^':'.'}o.push(s)}return o.join('\\n')})()`));

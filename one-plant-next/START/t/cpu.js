@@ -1,0 +1,7 @@
+// processor time only, so that a busy machine does not matter
+const S=require('./off.js');const fs=require('fs');globalThis.cpu=()=>{const u=process.cpuUsage();return(u.user)/1000};for(const[k,v]of Object.entries(JSON.parse(fs.readFileSync(process.argv[2]))))localStorage.setItem(k,v);
+console.log(S.run(`(()=>{Game.manual=true;Game.draw=()=>{};Game.demo=false;Game.read(localStorage.getItem('oneplant'));Game.begin&&Game.begin();for(let i=0;i<9;i++)Game.frame(.03);const l=G.land,P=Land.prototype;let o={};
+const w=(b,k,n)=>{const f=b[k];if(typeof f!=='function')return;b[k]=function(...a){const t=cpu();try{return f.apply(this,a)}finally{o[n]=(o[n]||0)+cpu()-t}}};
+w(Soil,'work','earth');w(Soil,'gust','gust');w(P,'count','count');w(Season,'dawn','dawn');MODS().forEach((m,i)=>m&&w(m,'morning','M'+i+Object.keys(m).slice(0,2)));w(P,'flow','flow');w(Seeds,'rot','rot');w(Forest,'morning','forest');w(Season,'tick','stick');
+const out=[];const show=()=>{const s=Object.entries(o).filter(q=>q[1]>2).sort((a,b)=>b[1]-a[1]).map(q=>q[0]+' '+q[1].toFixed(0)).join(', ');o={};return s};
+for(let d=0;d<4;d++){for(let k=0;k<5;k++){const t=cpu();l.step();out.push('step '+(cpu()-t).toFixed(0)+' | '+show())}let t=cpu();Game.newDay();out.push('DAWN '+(cpu()-t).toFixed(0)+' | '+show());t=cpu();Game.save();out.push('save '+(cpu()-t).toFixed(0));o={}}return G.day+' '+l.pop+'\\n'+out.slice(-14).join('\\n')})()`));

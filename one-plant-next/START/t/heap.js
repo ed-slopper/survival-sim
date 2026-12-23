@@ -1,0 +1,6 @@
+const S=require('./off.js');console.log(S.run(`(()=>{Game.manual=true;Game.draw=()=>{};Game.fresh({name:'x'});for(let i=0;i<5;i++)Game.frame(.03);Game.busy=false;G.sprig=0;Start.wake();Start.calm();const l=G.land,m=G.me;const s={...G.species[0],id:2,name:'b',genes:[],look:{...G.species[0].look,form:'moss'},count:0,best:0};G.species.push(s);
+const F=Start.flood(l),o=[];let i=-1;for(let j=0;j<l.N&&i<0;j++)if(F[j]&&!l.solid[j]&&l.miss(j,G.species[0])<.1){const B=Start.beyond(l,j%l.W,j/l.W|0,0,-1,1);if(B&&B.rise===5)i=j}
+if(i<0)return 'no spot';const x=i%l.W,y=i/l.W|0;l.live[i]=1;l.age[i]=30;for(let d=0;d<9;d++){for(let k=0;k<5;k++)Plant.put(i,'trim',1);G.day++;Start.morning?Start.morning(l):0;o.push(Start.heapAt(l,x,y))}
+m.x=x+.5;m.y=y+1.8;for(let j=0;j<20;j++)Game.frame(1/60);l.live[i]=0;keys.w=1;for(let j=0;j<60;j++)Game.frame(1/60);keys.w=0;for(let j=0;j<260;j++)Game.frame(1/60);
+const herd=X=>{for(const k of Object.keys(Herd.K))Herd.come(l,k);const a=Herd.land(l).a;const p=()=>a.map(q=>l.wall[l.I(q.x,q.y)]).join('');const b=p();for(let j=0;j<6000;j++)Game.frame(1/30);return[a.length,b,p(),Herd.land(l).d.length]};
+return JSON.stringify([[x,y],o,l.wall[i],l.wall[l.I(m.x,m.y)],herd(),st=>0])})()`))

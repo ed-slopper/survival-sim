@@ -1,0 +1,2 @@
+module.exports=async({p,at,shot,A})=>{const val=A[0].split(',').map(Number);await p.evaluate(v=>{for(let i=0;i<3;i++)Roll.val[i]=v[i];},val);await at(39.9,65,'back',3);console.log(JSON.stringify(await p.evaluate(()=>[Roll.V.dh,Roll.V.dm,Roll.V.hs,Roll.hz,Roll.SO.stat()])));await shot('q0');
+await p.evaluate(()=>{Roll.auto=[0,-1]});for(let k=1;k<4;k++){await p.evaluate(()=>{for(let i=0;i<150;i++){Roll.step(.02);if(i%5==0)Roll.draw()}Roll.draw()});await shot('q'+k)}}

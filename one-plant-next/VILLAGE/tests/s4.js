@@ -1,0 +1,1 @@
+const L=require('./lib.js');L.open(process.argv[2],1);console.log(process.argv[2].split('/').pop(),L.o.run(`(()=>{kin([4]);for(let k=0;k<40;k++)Works.tick(G.land,1);const t=Works.list(G.land).find(v=>v.t==='table'),h=Homes.mine();return t?'table '+Math.hypot(t.x+1-h.x-.5,t.y-h.y-3).toFixed(1)+' from the door':'NO TABLE'})()`));process.exit()

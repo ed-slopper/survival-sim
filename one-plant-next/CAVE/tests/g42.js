@@ -1,0 +1,5 @@
+// can the wet crack be reached on foot from where one arrives in the second cave
+const o=require('./off.js');for(let s=+process.argv[2];s<=+process.argv[3];s++){let a=s*7919;Math.random=()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+console.log(s,o.run(`(()=>{Game.fresh({name:'x',me:'he'});const l=G.land,u=Under.st(l),s=Cave.level(l,u.id,1),g=Under.gate(s),f=Cave.kit.foot(s);if(!g)return'no gate';
+const go=soft=>{const w=s.W*4,q=[],D=new Map(),k=(x,y)=>Math.round(y*4)*w+Math.round(x*4);q.push(k(f[0],f[1]));D.set(q[0],0);let best=99,at=0;for(const i of q){const x=(i%w)/4,y=(i/w|0)/4,d=Math.hypot(x-g[0],y-g[1]);if(d<best){best=d;at=D.get(i)/4}for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const j=i+a+b*w;if(D.has(j))continue;const X=(j%w)/4,Y=(j/w|0)/4,n=(Math.floor(Y*4)*s.gw+Math.floor(X*4))*4;if(Cave.stand(s,X,Y)||soft&&[n,n-4,n+4,n-4*s.gw,n+4*s.gw].some(q=>s.A[q+1]>20)){D.set(j,D.get(i)+1);q.push(j)}}}return[+best.toFixed(1),at,q.length]};
+return JSON.stringify({foot:f.map(v=>+v.toFixed(1)),gate:g.map(v=>+v.toFixed(1)),walk:go(0),dig:go(1)})})()`))}

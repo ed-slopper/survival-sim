@@ -1,0 +1,3 @@
+const{film}=require('./lib.cjs');film(async p=>{await p.ev(()=>{calm();run(30);calm();run(3);return{day:G.day,w:GL.w,h:GL.h,q:GL.q,me:[G.me.x,G.me.y],pod:G.land.pod}});await p.screenshot({path:'pic/base1.png'});
+await p.ev(()=>{G.hour=17.5;run(30);calm();run(2);const l=G.land;return [l.ok,l.pop,l.W*l.H]});await p.screenshot({path:'pic/base2.png'});
+await p.ev(()=>{const cv=document.createElement('canvas');let o=[];const l=G.land;for(let y=0;y<l.H;y+=2){let s='';for(let x=0;x<l.W;x++){const i=y*l.W+x;s+=l.water[i]?'~':l.can[i]?'v':l.solid[i]?'#':l.floor[i]?'_':l.soil[i]>.45?'+':l.need[2][i]>.5?'c':l.need[1][i]>.5?'s':l.need[3][i]>.5?'d':'.'}o.push(s)}return o.join('\n')});},{seed:5})

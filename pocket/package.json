@@ -1,1 +1,1 @@
-{"name":"one-plant-pocket","private":true,"type":"module","dependencies":{"esbuild":"*"}}
+{"name":"one-plant-pocket","private":true,"type":"module","dependencies":{"acorn":"8.19.2","esbuild":"0.28.2","terser":"5.51.4"},"devDependencies":{"assemblyscript":"0.28.21","playwright":"*","typescript":"^5.9.3"}}

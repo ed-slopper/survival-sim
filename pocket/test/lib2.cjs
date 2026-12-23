@@ -1,0 +1,4 @@
+module.exports=async({ev,tap})=>{await ev(()=>{window.pt=(x,y)=>{const k=GL.scale;return[(x*TS-Game.cam[0])*k,(y*TS-Game.cam[1])*k]};window.cam0=()=>{Game.cam=null;G.me.go=null;fast(.1);Game.frame(.02)};
+window.stand1=(x,y,r0=1,r1=4)=>{const l=L();let b=null,bd=99;for(let d=r0;d<=r1;d+=.5)for(let a=0;a<12;a++){const X=x+Math.cos(a*.52+1.57)*d,Y=y+Math.sin(a*.52+1.57)*d;if(l.in(X,Y)&&Game.free(l,X|0,Y|0)){G.me.x=(X|0)+.5;G.me.y=(Y|0)+.7;cam0();return true}}return false};
+window.go0=()=>{Game.fresh({});fast(5);calm();Start.calm();fast(1);const l=G.land,w=l.spring;let b=-1,bd=99;for(let i=0;i<l.N;i++)if(Start.takes(l,i)){const d=Math.hypot(i%l.W-w[0],(i/l.W|0)-w[1]);if(d>1.6&&d<bd){bd=d;b=i}}if(b<0)return'none';Start.plant(b);fast(1);return [b%l.W,b/l.W|0,bd]}});
+const at=async(x,y,s=3)=>{const q=await ev(([x,y])=>pt(x,y),[x,y]);await tap(q[0],q[1]);await ev(s=>{fast(s);Game.frame(.02)},s);return q.map(v=>v|0)};return{at}}

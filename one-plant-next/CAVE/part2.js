@@ -1,6 +1,6 @@
 // ---------- one level as a place to walk in
 let made=new Map(),scene=null,pend=null,hits={x:0,y:0,n:0},noT=-9;
-function level(l,id,k){const key=l.n+'.'+l.seed+'.'+id+'.'+k;if(made.has(key))return made.get(key);const n=levels(l),c=st(l,id),lv=lvl(c,k),p=plan(l.seed+id*37,k,k===n-1,mouthV(l)===id,l.blocks&&l.blocks[0]&&(l.blocks[0].lots||l.blocks)||null);
+function level(l,id,k){const key=l.n+'.'+l.seed+'.'+id+'.'+k;if(made.has(key))return made.get(key);const n=levels(l),c=st(l,id),lv=lvl(c,k),p=plan(l.seed+id*37,k,k===n-1,mouthV(l)===id,l.blocks&&l.blocks[0]&&(l.blocks[0].lots||l.blocks)||null,c.nw?l.n%5:undefined);
  const s=space(l,p.F.slice(),p.A.slice(),W,H,k);Object.assign(s,{key,id,k,last:k===n-1,c,lv,p,E:p.E,X:p.X,M:p.M,blk:p.things.filter(t=>t.b).map(t=>[t.x,t.y,t.b]),home:[fl(p.E[0]),fl(p.E[1])+1]});for(const b of lv.bites)bite(s,b[0],b[1],b[2]||.66,1);tiles(s);made.set(key,s);return s}
 function space(l,F,A,w,h,k=0){const c=layers(l,k),s=new Space({w,h,kind:'cave',name:'',dirt:c.D,lamp:0,light:{amb:[0,0,0],sunC:[0,0,0],mist:0}});s.can.fill(0);s.pal.vein=c.v;s.pal.str=c.s;s.pal.grav=c.g;Object.assign(s,{L:l.L,cave:1,dark:1,land:l,F,A,gw:w*Q,gh:h*Q,D:c.D});
  s.at=(x,y)=>{const u=x*Q-.5,v=y*Q-.5,i=fl(u),j=fl(v),a=u-i,b=v-j,g=(p,q)=>F[clamp(q,0,s.gh-1)*s.gw+clamp(p,0,s.gw-1)];return(g(i,j)*(1-a)+g(i+1,j)*a)*(1-b)+(g(i,j+1)*(1-a)+g(i+1,j+1)*a)*b};

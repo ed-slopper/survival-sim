@@ -1,0 +1,9 @@
+const L=require('./browser-lib.cjs'),fs=require('fs');fs.copyFileSync(__dirname+`/sv/pace2_d30.json`,__dirname+'/old.json');L.film(async p=>{
+await p.ev(()=>{calm();const l=G.land,m=G.me;G.hour=12.5;l.rain=0;let best=null,bv=1e9;for(let y=20;y<l.H-20;y+=2)for(let x=24;x<l.W-24;x+=2){let v=0;for(let b=-4;b<5;b++)for(let a=-9;a<10;a++){const i=l.I(x+a,y+b);v+=(l.solid[i]||l.water[i])?1:0}v+=Math.hypot(x-l.home[0],y-l.home[1])*.15;if(v<bv){bv=v;best=[x,y]}}const[X,Y]=best;
+const src=G.species.filter(s=>s.count>0&&!s.look.odd);const forms=[...new Set(src.map(s=>s.look.form))];const base=src.sort((a,b)=>b.count-a.count);const ids=['fruit','root','pod','nut','leaf','gourd'].map((q,i)=>{const s=JSON.parse(JSON.stringify(base[0]));s.name='T'+i;delete s.ate;delete s.id;s.look={...s.look,form:['bush','weed','bell','tulip','lily','weed'][i],seed:i*7+3,bloom:[345,30,60,300,200,20][i]};addSpecies(s);return Food.bears(s,{p:q,v:.7,f:[0,0,0]})});
+for(let i=0;i<l.N;i++){const x=i%l.W,y=i/l.W|0;if(Math.abs(x-X)<11&&Math.abs(y-Y)<6&&l.live[i]&&i!==l.homeI)l.live[i]=0}
+ids.forEach((id,k)=>{for(const[a,b]of[[0,0],[1,1],[2,0]]){const i=l.I(X-8+k*3+a-(k>2?0:1),Y-2+(k%2)*3+b);l.live[i]=id;l.age[i]=20;l.root[i]=200;l.can[i]=0}});G.picked={};G.day+=0;for(const i of Object.keys(l.live)){}
+const w=Flora.ripe;Flora.ripe=()=>true;l.count();l.dirty=true;goTo(X+.5,Y+2.4);calm();run(140);calm();m.dir=0;run(2);window.FR=()=>{Flora.ripe=w};return JSON.stringify([X,Y,ids,forms,Food.near().length])});
+await p.screenshot({path:__dirname+'/stage.png'});
+await p.ev(()=>{const m=G.me;const T=G.land;const q=Food.near().filter(q=>q.e.p==='fruit')[0];if(q){for(let d=0;d<5;d++){if(Food.gather(T,q.i))break;G.day++}m.shakeT=G.time;run(9)}return Drops.list.length});await p.screenshot({path:__dirname+'/stage2.png'});
+},{save:'old.json',seed:4});

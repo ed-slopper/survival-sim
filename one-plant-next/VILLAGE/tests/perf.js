@@ -1,0 +1,6 @@
+const L=require('./lib.js');L.open(__dirname+'/d30n.json',3);L.o.run(L.garden);console.log(L.o.run(`(()=>{const l=G.land;kin([4,10,15]);garden(24,4);const h=Homes.mine();for(let k=0;k<36;k++){const p=Family.newcomer(l.n,{});p.met=1;p.age0=22+k;p.born=G.day}Village.morning(l);G.me.x=h.x+2;G.me.y=h.y+6;G.hour=9;Family.where=null;
+for(let k=0;k<30;k++){Family.tick(l,.05)}for(const a of Family.act.values()){const s=Family.spot(l,h.x,h.y+5,11,a.id);a.x=s[0];a.y=s[1]}
+// what the old walking cost and what mine adds
+let own=0,n=0,mx=0;const B=[];for(let k=0;k<2400;k++){G.time+=.033;G.hour+=.0015;for(const a of Family.act.values())if(!Village.ours(a.p)&&hash2(a.id,k)<.002){const s=Family.spot(l,h.x,h.y+5,12);a.go={x:s[0],y:s[1]};a.tx=s[0];a.ty=s[1];a.wait=0}
+const t=performance.now();Village.tick(l,.033);Family.tick(l,.033);const d=performance.now()-t;own+=d;n++;mx=Math.max(mx,d);B.push(d)}B.sort((a,b)=>a-b);
+return 'people '+G.people.length+' near '+Family.near.length+' moving '+Family.near.filter(a=>a.mv).length+' | whole people tick mean '+(own/n).toFixed(3)+' ms, p95 '+B[n*.95|0].toFixed(2)+', p99 '+B[n*.99|0].toFixed(2)+', worst '+mx.toFixed(1)+' | searches '+Village.stats.way+' at '+(Village.stats.wayMs/Village.stats.way).toFixed(2)+' ms '+WARN.join('|')})()`));process.exit()

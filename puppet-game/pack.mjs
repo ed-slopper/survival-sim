@@ -1,6 +1,6 @@
 // puts everything into one small folder: node pack.mjs [out]
-import fs from'fs';import path from'path';import zlib from'zlib';import crypto from'crypto';import{createRequire}from'module';
-const D=path.dirname(new URL(import.meta.url).pathname),END=path.resolve(process.argv[2]||D+'/../puppet-game-out2'),OUT=END+'.new',es=createRequire(D+'/../pocket/x.js')('esbuild'),rd=f=>fs.readFileSync(D+'/'+f,'utf8'),html=rd('index.html');
+import fs from'fs';import path from'path';import zlib from'zlib';import crypto from'crypto';import{createRequire}from'module';import{fileURLToPath}from'url';
+const D=path.dirname(fileURLToPath(import.meta.url)),END=path.resolve(process.argv[2]||D+'/../puppet-game-out2'),OUT=END+'.new',es=(()=>{for(const w of[D+'/x.js',D+'/../pocket/x.js'])try{return createRequire(w)('esbuild')}catch(e){}console.log('first, in puppet-game: npm install --no-save esbuild');process.exit(1)})(),rd=f=>fs.readFileSync(D+'/'+f,'utf8'),html=rd('index.html');
 fs.rmSync(OUT,{recursive:true,force:true});fs.mkdirSync(OUT+'/p',{recursive:true});
 const js=[...html.matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]),cs=[...html.matchAll(/stylesheet" href="([^"]+)"/g)].map(m=>m[1]);
 const code=js.map(f=>{const s=rd(f);return es.transformSync(s,{minifyWhitespace:true,minifySyntax:true,minifyIdentifiers:!/new Worker\(/.test(s),target:'safari16.4',charset:'utf8',legalComments:'none'}).code}).join('\n;');

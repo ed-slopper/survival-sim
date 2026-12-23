@@ -1,0 +1,2 @@
+const S=require('./soft.js');S.O.run("Game.fresh({name:'x'});run(3)");
+console.log(S.O.run(`(()=>{const l=G.land,o=[];const J=(n,x,y)=>{G.me.x=x;G.me.y=y;Game.cam=null;run(1);const t=performance.now();DR.call(Game,.016);o.push(n+' '+(performance.now()-t|0))};J('mouth',l.mouth[0],l.mouth[1]+3);J('foot',l.mouth[0]+60,l.mouth[1]+13);J('rim',l.pass[0],l.pass[1]);return o.join(' | ')+' chunks '+Object.keys(Atlas.all).filter(k=>/^st_/.test(k)).length})()`));

@@ -1,0 +1,4 @@
+// which piece takes how long
+const S=require('./off.js');const fs=require('fs');globalThis.cpu=()=>process.cpuUsage().user/1000;for(const[k,v]of Object.entries(JSON.parse(fs.readFileSync(process.argv[2]))))localStorage.setItem(k,v);
+console.log(S.run(`(()=>{Game.manual=true;Game.draw=()=>{};Game.demo=false;Game.read(localStorage.getItem('oneplant'));Game.begin&&Game.begin();for(let i=0;i<9;i++)Game.frame(.03);const o=[];for(let d=0;d<3;d++){const g=Game.dayG();let n=0;for(;;){Start.mark(n<1?'first':Start.what2());const t=cpu();const r=g.next();const c=cpu()-t;n++;if(d&&c>9)o.push('day'+d+' '+n+' '+Start.what2()+' '+c.toFixed(0));if(r.done)break}
+const s=Start.stepG(G.land);n=0;for(;;){const t=cpu();const r=s.next();const c=cpu()-t;n++;if(d&&c>8)o.push('step'+d+' '+n+' '+c.toFixed(0));if(r.done){o.push('pieces '+n);break}}}return o.join('\\n')})()`));

@@ -1,0 +1,2 @@
+module.exports=async({p,at,shot})=>{await at(41,58.5,'side',.4);await p.evaluate(()=>{for(let i=0;i<3;i++){Roll.dig(42.3,58.4);Roll.dig(42.9,58.6);Roll.dig(39.8,59.4)}Roll.me.yt=1.2;Roll.hold(1);for(let i=0;i<60;i++)Roll.step(.016);const o=Roll.use('spade',42.1,59.4);Roll.tap&&0;for(let i=0;i<2;i++)Roll.step(.016);Roll.draw()});await shot('q0');
+await p.evaluate(()=>{Roll.auto=[-.6,-.8];for(let i=0;i<150;i++){Roll.step(.016)}Roll.draw()});await shot('q1')}

@@ -1,0 +1,5 @@
+process.env.GAME=__dirname+'/game';const o=require('./off.js');
+globalThis.ARGS={th:process.env.TH||'cinema',k:+(process.env.K||0),map:process.env.MAP,n:+(process.env.N||6)};
+o.run(`(()=>{Game.fresh({name:'x',me:'they'});Game.manual=true;const E=Places.eat;let L=null;const c={};
+for(let k=ARGS.k;k<ARGS.k+ARGS.n;k++){const v={id:800+k,x:5,y:5,th:ARGS.th,seed:7000+k*131,ver:4,n:0,got:{},solved:{},clear:{},lay:0,grand:1,ord:1,gear:[],pl:1};let ok=0,t=0,why=[];for(;t<4&&!ok;t++){let s;try{s=Vaults._.make(v,v.seed+t*7919)}catch(e){why.push(e.message+(e.stack||'').split('\\n').slice(1,4).join(' ').replace(/ +at /g,' < '));continue}if(s)ok=s;else why.push((globalThis.WHY||'null')+' '+(globalThis.W2||''));globalThis.WHY=globalThis.W2=''}
+console.log(k,ok?'ok':'NO',t,why.slice(0,3).join(' | '));if(ok&&ARGS.map){const s=ok;for(let y=0;y<s.H;y++){let l='';for(let x=0;x<s.W;x++){const i=y*s.W+x;l+=s.led[i]?'=':s.bk[i]?'%':s.water[i]?'~':s.solid[i]&&s.can[i]?' ':s.cls[i]===2?'/':s.solid[i]?'o':'.'}console.log(l.trimEnd())}}}})()`);

@@ -1,0 +1,1 @@
+J=/home/user/game-plan/one-plant-next/JOINED/w15-food; rm -rf $J; cp -r /home/user/game-plan/one-plant $J && python3 /home/user/game-plan/one-plant-next/FOOD/patch.py $J && python3 /home/user/game-plan/one-plant-next/WORKS/patch.py $J; for f in $J/src/*.js; do node --check $f || echo BAD $f; done

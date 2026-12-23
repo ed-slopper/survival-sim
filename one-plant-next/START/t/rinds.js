@@ -1,0 +1,2 @@
+const o=require('./off.js'),fs=require('fs');const s=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
+globalThis.S0=s.oneplant;console.log(o.run(`(()=>{Game.demo=false;Game.read(S0);const l=G.land;const has=G.species.filter(s=>s.look.rind||s.rind);const ages=[];const big=[];return JSON.stringify({day:G.day,kinds:G.species.length,has:has.map(s=>[s.id,s.day,s.count,s.best,s.look.form,s.look.rind,s.rind]),ways:Start.ways(l),keys:Object.keys(G.species[5]).join()})})()`));

@@ -2,7 +2,7 @@
 import difflib,json,re,sys,os
 A0,B0,out,head=sys.argv[1:5]
 R=[];N={}
-tk=lambda s:re.findall(r'[^;\n]*[;\n]|[^;\n]+$',s)
+tk=lambda s:re.findall(r'[^;\n]*?(?:</script>|[;\n])|[^;\n]+$',s)
 for d,_,fs in os.walk(B0):
     for f in fs:
         p=os.path.relpath(os.path.join(d,f),B0);b=open(os.path.join(d,f),'rb').read()

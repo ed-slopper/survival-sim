@@ -1,0 +1,5 @@
+const{film}=require('./hands.cjs');const[w,h]=process.argv.slice(2).map(Number);film(async p=>{p.on('console',m=>{const t=m.text();if(t.startsWith('T '))console.log(t)});await p.ev(([w,h])=>{const o={};const T=(k,f,n=3)=>{const t=performance.now();for(let i=0;i<n;i++)f();o[k]=+((performance.now()-t)/n).toFixed(1);console.log('T '+k+' '+o[k])};
+const l0=LANDS[0];const W0=Lands.w,H0=Lands.h;Lands.w=()=>w;Lands.h=()=>h;let l;T('make',()=>{l=new Land(0,3000777)},1);Lands.w=W0;Lands.h=H0;l.goal=.5;G.lands=[l];G.land=l;each('init');G.sprig=0;
+for(const full of[0,1]){if(full)for(let i=0;i<l.N;i++)if(!l.solid[i]&&!l.can[i]&&!l.water[i]&&!l.keep[i]){l.live[i]=1+(Math.random()*Math.min(3,G.species.length)|0);l.age[i]=20+(Math.random()*200|0);l.soil[i]=.7;l.root[i]=0}
+const q=full?'F ':'';T(q+'count',()=>l.count());T(q+'upload',()=>l.upload());T(q+'flow',()=>l.flow());T(q+'step',()=>l.step());calm();run(5);T(q+'frame',()=>Game.frame(1/60),30);T(q+'newDay',()=>Game.newDay&&Game.newDay(),1);T(q+'save',()=>Game.save(),1);o[q+'KB']=(localStorage.getItem('oneplant')||'').length/1024|0}
+return o},[w,h])},{seed:5});
