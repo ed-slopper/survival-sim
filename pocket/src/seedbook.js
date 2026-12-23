@@ -2,7 +2,7 @@
 // The seed book: every new plant when no AI answers. What goes with what, a name made of it, one true plain sentence. Hooks Muse by name, loads just before main.js
 const Seedbook=(()=>{
 if(typeof Muse==='undefined'||typeof GENES==='undefined')return{};
-const sp=(s,c=',')=>s.split(c),T=s=>Object.fromEntries(sp(s.trim(),'\n').map(l=>{const[k,...v]=sp(l,'|');return[k,v.map(x=>sp(x,';'))]})),cap=s=>s[0].toUpperCase()+s.slice(1),low=s=>s[0].toLowerCase()+s.slice(1),pick=a=>R.pick(a),luck=p=>rnd()<p,
+const sp=(s,c=',')=>s.split(c),T=s=>Object.fromEntries(sp(s.trim(),'\n').map(l=>{const[k,...v]=sp(l,'|');return[k,v.map(x=>sp(x,';'))]})),cap=s=>(s[0]||'').toUpperCase()+s.slice(1),low=s=>s[0].toLowerCase()+s.slice(1),pick=a=>R.pick(a),luck=p=>rnd()<p,
 wp=o=>{let s=0,k,z;for(k in o)s+=o[k];s*=rnd();for(k in o)if(o[k]>0){z=k;if((s-=o[k])<=0)break}return z},
 // what calls for which gene, besides hard ground (GENES.need)
 HARD=sp('dry,salt,cold,dark,rubble'),SEAS=sp('spring,summer,autumn,winter'),CALLS=T(`
@@ -181,61 +181,206 @@ magnetic|rub Horseshoe`.trim().split('\n').forEach(l=>{const[a,...v]=sp(l,'|');f
 const ONE=/(wort|weed|cap|cup|foot|bell|leaf|wick|lock|eye|ear|vine|root|moss|cress|bane|balm|thorn|dock|tail|down|sprout)$/,A1=k=>[...(WORD[k]||[[]])[0],...(NW[k]||[]).slice(0,3)],A2=k=>(WORD[k]||[])[1]||(/^(bell|star|cup|plume|trumpet|fern|sedge|heart|feather|ribbon)/.test(k)?[k.replace(/s$/,'')]:[]),
 parts=s=>{if(!s||s.id===1)return['',''];const n=sp(s.name.replace(/'s\b/,''),' '),m=n[0].match(ONE),[a,b]=s.sb?sp(s.sb,'|'):n[1]?[n[0],low(n[1])]:m&&m.index>2?[n[0].slice(0,m.index),m[0]]:[n[0],''];return[/(ed|ing|y)$|^(Old|False|Early|Late|Great|Little|Grey|Poor|Bitter|Pale|Rank|Plain|Lady|Queen|Mother|Two)/.test(a)&&b?'':a,b]},
 // how two words go together. j in one, s belonging, w worn down by the years: Kettle Bell, Kettbell
-JOIN={'':(a,b)=>cap(a)+' '+cap(b),j:(a,b)=>a.length+b.length<12&&ONE.test(b)&&a.slice(-1)!==b[0]&&/^.[a-z]+$/.test(a)?cap(a)+b:JOIN[''](a,b),s:(a,b)=>a+"'s "+cap(b),w:(a,b)=>cap(a).replace(/([bcdgklmnprst])\1?(le|er|on|en|ow)$/,'$1')+b},
+JOIN={'':(a,b)=>cap(a)+' '+cap(b),j:(a,b)=>a.length+b.length<12&&ONE.test(b)&&a.slice(-1)!==b[0]&&!/^[aeiou]/.test(b)&&/^.[a-z]+$/.test(a)?cap(a)+b:JOIN[''](a,b),s:(a,b)=>a+"'s "+cap(b),w:(a,b)=>!/^.{2,}[bcdgkmnprt](le|er)$/.test(a)||/^[aeiou]/.test(b)?JOIN.j(a,b):cap(a).replace(/([bcdgklmnprst])\1?(le|er|on|en|ow)$/,'$1')+b},
 // how often, first word, last word, how. X Z the best fitting words, a b the mother's, m n the other parent's, P a person, B a beast
 WAYS=sp('9 X Z j;4 X Z;3 a Z j;3 X b j;2 m b j;2 a n j;1 a b w;1 Old a;1 False b;2 P Z s;1 B L s;1 B Z j;1 D P;1 D Z;1 X P;1 H b;1 A a;1 Lady Z s;1 Jack X;.5 Great Z;.5 Bitter Z;1 X W j;.6 Mother X;.5 Church Z;.5 b a;.5 Queen Z s',';').map(x=>sp(x,' ')),
-free=n=>n.length<19&&!n.split(' ')[2]&&!Muse.taken(n)&&!Muse.RUDE.test(n)&&!Muse.RUDE_NAME.test(n)&&!/(\w{4,}).*\1|(\w)\2\2|^(\w+) ?\3/i.test(n);
-function nameOf(s,f,p){const h=s.fate!=='small'&&!s.g&&s.hab?s.hab[0]:0,g=h?kin(h.do):s.g,b=frame(s),looks=b?[b.top,b.leaf,b.plan,b.skin,b.size]:[s.look.form,s.look.flowers?hue(s.look.bloom):''],[a1,a2]=parts(p),[m1,m2]=parts(f.mate),mom=own(p),set=(n,...q)=>{s.sb=q.join('|');return n},fw=b?[Muse.N2[b.plan]]:(Flora.F[s.look.form]||{}).w||[];let k,n;
+// a word for a shape must fit the shape
+SHAPE=T(`
+fern|fern|feathers|lace|split|frond
+frond|fern|feathers|lace|split|palm
+feather|feather|plume|fluff
+lily|lily|cup|star|trumpet|bowl
+bell|bell|trumpet|cup|chandelier|chime
+clapper|bell|chandelier|chime
+star|star
+cup|cup|bowl|pitcher|dish|ladle
+goblet|cup|bowl
+saucer|cup|bowl|dish
+plume|plume|feather|fluff
+reed|reed|blade|bamboo|grain|braid|string|ribbon
+straw|reed|blade|grain
+ivy|vine|tendril|curl|curtain|thread|braid|string|climb
+vine|vine|tendril|curl|curtain|thread|braid|string|climb
+rope|vine|tendril|braid|string|thread|climb|whip|curl
+moss|moss|mat
+blanket|moss|mat|woolly|curtain
+thistle|thistle|needle|thorn
+daisy|dais
+heart|hearts
+ribbon|ribbon|stripe
+wheel|wheel|dais|spiral
+umbrella|umbrella|parasol
+chandelier|chandelier
+candle|chandelier|lamp|light|glow|waxy
+needle|needle|thorn|pine
+oak|bark|oak
+elm|bark
+tree|bark|tree
+poppy|cup|star|dais
+coral|coral
+glass|glass|crystal
+berry|berr
+trumpet|trumpet
+tassel|tassel
+ladder|ladder|stair
+curtain|curtain
+lace|lace
+rose|rose
+moon|moon|night
+harp|string|thread|arch|bow
+comb|needle|thorn|prong|blade|feather
+snare|jaw|thread|tendril|vine|cage|string
+switch|whip|blade|reed|string
+eye|dais|moon|spot|star|glow|light
+leaf|leaves|coins|hearts|squares|fans|giant
+fan|fans|feather|sail
+clover|coins|hearts
+cress|small|coins
+sedge|blade|needle
+silver|silver|frost`),
+lc=n=>n.toLowerCase(),norm=n=>lc(n).replace(/'s\b| /g,''),fits=(n,L)=>{for(const w of sp(lc(n).replace(/'s\b/g,''),' '))for(const k in SHAPE)if((w===k||w.length>k.length+2&&k.length>3&&(w.startsWith(k)||w.endsWith(k)))&&!SHAPE[k].flat().some(q=>L.includes(q)))return false;return true},
+// a word runs through a family for two or three children, then it wanders
+worn3=(w,s)=>w.length>2&&bag.filter(n=>n.includes(lc(w))).length>2,
+free=(n,s,L)=>{if(!fits(n,L)||sp(n.replace(/'s\b/,''),' ').some(w=>[w,...(w.match(ONE)&&w.match(ONE).index>2?[w.slice(0,w.match(ONE).index),w.match(ONE)[0]]:[])].some(w=>worn3(w,s)))||bagn.has(norm(n)))return false;return free0(n)},
+free0=n=>n.length<19&&!n.split(' ')[2]&&!Muse.taken(n)&&!Muse.RUDE.test(n)&&!Muse.RUDE_NAME.test(n)&&!/(\w{4,}).*\1|(\w)\2\2|^(\w+) ?\3/i.test(n);
+for(const k in Muse.N2){const w=Muse.N2[k];if(!SHAPE[w]&&!/^(cap|pea)$/.test(w))SHAPE[w]=[[k]]}
+for(const k in Flora.F)for(const w of Flora.F[k].w||[])if(w.length>3&&!Object.values(NW).flat().some(x=>low(x)===w)&&(!SHAPE[w]||SHAPE[w].fl)){SHAPE[w]=SHAPE[w]||[[]];SHAPE[w].fl=1;SHAPE[w][0].push(k)}
+let bag=[],bagn=new Set();
+function nameOf(s,f,p){{const o=G.species.filter(z=>z!==s).map(z=>z.name);bag=[...new Set([...o,...(G.sb&&G.sb.n||[])])].map(lc);bagn=new Set(o.map(norm))}const h=s.fate!=='small'&&!s.g&&s.hab?s.hab[0]:0,g=h?kin(h.do):s.g,b=frame(s),looks=b?[b.top,b.leaf,b.plan,b.skin,b.size]:[s.look.form,s.look.flowers?hue(s.look.bloom):''],L=[...looks,...(b?[b.stem,b.extra]:[(Flora.F[s.look.form]||{}).n]),g,...own(s)].join(' ').toLowerCase(),[a1,a2]=parts(p),[m1,m2]=parts(f.mate),mom=own(p),set=(n,...q)=>{s.sb=q.join('|');return n},fw=b?[Muse.N2[b.plan]]:(Flora.F[s.look.form]||{}).w||[];let k,n;
  // a strain: one new word before what its mother is called
- if(s.fate==='small'){const ad=[...looks,...[...f.k].filter(k=>!GENES[k])].flatMap(A1).concat(sp('Late,Grey,False,Little,Poor,Bent')),w=sp(p.name,' ').pop();for(k=0;k<60;k++)if(free(n=JOIN[''](k<3&&f.adj||pick(ad),k%4>2&&a1||w)))return set(n,a1||w,a1?a2:'')}
- if(luck(.36)){const o=[],all=[...f.k,...looks,...mom,...own(f.mate),g,h.on,h.to],K=q=>all.some(z=>z&&z.startsWith(q));for(k in HAND){const[x,y]=sp(k,'+');if((x===g||x===h.do)&&K(y)||g&&g.startsWith(y)&&K(x))o.push(...HAND[k])}n=o[0]&&pick(o);if(n&&free(n))return set(n,...parts({name:n}))}
+ if(s.fate==='small'){const ad=[...looks,...[...f.k].filter(k=>!GENES[k])].flatMap(A1).concat(sp('Late,Grey,False,Little,Poor,Bent')),w=sp(p.name,' ').pop(),B2=[...fw,...looks.flatMap(A2),...own(s).flatMap(A2),'wort','bane','dock','vetch','mallow'];for(k=0;k<120;k++){const y=k>40?pick(B2):k%4>2&&a1||w,x=k>40&&k<70&&a1||(k<3&&f.adj)||pick(ad);if(y&&low(x)!==low(y)&&free(n=JOIN[k>40?'j':''](x,y),s,L))return k>40?set(n,x,low(y)):set(n,a1||w,a1?a2:'')}}
+ if(luck(.36)){const o=[],all=[...f.k,...looks,...mom,...own(f.mate),g,h.on,h.to],K=q=>all.some(z=>z&&z.startsWith(q));for(k in HAND){const[x,y]=sp(k,'+');if((x===g||x===h.do)&&K(y)||g&&g.startsWith(y)&&K(x))o.push(...HAND[k])}n=o[0]&&pick(o);for(k=0;n&&k<6;k++,n=pick(o))if(free(n,s,L))return set(n,...parts({name:n}))}
  const o1={},o2={},put=(o,a,w)=>a.forEach(x=>{if(x)o[x]=(o[x]||0)+w/a.length});
  put(o1,A1(g),4);mom.slice(-2).forEach(k=>put(o1,A1(k),1.2));for(k of f.k)put(o1,A1(k),k===f.at?2.4:.9);looks.forEach(k=>{put(o1,A1(k),1.1);put(o2,A2(k),2)});put(o1,[a1],2.2);put(o1,[m1],2);put(o1,Muse.N0,.6);put(o2,A2(g),3);put(o2,fw,2.4);put(o2,[a2],2.4);put(o2,[m2],1.5);if(!b)put(o1,fw,1.6);
  const of=x=>()=>pick(sp(x)),V={X:()=>wp(o1),Z:()=>wp(o2),a:()=>a1,b:()=>a2,m:()=>m1,n:()=>m2,P:()=>pick(Muse.N1),B:of('Hare,Goose,Fox,Lamb,Cuckoo,Toad,Ox,Adder,Heron,Crow'),L:of('ear,foot,tongue,beard,eye,claw'),W:of('wort,vetch,cress,dock,mallow,sorrel'),H:()=>pick([...A1(f.at),'Hill']),A:()=>pick(A1(g)),D:()=>({grip:'Clinging',walker:'Wandering',song:'Humming',dream:'Dozing',giant:'Leaning',float:'Drifting',jaw:'Snapping',thorn:'Scratching',water:'Dripping',deep:'Sitting'}[g]||'Early')};
- for(k=0;k<90;k++){const q=WAYS[wp(WAYS.map(q=>+q[0]))],[x,y]=[1,2].map(i=>V[q[i]]?V[q[i]]():q[i]);if(x&&y&&free(n=JOIN[q[3]||''](x,y)))return set(n,x,low(y))}
- return set(plainName({g,part:'stem'},R),a1,a2)}
-// sentences: when, and what one sees, hears or touches. What a habit leaves behind stands in Muse.SAID
-const SEEN=T(`
-dawn|at first light;as the sun comes up
-dusk|at dusk;as the light goes
-night|after dark;in the night
-rain|in the rain;when it rains
-frost|in hard frost;when it freezes
-gust|in a gust;when the wind gets up
-passer-by|when you walk past;as you go by
-touched|when you touch it;if you brush against it
-watered|when you water it;after a can of water
-pushed|if you give it a shove
-note heard|if somebody whistles
-picked up|when you take a cutting
-fired|when you fire it
-noon|at midday;in full sun
-water|water comes out of % at a touch
-deep|you pull with both hands and it does not move
-waxy|water runs off % in beads
-woolly|there is thick down all over %
-grip|% curl$ round your finger
-sticky|% stick$ to your glove
-pop|you hear a crack and seeds come down
-glow|% give$ enough light to read by
-salty|there is a white crust on %
-thorn|% pull$ a thread out of your sleeve
-float|its seeds come loose and drift past your ear
-rot|the soil at its foot is black and full of worms
-ember|you can warm your hands at %
-sweet|bees stand in line for %
-moon|% turn$ to the moon
-twin|everything on it comes in twos
-giant|one part of it is far too big for the rest
-jaw|% snap$ shut on a fly
-walker|there is a trail of holes behind it
-song|you hear % before you see it
-dream|no two of its seeds are alike
-clock|you can set a watch by %
-gold|% leave$ gold on your fingers
-sky|% point$ straight up`),
-at=k=>SEEN[k]?SEEN[k][0]:[low(Habit.words.on[k])],
-// as Drift finds it: more of it, less of it
+ for(k=0;k<160;k++){const q=WAYS[wp(WAYS.map(q=>+q[0]))],[x,y]=[1,2].map(i=>V[q[i]]?V[q[i]]():q[i]);if(x&&y&&free(n=JOIN[q[3]||''](x,y),s,L))return set(n,x,low(y))}
+ for(k=0;k<200;k++)if(free0(n=JOIN[''](pick([...A1(g),...Muse.N0,...Muse.N1]),pick(sp('wort,bane,vetch,mallow,sorrel,cress,dock')))))return set(n,'','');return set(plainName({g,part:'stem'},R),'','')}
+// sentences. A player must know after one reading when it does something and what it does. So: the moment, then the event, as src/habits.js really does it
+// moments that are yours to make | how they start a sentence | how they end one. The others are taken from Habit.words
+const SELF=T(`
+touched|Touch it and|when you touch it
+passer-by|Walk past and|when you walk past
+pushed|Push it and|when you push it
+watered|Water it and|when you water it
+fired|Fire it and|when you fire it
+picked up|Take a cutting and|when you take a cutting
+crowded|When plants crowd it,|when plants crowd it
+alone|When nothing grows near it,|when nothing grows near it
+hurt|When something hurts it,|when something hurts it
+warmed|When something warms it,|when something warms it
+note heard|When it hears a note,|when it hears a note
+mud near|When a mud creature comes near,|when a mud creature comes near
+shot passes|When a shot flies past,|when a shot flies past
+by water|Next to water,|next to water
+by fire|Next to a fire,|next to a fire
+noon|In the midday sun,|in the midday sun
+rain|When it rains,|in the rain
+gust|In a gust of wind,|when the wind blows hard
+frost|When it freezes,|when it freezes
+dry spell|When its ground dries out,|when its ground dries out`),
+at=(k,n)=>SELF[k]?SELF[k][n][0]:n?low(Habit.words.on[k]):Habit.words.on[k]+',',
+// what a doing does. {t} on what, {p} the same thing said short. Letters before a colon: only for that target (b any body, p any plant, the letters of Habit)
+DOES=T(`
+pull|pulls {t} a step closer|S:draws loose seeds to its foot|W:pulls water out of the pond and splashes it over the ground between|L:pulls the light over to itself
+push|pushes {t} a step away|S:blows loose seeds away|W:pushes the water back|L:pushes the light a few steps away
+throw|throws {t} a step or two to the side|S:throws loose seeds high in the air|W:throws water from the pond over the ground|T:throws a loose stone high in the air|L:throws a ball of light a few steps off
+swap places|swaps places with {t}
+grow|makes {t} grow a size bigger|I:grows a size bigger and ripens a seed
+shrink|makes {t} shrink a size|I:shrinks a size
+copy colour|turns the colour of {t}|P:turns the colour of your clothes|W:turns blue like the water|L:turns yellow like the light
+copy shape|looks just like {t} for the rest of the day
+light|lights {t} up|I:lights up|b:puts a light on {t} that follows {p} about|L:makes the light brighter
+darken|puts {t} in the dark for a few seconds|I:wraps itself in the dark for a few seconds|L:puts out the nearest light
+warm|warms {t}|I:warms itself|G:warms the ground round it and thaws it|W:warms the water until it steams
+cool|chills {t}|I:goes cold and chills its own ground|b:chills {t} and slows {p} down
+wet|splashes water over {t}|I:waters itself|G:waters the ground round it
+dry|dries out the ground under {t}|I:dries out its own ground|G:dries out the ground round it
+feed ground|feeds the soil under {t}|I:feeds its own soil|G:feeds the soil round it
+drain ground|drinks the ground under {t} dry|G:drinks the ground round it dry and ripens a seed|W:drinks from the nearest water and ripens a seed
+drop seeds|drops {n} beside it|G:drops {n}|b:throws {t} {n}
+drop nectar|drops nectar, which brings animals to eat it|P:drops nectar for you to pick up
+make a thing|makes {o} and drops it on the ground
+mist|covers {t} in mist, which wets the ground|I:wraps itself in mist, which wets its ground|W:raises mist off the nearest water|b:wraps {t} in mist
+bubbles|blows bubbles out of {t}|G:blows bubbles from the ground|S:floats loose seeds off in bubbles|T:lifts a loose stone in a bubble
+lift and float|lifts {t} off the ground for a few seconds|I:floats off the ground for a few seconds|S:keeps loose seeds floating in the air|W:lifts a ball of water out of the pond and drops it nearby
+sink and hide|pulls {t} underground for a few seconds|I:sinks underground for a few seconds|b:hides {t} in a cloud of dust|S:buries loose seeds, and some of them come up|T:buries a loose stone, which feeds the soil
+hop a tile|makes {t} hop one step|I:hops one step
+turn to face|turns to face {t}|L:turns to the light and ripens a seed
+play a note|plays a note to {t}|I:plays a note, which sets off plants that wait for one
+repeat a note|plays the last note it heard to {t}|I:plays the last note it heard again
+open|makes {t} open and ripen a seed|I:opens and ripens a seed
+close|makes {t} close up for a few seconds|I:closes up for a few seconds
+put to sleep|puts {t} to sleep for a while|Y:makes you sleepy and slow for a moment
+lure|draws {t} close to it
+frighten|frightens {t} away
+slow|slows {t} down for a few seconds|p:keeps {t} from doing anything for a few seconds|S:stops loose seeds where they are|T:stops a rolling stone
+bounce|bounces {t} into the air|G:shakes the ground, and everything loose on it jumps
+tie a thread|ties a thread to {t}, so that when one acts the other does too|T:pulls in a loose stone on a thread
+store and let go|stores what set it off, and the third time lets it all out, which sets off the plants round it|S:swallows loose seeds, and the third time throws them all out|W:drinks from the pond, and the third time sprays it all out|G:soaks up water, and the third time sprays it all out|L:stores the light, and the third time shines very brightly
+split in two|splits {t} into two small ones|I:splits into two small plants|L:splits the light into two
+wake the ground|breaks up the ground under {t} and feeds it|G:breaks up the ground round it and makes the soil richer
+become it|turns into a copy of {t} for the rest of the day|W:turns into a pool of water for the rest of the day
+shoot pods|shoots {n1} pods at {t}
+shoot thorns|shoots a fan of thorns at {t}
+lob a burst pod|lobs an exploding pod at {t}
+sticky pod|sticks a pod to {t}, and a second later it blows up|V:spits a pod at {t}, and a second later it blows up
+rooting seed|shoots a seed at {t} and roots {p} to the spot|G:shoots a seed into the ground close by, where it can grow|V:shoots a seed at {t}, where it can grow
+whip|whips {t}|b:whips {t} and knocks {p} back
+bite and spit|bites {t} and spits {p} out again|T:bites a loose stone and spits it out|Y:bites you and knocks you back
+grab and drag|throws a vine round {t} and drags {p} in|V:throws a vine to {t} and pulls you across
+lightning|strikes {t} with lightning, which jumps on to wet plants
+steam|blows hot steam at {t}|b:scalds {t} with hot steam
+freezing breath|breathes frost at {t}|b:breathes frost at {t} and freezes {p} to the spot
+dizzy pollen|blows pollen at {t}|b:blows pollen at {t} and makes {p} dizzy
+acid|spits rock-eating acid at {t}
+runner|sends a root along the ground to {t}|b:sends a root along the ground that knocks {t} back
+burst roots|drives roots up through the ground under {t}
+raise a wall|puts up a thorn hedge between itself and {t}|I:puts up a thorn hedge in front of itself
+launch|flings {t} through the air|I:flings itself through the air
+catch and throw back|makes {t} catch the next shot and throw it back|I:catches the next shot and throws it back
+recoil|blasts {t} with air and slides back a step
+swell and slump|makes {t} swell up and shove everything away|I:swells up huge and shoves everything away
+explode|blows up and leaves a hole full of good soil
+jumping fire|sets fire to {t}, and the fire jumps along dry plants
+magnet|pulls scrap metal out of the ground and shoots it at {t}`),
+PRICE=T(`
+thirsty|but that dries out its own ground
+short life|but now and then it dies of it
+no seeds|but it never makes seeds
+sleeps by day|but never in daylight
+drains its ground|but that wears out its own soil
+goes dark|but then it stays dark and still for a while
+needs a neighbour|but only with another plant close by
+brittle|but a hard push can snap it
+slow|but it is slow to start
+attracts mud|but at night it can bring mud creatures`),
+// % the part it sits in. What genes.js says it does comes as a second way to put it
+GENE=T(`
+water|% store$ water, so it grows in dry ground
+deep|its roots go down to old water, so it grows in dry ground
+waxy|wax on % keeps dry air and salt out
+woolly|wool on % keeps it warm, so it grows in the cold
+grip|% climb$ over rubble and across gaps
+sticky|the sap in % holds loose ground together, so it grows in rubble
+pop|its pods burst and throw seeds far, even across a gap
+glow|% give$ off light, so it grows in the dark
+salty|% drink$ salt and turn$ it to crystal, so it grows on salt
+thorn|there are sharp thorns on %
+float|its seeds drift off a long way, even across a gap
+rot|it turns old leaves into rich soil
+ember|% burn$ with a low heat that melts the snow round it
+sweet|% make$ nectar, and animals like it for that
+moon|it feeds on moonlight, so it grows in the dark
+twin|its pods hold two seeds where others have one
+giant|% grow$ far too big, and it bears more seeds
+jaw|% snap$ shut on anything muddy
+walker|its roots pull out of the ground and walk
+song|% hum$ in tune, and animals like it for that
+dream|its seeds come up in new shapes more often
+clock|% open$ at exactly 3:14 and seven seconds
+gold|% turn$ sunlight into gold dust, and it bears far more seeds
+sky|% lean$ towards the ships overhead`),
+// how much it has of a thing: more, less
 TRAIT=T(`
 hollow|the stem knocks like an empty jug|the stem is solid right through
 heavy|it leans under its own weight|a cut stem weighs next to nothing
@@ -244,52 +389,63 @@ sticky|the leaves hold on to your sleeve
 waxy|rain runs off the leaves in beads
 hairy|there is fine hair on the leaves
 oily|the leaves leave a greasy mark on your fingers
-brittle|a twig snaps when you only meant to move it
+brittle|the stem snaps if you bend it
 magnetic|a dropped nail turns to point at its roots
 warm|the leaves are warmer than your hand|the leaves are cold even in the sun
 thirsty|the soil at its foot is the first to dry out|the soil at its foot is the last to dry out
-salty|you taste salt on a finger that has touched it
+salty|the leaves taste of salt
 sour|the sap makes your mouth pucker
 sweet|you smell the flowers from two steps off
-foul|you smell the leaves before you see them
-shiny|the leaves throw small spots of light|the leaves hardly catch the light
+foul|the leaves stink
+shiny|the leaves are shiny enough to throw spots of light|the leaves hardly catch the light
 clear|you see the shadow of your finger through a leaf
-bitter|one bite of a leaf is enough
+bitter|the leaves taste bitter
 loud|the leaves rustle in hardly any wind
 twist|the stem has half a turn in it, like rope
 stiff|the stem stands straight in the wind|the stem flops over your hand
 slick|your thumb slides off the leaves
-night|the leaves are the last thing you can see at dusk
+night|the leaves are so pale that you can see them in the dark
 early|the buds open before the others have started|the buds are still shut when the others are done
 deep|it takes a spade to get it out|it comes out of the ground with two fingers`),
-SPOT={dry:'in cracked dry earth',salt:'on the salt',cold:'in cold ground',dark:'in deep shade',rubble:'in rubble',edge:'at the edge of the drop',mild:'in soft ground'},
-// @ when, # what, * its look, ~m mother, ~n other parent, ~h ground, ~z size, ~q shape, ~c price. In front: ! can hurt, _ by night, = comes by itself, ^ its mother cannot, + - stronger or weaker than she is
-FORMS={both:'@#|*, and @#|*, but @#|It came up ~h, and @#|It grows ~h, and @#|It is a child of ~m, and @#|Half of it is ~n, and @#|It stands ~z, and @#|It is shaped like ~q, and @#|It looks ordinary enough, but @#|There is not much to look at, but @#|You can tell it from the others because @#|^You would not expect it of a child of ~m, but @#|!Give it room, because @#|!Stand well back, because @#|^@#, which ~m never did|What you notice is that @#|You might walk past it, but @#',
-when:'# @|#, but only @|# @, and *|@#, and *|@#, ~c|# @, ~c|_It does nothing all day, but @#|=Most of the time nothing happens, but @#|=Wait beside it, and @#|=It takes some patience, but @#|=Sit by it long enough, and @#|=It keeps still for hours, but @#',
-any:'#|#, and *|#, but otherwise it is plain enough|+#, more than with its mother|Bend down to it and #|Stop beside it and #|It looks ordinary until you notice that #',
-small:'^It is ~m again, except that #|^You would take it for ~m, but #|^#, and ~m has nothing of the kind|+#, a little more than with ~m|+#, as with ~m, only more so|-#, though less than with ~m|-#, but not as much as with ~m|#, and *|*, and #|^#, but otherwise it is ~m|^Beside ~m you can tell them apart, because #|The first of them came up ~h, and #|^It grows like ~m, but #|^It has not gone far from ~m, but #|It came of ~m, and #|^You can see ~m in it, but #|^There is little to tell it from ~m, only that #',
-colour:'The flowers are ~o where ~m has ~e ones|~m flowers ~e, and this one flowers ~o|It is ~m with ~o flowers instead of ~e ones|The flowers have gone from ~e to ~o in one generation|It is like ~m in all but the flowers, which are ~o',
-quiet:'Nobody has seen it do anything yet, but *|All that can be said so far is that *|*, and that is all anybody can say about it so far|It keeps quite still while you look, and *|It came up ~h, and *|It is a child of ~m, and *'},recent=[];
-for(const k in FORMS)FORMS[k]=sp(FORMS[k],'|');FORMS.when.push(...FORMS.both);FORMS.any.push(...FORMS.both.slice(1));
+SPOT={dry:'in dry ground',salt:'on salt',cold:'in cold ground',dark:'in deep shade',rubble:'in rubble',edge:'at the edge of the drop',mild:'in soft ground'},
+// F the moment and what happens, R what happens and the moment, X how it differs, * its look, @ the moment alone, ~m mother, ~n other parent, ~h ground, ~z size, ~q shape, ~o ~e colours now and before
+// in front, only if: ! it can hurt you, _ by night, = it comes by itself, ^ the mother cannot, & she can, % it is good against mud, > it can be fired, + - more or less of it than she has
+FORMS={does:'F|R|F *.|R *.|*. F|*. R|It came up ~h. F|It came up ~h. R|It is shaped like ~q. F|It is shaped like ~q. R|It stands ~z. F|It stands ~z. R|It is a child of ~m. F|Half of it is ~n. F|Half of it is ~n. R|There is not much to look at. F|It looks ordinary enough. F|^F That is new. ~m never did it.|^~m never did this. F|^R ~m never did that.|^This one has a trick that ~m does not know. F|&F It has that from ~m.|&It takes after ~m. F|&R So does ~m.|!F Stand back.|!Keep your distance. F|!R Keep children off it.|_By day it is an ordinary plant. F|_It does nothing all day. F|=Leave it alone and watch. F|=F You need do nothing for it.|%Plant it where mud comes. F|%F That makes it a good guard.|>Take a cutting along. F|>F Mind where you point it.',
+has:'F|F *.|*. F|It came up ~h. F|It is shaped like ~q. F|It stands ~z. F|It is a child of ~m. F|Half of it is ~n. F|There is not much to look at. F|^F That is new. ~m never had it.|^~m has nothing of the kind. F|+F It does so more than ~m.|&It takes after ~m. F',
+small:'^It is ~m again, except that X.|^You would take it for ~m, but X.|^X. ~m has nothing of the kind.|+X, a little more than with ~m.|+X, as with ~m, only more so.|-X, though less than with ~m.|-X, but not as much as with ~m.|^X. Otherwise it is ~m.|^You can tell it from ~m because X.|^Only one thing has changed since ~m: X.|^You can see ~m in it, but X.|^There is little to tell it from ~m, only that X.|^It is a child of ~m, and X.',
+colour:'The flowers are ~o where ~m has ~e ones.|~m flowers ~e, and this one flowers ~o.|It is ~m with ~o flowers instead of ~e ones.|The flowers have gone from ~e to ~o in one generation.|It is like ~m in all but the flowers, which are ~o.',
+quiet:'It does something @. Nobody has seen what yet.|*. It does something @, and nobody has seen what.|Nobody has seen yet what it does @. *.|Something happens @, but nobody knows what. *.|Watch closely @. Nobody has seen yet what it does.|It came up ~h. It does something @, nobody knows what.'},recent=[];
+for(const k in FORMS)FORMS[k]=sp(FORMS[k],'|');
 const an=x=>(/towers|jaws|bellows|prongs|springs/.test(x)?'a pair of ':/^[aou]/.test(x)?'an ':'a ')+x,frame=s=>s.body&&s.body.plan?s.body:null;
 function look(s){const b=frame(s),o=[],put=(a,t,x)=>{if(a.test(t))o.push(x)};if(!b){const n=low((Flora.F[s.look.form]||{}).n||'weed'),c=s.look.flowers&&hue(s.look.bloom);if(!/weed|plant/.test(n))o.push('it looks like '+(/moss|grain|bamboo/.test(n)?n:an(n)));if(c)o.push('the flowers are '+c,'it has '+c+' flowers');return o}
  const l=b.leaf;o.push('it has '+(/lea|needl|blad|curl/.test(l)?l:'leaves like '+(l==='fern'?'a fern':l)));put(/bell|star|cup|plume|tassel|berr|thist|trump|dais/,b.top,'it carries '+b.top+' at the top');put(/stripes|spots/,b.skin,'it has '+b.skin);put(/lights|threads|crystals|tendrils/,b.extra,'there are '+b.extra+' on it');put(/bark|reed|glass|coral/,b.stem,'the stem looks like '+b.stem);return o}
-// a habit as it looks from outside, or a gene
-function see(s,f,h){if(!h){const q=s.genes.find(q=>q.g===s.g)||s.genes[s.genes.length-1],p='the '+(q&&q.part);return q&&{x:[...SEEN[q.g][0].map(t=>t.replace('%',p).replace('$',/m$|k$/.test(p)?'s':'')),...(/clock|dream|jaw|twin|rot/.test(q.g)?[]:[p+' '+verb(q.part,GENES[q.g].does)])],g:q.g,n:q.n,on:{'at dawn':'dawn','at night':'night','in rain':'rain','in frost':'frost','in strong wind':'gust','in midday sun':'noon','when touched':'touched'}[q.when]}}
- const O=h.to!=='itself'&&{grow:'stands a hand taller',shrink:'would fit under a bucket',open:'opens with a creak',close:'shuts with a click','lift and float':'hangs in the air','sink and hide':'goes under the soil','hop a tile':'is one step from where it was','swell and slump':'swells, creaks and sags'}[h.do],
- x=O?[(/kind|plant/.test(h.to)?'its neighbour ':'something close by ')+O]:(Muse.SAY(h.do)||[]).filter(l=>!/[.?] \w|board|paint|the wood|a nail|no reason|frost has|rings when|cup of w|not rained|^(Small|Clack|Bits|A |Six|Pluck)/.test(l)&&!(/^(rain|by w|watered)/.test(h.on)&&/dust|cracks|bee/i.test(l)||/dusk|night|3:14/.test(h.on)&&/hens|noon|shadow|bee|lawn/.test(l))).map(l=>low(l.slice(0,-1).replace('{y}',pick(['beside it','a step away','behind it','close by']))));
- return{x:x[0]?x:['it '+Muse.act(h.do,h.to,h.out)],on:h.on,g:kin(h.do),h}}
-function sentence(s,f,p,hush){const b=frame(s),ls=look(s),m=p.id!==1?p.name:'the home sprout',sm=s.fate==='small'&&!s.grew,tw=sm&&s.tw||'',q=!hush&&(sm?(s.hab||[]).filter(h=>Habit.say(h)===tw).map(h=>see(s,f,h))[0]:see(s,f,!s.g&&s.hab&&s.hab[0])),v={m,n:f.crossed&&f.mate.name,h:f.k.has('pond')&&luck(.4)?'beside water':f.k.has('wall')&&luck(.4)?'against a wall':SPOT[f.at],z:b&&{knee:'no higher than your knee',waist:'up to your waist',head:'about your height','great tree':'taller than most trees'}[b.size],q:b&&!/snap|heads/.test(b.plan)&&an(b.plan)};let L=FORMS.quiet,x=[''],w=x,fl='',out='',best=-1;
- if(q){const o=q.on||'';x=q.x;w=o?at(o):w;L=o?FORMS.when:FORMS.any;fl=(own(p).includes(q.g)?'':'^')+(q.n>1?'+':'')+(/dusk|night|3:14/.test(o)?'_':'')+(/^(tou|wate|pu|pi|fi|pass|note)/.test(o)?'':'=');if(q.h){v.c=(Habit.words.cost[q.h.cost]||'').replace(' each time','');if(Habit.danger({...q.h,then:null}))fl+='!'}}
- else if(sm&&!hush){const A=s.dr||{},B=p.dr||{},df=k=>Math.abs((A[k]||0)-(B[k]||0)),k=Object.keys({...A,...B}).sort((a,b)=>df(b)-df(a))[0],d=df(k)&&A[k]||0,was=B[k]||0;v.o=hue(s.look.bloom);v.e=hue(p.look.bloom);if(d&&TRAIT[k]){x=TRAIT[k][+(d<0)];fl=was*d>0?Math.abs(d)>Math.abs(was)?'+':'-':'^'}else if(/^(The|Bears|Stands|Spreads|Has) /.test(tw))fl='^',x=[(/^The/.test(tw)?'':'it ')+low(tw.slice(0,-1))];L=x[0]?FORMS.small:m&&s.look.flowers&&v.o!==v.e?FORMS.colour:L}
- for(let k=0;k<50&&(best<2.5||k<9);k++){const F=pick(L),c=/^[!_^+=-]/.test(F)?F[0]:'',l=c?F.slice(1):F,X=pick(x),W=pick(w),S=pick(ls)||'',sub=/^(when|if|as) /.test(W);if(c&&!fl.includes(c)||/\*/.test(l)&&(!S||S.split(' ').some(z=>z[3]&&X.includes(z)))||(l.match(/~\w/g)||[]).some(z=>!v[z[1]])||/#.|(and|but) @/.test(l)&&/ and |,| but | when /.test(X)&&(/#,|\*/.test(l)||/, /.test(X))||W&&(/ (when|if) /.test(X)&&(sub||/# @/.test(l))||W.split(' ').some(z=>z[3]&&z!=='beside'&&(X+l.toLowerCase()).includes(z))||/go by/.test(W)&&/you go/.test(X))||/[+-]/.test(c)&&/more|than/.test(X))continue;
-  const t=cap(l.replace('@#',W?W+(sub||l[0]==='@'?', #':' #'):'#').replace('@',W).replace('#',X).replace('*',S).replace(/~(\w)/g,(a,z)=>v[z]))+'.',r=(recent.includes(F)?0:2)+rnd();if(r>best&&t.length<126&&!t.split(' and ')[3]&&!G.species.some(z=>z!==s&&(z.note===t||z.nq===t))){best=r;out=t;f.F=F}}
- if(out){recent.push(f.F);if(recent[16])recent.shift()}return out||cap(x[0]&&!w[0]?x[0]:ls[0]||'it keeps quite still')+'.'}
+
+// on what: [letter, how it is called, called short]
+function whom(s,h){const o=h.on,mine=/^(tou|pas|pus|wat|fir|pic)/.test(o),k=h.to==='what it hates'?Habit.hates(s):h.to,you=['P',o==='fired'?'people nearby':mine?'you':'anyone nearby',mine&&o!=='fired'?'you':'them'];
+ if(k==='the cause')return mine?['P','you','you']:/^ani/.test(o)?['B','the animal','it']:/^mud/.test(o)?['M','the creature','it']:o==='hurt'?['Q','whatever hurt it','it']:o==='shot passes'?['Q','whoever fired it','them']:['N','the plant next to it','it'];
+ return{itself:['I','itself','itself'],'own kind':['K','the nearest one of its kind','it'],'nearest plant':['N','the plant next to it','it'],'plants around':['A','the plants round it','them'],ground:['G','the ground round it','it'],animals:['B',/^ani/.test(o)?'the animal':'the nearest animal','it'],people:you,'loose seeds':['S','loose seeds','them'],water:['W','the nearest water','it'],stones:['T','a loose stone','it'],light:['L','the light','it'],'mud creatures':['M',/^mud/.test(o)?'the creature':'the nearest mud creature','it'],'whoever is closest':mine&&o!=='fired'?['P','you','you']:['Q','whoever is closest','them'],'where you point':['V','the place you point at','it']}[k]}
+// one act in plain words. again: the thing was named a moment ago
+function act(s,h,b,again){const w=whom(s,{...h,to:b.to}),L=DOES[b.do]||[],c=(w[1]==='you'?'Y':'')+w[0]+('PBMQ'.includes(w[0])?'b':'KNA'.includes(w[0])?'p':'');let t=(L[0]||['does something'])[0];for(const z of c){const q=L.find(l=>l[0].startsWith(z+':'));if(q){t=q.join(';').slice(2);break}}
+ const k=h.amt||1,T=again===w[1]&&w[0]!=='I'&&!/^(raise|bubb)/.test(b.do)?w[2]:w[1];if(w[1]!=='you'&&/ your? | your?$/.test(t))t=t.replace('your clothes',T==='them'?'their clothes':"somebody's clothes").replace(' for you to pick up',' on the ground');return[t.replace('{t}',T).replace(/\{p\}/g,w[2]).replace('{n}',k>1?'two seeds':'a seed').replace('{n1}',['two','three','four'][k-1]).replace('{o}',Habit.words.thing[h.out]||'a smooth stone'),w[1]]}
+// a habit, whole: what it does, what follows, the price. F and R
+function habit(s,h,short){const[a,w]=act(s,h,h),b=h.then&&!short&&act(s,h,h.then,w)[0],c=PRICE[h.cost]&&!short?', '+PRICE[h.cost][0][0]:'',l=/, /.test(a),far=l||/ that | where |the creature|the animal/.test(a);return{F:at(h.on,0)+' it '+a+(b?(l?'. Then it ':', then ')+b:'')+c+'.',R:b||far?'':cap('it '+a+' '+at(h.on,1)+c+'.'),on:h.on,g:kin(h.do),h}}
+// a gene
+function has(s,q,n=2){const p='the '+q.part,on={'at dawn':'dawn','at night':'night','in rain':'rain','in frost':'frost','in strong wind':'gust','in midday sun':'noon','when touched':'touched'}[q.when],x=pick([GENE[q.g][0][0].replace('%',p).replace(/\$/g,/m$|k$/.test(p)?'s':''),...(n<2||/clock|jaw|twin|rot|thorn|walker/.test(q.g)?[]:[p+' '+verb(q.part,GENES[q.g].does)])]);return{F:on?/^(deep|wax|woo|gri|sti|flo|moon|wat|sal|tho|rot|pop)/.test(q.g)?cap(x)+', but only '+at(on,1)+'.':at(on,0)+' '+x+'.':cap(x)+'.',on,g:q.g,n:q.n}}
+function sentence(s,f,p,hush){const b=frame(s),ls=look(s),m=p.id!==1?p.name:'the home sprout',tw=s.tw||'',sm=s.fate==='small'&&!s.grew,h=s.hab&&s.hab[0],G1=s.genes.find(q=>q.g===s.g)||s.genes[s.genes.length-1],v={m,n:f.crossed&&f.mate.name,h:f.k.has('pond')&&luck(.4)?'beside water':f.k.has('wall')&&luck(.4)?'against a wall':SPOT[f.at],z:b&&{knee:'no higher than your knee',waist:'up to your waist',head:'about your height','great tree':'taller than most trees'}[b.size],q:b&&!/snap|heads/.test(b.plan)&&an(b.plan)};let L,q,X='',fl='',tail='',out='',best=-1;
+ const able=()=>{const nh=h&&(!s.g||!s.genes.length);q=nh?habit(s,h):G1&&has(s,G1);if(!q)return;L=nh?FORMS.does:FORMS.has;const o=q.on||'',mine=nh?(p.hab||[]).some(z=>z.do===h.do&&z.on===h.on&&z.to===h.to):p.genes.some(z=>z.g===q.g),t=nh&&whom(s,h),you=t&&/P|Q/.test(t[0]);fl=(mine?'&':'^')+(q.n>1&&mine?'+':'')+(/dusk|night/.test(o)?'_':'')+(/^(tou|wat|pu|pi|fi|pas)/.test(o)?'':'=')+(nh&&you&&Habit.danger({...h,then:null})&&o!=='fired'?'!':'')+(t&&t[0]==='M'&&Habit.danger(h)?'%':'')+(o==='fired'?'>':'')};
+ if(hush){L=FORMS.quiet;q={F:'',on:h&&h.on}}
+ else if(sm){const A=s.dr||{},B=p.dr||{},df=k=>Math.abs((A[k]||0)-(B[k]||0)),k=Object.keys({...A,...B}).sort((a,b)=>df(b)-df(a))[0],d=df(k)&&A[k]||0,was=B[k]||0;v.o=hue(s.look.bloom);v.e=hue(p.look.bloom);if(d&&TRAIT[k]&&TRAIT[k][+(d<0)]){X=pick(TRAIT[k][+(d<0)]);fl=was*d>0?Math.abs(d)>Math.abs(was)?'+':'-':'^'}else if(/^(The|Bears|Stands|Spreads|Has) /.test(tw)&&!/ than before| habit /.test(tw)){fl='^';X=(/^The/.test(tw)?'':'it ')+low(tw.slice(0,-1))}
+  if(X)L=FORMS.small;else if(s.look.flowers&&v.o!==v.e)L=FORMS.colour;if(L&&(h||G1))tail=' '+(h?habit(s,h,1):has(s,G1,1)).F;if(!L)able()}
+ else{able();if(s.g&&s.genes.length&&h&&FORMS.has===L)tail=' '+habit(s,h,1).F}
+ if(!L)return cap(ls[0]||'it keeps quite still')+'.';
+ for(let k=0;k<50&&(best<2.5||k<9);k++){const F=pick(L),c=/^[!_^+=&%>-]/.test(F)?F[0]:'',l=c?F.slice(1):F,S=pick(ls)||'';if(c&&!fl.includes(c)||/\*/.test(l)&&!S||(l.match(/~\w/g)||[]).some(z=>!v[z[1]])||/\bR\b/.test(l)&&!q.R||c&&/[+-]/.test(c)&&/more|than/.test(X))continue;
+  const t=l.replace(/\b[FR]\b/,a=>q[a]).replace(/\bX\b/,X).replace('@',q&&q.on?at(q.on,1):'').replace('*',cap(S)).replace(/~(\w)/g,(a,z)=>v[z]).replace(/(^|[.:] )(\w)/g,(a,x,y)=>x===': '?a:x+y.toUpperCase())+tail,r=(recent.includes(F)?0:2)+rnd()-(t.length>130?1.5:0);if(r>best&&t.length<186&&!G.species.some(z=>z!==s&&(z.note===t||z.nq===t))){best=r;out=t;f.F=F}}
+ if(out){recent.push(f.F);if(recent[14])recent.shift()}return out||(q&&q.F||cap(X)+'.'+tail)}
 // a plant gets its name and its sentence when it takes its place among the kinds, with everything about it settled
 function finish(s,i){if(!s||s.sb!==undefined||s.ai||s.gift||!s.fate&&!s.g||s.id===1)return s;const p=SP(s.parent)||SP(1),D=ctxs.get(s.dr)||ctxs.get(s)||0,l=G.land,f=D.f||(l&&i>=0?facts(p,l.ctx(i)):{...facts(p,{need:[0,0,0,0,0]}),at:''}),g=s.g||s.hab&&s.hab[0]&&kin(s.hab[0].do),big=s.fate!=='small';f.adj=D.adj;s.at=f.at||undefined;f.crossed=big&&f.mate&&(own(f.mate).includes(g)||f.third===g);if(f.crossed)s.mt=f.mate.id;
  // what does not go together: the older one wears down
  if(s.g&&big)s.genes=s.genes.filter(q=>q.g===g||!FOES.has(g+' '+q.g)||--q.n>0||++q.n&&luck(.5));
- s.name=nameOf(s,f,p);if(typeof s.body==='string')delete s.body;if(s.unk)s.nq=sentence(s,f,p);s.note=sentence(s,f,p,s.unk);return s}
+ s.name=nameOf(s,f,p);{const m=G.sb||(G.sb={}),n=m.n=m.n||[];n.push(s.name);if(n[60])n.shift()}if(typeof s.body==='string')delete s.body;if(s.unk)s.nq=sentence(s,f,p);s.note=sentence(s,f,p,s.unk);return s}
 const M={...Muse};
 Object.assign(Muse,{take(p,c){if(this.on&&(this.pool[this.key(p,c)]||[])[0])return M.take.call(this,p,c);this.stat.rule++;this.last={parent:p,c};this.nudge(p,c);return gene(p,c)},
  book(d){return this.on?M.book.apply(this,arguments):Object.assign(d,{sb:1,name:plainName(d,R),body:''})},
