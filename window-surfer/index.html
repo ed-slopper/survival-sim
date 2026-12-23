@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Window Surfer</title>
+<meta name="claude:search" content="Window Surfer is a browser game about riding in the back seat of a car and skating two fingers along whatever goes by outside the window. Tilt the phone, drag or use a mouse to move the hand, tap to jump. It looks like a photo collage road trip seen from inside a 3D car.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="description" content="You are a kid in the back seat. Two fingers, one window.">
+<meta name="theme-color" content="#1a1613"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<style>
+@font-face{font-family:Fog;src:url(a/fog.woff2)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:#1a1613;color:#f3eee4;font:17px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;position:fixed;inset:0}
+#stage{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+[hidden]{display:none!important}
+#title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#1a161399;transition:opacity 1.4s;padding:max(20px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));text-align:center}
+#title.gone{opacity:0;visibility:hidden;transition:opacity 1.4s,visibility 0s 1.4s}#title.gone,#title.gone button{pointer-events:none}
+h1{font:400 clamp(64px,17vmin,150px)/.8 Fog,cursive;margin:0;text-shadow:0 2px 30px #0008}
+button{font:400 34px/1 Fog,cursive;color:#1a1613;background:#f3eee4;border:0;border-radius:40px;padding:14px 32px 12px;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .5s}
+.ready button{opacity:1;pointer-events:auto}#tv{background:none;color:#f3eee4;font-size:27px;padding:10px 18px;min-height:44px}
+button:focus-visible{outline:3px solid #ffd35c;outline-offset:3px}
+#load{width:180px;height:3px;background:#fff3;border-radius:2px}#kb{padding-top:12px;font-size:15px;white-space:nowrap}#bar{height:3px;width:0;background:#f3eee4;border-radius:2px;transition:width .2s}
+#cap{position:absolute;left:0;right:0;bottom:max(22px,env(safe-area-inset-bottom));text-align:center;margin:auto;width:fit-content;max-width:86%;padding:5px 13px;border-radius:7px;background:#000a;font-size:17px;opacity:0;transition:opacity .3s;pointer-events:none}#cap.on{opacity:1}
+#pause,#pad{position:absolute;inset:0;display:grid;place-items:center;background:#1a1613d0;font:400 38px/1.1 Fog,cursive;text-align:center;padding:30px;cursor:pointer}#pad{background:#0c0a09;touch-action:none}
+#link{position:absolute;inset:0;margin:auto;width:300px;height:fit-content;background:#fff;color:#1a1613;border-radius:12px;padding:16px;text-align:center}#link svg{width:100%;height:auto;display:block}#link p{margin:8px 0 0}
+.pad #title,.pad canvas{display:none}
+</style></head><body>
+<div id="stage">
+<canvas id="c"></canvas>
+<div id="cap" aria-live="polite"></div>
+<div id="title"><h1>window surfer</h1><div id="load"><div id="bar"></div><div id="kb"></div></div><button id="go">get in the car</button><button id="tv">use a phone as the hand</button></div>
+<div id="link" hidden></div>
+<div id="pause" hidden><p>tap to get back in the car</p></div>
+</div>
+<div id="pad" hidden><p>tap to be the hand</p></div>
+<script>window.WS_PACK={"first":[["a/p0-27141e7b.bin",102331],["a/p1-508443ad.bin",106938],["a/p2-06eb0316.bin",94178],["a/p3-3e6a7992.bin",105083],["a/p4-6c6d10c1.bin",47677],["a/p5-c12625ff.bin",127569]],"rest":[["a/r0-f756065b.bin",102818]],"late":["jersey","corn","picket","br","store","shop","church","motel","gas","tractor","horse","scarecrow","barrel","cone","portapotty","trash","sedan","pickup","semi"]}</script>
+<script src="game.js?v=f52b15dc" defer></script>
+</body></html>
