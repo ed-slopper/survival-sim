@@ -1,0 +1,16 @@
+const{film}=require('./lib.cjs');const pic=n=>__dirname+'/../pic/'+n+'.png';
+film(async p=>{const shot=async n=>{await p.evaluate(()=>{Game.cam=null;Game.draw()});await p.screenshot({path:pic(n)})},ev=(f,a)=>p.ev(f,a);
+await ev(()=>{calm();const l=G.land;window.D=Cave.mouthV(l);G.hint=9;G.hour=11;G.me.x=l.mouth[0]+.5;G.me.y=l.mouth[1]+.7;run(3);return l.mouth});await p.evaluate(()=>{for(let i=0;i<80;i++)Game.frame(.02)});await shot('n_mouth');
+await ev(()=>{Cave.do({t:'cmouth'});run(40);const s=G.deep;G.me.x=s.X[0];G.me.y=s.X[1]+2;Game.cam=null;run(4);
+ // black must be black, whatever a bright screen would do with it
+ Game.draw();const c=document.querySelector('canvas'),k=document.createElement('canvas');k.width=c.width;k.height=c.height;const x=k.getContext('2d');x.drawImage(c,0,0);const d=x.getImageData(0,0,k.width,k.height).data;let m=0,n=0;for(let i=0;i<d.length;i+=4){const v=Math.max(d[i],d[i+1],d[i+2]);m=Math.max(m,v);if(v>2)n++}return{brightest:m,above2:n,of:d.length/4,near:Cave.near(s,G.me.x,G.me.y),sign:!!Game.thing({wx:s.X[0],wy:s.X[1],x:0,y:0,i:0})}});
+await ev(()=>{ // walking blind with the keys: into walls, never stuck, and the hand finds the hole by E
+ const s=G.deep;let far=0,bad=0;const x0=G.me.x,y0=G.me.y;for(const[k,n]of[['a',90],['w',90],['d',120],['s',90],['a',60],['w',60]]){keys[k]=1;run(n);keys[k]=0;if(!Cave.stand(s,G.me.x,G.me.y))bad++;far=Math.max(far,Math.hypot(G.me.x-x0,G.me.y-y0))}
+ G.me.x=s.X[0];G.me.y=s.X[1]+2;G.me.sw=0;const b=s.lv.x;Game.act(Game.facing(),true);run(3);return{far,bad,dug:s.lv.x-b}});
+await ev(()=>{const s=G.deep,q=SP(1);G.torch={s:1,left:150};G.tool='torch';UI.bar();const m=G.me;m.x=s.E[0];m.y=s.E[1]+1;m.sw=0;run(4);const o={wx:m.x+.9,wy:m.y+.2};o.x=Math.floor(o.wx);o.y=Math.floor(o.wy);o.i=s.I(o.x,o.y);Game.useAt(o,'torch',true);const a=G.tor&&G.tor.length;run(12);m.sw=0;
+ const r=G.species.push(0)&&G.species.pop();const z=JSON.parse(JSON.stringify(q));delete z.id;z.look.sticky=1;const id=addSpecies(z).id;G.inv.trims=[id];G.tool='trim';Game.useAt(o,'trim',true);return{stuck:a,second:G.torch,tor:G.tor}});await shot('n_stuck');
+for(const[k,t]of[[1,'root'],[2,'slab'],[2,'turn'],[3,'kerb'],[2,'trunk'],[1,'stump']]){const r=await p.evaluate(([k,t])=>{const s=Cave.level(G.land,D,k),q=s.p.things.find(q=>q.t===t);G.deep=s;Game.cam=null;if(!q)return 0;{const o=[[1.6,1.7],[1.8,.6],[-1.8,.6],[-1.6,1.7],[0,1.6],[2.2,0],[-2.2,0],[0,2.4],[0,-1.6]].find(o=>Cave.stand(s,q.x+o[0],q.y+o[1]))||[1.6,1.7];G.me.x=q.x+o[0];G.me.y=q.y+o[1]}run(3);return[q.x,q.y]},[k,t]);console.log(t,r);if(r)await shot('h_'+t)}
+await ev(()=>{const s=Cave.level(G.land,D,1),d=s.p.drip.filter((d,i,a)=>a.some(q=>q!==d&&q[1]===d[1]));if(!d.length)return 0;G.deep=s;G.me.x=d[2][0];G.me.y=d[2][1]+1.6;Game.cam=null;run(5);return d.map(q=>q.slice(0,2))});await shot('h_drips');
+await ev(()=>{const s=Cave.level(G.land,D,1),q=s.p.pool[0]||s.X;G.me.x=q[0];G.me.y=q[1]+1.8;run(5);return q});await shot('n_pool');
+await ev(()=>{G.torch=null;Cave.up(G.deep);run(40);Cave.up(G.deep);run(40);Cave.up(G.deep);const tr=[];for(let i=0;i<20;i++){run(3);tr.push([!!G.deep,+(G.me.x-G.land.mouth[0]).toFixed(1),+(G.me.y-G.land.mouth[1]).toFixed(1)])}return[tr.map(q=>q.join()).join(' '),!!G.deep,Math.hypot(G.me.x-G.land.mouth[0],G.me.y-G.land.mouth[1])]});
+console.log('errors',[...new Set(p.errs)])},{seed:+process.argv[2]||5});

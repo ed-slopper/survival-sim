@@ -1,0 +1,9 @@
+from ed import ed
+ed('quay.js',
+("function draw(l,w){if(!v(l))return;","""// where the salt lies thick it has dried in great plates, each with a raised rim. One pattern of sixteen by sixteen tiles that joins on to itself, cut in sixteen; a piece is laid where all of its ground is salt
+let NET=null;function net(){if(NET)return NET;const Z=256,r=new Rng(41),P=[];for(let b=0;b<4;b++)for(let a=0;a<4;a++)if((a*7+b*5)%9)P.push([(a+.5+(r.next()-.5)*.95)*64,(b+.5+(r.next()-.5)*.95)*64]);const e=new Float32Array(Z*Z);for(let y=0;y<Z;y++)for(let x=0;x<Z;x++){const X=x+Math.sin(y*Math.PI/32)*2.5+Math.sin(y*Math.PI/12.8+1)*1.4,Y=y+Math.sin(x*Math.PI/32+2)*2.5+Math.sin(x*Math.PI/12.8)*1.4;let d1=1e9,d2=1e9;for(const p of P){let dx=ab(X-p[0])%Z,dy=ab(Y-p[1])%Z;dx=mn(dx,Z-dx);dy=mn(dy,Z-dy)*1.35;const d=Math.hypot(dx,dy);if(d<d1){d2=d1;d1=d}else if(d<d2)d2=d}e[y*Z+x]=d2-d1}return NET=e}
+const rim=k=>Atlas.get('qy_n'+k,()=>{const e=net(),x0=(k&3)*64,y0=(k>>2)*64,p=new Sculpt(64,64,3),HI=one('#ffffff'),LO=one('#9aa0bd'),MI=one('#c3c7d8');for(let y=0;y<64;y++)for(let x=0;x<64;x++){const X=x0+x,Y=y0+y,q=e[Y*256+X],u=e[((Y+254)&255)*256+X],h=hash2(X>>1,Y>>1);if(q<1.9){if(h>.1)p.set(x,y,3,0,-.5,HI,0,0,1)}else if(u<1.9){if(h>.16)p.set(x,y,2,0,.3,LO,0,0,1)}else if(e[((Y+253)&255)*256+X]<1.9&&h>.55)p.set(x,y,2,0,.3,MI,0,0,1)}return p.bake({line:0})});
+function rims(l,w){const n1=l.need[1],W=l.W,W_=l.wall,ok=(x,y)=>{if(!l.in(x,y))return false;const i=y*W+x;return n1[i]>.52&&!W_[i]&&!l.water[i]&&!l.face[i]};for(let Y=fl(w.y0/4);Y<=w.y1/4+1;Y++)for(let X=fl(w.x0/4);X<=w.x1/4+1;X++){const x=X*4,y=Y*4;if(ok(x,y)&&ok(x+3,y)&&ok(x,y+3)&&ok(x+3,y+3)&&ok(x+1,y+2)&&ok(x+2,y+1))GL.sprite(rim((X&3)+(Y&3)*4),(x+2)*TS,(y+4)*TS,{flat:1,sink:0,z:-6.6e4})}}
+function draw(l,w){if(!v(l))return;rims(l,w);"""),
+("S.amb=S.amb.map((q,i)=>q*(1+n*[.1,.12,.2][i]))","S.amb=S.amb.map((q,i)=>q*(1+n*[-.1,-.05,.1][i]));S.sunC=S.sunC.map(q=>q*(1-.1*n))"),
+)

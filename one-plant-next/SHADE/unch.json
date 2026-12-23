@@ -1,0 +1,1 @@
+[["u0", "{const l=L(),m=G.me;if(!window.wt)window.wt=(()=>{let b=null;for(let i=0;i<l.N;i++)if(l.water[i]){const x=i-(i/l.W|0)*l.W,y=i/l.W|0,d=Math.hypot(x-m.x,y-m.y);if(!b||d<b[0])b=[d,x,y]}return b})();Game.shot=[wt[1],wt[2]-4];Game.cam=null;G.hour=12;0}", "all"]]

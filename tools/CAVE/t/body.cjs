@@ -1,0 +1,14 @@
+// the real body (its corner points, the stumps) from the way in to the hole and back, after the soft mud is dug by hand with real bites along the way
+const fs=require('fs'),vm=require('vm');const R=__dirname+'/../';const core=fs.readFileSync(R+'../JOIN3/game/src/core.js','utf8').split('// input')[0];
+let t=fs.readFileSync(R+'part1.js','utf8').replace("'use strict';",'')+(q=>q.split('// ---------- going from place')[0]+q.slice(q.indexOf('function reach('),q.indexOf('function digWall(')))(fs.readFileSync(R+'part2.js','utf8'));
+vm.runInThisContext('class Space{constructor(o){Object.assign(this,{W:o.w,H:o.h,can:[],solid:[],water:[],wet:[],pal:{}})}};class Land{};var Juice={noise(){},tone(){}},G={time:0},GL={};'+core+';'+t+'const touch=()=>{};return{plan,space,stand,reach,bite,tiles,slow,full}})();globalThis.C=Cave');
+const land={n:0,L:{dirt:['#24171d','#432b2b','#694738','#91674b','#b98f68']}};let n=0,bad=0,digs=0,maxd=0;const N=+process.argv[2]||60;
+for(let s=+process.env.S||0;s<N;s++)for(let k=0;k<4;k++){if(process.env.V&&k!=1)continue;const p=C.plan(s*7919%1000003+37,k,k===3,true),l=C.space(land,p.F.slice(),p.A.slice(),64,52,k);Object.assign(l,{E:p.E,X:p.X,M:p.M,p,k,last:k===3,lv:{x:99,bites:[]},blk:p.things.filter(t=>t.b).map(t=>[t.x,t.y,t.b])});l.lv.x=C.full(l);n++;
+ const f=l.M&&k===0?[l.M[0],l.M[1]-1.3]:(()=>{for(let r=1.3;r<5;r+=.3)for(const a of[1.57,1.1,2,.5,2.6]){const q=[l.E[0]+Math.cos(a)*r,l.E[1]+Math.sin(a)*r*.85];if(C.stand(l,...q))return q}return[0,0]})();let d=0,ok=0;const tr={};const D=.2,w=320,key=(x,y)=>Math.round(y/D)*w+Math.round(x/D);
+ while(d<80){const s0=[f],see=new Set([key(...f)]);let best=null,bd=1e9;ok=0;if(!C.stand(l,...f)){break}
+  for(const[x,y]of s0){const h=Math.hypot(x-p.X[0],y-p.X[1]);if(h<1.9){ok=1;break}for(const[a,b]of[[D,0],[-D,0],[0,D],[0,-D]]){const X=x+a,Y=y+b,q=key(X,Y);if(see.has(q)||(l.M&&Y>l.M[1])||X<1||Y<1||X>63||Y>51)continue;see.add(q);if(C.stand(l,X,Y))s0.push([X,Y])}}
+  if(ok)break;
+  // closed: dig at the place on the rim of what can be reached where the soft mud is nearest, one round bite
+  const rim=s0.filter(([x,y])=>l.at(x,y)>-.55);for(let v=3;v<50;v+=1)for(let u=3;u<61;u+=1){if(l.at(u,v)>-.7||(l.M&&v>l.M[1]-1)||!C.stand(l,Math.round(u/D)*D,Math.round(v/D)*D)||tr[u+','+v]>12||see.has(key(Math.round(u/D)*D,Math.round(v/D)*D)))continue;for(const[x,y]of rim){const h=Math.hypot(x-u,y-v);if(h<bd){bd=h;best=[x,y,[u,v]]}}}if(!best)break;tr[best[2]]=(tr[best[2]]||0)+1;const[x,y,m]=best,a=Math.atan2(m[1]-y,m[0]-x);const h=C.reach(l,x,y-.15,a),t=h?h[2]:9;if(h)C.bite(l,h[0]+Math.cos(a)*.34,h[1]+Math.sin(a)*.34,.66,1);d++;if(process.env.V&&d<300&&d%9==0)console.log(d,s0.length,best.map(v=>v.toFixed?+v.toFixed(1):v.map(q=>+q.toFixed(1))),+bd.toFixed(2),+t.toFixed(2),p.E.map(v=>v|0),p.X.map(v=>v|0))}
+ if(!ok){bad++;console.log('bad',s,k,d)}digs+=d;maxd=Math.max(maxd,d)}
+console.log({levels:n,bad,bites:digs/n,most:maxd});

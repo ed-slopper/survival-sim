@@ -1,0 +1,9 @@
+// the story of the stones to its end, sweet ground, blush, save and load of all of it
+module.exports=async H=>{const S=H.S||1234;await H.go(S);H.log(await H.two(S));
+H.log(await H.ev(()=>{const l=G.land,q=l.white,o=(x,y)=>({x:x|0,y:y|0,wx:x,wy:y,i:l.I(x|0,y|0)}),m=document.querySelector('#menu'),r=[];let T=Game.thing(o(q.heap[0],q.heap[1]-.4));r.push(T&&T.t);if(T)Game.do(T);r.push(UI.open);m.className='';m.innerHTML='';UI.open=null;T=Game.thing(o(q.lx,q.ly-.4));r.push(T&&T.t);if(T)Game.do(T);let n=0;const s=G.species[0],P=[];for(const[i,d]of l.wetland){const x=i%l.W+.5-q.lx,y=(i/l.W|0)+.5-q.ly;if(n<9&&d>0&&Math.hypot(x,y)<3.4&&!l.keep[i]&&(i%3===0)&&!l.solid[i]){n++;l.live[i]=s.id;l.age[i]=30;l.root[i]=220}}
+ // a stand of a salt drinker on the white
+ const h=JSON.parse(JSON.stringify(s));let c=0;const X=q.lx+7|0,Y=q.ly+5|0;for(let b=0;b<6;b++)for(let a=0;a<9;a++){const i=l.I(X+a,Y+b);if((a*3+b*5)%4===0&&!l.solid[i]&&!l.keep[i]){l.live[i]=s.id;l.age[i]=30;l.root[i]=220;l.soil[i]=.5;c++}}l.count();l.dirty=true;window.XY=[0,0];r.push(window.XY=[X+4,Y+3]);r.push(n,c,'salt power of the first plant',Quay.power(s),(s.genes||[]).map(g=>g.id||g).join());return r}));
+const q=await H.ev(()=>({w:G.land.white,x:XY}));await H.pic('h_a',{h:15,at:[q.w.lx+3,q.w.ly+3]});
+H.log(await H.ev(()=>{const l=G.land,o=[];const n=Math.round(XY[1])*l.W+Math.round(XY[0]);for(let d=0;d<30;d++){Game.newDay();if(d%5===4)o.push([G.day,White.is(l,'wet'),+White.back(l).toFixed(1),l.pop,l.need[1][n],l.salt0[n],n])}return o}));
+await H.pic('h_b',{h:15,at:[q.w.lx+3,q.w.ly+3]});await H.pic('h_c',{h:10,at:[q.w.lx+2,q.w.ly-12]});
+H.log(await H.ev(()=>{const g=l=>{let a=0,b=0;for(let i=0;i<l.N;i++){a=(a*31+l.wall[i])|0;b=(b*31+Math.round(l.need[1][i]*40))|0}return[a,b]};const a=g(G.land);Game.save();const s=localStorage.getItem('oneplant');Game.begin(Game.read(s));const l=G.land;return[s.length,a,g(l),White.is(l,'wet'),White.back(l),G.day]}));}

@@ -1,0 +1,7 @@
+const load=require('./load.cjs'),N=+process.argv[2]||2000,mode=process.argv[3]||'rep',fs=require('fs');const F=['src/core.js','src/art.js','src/flora.js','src/odd.js','src/genes.js','src/ai.js','src/habits.js','src/drift.js','src/mutate.js'];
+const D='/home/user/game-plan/one-plant/data/';const book=process.argv[4]==='nobook'?[]:['data/book.js','data/inventions.js'];
+const tail=`;function addSpecies(s){s.id=G.species.length+1;G.species.push(s);return s}var SP=id=>G.species[id-1]||null;function hint(){}var UI={sig:''},Drops={list:[]},Atlas_={};`;
+fs.writeFileSync(__dirname+'/stub.js',tail);
+const box=load([...book,...F.slice(0,4),__dirname+'/stub.js',...F.slice(4),'/home/user/game-plan/pocket/src/seedbook.js',__dirname+'/sim.js'],`;window.X={grow,Muse,Habit,Seedbook,G,R,GENES,baseG,ctxFor};`);
+box.process_exit=()=>process.exit(1);const X=box.X;
+const {Muse,Habit}=X,C={};for(const d of Habit.DO)for(const l of Muse.SAY(d)||[])if(!/[.?] \w|board|paint|the wood|a nail|no reason|^(Small|Clack|Bits|A |Six|Pluck)/.test(l)){let no=0;for(const on of Habit.ON){const src=Habit.say({on,do:d,to:'nearest plant',amt:1}).toLowerCase();if(Muse.TRUE.some(([a,b])=>a.test(l.toLowerCase())&&!b.test(src)))no++}if(no)console.log(d,no+'/'+Habit.ON.length,l)}

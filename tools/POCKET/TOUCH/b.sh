@@ -1,0 +1,1 @@
+cd /home/user/game-plan/pocket && node build.mjs ../one-plant /tmp/claude-0/s/948338513693/scratchpad/POCKET/TOUCH/out | tail -4 && cd /tmp/claude-0/s/948338513693/scratchpad/POCKET/TOUCH && time bash ../lane.sh node $1

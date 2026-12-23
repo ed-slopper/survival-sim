@@ -1,0 +1,9 @@
+const {chromium}=require('playwright'),fs=require('fs');
+exports.go=async(dir,fn,o={})=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio']});const p=await b.newPage({viewport:o.vp||{width:1280,height:720}});p.errs=[];const t=setTimeout(()=>{console.log('TIMEOUT');b.close()},(o.max||57)*1000);
+p.on('pageerror',e=>{p.errs.push(e.message);console.log('ERR',e.message.slice(0,300),(e.stack||'').split('\n')[1])});p.on('console',m=>['error','warning'].includes(m.type())&&!/ReadPixels|ERR_FILE/.test(m.text())&&console.log('CON',m.text().slice(0,400)));
+await p.addInitScript(a=>{Math.random=()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};Date.now=()=>a;},(o.seed||5)*7919);
+if(o.save){const s=fs.readFileSync(o.save,'utf8');await p.addInitScript(s=>{if(!window.__s){window.__s=1;const q=JSON.parse(s);for(const k in q)localStorage.setItem(k,q[k])}},s)}
+await p.goto('file://'+__dirname+'/'+dir+'/index.html?ai=off'+(o.save?'':'&new=1'),{timeout:50000});await p.waitForTimeout(700);
+await p.evaluate(sv=>{Game.manual=true;if(typeof Muse!=='undefined')Muse.on=false;if(!sv){Object.assign(Maker.k,{name:'Sam',me:'he',skin:1,hair:2,hairC:'#c8553a',top:1,topC:'#6fa05a',pantC:'#4a5a86',hat:3,hatC:'#cf5247'});document.querySelector('.go').click()}
+window.run=(n,dt=.033)=>{const d=Game.draw;Game.draw=()=>{};for(let i=0;i<n-1;i++)Game.frame(dt);Game.draw=d;Game.frame(dt)};window.setT=h=>{G.hour=h;G.land.st=Math.floor((((h-6)+24)%24)/4)};window.calm=()=>{UI.untalk();UI.cards=[];Game.fade=0;Game.fd=null;Game.busy=false};run(5);calm();run(3)},!!o.save);
+p.shot=(n,q)=>p.screenshot({path:__dirname+'/'+n+'.png',...q});try{await fn(p)}catch(e){console.log('FAIL',e.message.slice(0,900))}clearTimeout(t);await b.close();console.log(p.errs.length,'errors')};

@@ -1,0 +1,15 @@
+# New human designs: the brief
+The owner of the game loves the world, plants, houses and buried places, but says the people are "uncanny" and "look like Playmobil". Earlier: "bulbus and chicken neck and ugly, give them soul", "more like a 20 year-old man created them and not a 13-year-old girl, keep the cozy style", about 100 different characters (wizard, shopkeeper, fat ones). They want a line-up of really DIFFERENT kinds of human design to choose from.
+
+## Why the current ones fail (src/people.js, pictures/one-plant/people.png: look at it first)
+Everyone is one toy body with parts swapped: same block head, helmet hair, stiff symmetrical pose square to the viewer, tube arms, flat hands, two staring dots with whites, same leg gap and boots, same outline all round. Fix at the root: silhouette first (each person recognisable as a black shape), weight on one leg, tilted shoulders and heads, clothes that hang and fold, hands doing something, faces suggested with few pixels and shadow, different heights and widths, selective outline coloured by light.
+
+## What to deliver, per style
+- `/tmp/claude-0/s/948338513693/scratchpad/STYLES/<LETTER>.js`: your own drawing code (reuse mk/Pix/ramp/mix from src/core.js + src/art.js if useful; write only this file). All art drawn by code, original, not copied from any existing game or character. No image downloads.
+- `/home/user/game-plan/pins/people_<LETTER>.png`: exactly 1600x640. The SAME ten people in one row, left to right: 1 the gardener as a man (24), 2 the gardener as a woman (24), 3 wizard, 4 fat shopkeeper, 5 old soldier, 6 miner woman, 7 tall thin musician, 8 grandmother, 9 child about 9, 10 broad hunter with a bow. Standing on the game's own ground (a piece of a real screenshot, e.g. pictures/one-plant/forest.png or homes.png areas without people, or grass drawn like the game's), scaled up by whole numbers with hard pixels, big enough to judge on a phone. No text in the picture.
+- `/home/user/game-plan/pins/people_<LETTER>_game.png`: 1200x700, five of them at true game scale (game pixels x4) beside a house and plants from the game, one walking sideways, one from behind, so the style can be judged in place. They must fit the world: 16 px tiles, a door is about 30 px high, light from upper left, rich saturated colours with purple-brown shadows.
+Adults' height is up to you (28 to 56 px). It has to be animatable: front, back, side, four walk frames, for 100+ people built from parts.
+Look at your own pictures at full size and at phone size, and redo until you would be proud of them: at least five rounds. Be brutal: if it still looks like a toy figure, start that one again.
+Not sexualised; the child is a normal child in ordinary clothes.
+Machine: 4 shared cores. Keep each command under about a minute, one browser at a time. No git, no installs. Node canvas-free: render in the preinstalled Playwright chromium.
+Hand back: what makes each style different, how adults/children/fat/old would be built from parts, honest weak spots.

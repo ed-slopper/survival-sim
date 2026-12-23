@@ -1,0 +1,2 @@
+const fs=require('fs'),vm=require('vm');const d='/home/user/game-plan/one-plant/data/lore/';vm.runInThisContext(fs.readFileSync(d+'_index.js','utf8').split('if(typeof module')[0]);for(const f of fs.readdirSync(d).filter(f=>/^[a-z0-9]+\.js$/.test(f)))try{vm.runInThisContext(fs.readFileSync(d+f,'utf8'))}catch(e){console.log(f,e.message)}
+const a=process.argv[2];for(const e of LORE.all)if(e.th!=='land'&&(!a||e.act==a))console.log([e.id,e.th,e.k,e.room||'',e.art||('"'+(Array.isArray(e.x)?e.x[0]:e.x||'').slice(0,60)+'"')].join(' | '));

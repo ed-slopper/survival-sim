@@ -1,0 +1,2 @@
+R="A.map(g=>Herd.bakeOf(g,'idle',1,0)),A.map(g=>Herd.bakeOf(g,'walk1',1,0)),A.map(g=>Herd.bakeOf(g,'run2',1,0)),A.map(g=>Herd.bakeOf(g,'graze',1,0)),A.map(g=>Herd.bakeOf(g,'sleep',1,0)),A.map(g=>Herd.bakeOf(g,'balk',1,0)),A.map(g=>Herd.bakeOf(g,'kick1',1,0)),A.map(g=>Herd.bakeOf(g,'idle',1,3)),A.map(g=>Herd.bakeOf(g,'idle',1,0,0)),A.map(g=>Herd.bakeOf(g,'walk1',1,0,1))"
+H=$PWD/v1.js bash kinds.sh o1.png 2 "$R"; H=$PWD/v2.js bash kinds.sh o2.png 2 "$R"

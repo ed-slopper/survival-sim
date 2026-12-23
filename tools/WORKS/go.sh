@@ -1,0 +1,1 @@
+S=/tmp/claude-0/s/948338513693/scratchpad/WORKS; rm -rf $S/g; mkdir $S/g; for f in /home/user/game-plan/one-plant/*; do n=$(basename $f); case $n in src|index.html) cp -r $f $S/g/;; *) ln -s $f $S/g/$n;; esac; done; python3 /home/user/game-plan/one-plant-next/WORKS/patch.py $S/g; [ -n "$FOOD" ] && python3 /home/user/game-plan/one-plant-next/FOOD/patch.py $S/g; true

@@ -1,0 +1,3 @@
+// an old save: loads, days pass, both doors of old lands as before, no error; then plays 40 seconds and saves
+const{film}=require('./lib.cjs');film(async p=>{await p.ev(()=>{calm();run(20);const l=G.land,n=G.species.length;for(let k=0;k<4;k++){for(let j=0;j<6;j++)l.step();Game.newDay()}G.hour=12;run(30);keys.d=1;run(60);keys.d=0;Game.save();return{day:G.day,n:l.n,v3:!!l.v3,sp:[n,G.species.length],sap:G.species.filter(Cave.sappy).length,hot:(l.ex.hot||[]).length,cave:Object.keys(l.ex.cave||{}),slots:UI.slots.map(s=>s.k)}});
+await p.reload();await p.waitForTimeout(1200);await p.ev(()=>({again:G.day,lands:G.lands.length}));console.log('errors',[...new Set(p.errs)])},{save:'../../JOIN2/t/s71/fin91.json'});

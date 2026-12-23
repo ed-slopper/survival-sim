@@ -1,0 +1,2 @@
+// the same thirty days without animals: only grass and plants
+module.exports=async({p,fresh,log})=>{await fresh();for(let k=0;k<3;k++)await log(()=>{const r=[];for(let d=0;d<10;d++){const l=G.land;Herd.land(l).a=[];for(const q of l.plots.values())q.wet=1;for(let k=l.st||0;k<STEPS;k++)l.step();Game.newDay();Seeds.skip(l,24);G.hour=8;fast(.5);calm();if(d%3==0)r.push(G.day+':'+(l.part*100).toFixed(1))}return r.join(' ')})}

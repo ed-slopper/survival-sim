@@ -1,0 +1,287 @@
+{
+ "drop": [
+  "data/lore/*",
+  "data/folk.js",
+  "data/life.js",
+  "src/family.js",
+  "src/homes.js",
+  "src/dress.js",
+  "src/vaults.js",
+  "src/reels.js",
+  "src/lore.js",
+  "src/carpet.js",
+  "data/beliefs*",
+  "data/words.js",
+  "src/belief.js",
+  "src/trip.js",
+  "src/why.js",
+  "src/sitters.js",
+  "src/wild.js",
+  "src/weather.js",
+  "src/chop.js",
+  "src/ruins.js",
+  "src/haunt.js"
+ ],
+ "css": [
+  "style.css",
+  "ui/skin.css",
+  "ui/bag.css",
+  "ui/mix.css"
+ ],
+ "cut": [
+  {
+   "file": "src/people.js",
+   "from": "const People={",
+   "to": "const HAIRN=",
+   "put": "const People={};\n"
+  },
+  {
+   "file": "src/people.js",
+   "from": "class PeoplePix{",
+   "to": "// every person in the game comes through personArt"
+  },
+  {
+   "file": "src/people.js",
+   "from": "People.draw=function",
+   "to": "function portrait("
+  },
+  {
+   "file": "src/people.js",
+   "from": "People.face=function",
+   "to": "People.HC="
+  },
+  {
+   "file": "src/figures.js",
+   "from": "// ---------- 11f. THE PEOPLE FROM BEFORE",
+   "to": "// ---------- 12. THE DOOR",
+   "put": "const thenLook=k=>describe({...k,then:undefined}),sleeperLook=()=>({}),castLook=()=>({}),sleeperWear=k=>k,sleeperFix=p=>p,CASTS={},JOBF={},shoeOn=()=>{},headThen=shoeOn,earThen=shoeOn;\n"
+  },
+  {
+   "file": "src/ai.js",
+   "from": "async find(){",
+   "to": "place(c){",
+   "put": "async find(){},\n "
+  },
+  {
+   "file": "src/ai.js",
+   "from": "SYS:'You keep",
+   "to": "key:(p,c)=>",
+   "put": ""
+  },
+  {
+   "file": "src/ai.js",
+   "from": "async work(){",
+   "to": "wish(w){",
+   "put": "async work(){},\n "
+  },
+  {
+   "file": "src/ai.js",
+   "from": "const ABOUT={",
+   "to": "const HUES=",
+   "put": ""
+  },
+  {
+   "file": "src/ai.js",
+   "from": "SPARKS:'kettle",
+   "to": "IDS:{I:",
+   "put": ""
+  },
+  {
+   "file": "src/ai.js",
+   "from": "rule1:p=>",
+   "to": "// how bold a plant may be",
+   "put": ""
+  },
+  {
+   "file": "src/ai.js",
+   "from": "async habit(",
+   "to": "join(a,b,wild)",
+   "put": ""
+  },
+  {
+   "file": "src/ai.js",
+   "from": "// ---------- the body and the words",
+   "to": "// words with a second meaning",
+   "put": ""
+  },
+  {
+   "file": "src/ai.js",
+   "from": "fault(name,note",
+   "to": "known(n){",
+   "put": ""
+  },
+  {
+   "file": "src/ai.js",
+   "from": "// a habit that is safe and different",
+   "to": "// ---------- the answers",
+   "put": "step(){return null},\n "
+  },
+  {
+   "file": "src/lands.js",
+   "from": "// ===== 2. The Salt Quay",
+   "to": "// ---------- how each land is laid out",
+   "put": "const tx=()=>{},heap=v=>S(34,24,(p,r)=>rubble(p,r,3,31,21,9,[M.stone,C.grey]),(v|0)+3);for(const k of'anchor barley bell bench bins boat bollard buffer bulb buoy cliff clock crane drift drum fall flow fungus furrow gazebo giant glasshouse gull hand head hook icepond last light mast net pave picker pipe post rail ramp ribs rim ripple sea seal seawall shed ship sign spike stain station statue stump tag top tower track urn wagon wheel cable wire wireend'.split(' '))A[k]=A[k]||(/flow|stain|ripple|pave|barley|tag|furrow|sea$|cable|wire|gull|fungus|icepond|bulb|hook/.test(k)?()=>S(2,2,()=>{}):heap);\n"
+  },
+  {
+   "file": "src/lands.js",
+   "from": "// 2. The Salt Quay",
+   "to": "const path0=",
+   "put": "...[0,0,0,0].map(()=>X=>X.relics())];const GIFT=[0,0,0,0,0].map(()=>()=>{});\n"
+  },
+  {
+   "file": "src/figures.js",
+   "from": "const WHO={",
+   "to": "// ---------- 11. MAKING SOMEBODY UP",
+   "put": "const WHO={};\n"
+  },
+  {
+   "file": "src/figures.js",
+   "from": "function babe(L,big",
+   "to": "// ---------- 11d. FROM THE GAME",
+   "put": "function babe(L){return build(L,'front',null,'idle',{})}\n"
+  },
+  {
+   "file": "src/figures.js",
+   "from": "const TIPC=sk",
+   "to": "const thenLook=",
+   "put": "const adaptOn=()=>{},fromOn=adaptOn;\n"
+  }
+ ],
+ "patches": [
+  {
+   "file": "src/main.js",
+   "old": "'oneplant",
+   "new": "'oneplant.half",
+   "count": "*"
+  },
+  {
+   "file": "src/ai.js",
+   "old": "'oneplant.ideas'",
+   "new": "'oneplant.half.ideas'",
+   "count": "*"
+  },
+  {
+   "file": "src/bag.js",
+   "old": "helpers need a little, a house needs '+(typeof Build!=='undefined'?Build.need:30)+'.'",
+   "new": "helpers need a little.'",
+   "count": 1
+  },
+  {
+   "file": "src/cave.js",
+   "old": "if(s.cave){if(s.k>0)",
+   "new": "if(s.cave&&!s.hall){if(s.k>0)",
+   "count": 1
+  },
+  {
+   "file": "src/cave.js",
+   "old": "if(!l.cave)return null;const[ex,ey]=l.E",
+   "new": "if(!l.cave||l.hall)return null;const[ex,ey]=l.E",
+   "count": 1
+  },
+  {
+   "file": "src/cave.js",
+   "old": "function cave(l,w){",
+   "new": "function cave(l,w){if(l.hall){l.hall(w);for(const p of l.c.pl)drawPlant(p,w.t);if(rope_(l))hang(l,w);return}",
+   "count": 1
+  },
+  {
+   "file": "src/ui.js",
+   "old": "'oneplant.old'",
+   "new": "'oneplant.half.old'",
+   "count": 1
+  },
+  {
+   "file": "src/main.js",
+   "old": "Why.homeArt(l.part>.05?1:0,l.L.dirt)",
+   "new": "BEDROLL()",
+   "count": 1
+  }
+ ],
+ "cssCut": [
+  "\\.carpet(?!\\))",
+  "data-knit=",
+  "font-face[^]*(Limelight|Jost|Pix|Kreon[^]*700)"
+ ],
+ "_": "The half megabyte edition (EDITION=half node build.mjs). Left out things come back in this order: the real picture house, hunting and fishing, storms, the axe, villagers and houses, beliefs and life talk.",
+ "noPic": {
+  "notebook/small.png": "",
+  "notebook/ring.png": "",
+  "notebook/dial.png": "",
+  "notebook/tab_on.png": "",
+  "notebook/btn.png": "",
+  "notebook/btn_h.png": "",
+  "notebook/btn_on.png": "",
+  "notebook/go.png": "",
+  "notebook/go_h.png": "",
+  "notebook/arrow.png": "",
+  "notebook/arrow_h.png": "",
+  "notebook/port.png": "",
+  "mix/small.png": "",
+  "mix/slot.png": "",
+  "mix/slot_on.png": "",
+  "notebook/slot_on.png": ""
+ },
+ "pics": {
+  "mix/title.png": 60,
+  "notebook/field.png": 3,
+  "mix/sheet.png": 60,
+  "mix/dial.png": 60,
+  "notebook/frame.png": 60,
+  "mix/port.png": 60,
+  "mix/ring.png": 60,
+  "mix/knit/stocking.png": 60,
+  "mix/knit/stockingc.png": 60,
+  "mix/knit/stockings.png": 60,
+  "mix/knit/slot_on.png": 60,
+  "mix/knit/slot.png": 60,
+  "mix/knit/lining.png": 60,
+  "mix/tab1.png": 60,
+  "mix/tab2.png": 60,
+  "mix/tab3.png": 60,
+  "mix/tab4.png": 60,
+  "mix/tab5.png": 60,
+  "mix/tab6.png": 60,
+  "mix/tab7.png": 60,
+  "mix/tab_on.png": 60,
+  "mix/btn.png": 60,
+  "mix/btn_h.png": 60,
+  "mix/btn_on.png": 60,
+  "mix/go.png": 60,
+  "mix/go_h.png": 60,
+  "mix/arrow.png": 60,
+  "mix/arrow_h.png": 60,
+  "mix/mini.png": 60,
+  "mix/mini_h.png": 60,
+  "mix/mini_on.png": 60,
+  "notebook/tab.png": 60,
+  "notebook/slot.png": 60,
+  "notebook/cell.png": 60,
+  "notebook/cell_on.png": 60,
+  "notebook/rule.png": 60,
+  "notebook/thumb.png": 60,
+  "notebook/knob.png": 60,
+  "notebook/track.png": 60,
+  "notebook/pin.png": 60,
+  "notebook/leaf.png": 60,
+  "notebook/label.png": 60,
+  "notebook/fern_out.png": 60
+ },
+ "strip": [
+  {
+   "file": "src/uses.js",
+   "re": ",\"real\":\"(?:[^\"\\\\]|\\\\.)*\""
+  },
+  {
+   "file": "data/inventions.js",
+   "re": "(\\n[^\\n`|]*\\|[^\\n`]+)\\n[^\\n`|]*\\|[^\\n`]+(?=\\n)",
+   "put": "$1"
+  }
+ ],
+ "take": [
+  {
+   "file": "src/wild.js",
+   "from": "const W_POSE=",
+   "to": "const wPose="
+  }
+ ]
+}

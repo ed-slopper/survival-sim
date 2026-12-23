@@ -1,0 +1,8 @@
+const load=require('./load.cjs'),N=+process.argv[2]||2000,mode=process.argv[3]||'rep',fs=require('fs');const F=['src/core.js','src/art.js','src/flora.js','src/odd.js','src/genes.js','src/ai.js','src/habits.js','src/drift.js','src/mutate.js'];
+const D='/home/user/game-plan/one-plant/data/';const book=process.argv[4]==='nobook'?[]:['data/book.js','data/inventions.js'];
+const tail=`;function addSpecies(s){s.id=G.species.length+1;G.species.push(s);return s}var SP=id=>G.species[id-1]||null;function hint(){}var UI={sig:''},Drops={list:[]},Atlas_={};`;
+fs.writeFileSync(__dirname+'/stub.js',tail);
+const box=load([...book,...F.slice(0,4),__dirname+'/stub.js',...F.slice(4),__dirname+'/dbgbook.js',__dirname+'/sim.js'],`;window.X={grow,Muse,Habit,Seedbook,G,R,GENES,baseG,ctxFor};`);
+box.process_exit=()=>process.exit(1);const X=box.X;const t=Date.now(),out=X.grow(N,40,process.argv[5],[]);console.error('ms',Date.now()-t);
+
+const gs=[...new Set(out.map(o=>o.garden))];const top={};let mx=[];for(const g of gs){const c={};for(const z of g.slice(1)){for(const w of z.name.replace(/'s\\b/,'').toLowerCase().split(' '))c[w]=(c[w]||0)+1}const m=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];mx.push(m[1]);top[m[1]]=(top[m[1]]||0)+1}const cw={};for(const g of gs)for(const z of g.slice(1))for(const w of z.name.toLowerCase().split(' '))cw[w]=(cw[w]||0)+1;console.log(Object.entries(cw).sort((a,b)=>b[1]-a[1]).slice(0,25).join(' '));for(const g of gs.slice(0,40)){const n=g.map(z=>z.name.toLowerCase().split(' ').pop()),m=n.find(x=>n.filter(y=>y===x).length>5);if(m)console.log(g.filter(z=>z.name.toLowerCase().endsWith(m)).map(z=>z.name+(z.fate==='small'?'*':'')).join(', '))}console.log('most uses of one word in a garden of 40:',top)

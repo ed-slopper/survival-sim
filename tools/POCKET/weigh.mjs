@@ -1,0 +1,3 @@
+import fs from'fs';import zlib from'zlib';import{createRequire}from'module';const es=createRequire('/home/user/game-plan/pocket/build.mjs')('esbuild');const G='/home/user/game-plan/one-plant/';const L=[...fs.readFileSync(G+'index.html','utf8').matchAll(/<script[^>]*src="?([^">\s]+)/g)].map(m=>m[1]);
+const M=L.map(f=>es.transformSync(fs.readFileSync(G+f,'utf8'),{minify:true,charset:'utf8'}).code),d=b=>zlib.deflateRawSync(b,{level:9}).length,r=b=>zlib.brotliCompressSync(b,{params:{[zlib.constants.BROTLI_PARAM_LGWIN]:24,[zlib.constants.BROTLI_PARAM_SIZE_HINT]:b.length}}).length;
+let s=0;L.map((f,i)=>[f,M[i].length,d(M[i]),r(Buffer.from(M[i]))]).sort((a,b)=>b[2]-a[2]).forEach(x=>console.log(x.join(' ')));console.log('all',d(M.join('\n')),r(Buffer.from(M.join('\n'))));

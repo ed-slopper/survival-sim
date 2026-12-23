@@ -1,0 +1,1 @@
+POW=0 ROOMS=S:3:-12 bash $LN timeout 100 node see.cjs; POW=1 ROOMS=U,W,T,R,G:5:2,P bash $LN timeout 160 node see.cjs; TH=baths POW=0 ROOMS=S:3:3 bash $LN timeout 100 node see.cjs; TH=baths POW=1 ROOMS=S:0:8,G,C:0:-9,O bash $LN timeout 130 node see.cjs; echo DONE

@@ -1,0 +1,4 @@
+const fs=require('fs');let s=fs.readFileSync('run.cjs','utf8').split("for(const o of out)if")[0];s+=`
+{const PL={mild:'soft ground',dry:'dry ground',salt:'salt',cold:'cold ground',dark:'deep shade',rubble:'rubble',edge:'the edge of the drop'};let t='One Plant without AI\\n\\n150 new plants as they came out of the seed book one after another, not picked. Each has its name, what it grew from and where, and the sentence in the notebook.\\n';let g=null,n=0;
+for(const o of out){if(o.garden!==g){g=o.garden;t+='\\n\\nGarden '+(++n)+'\\n'}t+='\\n'+o.s.name+'\\n  '+(o.mate?o.par.name+' and '+o.mate.name:o.par.name)+', in '.replace('in',o.at==='edge'?'at':o.at==='salt'?'on':'in')+PL[o.at]+'\\n  '+(o.s.unk?o.s.nq:o.s.note)+'\\n'}
+fs.writeFileSync('/home/user/game-plan/pictures/one-plant/plants without AI.txt',t);console.log(t)}`;fs.writeFileSync('list2.cjs',s);

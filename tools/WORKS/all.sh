@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/948338513693/scratchpad/WORKS; rm -f e.txt; (Q='&works=1' bash ../POCKET/lane.sh node t.cjs d.cjs 1100x620 170; bash ../POCKET/lane.sh node t.cjs e.cjs 900x500 170; bash ../POCKET/lane.sh node t.cjs f.cjs 900x500 170) > e.txt 2>&1; cat e.txt

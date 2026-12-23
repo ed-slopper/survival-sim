@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/948338513693/scratchpad/WORKS; export O=/home/user/game-plan/one-plant-next/JOINED/w15-food; rm -f s_*.txt; for s in 77 5 123 9; do SEED=$s bash ../POCKET/lane.sh node t.cjs s1.cjs 700x400 200 > s_$s.txt 2>&1; done; tail -n +1 s_*.txt; echo ALL

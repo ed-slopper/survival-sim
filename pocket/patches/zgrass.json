@@ -1,0 +1,19 @@
+[
+{"file":"src/gl.js","old":"uniform sampler2D dA,dB,dC,dW,tT;uniform vec4 rp[8]","new":"uniform sampler2D dA,dB,dC,dW,tT,dG;uniform vec4 rp[8]","count":1},
+{"file":"src/gl.js","old":"vec2 cs=vec2(5.,6.),c0=floor(p/cs);","new":"vec2 cs=vec2(5.,6.),c0=floor(p/cs);ivec4 K=ivec4(texelFetch(dG,ivec2(clamp(t+vec2(n2-.5,wob)*1.5,vec2(0),size-1.)),0)*255.+.5);float kh=K.y>0?.22+float(K.y)/128.:1.,hd=0.;if(K.y>0)gl-=max(0.,kh-1.)*.55;","count":1},
+{"file":"src/gl.js","old":"for(int j=0;j<(q9>0?2:1);j++)for(int i=-1;i<=1;i++){vec2 c2=c0+vec2(i,j);float ch=h21(c2+3.);if(ch<.3)continue;","new":"for(int j=0;j<(q9>0?K.y>140?3:2:1);j++)for(int i=-1;i<=1;i++){vec2 c2=c0+vec2(i,j);float ch=h21(c2+3.);if(ch<(K.z==2?.5:.3))continue;","count":1},
+{"file":"src/gl.js","old":"ht=(3.+floor(h*3.4))*(1.-pr*.5);","new":"ht=max(1.,floor((3.+floor(h*3.4))*kh+.5))*(1.-pr*.5);","count":1},
+{"file":"src/gl.js","old":"float bx=floor(fl*k*sqrt(k)+.5),x=p.x-rt.x-bx;","new":"float bx=floor(fl*(K.z==3?.3:1.)*k*sqrt(k)+.5),x=p.x-rt.x-bx;if(K.z==2)x+=floor((h-.5)*k*5.+.5);if(K.z==1&&x==1.&&up<ht-1.5)x=0.;if(K.w>0&&h>.55&&up>ht-3.5&&(x==0.||x==1.&&up<ht-1.&&up>ht-3.))hd=x==0.?1.12:.8;","count":1},
+{"file":"src/gl.js","old":"vec3 gc=pal(grass,gl+(d-.5)*.16+tone)*vec3(.98,.93,.95);","new":"tone*=max(1.,.55+kh*.45);vec3 gc=pal(grass,gl+(d-.5)*.16+tone)*vec3(.98,.93,.95);if(K.y>0){const vec3 N[8]=vec3[8](vec3(.82,1.2,.55),vec3(.66,1.18,1.02),vec3(1.3,1.12,.52),vec3(1.02,1.14,.96),vec3(.5,1.22,.68),vec3(1.24,1.02,.7),vec3(1.1,1.,1.16),vec3(.98,1.34,.34));gc=mix(gc,dot(gc,vec3(.33,.5,.17))*N[min(K.x,7)],.6);if(K.y<44&&h21(floor(p/vec2(2.,1.))+5.)>.35+float(K.y)*.014)gc=pal(dirt,gl-.5);if(hd>0.)gc=(K.w==1?vec3(.9,.78,.45):K.w==2?vec3(.78,.42,.34):K.w==3?vec3(.93,.92,.86):vec3(.66,.52,.8))*hd;}","count":1},
+{"file":"src/gl.js","old":"bind(p.u.tT,tt,4);gl.uniform2f(p.u.cen,cx,cy);","new":"bind(p.u.tT,tt,4);bind(p.u.dG,F.dG||F.dC0,5);gl.uniform2f(p.u.cen,cx,cy);","count":1},
+{"file":"herd.js","old":"(f?f(i):l.green[i])+rnd()*.35","new":"(f?f(i):typeof Grass=='undefined'?l.green[i]:Grass.lure(l,i))+rnd()*.35","count":1},
+{"file":"herd.js","old":"if(l.live[i]){if(D<14)Juice.wob(i,.5);","new":"if(!(typeof Grass!='undefined'&&Grass.bite(l,i,a))&&l.live[i]){if(D<14)Juice.wob(i,.5);","count":1},
+{"file":"herd.js","old":"q:a.q||'',x:a.sex,z};","new":"q:a.q||'',x:a.sex,z,w:a.w==null?1:a.w};","count":1},
+{"file":"herd.js","old":"b(9.4,o-13.6,4,3,SKIN,3,-.3)","new":"b(9.4,o-14+g.w*.4,3.5+g.w*.5,2.5+g.w*.5,SKIN,3,-.3)","count":1},
+{"file":"herd.js","old":"puff(30,.6,o-14.4,10.6,6.6,2.7,m,9)","new":"puff(30,.6,o-14.4,10+g.w*.6,6+g.w*.6,2.4+g.w*.3,m,9)","count":1},
+{"file":"herd.js","old":"own=[],s=G.tool=='seed'&&curSeed();","new":"own=[],s=G.tool=='seed'&&curSeed();if(at('trim')>=0&&typeof Grass!='undefined'&&Grass.give())own.push([G.tool=='hay'?-9:3,'hay']);","count":1},
+{"file":"herd.js","old":"if(w=='trim')ate(","new":"if(w=='hay')Grass.give(1);else if(w=='trim')ate(","count":1},
+{"file":"herd.js","old":"/seed|trim|hand/.test(G.tool)","new":"/seed|trim|hand|hay/.test(G.tool)","count":1},
+{"file":"herd.js","old":"glow:a.q=='glow'?.4+.6*v.night:0};","new":"glow:a.q=='glow'?.4+.6*v.night:0,mul:a.co};","count":1},
+{"file":"src/main.js","old":"m.go=null;this.over=g.o;if(!this.act(g.o))if(G.tool!=='blade')","new":"m.go=null;this.over=g.o;if(!g.none&&!this.act(g.o))if(G.tool!=='blade')","count":1}
+]

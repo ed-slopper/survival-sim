@@ -1,0 +1,6 @@
+(()=>{const base=S.WHO.woman,m=S.WHO.man,o=[];const D=['front','side','back'];
+const T=(x)=>D.forEach(d=>o.push(S.draw(x,d,d==='front'?null:0)));const plain={...m,hand:null,pose:{},wear:[['shirt','#cdd2c8']],sleeve:{col:'#cdd2c8'}};
+if(window.WHICH==='hat')for(const h of Object.keys(S.HAT))T({...plain,hat:[h,'#b5762e','#ecdcb2'],hair:h==='scarfhead'||h==='hood'?['none','#6a4028']:['mix','#6a4028',{cap:'part'}]});
+if(window.WHICH==='hair'){for(const h of['tousle','curls','side','bun','stubble'])T({...plain,hair:[h,'#8a5230',{}]});for(const c of Object.keys(S.CAPS))T({...plain,hair:['mix','#8a5230',{cap:c}]});for(const l of['loose','wavy','locs','plaits','pony','knot'])T({...plain,hair:['mix','#8a5230',{cap:'middle',fall:l,len:15,tie:'#d8982e'}]});for(const b of Object.keys(S.BEARD))T({...plain,hair:['mix','#8a5230',{cap:'crop'}],face:{nomouth:1},beard:[b,'#8a5230',{}]})}
+if(window.WHICH==='wear')for(const w of Object.keys(S.W_))if(w!=='seat')T({...plain,wear:[['shirt','#cdd2c8'],[w,'#b5762e',{patch:'#62749c',pat:w==='jumper'?['stripe','#ecdcb2']:0,len:w==='skirt'||w==='pinafore'?2:w==='coat'?1.6:undefined}]],sleeve:{col:['coat','jumper','cardigan','wrapj'].includes(w)?'#b5762e':'#cdd2c8'}});
+return o})()

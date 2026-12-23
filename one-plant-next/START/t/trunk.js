@@ -1,0 +1,8 @@
+// a trunk before a heap, before the runner: does pressing on, clicking and the key still take one up
+const S=require('./off.js');const fs=require('fs');for(const[k,v]of Object.entries(JSON.parse(fs.readFileSync(process.argv[2]))))localStorage.setItem(k,v);
+console.log(S.run(`(()=>{Game.manual=true;Game.draw=()=>{};Game.read(localStorage.getItem('oneplant'));Game.begin(1,1);Game.fade=0;Game.fd=null;Game.busy=false;const l=G.land,W=l.W,o=[];const v=Start.runOf(l);if(v)v.r.g=0;const cb=Chop.block;let T=null;Chop.block=function(q,x,y){return T&&Math.abs(x-T[0])<.55&&Math.abs(y-T[1])<.4||cb.call(this,q,x,y)};
+let n=0;for(let i=W*3;i<l.N-W*3&&n<6;i++){const B=Start.against(l,i);if(!B||B.dy!==-1||B.rise>6)continue;const x=i%W,y=i/W|0;let bad=0;for(let q=0;q<4;q++)for(let p=-2;p<3;p++)if(!Game.free(l,x+p,y+q)||l.live[l.I(x+p,y+q)]&&Start.bears(l,l.I(x+p,y+q)))bad=1;if(bad)continue;n++;const i0=i;i+=40;
+ for(let p=-2;p<3;p++)for(let q=-1;q<4;q++)l.live[l.I(x+p,y+q)]=0;const H=Start.heaps(l,1);const st=Start.stOf(l);const m0=Start.climbable(l,x+.5,y+.8,0,-1);
+ GRIPT=[x,y,B.rise];if(!window.G1){window.G1=1;Start.GRIP.push((l,a,b,dx,dy,r)=>GRIPT&&a===GRIPT[0]&&b===GRIPT[1]&&dy===-1?GRIPT[2]:0)}
+ const tr=(tree,how)=>{T=tree?[x+.5,y+1.2]:null;G.me.x=x+.5;G.me.y=y+2.4;G.me.go=null;G.me.vx=G.me.vy=0;for(let k=0;k<20;k++)Game.frame(1/30);if(how==='key'){keys.w=1;for(let k=0;k<150;k++)Game.frame(1/30);keys.w=0}else{const C=Start.wayHere(l,x+.5,y-1);if(C)Start.climb(l,C);for(let k=0;k<100;k++)Game.frame(1/30)}return l.wall[l.I(G.me.x,G.me.y)]-l.wall[i]};
+ o.push([x,y,'rise',B.rise,'before',m0?'way':'none','open key',tr(0,'key'),'tree key',tr(1,'key'),'tree click',tr(1,'c')].join(' '))}return o.join('\\n')})()`));

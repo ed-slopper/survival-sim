@@ -1,0 +1,13 @@
+// node v.cjs <first> <last> : draws those pictures of the walk (24 a second); the walk itself is the same every time
+const {chromium}=require('/opt/node-tools/node_modules/playwright'),fs=require('fs');const A=+process.argv[2],B=+process.argv[3];
+setTimeout(()=>{console.log('TIME',A);process.exit(2)},170000);
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--allow-file-access-from-files']}),p=await b.newPage({viewport:{width:1280,height:720},deviceScaleFactor:1});p.on('pageerror',e=>console.log('ERR',e.message));
+await p.addInitScript(()=>{let a=12345;Math.random=()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}});
+const {createServer}=require('http'),R='/home/user/game-plan/roll',T={html:'text/html',js:'text/javascript',webp:'image/webp'};const s=createServer((q,r)=>{const f=R+(q.url==='/'?'/index.html':q.url.split('?')[0]);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[f.split('.').pop()]});r.end(fs.readFileSync(f))}).listen(0);
+await p.goto('http://127.0.0.1:'+s.address().port);await p.waitForFunction(()=>window.Roll&&Roll.ready,null,{timeout:60000});
+await p.evaluate(()=>{const G=Roll,me=G.me;G.manual=true;document.querySelector('#msg').style.display='none';document.querySelector('#set').style.display='none';
+ const go=(x,y)=>()=>{const dx=x-me.x,dy=y-me.y,d=Math.hypot(dx,dy);if(d<.16){G.auto=[0,0];return 1}const k=Math.min(1,d/.5+.25);G.auto=[dx/d*k,dy/d*k]},wait=s=>{let t=0;return()=>{G.auto=[0,0];t+=1/24;return t>=s}},left=()=>{G.auto=[0,0];me.face='side';me.flip=1;return 1},act=()=>{G.hit();return 1},pre=n=>()=>{G.preset(n);return 1};
+ const L=[wait(1),go(27.6,47.4),go(25.45,45.72),left,wait(.5),act,wait(.9),act,wait(.9),go(25.45,47.2),left,wait(.4),act,wait(.9),act,wait(4.6),go(27.2,44.6),go(27.2,41.8),wait(.5),go(30,39),go(32.4,35.4),go(32,30),wait(.6),go(29.6,25),go(30.4,19),go(32.8,13.5),go(32.2,8.4),wait(1.2),pre('planet'),go(32.8,13.5),go(30.5,19),go(29.6,24),wait(1)];let i=0;window.N=0;
+ window.next=()=>{while(i<L.length&&L[i]())i++;G.step(1/24);N++;return i>=L.length}});
+if(A<0){const n=await p.evaluate(()=>{while(!next()&&N<4000);return[N,Roll.me.x,Roll.me.y,Roll.plots.filter(p=>p.s>=0).length]});console.log('length',n);process.exit(0)}
+await p.evaluate(a=>{while(N<a)next()},A);const t=Date.now();for(let n=A;n<B;n++){await p.evaluate(()=>{next();Roll.draw()});await p.screenshot({path:'f/'+String(n).padStart(5,'0')+'.jpg',type:'jpeg',quality:93})}console.log(A,'done',((Date.now()-t)/(B-A)/1000).toFixed(2),'s each');process.exit(0)})();

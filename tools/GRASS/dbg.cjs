@@ -1,0 +1,5 @@
+module.exports=async({ev})=>{console.log(await ev(()=>{calm();const l=G.land;G.gk.push(['Test rich','966444444401',0,0]);const R=G.gk.length;for(let i=0;i<l.N;i++){if(l.solid[i]||l.can[i]||l.water[i])continue;l.gk[i]=R;l.gh[i]=130}l.count();const o=[];
+const H=Herd.land(l).a;o.push('same '+(H===l.ex.herd?.a)+' '+Object.keys(l.ex).join());const real=Grass.bite;
+for(let d=0;d<5;d++){for(let k=l.st||0;k<STEPS;k++)l.step();const live=H.map(a=>[a.gD-G.day,a.gn,+(a.gs||0).toFixed(1)]+'').slice(0,5).join(' | ');let n=0,open=0;for(let i=0;i<l.N;i++){if(l.gk[i])n++;}
+const near=H.slice(0,5).map(a=>{let c=0,t=0,g=0;for(let y=-4;y<5;y++)for(let x=-5;x<6;x++){const X=a.x+x,Y=a.y+y;if(!l.in(X,Y))continue;const i=l.I(X,Y);t++;if(l.gk[i]){c++;g+=l.gh[i]}}return a.k+' '+c+'/'+t+' h'+(g/c|0)}).join(' | ');
+const pre=G.day;Game.newDay();o.push('day '+pre+'>'+G.day+' grass '+n+' LIVE '+live+' NEAR '+near+' GA '+H.slice(0,5).map(a=>(a.ga||0).toFixed(2)));Seeds.skip(l,24);G.hour=9;fast(1);calm()}return o.join('\n')}))}

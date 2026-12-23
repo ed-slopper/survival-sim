@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/948338513693/scratchpad/CAVE; export GAME=$PWD/game; timeout 240 node t/entry.cjs 5 > t/entry.log 2>&1; timeout 280 node t/flow.cjs 5 > t/flow2.log 2>&1; timeout 280 node t/more.cjs 6 > t/more.log 2>&1; echo ok > t/de

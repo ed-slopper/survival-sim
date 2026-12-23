@@ -1,0 +1,3 @@
+# Interiors, ruins and caves as good places to explore (owner, 23 December). First read SIMPLE.md: it wins.
+Owner: "Research good map design, dungeon design, most of all map design for the interior ruins and cave systems, and just build all those out."
+Earlier rules that hold: caves are the gaps between buried buildings; ruins are reached from caves, never by perfect stairs or doors; slow recognition; no signs, words or labels on things; the first cave has nothing in it, only signs of something odd in the theater, first fight in a later ruin; not Stardew's mine (no numbered floors, ore, lift, reset); something useful to do in each place; openings low, wide, lopsided; player always in the middle; dark without a light.

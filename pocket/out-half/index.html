@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>One Plant</title>
+<meta name="claude:search" content="A pixel art gardening and exploring game for the phone. You walk an empty land with one plant, grow it, and what grows changes with the place. Played with touch, a controller or a keyboard, in the browser.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="One Plant"><meta name="theme-color" content="#1a1020">
+<style>#boot{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#1a1020;color:#f2dcae;font:30px/1.1 Pix,monospace;z-index:999;transition:opacity .6s;text-align:center;padding:24px}#boot i{display:block;width:150px;height:8px;background:#3a2740;position:relative}#boot i b{position:absolute;inset:0 auto 0 0;width:8%;background:#7fae4c;transition:width .4s}#boot p{margin:0;font-size:19px;color:#b79a86;max-width:30ch}</style>
+</head><body><div id="boot">One Plant<i><b></b></i><p></p></div><canvas id="g"></canvas>
+<script>window.POCKET={map:{"fx":{},"amb":{}}};
+const bootBar=(w,t)=>{const b=document.querySelector('#boot b');if(b)b.style.width=w+'%';if(t)document.querySelector('#boot p').textContent=t};
+addEventListener('error',e=>{if(!window.__up)bootBar(100,'It did not start: '+(e.message||'a file is missing'))});
+const INFO={"n":1726342,"half":1,"id":"28ac3fa8754edd"};
+// unpacked once, then kept on the phone, so the next start is quick
+const shelf=(put)=>new Promise(ok=>{try{const q=indexedDB.open('oneplant-text',1);q.onupgradeneeded=()=>q.result.createObjectStore('t');q.onerror=()=>ok(null);q.onsuccess=()=>{try{const s=q.result.transaction('t',put?'readwrite':'readonly').objectStore('t');if(put){s.clear();s.put(put,INFO.id).onsuccess=()=>ok(1)}else{const g=s.get(INFO.id);g.onsuccess=()=>ok(g.result||null);g.onerror=()=>ok(null)}}catch(e){ok(null)}}}catch(e){ok(null)}setTimeout(()=>ok(null),1500)});
+const unpack=(m,n)=>{const z=new Uint8Array(WebAssembly.Module.customSections(m,'g')[0]),e=new WebAssembly.Instance(m).exports,a=e.room(z.length+n+2048),o=a+z.length+1024;new Uint8Array(e.memory.buffer).set(z,a);e.run(a,z.length,o,n,0);return new Uint8Array(e.memory.buffer).slice(o,o+n)};
+// the helper gets plain bytes (a ready module may not cross over inside a framed page) and has 20 seconds, else the page does it itself
+const aside=(d,n)=>new Promise((ok,no)=>{const w=new Worker(URL.createObjectURL(new Blob(['const unpack='+unpack+';onmessage=e=>{try{const r=unpack(new WebAssembly.Module(e.data[0]),e.data[1]);postMessage(r,[r.buffer])}catch(x){postMessage(0)}}'],{type:'text/javascript'}))),end=v=>{clearTimeout(t);w.terminate();v?ok(v):no(Error('helper'))},t=setTimeout(end,20000);w.onmessage=e=>end(e.data);w.onerror=w.onmessageerror=()=>end();w.postMessage([d,n])});
+(async()=>{try{let u=INFO.half?await shelf():null;if(!u){const r=await fetch('game.wasm?v='+(INFO.id||INFO.n));if(!r.ok)throw Error('the game file did not arrive');const d=await r.arrayBuffer(),m=new WebAssembly.Module(d);bootBar(30);
+  if(INFO.half){const b=document.querySelector('#boot b');b.style.transition='width 5s ease-out';bootBar(88);try{u=await aside(d,INFO.n)}catch(e){await new Promise(r=>setTimeout(r,60));u=unpack(m,INFO.n)}shelf(u)}
+  else u=new Uint8Array(await new Response(new Blob([WebAssembly.Module.customSections(m,'g')[0]]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer())}
+ const t=new TextDecoder().decode(u);u=null;const cut=t.indexOf('\0'),c=document.createElement('style');c.textContent=t.slice(0,cut);document.head.prepend(c);const code=t.slice(cut+1);bootBar(92);try{await Promise.race([document.fonts.load('22px Pix'),new Promise(r=>setTimeout(r,900))])}catch(e){}await new Promise(r=>setTimeout(r,30));
+ const x=document.createElement('script');x.textContent=code;document.body.append(x);
+ if(!window.__up){const y=document.createElement('script');y.src=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));y.onerror=()=>bootBar(100,'The browser would not run the game.');document.body.append(y)}
+ }catch(e){bootBar(100,'It did not start: '+e.message)}})();</script>
+</body></html>

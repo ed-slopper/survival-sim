@@ -1,0 +1,3 @@
+const O=require('./off.cjs');const r=O.run;r(`Atlas.init();Quiet.join();Game.manual=true;Game.fresh({name:'x'});for(let i=0;i<30;i++)Game.frame(1/30);0`);
+console.log(r(`(()=>{const l=G.land,o=[];const P=l.pod;let n=0;for(let y=20;y<l.H-20&&n<400;y+=3)for(let x=20;x<l.W-20;x+=7)for(const d of[[0,-1],[1,0],[0,1]]){if(!Game.free(l,x,y))continue;const B=Start.beyond(l,x,y,d[0],d[1],1);if(B&&B.rise>0){n++;o.push([Math.round(Math.hypot(x-P[0],y-P[1])),x,y,d+'',B.rise,B.x,B.y])}}o.sort((a,b)=>a[0]-b[0]);return JSON.stringify([P,l.W,l.H,o.slice(0,24)])})()`));
+console.log(r(`(()=>{const l=G.land,[px,py]=l.pod;let s='';for(let y=(py|0)-14;y<py+6;y++){for(let x=(px|0)-20;x<px+20;x++){const i=l.I(x,y);s+=l.face[i]?'|':(l.wall[i]).toString(36)}s+='\\n'}return s})()`));

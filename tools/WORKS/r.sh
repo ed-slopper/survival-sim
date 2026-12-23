@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/948338513693/scratchpad/WORKS;rm -f st_*.txt; for s in 9 123 5 77; do O=/home/user/game-plan/one-plant-next/JOINED/w15-food SEED=$s bash ../POCKET/lane.sh node t.cjs st.cjs 900x480 200 > st_$s.txt 2>&1; mkdir -p st$s; cp st?.png st$s/; done; echo ALL > r.done

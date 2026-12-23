@@ -1,0 +1,3 @@
+const {open}=require('./lib.cjs');(async()=>{await open({save:'d027'},async p=>{await p.ev(()=>{calm();run(5);UI.pick('seed')});await p.waitForTimeout(300);
+await p.ev(()=>{const o=[...document.querySelectorAll('#pouch .pk')].map(e=>{const r=e.getBoundingClientRect();return[r.left|0,r.top|0,e.title]});window.LOGT=[];for(const n of['touchstart','touchend'])document.addEventListener(n,e=>LOGT.push([n,e.target.tagName,e.target.className,e.target.parentElement.className,e.defaultPrevented]),true);return[o.slice(0,3),Pouch.kinds().slice(0,3).map(k=>[k.f,k.l.map(s=>s.id)]),G.seedSel]});
+await p.tapOn('#pouch .prow.big .pk',1);await p.ev(()=>[LOGT,G.seedSel,Pouch.on,document.querySelector('#pouch .on').title])})})()

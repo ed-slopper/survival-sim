@@ -1,0 +1,123 @@
+'use strict';
+// ---------- sound. Real recordings and music from the audio folder. If a file is missing or not loaded yet, the old
+// synth in juice.js plays instead, at once. Loads after juice.js and takes over Juice.sound, Juice.music and Juice.wake.
+const Sound={
+ // how many versions of each effect there are in audio/fx (name_0.ogg, name_1.ogg ...). audio/build writes this line
+ N:/*N*/{birth:1,bow:3,capsule:1,chop:4,dig:4,goodbye:1,hit:4,hurt:3,morning:1,n_gui_50:1,n_gui_62:1,n_kal_67:1,n_kal_79:1,n_pia_55:1,n_pia_67:1,n_swell:1,pick:4,place:3,plant:3,sad:2,shake:4,sleep:1,snip:4,spit:3,splash:3,squish:3,step0:6,step1:6,swing:4,wind:2}/*N*/,
+ MUS:/*M*/[]/*M*/,AMB:['dust','green','night','cave','rain','house'],
+ // loudness of each effect in dB, next to a normal one
+ LV:/*L*/{bow:-2,hurt:-3,pick:-5,place:-2,plant:-3,shake:-3,snip:-3,spit:-5,splash:-2,squish:-2,step0:-12,step1:-12,swing:-5,wind:-6,birth:-2,goodbye:-3,sad:-6,sleep:-6,morning:-6,n_swell:-2}/*L*/,
+ file:location.protocol==='file:',buf:{},bad:{},last:{},when:{},live:0,base:392,
+ synth:Juice.sound,synthMusic:Juice.music,synthWake:Juice.wake,
+ // ---- starting up, on the first key or click
+ wake(){Sound.synthWake.call(Juice);const a=Juice.ac;if(!a||this.on)return;this.on=true;
+  const ir=(sec,dark)=>{const n=a.sampleRate*sec|0,b=a.createBuffer(2,n,a.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);let l=0;for(let i=0;i<n;i++){const u=i/n,f=dark*(1-u*.75);l+=((Math.random()*2-1)-l)*f;d[i]=l*Math.pow(1-u,3.2)*Math.min(1,i/(a.sampleRate*.012))}for(let q=0;q<7;q++)d[(a.sampleRate*(.013+Math.random()*.07))|0]+=(Math.random()<.5?-1:1)*.5}return b};
+  const g=(v,to)=>{const x=a.createGain();x.gain.value=v;x.connect(to);return x};
+  // fx -> Juice.out. Underground, part of everything also goes through a big stone room
+  this.fx=g(1,Juice.out);this.duckG=g(1,Juice.mus);this.amb=g(.5,Juice.out);this.cave=a.createConvolver();this.cave.buffer=ir(3.4,.32);this.cave.connect(g(.8,Juice.out));this.sendFx=a.createGain();this.sendFx.gain.value=0;this.fx.connect(this.sendFx);this.sendFx.connect(this.cave);
+  this.cave2=a.createConvolver();this.cave2.buffer=this.cave.buffer;this.cave2.connect(g(.5,Juice.mus));this.sendMus=a.createGain();this.sendMus.gain.value=0;this.duckG.connect(this.sendMus);this.sendMus.connect(this.cave2);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){a.suspend();this.els(e=>e.pause())}else{a.resume();this.els(e=>e.play().catch(()=>{}))}});this.preload()},
+ els(f){for(const t of this.tracks)if(t.el)f(t.el)},
+ // ---- files. Served: fetch each small file. Opened from disk, where fetch is not allowed: one script that holds them all
+ decode(b){return new Promise(ok=>{try{const p=Juice.ac.decodeAudioData(b,ok,()=>ok(null));p&&p.catch&&p.catch(()=>ok(null))}catch(e){ok(null)}})},
+ async get(path){if(this.file)return null;try{const r=await fetch('audio/'+path+'.ogg');return r.ok?await r.arrayBuffer():null}catch(e){return null}},
+ pack(n){this.packs=this.packs||{};return this.packs[n]=this.packs[n]||new Promise(ok=>{const s=document.createElement('script');s.src='audio/pack-'+n+'.js';s.onload=()=>ok(window.SOUND_PACK||null);s.onerror=()=>ok(null);document.head.append(s)})},
+ async preload(){const all=[];for(const n in this.N)for(let i=0;i<this.N[n];i++)all.push(n+'_'+i);const first=/^(step|shake|pick|plant|dig|pour|n_|place|snip|talk)/;all.sort((a,b)=>first.test(b)-first.test(a));if(!all.length)return;
+  const probe=await this.get('fx/'+all[0]);let pk=null;if(!probe){pk=await this.pack('fx');if(!pk){this.none=true;return}}
+  const one=async n=>{let b;if(pk){const s=pk[n];if(!s)return;const q=atob(s),u=new Uint8Array(q.length);for(let i=0;i<u.length;i++)u[i]=q.charCodeAt(i);delete pk[n];b=u.buffer}else b=n===all[0]?probe:await this.get('fx/'+n);const d=b&&await this.decode(b);if(d)this.buf[n]=d};
+  let i=0;const run=async()=>{while(i<all.length){await one(all[i++]);if(pk)await new Promise(r=>setTimeout(r,8))}};await Promise.all([run(),run(),run()]);this.ready=true},
+ // a version we did not just hear
+ pickOne(n){const c=this.N[n]||0,h=[];for(let i=0;i<c;i++)if(this.buf[n+'_'+i]&&(c<2||i!==this.last[n]))h.push(i);if(!h.length)return null;const i=h[Math.random()*h.length|0];this.last[n]=i;return this.buf[n+'_'+i]},
+ // ---- playing. p is where it happens: {g loudness, pan, lp dullness}
+ spot(x,y){if(x===undefined||x===null||!G.me)return{g:1,pan:0,lp:0};if(y===undefined)y=G.me.y;const dx=x-G.me.x,dy=y-G.me.y,d=Math.hypot(dx,dy);return{g:d>30?0:1/(1+d*d/60),pan:clamp(dx/13,-.85,.85),lp:d>5?Math.max(1400,16000/(1+(d-5)*.32)):0}},
+ play(b,p,o={}){const a=Juice.ac;if(!b||!p.g||this.live>44)return false;const t=a.currentTime+(o.at||0),s=a.createBufferSource(),g=a.createGain();s.buffer=b;s.playbackRate.value=(o.rate||1)*(o.exact?1:.955+Math.random()*.09);g.gain.value=(o.v===undefined?1:o.v)*p.g*(o.exact?1:.86+Math.random()*.24);let e=g;s.connect(g);
+  if(p.lp){const f=a.createBiquadFilter();f.type='lowpass';f.frequency.value=p.lp;e.connect(f);e=f}const pan=p.pan+(o.pan||0);if(pan&&a.createStereoPanner){const q=a.createStereoPanner();q.pan.value=clamp(pan,-1,1);e.connect(q);e=q}e.connect(this.fx);
+  if(o.d){g.gain.setValueAtTime(g.gain.value,t+o.d);g.gain.linearRampToValueAtTime(0,t+o.d+.08);s.stop(t+o.d+.1)}this.live++;s.onended=()=>{this.live--;s.disconnect();e.disconnect()};s.start(t);return true},
+ db(n){return Math.pow(10,(this.LV[n]||0)/20)},
+ f(n,p,o={}){return this.play(this.pickOne(n),p,{...o,v:(o.v===undefined?1:o.v)*this.db(n)})},
+ // a played note on the shared five-note scale, so busy moments turn into a tune that fits the music
+ ins:{kal:[67,79],pia:[55,67],gui:[50,62]},
+ n(i,step,p,o={}){const m=69+12*Math.log2(Juice.note(step,this.base*(o.oct||1))/440);let c=this.ins[i][0];for(const x of this.ins[i])if(Math.abs(x-m)<Math.abs(c-m))c=x;return this.play(this.buf['n_'+i+'_'+c+'_0'],p,{exact:1,...o,rate:Math.pow(2,(m-c)/12),v:(o.v===undefined?.5:o.v)*(.92+Math.random()*.16)})},
+ run(i,steps,p,o={}){steps.forEach((s,j)=>this.n(i,s,p,{...o,at:(o.at||0)+j*(o.gap||.07)+Math.random()*.008}))},
+ // ---- what each name does. Return false to use the synth
+ R:{
+  shake(S,k,p){return S.f('shake',p)&&S.n('kal',Math.min(14,k%15),p,{v:.3,at:.02})},
+  pick(S,k,p){return S.f('pick',p)&&S.n('kal',4+Math.min(12,k),p,{v:.32,d:.5})},
+  plant(S,k,p){return S.f('plant',p)&&S.n('gui',2,p,{v:.22,at:.05,d:.6})},
+  crumble(S,k,p){return S.f('crumble',p)},
+  snip(S,k,p){return S.f('snip',p)&&S.n('kal',4,p,{v:.16,at:.06,d:.5})},
+  place(S,k,p){return S.f('place',p)&&S.n('gui',k,p,{v:.3,at:.02,d:.7})},
+  good(S,k,p){return S.n('kal',4+k%9,p,{v:.42})&&S.n('kal',6+k%9,p,{v:.42,at:.075})},
+  lucky(S,k,p){if(!S.n('kal',5,p,{v:.45}))return false;S.run('kal',[7,9,12],p,{at:.075,gap:.075,v:.45});S.duck(.6,1);return true},
+  rise(S,k,p){return S.n('pia',k*2,p,{v:.55})&&S.n('gui',k*2+2,p,{v:.35,at:.03})&&S.n('kal',k*2+4,p,{v:.22,at:.06})},
+  reveal(S,k,p){k=Math.min(3,k|0);const c=[[0,2,4,5],[0,2,4,5,7],[0,2,4,5,7,9],[0,2,4,5,7,9,10,12]][k];if(!S.n('pia',0,p,{v:.6,oct:.5}))return false;c.forEach((s,i)=>{S.n('pia',s+2,p,{v:.42,at:.04+i*.085,pan:(i%2-.5)*.3});S.n('kal',s+2,p,{v:.26,at:.06+i*.085,pan:(.5-i%2)*.5})});if(k>0)S.f('n_swell',p,{v:.3+k*.14,rate:S.base/392,exact:1});S.duck(.35,1.4+k*.7);return true},
+  bloom(S,k,p){return S.n('kal',3+k%5,p,{v:.32})&&S.n('kal',5+k%5,p,{v:.3,at:.08})},
+  find(S,k,p){if(!S.n('gui',0,p,{v:.5}))return false;S.run('kal',[4,7,9],p,{at:.1,gap:.11,v:.42});S.n('pia',5,p,{v:.35,at:.32});S.duck(.5,1.4);return true},
+  wake(S,k,p){if(!S.n('gui',4,p,{v:.4}))return false;S.run('kal',[5,6,8],p,{at:.08,gap:.08,v:.32});return true},
+  hit(S,k,p){return S.f('hit',p)&&(k?S.n('gui',4,p,{v:.35,at:.03}):true)},
+  pet(S,k,p){if(!S.n('kal',6+k%3,p,{v:.26}))return false;S.run('kal',[7+k%3,8+k%3],p,{at:.08,gap:.08,v:.26});return true},
+  step(S,k,p){return S.f(k?'step1':'step0',p)},
+  no(S,k,p){return S.n('gui',-4,p,{v:.34,d:.12})&&S.n('gui',-5,p,{v:.3,at:.09,d:.16})},
+  ui(S,k,p){return S.n('kal',5+Math.max(0,k|0)%10,p,{v:.2,d:.28})},
+  sleep(S,k,p){S.duck(.2,4);return S.f('sleep',p,{exact:1})},morning(S,k,p){S.duck(.3,3);return S.f('morning',p,{exact:1})},
+  birth(S,k,p){if(S.f('birth',p,{exact:1})){S.duck(.15,3.5);S.cue('birth',3);return true}S.cue('birth',1);return false},
+  goodbye(S,k,p){S.cue('goodbye',5);S.duck(.1,5);return S.f('goodbye',p,{exact:1})},
+  sad(S,k,p){S.duck(.4,2.5);return S.f('sad',p,{exact:1})},
+  kiss(S,k,p){if(!S.played.love||S.clock-S.played.love>420)S.cue('love',2);return S.f('kiss',p)&&S.n('kal',7,p,{v:.2,at:.1})&&S.n('kal',9,p,{v:.2,at:.22})},
+  capsule(S,k,p){S.duck(.15,6);return S.f('capsule',p,{exact:1})&&(S.play(S.buf.n_capsule_0,p,{exact:1,at:.6,v:.55}),true)},
+  bow(S,k,p){S.hot=Math.max(S.hot,16);return S.f('bow',p)},roar(S,k,p){S.hot=Math.max(S.hot,14);return S.f('roar',p,{rate:k>1?1.12:.92})},
+  // 0 = down stone steps. 1 or more = something small running off
+  steps(S,k,p){if(!k)return S.f('steps',p);let ok=false;for(let i=0;i<7;i++)ok=S.f(k>1?'step1':'step0',p,{at:i*(k>1?.085:.13)+Math.random()*.015,v:3-i*.36,rate:k>1?1.25:1})||ok;return ok},
+  splash(S,k,p){return S.f('splash',p,{rate:k===2?1.35:k===1?1.12:1,v:k===2?.45:1})},
+  // k is the person's voice: 1-4 deep, 5-8 middle, 9-11 a child. 30 or more is read as a pitch in Hz
+  talk(S,k,p){if(k>=30)k=k<150?1+(k-80)/25:k<230?5+(k-150)/25:9+(k-230)/35;k=clamp(k||5,0,13);const b=k<4.5?'talk_low':k<8.5?'talk_mid':'talk_high',c={talk_low:2.4,talk_mid:6,talk_high:10}[b];S.duck(.6,1.2);return S.f(b,p,{rate:Math.pow(2,(k-c)*1.1/12)})},
+  quarrel(S,k,p){let ok=false,t=0;for(let i=0;i<6;i++){ok=S.f(i%2?'talk_mid':'talk_low',p,{at:t,d:.3+Math.random()*.2,rate:1.16+Math.random()*.2,v:1.2,pan:i%2?.25:-.25})||ok;t+=.24+Math.random()*.2}S.duck(.45,2.5);return ok},
+  laugh(S,k,p){return S.f('laugh',p,{rate:k?Math.pow(2,(clamp(k,0,11)-5)*.5/12):1})},cry(S,k,p){S.duck(.5,2);return S.f('cry',p,{rate:k?Math.pow(2,(clamp(k,0,11)-5)*.6/12):1})}
+ },
+ // simple stand-ins for the new names, for when there are no files
+ S2:{door:j=>{j.noise({f:900,to:300,d:.12,v:.25});j.tone(120,{v:.2,d:.12,to:.6,at:.12})},creak:j=>{for(let i=0;i<4;i++)j.tone(170+Math.random()*60,{t:'triangle',v:.05,d:.14,at:i*.1,to:.8})},capsule:j=>{j.noise({f:3500,to:500,d:1.6,v:.2,q:.6});j.tone(70,{v:.15,d:1.8});[0,2,4,7].forEach((s,i)=>j.tone(j.note(s),{t:'triangle',v:.1,d:1.2,at:.9+i*.16,r:1}))},cry:j=>{for(let i=0;i<3;i++)j.tone(420-i*30,{v:.05,d:.3,at:i*.35,to:.75})},laugh:(j,k)=>{for(let i=0;i<4;i++)j.tone(230+k*20-i*12,{t:'triangle',v:.08,d:.1,at:i*.13,from:1.2})},baby:j=>{for(let i=0;i<3;i++)j.tone(480+Math.random()*120,{v:.07,d:.18,at:i*.24,from:.8})},kiss:j=>j.noise({f:2600,d:.05,v:.1,q:3}),bow:j=>{j.tone(190,{t:'triangle',v:.2,d:.16,to:.7});j.noise({f:1500,to:4000,d:.18,v:.12})},splash:j=>{j.noise({f:1400,to:400,d:.35,v:.3});j.tone(300,{v:.1,d:.12,to:2})},reel:j=>{for(let i=0;i<8;i++)j.noise({f:3200,d:.02,v:.09,q:4,at:i*.05})},bite:j=>{for(let i=0;i<2;i++)j.tone(260,{v:.16,d:.09,to:2,at:i*.12})},cook:j=>j.noise({f:5200,d:1.4,v:.08,q:.6}),eat:j=>{for(let i=0;i<3;i++)j.noise({f:1700,d:.07,v:.2,at:i*.2,q:1.4})},fire:j=>{j.noise({f:300,to:1400,d:.6,v:.22,ty:'lowpass'});for(let i=0;i<5;i++)j.noise({f:3000,d:.02,v:.14,at:.3+Math.random()*.8})},steps:j=>{for(let i=0;i<6;i++)j.noise({f:700,d:.06,v:.12,ty:'lowpass',at:i*.2})},stone:j=>{j.noise({f:260,to:160,d:1.4,v:.4,ty:'lowpass'});j.tone(60,{v:.3,d:.3,at:1.3,to:.7})},trap:j=>{j.noise({f:3000,d:.05,v:.4});j.tone(150,{t:'square',v:.1,d:.1,to:.6})},chop:j=>{j.noise({f:1300,to:300,d:.09,v:.42,ty:'lowpass'});j.tone(210,{t:'triangle',v:.25,d:.08,to:.7})},fall:j=>{for(let i=0;i<5;i++)j.noise({f:1800,d:.03,v:.2,at:i*.12});j.noise({f:900,to:150,d:.9,v:.5,ty:'lowpass',at:.8});j.tone(58,{v:.4,d:.5,at:.95,to:.6})},wind:j=>j.noise({f:420,to:800,d:1.8,v:.14,q:.8}),talk:(j,k)=>{const f=k>=30?k:105*Math.pow(2,k/8);for(let i=0;i<3;i++)j.tone(f*(1+(i%2)*.09),{t:'triangle',v:.07,d:.13,a:.03,at:i*.14,to:.92})},sad:j=>[4,2,0].forEach((s,i)=>j.tone(j.note(s)/2,{t:'triangle',v:.1,d:.9,at:i*.3,r:1})),quarrel:j=>{for(let i=0;i<5;i++)j.tone(i%2?260:150,{t:'triangle',v:.09,d:.12,at:i*.16,to:.8})},birth:j=>[0,2,4,7,9].forEach((s,i)=>j.tone(j.note(s),{t:'triangle',v:.14,d:1.2,at:i*.16,r:1})),goodbye:j=>[7,5,4,2,0].forEach((s,i)=>j.tone(j.note(s)/2,{t:'triangle',v:.12,d:1.6,at:i*.4,r:1})),fruit:j=>{j.noise({f:500,d:.09,v:.25,ty:'lowpass'});j.tone(150,{v:.15,d:.09,to:.7})},roar:j=>{j.noise({f:420,to:180,d:1.1,v:.42,q:.8});j.tone(85,{t:'sawtooth',v:.12,d:1,to:.6})}},
+ sound(n,k=0,x,y){if(!Juice.ac||!Sound.on)return;const S=Sound,t=Juice.ac.currentTime;k=+k||0;const gap=n==='step'?.09:n==='talk'?.5:.028;if(t-(S.when[n]||-9)<gap)return;S.when[n]=t;
+  const p=S.spot(x,y);if(!p.g)return;const r=S.R[n];let ok=false;try{ok=r?r(S,k,p):S.f(n,p)}catch(e){ok=false}
+  if(!ok){if(S.S2[n])S.S2[n](Juice,k);else S.synth.call(Juice,n,k)}},
+ // ---- music
+ tracks:[],played:{},hist:[],hot:0,clock:0,gap:2,dk:1,dkT:0,rain:0,cueId:null,cueT:0,
+ duck(to,sec){this.dk=Math.min(this.dk,to);this.dkT=Math.max(this.dkT,sec)},
+ cue(id,wait=0){this.cueId=id;this.cueT=wait}, // play this piece next, once: Sound.cue('love')
+ danger(sec=8){this.hot=Math.max(this.hot,sec)}, // call it while something is hunting or being hunted
+ // what would suit this moment. Changes nothing, so anyone may ask
+ mood(){if(typeof Game!=='undefined'&&Game.demo||!G.land)return'title';const d=G.deep,l=G.land,h=G.hour||12;
+  if(this.hot>0)return'hunt';if(d){if(d.kind==='home')return h>20.5||h<5?'night':'evening';return/mall|shop|market|store|plaza/i.test((d.name||'')+(d.theme||''))?'mall':'temple'}
+  if(h>=21||h<5)return'night';if(h>=17.3)return'evening';const gr=clamp((l.part||0)/(l.goal||.5)),first=(l.n||0)===0&&gr<.16,k=(l.n||0)%5;
+  if(first)return h<9&&gr>.05?'morning':'dust';if(gr>.75)return h<11?'morning':'green';if(k===1)return'salt';if(k===2)return'orchard';if(k===3)return'frost';if(gr>.45&&h>11)return'green';return h<12?'morning':'dust'},
+ hard:{hunt:1,temple:1,mall:1,title:1},once:{birth:1,goodbye:1,love:1},soft:{mall:.5,night:.8,temple:.95},
+ async tune(id){if(this.bufM&&this.bufM[id])return this.bufM[id];this.bufM=this.bufM||{};const b=await this.get('music/'+id),d=b&&await this.decode(b);if(d){const ks=Object.keys(this.bufM);while(ks.length>=3){const q=ks.shift();if(!this.tracks.some(t=>t.id===q))delete this.bufM[q]}this.bufM[id]=d}return d||null},
+ start(id){if(this.bad[id]||this.none&&!this.file)return false;const t={id,v:0,to:1,sp:.4,t:0,len:80,ends:0};this.tracks.push(t);this.played[id]=this.clock;this.base=id==='salt'?440:392;const fail=()=>{this.bad[id]=1;t.dead=1;this.fails=(this.fails||0)+1;if(this.fails>2)for(const m of this.MUS)this.bad[m]=1};
+  if(this.file){const e=t.el=new Audio('audio/music/'+id+'.ogg');e.loop=true;e.volume=0;e.onerror=fail;e.onloadedmetadata=()=>t.len=e.duration||80;e.play().then(()=>t.ok=1).catch(()=>{if(!e.error)t.dead=1})}
+  else this.tune(id).then(b=>{if(!b)return fail();if(t.to===0||t.dead)return t.dead=1;const a=Juice.ac,s=t.s=a.createBufferSource();s.buffer=b;s.loop=true;const g=t.g=a.createGain();g.gain.value=0;s.connect(g);g.connect(this.duckG);s.start();t.len=b.duration;t.ok=1});return true},
+ stop(sec){for(const t of this.tracks)if(t.to>0){t.to=0;t.sp=1/sec}},
+ now(){for(const t of this.tracks)if(t.to>0&&!t.dead)return t;return null},
+ tick(dt){const a=Juice.ac;if(!a||!this.on)return;dt=Math.min(dt||0,.1);this.clock+=dt;this.hot=Math.max(0,this.hot-dt);this.dkT-=dt;if(this.dkT<=0)this.dk=1;this.dkv=lerp(this.dkv===undefined?1:this.dkv,this.dk,1-Math.exp(-dt*(this.dk<1?9:1.1)));this.duckG.gain.value=this.dkv;
+  const vm=Juice.mvol;for(const t of this.tracks){if(t.ok)t.v=clamp(t.v+Math.sign(t.to-t.v)*dt*t.sp,0,1);t.t+=t.ok?dt:0;const v=Math.sin(t.v*Math.PI/2)*(this.soft[t.id]||1)*1.25;if(t.g)t.g.gain.value=v;if(t.el)t.el.volume=clamp(v*vm*this.dkv);if(t.to===0&&(t.v<=0||!t.ok))t.dead=1;if(t.dead){try{t.s&&t.s.stop()}catch(e){}if(t.g)t.g.disconnect();if(t.el){t.el.pause();t.el.onerror=null;t.el.removeAttribute('src');t.el.load()}}}
+  this.tracks=this.tracks.filter(t=>!t.dead);
+  const dn=G.deep,uw=dn?(dn.kind==='home'?.05:.42):0,q=1-Math.exp(-dt*2.5);this.sendFx.gain.value=lerp(this.sendFx.gain.value,uw,q);this.sendMus.gain.value=lerp(this.sendMus.gain.value,dn&&dn.kind!=='home'?.3:0,q);
+  if((this.thT=(this.thT||0)-dt)<0){this.thT=.4;this.think(.4);this.air()}
+  // only when the real pieces are missing: the old tune that writes itself
+  if(this.MUS.length===0||this.bad[this.mood()]||this.none&&!this.file)this.synthMusic.call(Juice,dt)},
+ think(dt){if(typeof Foes!=='undefined'&&G.me&&!(typeof Game!=='undefined'&&Game.demo))for(const m of Foes.list)if(!m.dead&&Math.hypot(m.x-G.me.x,m.y-G.me.y)<8){this.hot=Math.max(this.hot,7);break}
+  if(Juice.mvol<=0){this.stop(1);return}const w=this.mood(),c=this.now();
+  if(this.cueId){this.cueT-=dt;if(this.cueT<=0){const id=this.cueId;this.cueId=null;if(!c||c.id!==id){this.stop(3);if(this.start(id))this.now().sp=.4}}return}
+  if(c){const spent=c.t>c.len*(this.once[c.id]?1:c.id==='title'||c.id==='hunt'?99:c.rounds=c.rounds||(Math.random()<.35?2:1))-7; // each piece plays once or twice, then the land is quiet
+   if(c.id!==w&&!this.once[c.id]&&(this.hard[w]||this.hard[c.id])){if(c.id==='hunt'&&c.t<18)return;this.stop(this.hard[w]?2.6:5);this.gap=this.hard[w]?.6:c.id==='title'?3:25}
+   else if(spent){this.stop(7);this.gap=48+Math.random()*62}this.w=w;return}
+  this.gap-=dt;if(w!==this.w){if(this.hard[w])this.gap=Math.min(this.gap,1);else if(w==='evening'||w==='night'||w==='morning')this.gap=Math.min(this.gap,5+Math.random()*9);this.w=w}
+  if(this.gap<=0){let id=w;if(!this.hard[w]&&this.hist[0]===w&&this.hist[1]===w)id={dust:'title',morning:'evening',green:'title',salt:'dust',orchard:'night',frost:'title',evening:'love',night:'frost'}[w]||w;if(this.start(id)){this.hist.unshift(id);this.hist.length=2;this.gap=9}else this.gap=20}},
+ // ---- the sound of the place itself
+ air(){if(!this.ambs){this.ambs={};this.loadAir();return}const W={dust:0,green:0,night:0,cave:0,rain:0,house:0},d=G.deep,h=G.hour||12,l=G.land;
+  if(l&&G.me){if(d){if(d.kind==='home')W.house=.6;else W.cave=.9}else{let g=0,c=0;if(l.green)for(let b=-6;b<=6;b+=3)for(let a=-8;a<=8;a+=4){const x=G.me.x+a,y=G.me.y+b;if(l.in(x,y)){g+=l.green[l.I(x,y)]>0.4?1:0;c++}}g=c?g/c:0;const day=clamp((h-4.8)/1.4)*clamp((20-h)/1.6);W.dust=lerp(.75,.22,g);W.green=clamp(g*1.5)*day*.85;W.night=(1-day)*(.3+.6*g);if(l.fire){const q=Math.hypot(l.fire[0]+.5-G.me.x,l.fire[1]+.5-G.me.y);W.house=.7/(1+q*q/7);if(q>14)W.house=0}}
+   if(typeof Game!=='undefined'&&Game.demo)W.green=Math.max(W.green,.5)}W.rain=d?0:clamp(this.rain);
+  for(const n in this.ambs)this.ambs[n].gain.setTargetAtTime(W[n],Juice.ac.currentTime,d?.7:1.6)},
+ async loadAir(){for(const n of this.AMB){let b=await this.get('amb/'+n);if(!b&&!this.noAir){const pk=await this.pack('amb');if(pk&&pk['amb_'+n]){const q=atob(pk['amb_'+n]),u=new Uint8Array(q.length);for(let i=0;i<u.length;i++)u[i]=q.charCodeAt(i);delete pk['amb_'+n];b=u.buffer}else this.noAir=true}const d=b&&await this.decode(b);if(!d){if(this.noAir)return;continue}const s=Juice.ac.createBufferSource(),g=Juice.ac.createGain();s.buffer=d;s.loop=true;g.gain.value=0;s.connect(g);g.connect(this.amb);s.start(0,Math.random()*d.duration*.8);this.ambs[n]=g}}
+};
+Juice.sound=Sound.sound;Juice.wake=()=>Sound.on?Sound.synthWake.call(Juice):Sound.wake();Juice.music=dt=>Sound.tick(dt);
+// browsers allow sound only after a click or key, wherever it lands
+for(const e of['pointerdown','keydown'])addEventListener(e,()=>{if(!Sound.on||Juice.ac.state!=='running'&&!document.hidden)Juice.wake()},true);

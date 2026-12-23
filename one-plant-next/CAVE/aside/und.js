@@ -1,0 +1,21 @@
+// roots, hollows, coloured earth, without a browser
+process.env.GAME=process.env.GAME||__dirname+'/../w14u';const o=require('../../START/t/off.js');const r=(f,...a)=>o.run('('+f+')(...'+JSON.stringify(a)+')');
+o.run("window.run=(n,dt=.033)=>{for(let i=0;i<n;i++){G.time+=dt;Game.play(dt)}};window.calm=()=>{try{UI.untalk()}catch(e){}UI.cards=[];Game.fade=0;Game.fd=null;Game.busy=false};0");
+for(let s=+process.argv[2]||1;s<=(+process.argv[3]||4);s++){let a=s*7919;Math.random=()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+let q;try{q=r(()=>{const R={err:[]},ck=(n,v)=>{if(!v)R.err.push(n)};Game.fresh({name:'x',me:'he'});calm();G.hint=9;const l=G.land;if(Start.calm)Start.calm();if(G.tools)for(const k in G.tools)G.tools[k]=1;if(!l.live.some(v=>v))l.live[l.homeI]=1;
+ const D=Cave.mouthV(l),C=[];for(let k=0;k<Cave.levels(l);k++)C.push(Cave.level(l,D,k));
+ R.lv=C.map(c=>[Under.pockets(c).length,Under.zones(c).map(z=>z.k).join('')].join(':')).join(' ');
+ for(const c of C)for(const p of Under.pockets(c)){ck('in stands '+c.k,Cave.stand(c,p.in[0],p.in[1]));
+   // shut: flood from the edge below may not reach inside
+   const Q=2,seen=new Set(),q=[];const f0=[];for(let r=.4;r<4&&!f0.length;r+=.3)for(const a of[1.57,1,2.1,.4,2.7]){const x=p.x+Math.cos(a)*r,y=p.y+Math.sin(a)*r;if(Cave.stand(c,x,y)){f0.push(x,y);break}}ck('foot '+c.k,f0.length);if(!f0.length)continue;q.push([0,0]);seen.add('0,0');for(let h=0;h<q.length;h++)for(const[u,v]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=[q[h][0]+u,q[h][1]+v],k=n+'';if(seen.has(k))continue;const x=f0[0]+n[0]/4,y=f0[1]+n[1]/4;if(!Cave.stand(c,x,y))continue;seen.add(k);q.push(n);if(Math.hypot(x-p.in[0],y-p.in[1])<.8){ck('open without roots '+c.k,0);h=1e9;break}}}
+ // days pass
+ const hs=[];for(let d=0;d<24;d++){for(let k=0;k<6;k++)l.step();Game.newDay();if(d%6===5)hs.push(C.map(c=>Under.pockets(c).map(p=>Under.holds(c,p).w.toFixed(1)).join('/')).join(' ')+' n'+Under.roots(C[0]).length)}R.hold=hs;const t0=performance.now();for(const c of C)Under.roots(c);R.ms=+(performance.now()-t0).toFixed(1);
+ // plant above a hollow by hand and climb
+ const c=C.find(c=>Under.pockets(c).length);if(c){const p=Under.pockets(c)[0],ov=Under.over(c),X=Math.floor(p.x+ov[0]),Y=Math.floor(p.y-1.5+ov[1]),kill=()=>{for(let y=-6;y<7;y++)for(let x=-6;x<7;x++){const i=l.I(X+x,Y+y);l.live[i]=0;l.age[i]=0}};const gg=l.flora.f&&l.flora.f.g;if(gg)l.flora.f.g=gg.filter(g=>Math.hypot(g.x-X,g.y-Y)>8);kill();G.deep=c;Under.look(c);const w0=p.h.w;const f=[p.x,p.y+.6];G.me.x=f[0];G.me.y=f[1];G.me.sw=0;let u=Cave.find({wx:p.x,wy:p.y-1},c);ck('edge is there',u&&u.t==='uon');Under.act(c,u);ck('bare edge refuses',!Under.moving);
+  for(let y=-2;y<3;y++)for(let x=-2;x<3;x++){const i=l.I(X+x,Y+y);if(!l.solid[i]&&!l.water[i]){l.live[i]=1;l.age[i]=70}}Under.look(c);R.climb=[+w0.toFixed(2),+p.h.w.toFixed(2)];G.me.sw=0;Under.act(c,{t:'uon',p});run(60);ck('up',Under.inside(c,G.me.x,G.me.y)===p&&Cave.stand(c,G.me.x,G.me.y));kill();Under.look(c);R.broke=c.c.rb.length;G.me.sw=0;u=Cave.find({wx:p.in[0],wy:p.in[1]+.7},c);ck('way down',u&&u.t==='uoff');Under.act(c,u||{t:'uoff',p});run(60);ck('down',!Under.inside(c,G.me.x,G.me.y)&&Cave.stand(c,G.me.x,G.me.y));
+  const z=Under.zones(c)[0];R.dirt=z&&z.k;Under.took(c,z.x,z.y);ck('handful',G.inv.earth[z.k]===1);G.deep=null}
+ // each earth, on open ground
+ let at=[];for(let i=l.W*20;i<l.N-l.W*20&&at.length<5;i+=7)if(!l.solid[i]&&!l.water[i]&&!l.can[i]&&!l.floor[i]&&!l.busy[i]&&Math.hypot(i%l.W-l.home[0],(i/l.W|0)-l.home[1])<40&&!at.some(j=>Math.abs(j-i)<20))at.push(i);
+ R.turn=at.map((i,k)=>{l.live[i]=1;l.age[i]=30;const ok=Under.put(l,i,k);ck('put '+k,ok);const n=[];for(let d=0;d<16;d++){l.age[i]=Math.max(l.age[i],20);Under.earthDay(l);const s=SP(l.live[i]);if(s&&n[n.length-1]!==s.name)n.push(s.name)}return n.join('>')+' '+JSON.stringify(SP(l.live[i]).genes.map(g=>g.g+g.n))+SP(l.live[i]).look.form});
+ R.sp=G.species.length;Game.save();const g=Game.read(localStorage.getItem('oneplant'));ck('save',g&&g.inv.earth&&g.lands[0].ex.cave[D].pk);R.kb=Math.round(JSON.stringify(g.lands[0].ex.cave).length/102.4)/10;return R})}catch(e){q={err:[e.message+(e.stack||'').split('\n').filter(x=>/^\s+at /.test(x)).slice(0,4).join('')]}}
+console.log(s,JSON.stringify(q))}

@@ -1,0 +1,2 @@
+import fs from 'fs';import{createRequire}from'module';const es=createRequire('/home/user/game-plan/pocket/')('esbuild');
+for(const f of ['book3.js','names3.js','sent3.js','hooks3.js']){const s=fs.readFileSync(f,'utf8');let t=0;for(const m of s.matchAll(/`[^`]*`|'[^'\n]{40,}'/g))t+=m[0].length;let c=0;for(const m of s.matchAll(/^\/\/.*$|\s\/\/ .*$/gm))c+=m[0].length;console.log(f,s.length,'text',t,'comments',c,'code',s.length-t-c)}

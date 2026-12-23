@@ -1,0 +1,9 @@
+75s DICE: the gene for glowing now switches on at the wrong time in the flowers
+    AI: Sunburst Bloom: Its petals flash bright neon light during the scorching midday heat.
+    RULE: when always, float itself
+FAILED the gene for opening at dawn now switches on at the wrong time in the flowers <HTTPError 503: 'Service Unavailable'>
+FAILED the gene for sticky sap got switched on in the flowers, where it never worked before <HTTPError 503: 'Service Unavailable'>
+FAILED the gene for woolly hairs now switches on at the wrong time in the flowers <HTTPError 503: 'Service Unavailable'>
+FAILED the gene for curling around things got switched on in the stem, where it never worked before <HTTPError 503: 'Service Unavailable'>
+FAILED the gene for sticky sap broke, so the roots grow without it <HTTPError 503: 'Service Unavailable'>
+DONE

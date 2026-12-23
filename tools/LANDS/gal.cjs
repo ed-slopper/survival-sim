@@ -1,0 +1,6 @@
+const {chromium}=require('playwright'),fs=require('fs');const D=__dirname+'/',G='/home/user/game-plan/one-plant/';
+const list=JSON.parse(process.argv[2]),out=process.argv[3],Z=+process.argv[4]||2;
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1500,height:1000}});p.on('pageerror',e=>console.log('ERR',e.message));await p.setContent('<body style="margin:0;background:#8f6350"><canvas id=c></canvas>');
+const src=['core','art','world'].map(f=>fs.readFileSync(G+'src/'+f+'.js','utf8')).join('\n')+'\n'+['art1','art2','art3'].map(f=>fs.readFileSync(D+f+'.js','utf8')).join('\n')+'\nreturn {A}})();';
+await p.addScriptTag({content:src+'\nwindow.LA=Lands.A;'});
+const r=await p.evaluate(([list,Z])=>{const c=document.getElementById('c');c.width=1500/Z|0;c.height=1000/Z|0;c.style.cssText=`width:${c.width*Z}px;image-rendering:pixelated`;const g=c.getContext('2d');let x=2,y=2,row=0,tm=[];for(const [n,...a] of list){const t0=performance.now();const s=LA[n](...a);const t=performance.now()-t0;if(t>12)tm.push(n+a.join()+':'+(t|0)+'ms');if(x+s.w>c.width){x=2;y+=row+3;row=0}const q=document.createElement('canvas');q.width=s.w;q.height=s.h;q.getContext('2d').putImageData(s.c,0,0);g.drawImage(q,x,y);x+=s.w+4;row=Math.max(row,s.h)}return tm.join(' ')},[list,Z]);console.log(r);await p.screenshot({path:D+out});await b.close()})();

@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/948338513693/scratchpad/INK2; i=0; for f in $@; do (node $f.js && python3 cam.py $f.png $f.jpg $([ $f = cave ] && echo cave)) & i=$((i+1)); [ $((i%2)) = 0 ] && wait; done; wait; date -u

@@ -1,0 +1,10 @@
+const load=require('./load.cjs'),N=+process.argv[2]||2000,mode=process.argv[3]||'rep',fs=require('fs');const F=['src/core.js','src/art.js','src/flora.js','src/odd.js','src/genes.js','src/ai.js','src/habits.js','src/drift.js','src/mutate.js'];
+const D='/home/user/game-plan/one-plant/data/';const book=process.argv[4]==='nobook'?[]:['data/book.js','data/inventions.js'];
+const tail=`;function addSpecies(s){s.id=G.species.length+1;G.species.push(s);return s}var SP=id=>G.species[id-1]||null;function hint(){}var UI={sig:''},Drops={list:[]},Atlas_={};`;
+fs.writeFileSync(__dirname+'/stub.js',tail);
+const box=load([...book,...F.slice(0,4),__dirname+'/stub.js',...F.slice(4),'/home/user/game-plan/pocket/src/seedbook.js',__dirname+'/sim.js'],`;window.X={grow,Muse,Habit,Seedbook,G,R,GENES,baseG,ctxFor};`);
+box.process_exit=()=>process.exit(1);const X=box.X;const t=Date.now(),out=X.grow(N,40,process.argv[5],[]);console.error('ms',Date.now()-t);
+
+for(const at of ['dark','cold','dry','salt']){const o=X.grow(1200,40,at,[]);const nd={dark:3,cold:2,dry:0,salt:1}[at];let a=[0,0],n=[0,0];for(const q of o){if(!q.s.g)continue;const k=q.s.day<15?0:1;n[k]++;if((X.GENES[q.s.g].need[nd]||0)>=.4)a[k]++}
+const gs=[...new Set(o.map(q=>q.garden))];let c=0,t=0;for(const g of gs)for(const z of g.slice(-8)){t++;if(z.genes.some(q=>(X.GENES[q.g].need[nd]||0)>=.4))c++}console.log(at,'of new genes that answer it: early',(100*a[0]/n[0]).toFixed(0)+'%','late',(100*a[1]/n[1]).toFixed(0)+'%','| last eight kinds of a garden that carry one',(100*c/t).toFixed(0)+'%')}
+{const o=X.grow(1200,40,'mild',[]);const gs=[...new Set(o.map(q=>q.garden))];for(const nd of [3,2,0,1]){let c=0,t=0;for(const g of gs)for(const z of g.slice(-8)){t++;if(z.genes.some(q=>(X.GENES[q.g].need[nd]||0)>=.4))c++}console.log('soft ground, carry one for need',nd,(100*c/t).toFixed(0)+'%')}}

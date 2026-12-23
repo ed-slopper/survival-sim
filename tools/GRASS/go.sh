@@ -1,0 +1,1 @@
+S=/tmp/claude-0/s/948338513693/scratchpad/GRASS; cd $S; G=/home/user/game-plan/one-plant-next/GRASS; cp $G/grass.js w/; cp $G/tapgo.js $G/touch.js w/; cp $G/patch.json w/zgrass.json; ./bld.sh ${GAME:-/home/user/game-plan/one-plant} $S/${O:-o1} with

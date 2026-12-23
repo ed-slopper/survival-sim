@@ -1,0 +1,2 @@
+const fs=require('fs');let s=fs.readFileSync('run.cjs','utf8').split("for(const o of out)if")[0];s+=`
+const gs=[...new Set(out.map(o=>o.garden))];const top={};let mx=[];for(const g of gs){const c={};for(const z of g.slice(1)){for(const w of z.name.replace(/'s\\\\b/,'').toLowerCase().split(' '))c[w]=(c[w]||0)+1}const m=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];mx.push(m[1]);top[m[1]]=(top[m[1]]||0)+1}console.log('most uses of one word in a garden of 40:',top)`;fs.writeFileSync('fam2.cjs',s);

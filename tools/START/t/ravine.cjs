@@ -1,0 +1,14 @@
+const{film,pic}=require('./hands.cjs');const seed=+process.argv[2]||5,n=+process.argv[3]||0;film(async p=>{p.on('console',m=>{const t=m.text();if(t.startsWith('T '))console.log(t)});const shot=async n=>{try{const u=await p.evaluate(()=>{Game.frame(1/60);return document.querySelector('canvas').toDataURL()});require('fs').writeFileSync(pic(n),Buffer.from(u.split(',')[1],'base64'))}catch(e){console.log('no picture',n,e.message.slice(0,80))}};
+await p.ev(([n,sd])=>{calm();if(n){const l=new Land(n,777+sd);G.lands=[l];G.land=l;each('init')}Start.wake();Start.calm();const l=G.land;run(2);window.HZY=15;window.fair=()=>{let n=0;while(n++<400){const w=Season.at(G.land);if(w.dust<.02&&w.cloud<.35&&w.fog<.05&&w.rain<.01&&G.hour>8&&G.hour<16)break;G.hour+=.5;if(G.hour>=24){G.hour-=24;G.day++}for(let k=0;k<2;k++)Game.frame(1/30)}return[G.day,G.hour,n]};window.at=(x,y,h)=>{G.me.x=x;G.me.y=y;Game.cam=null;if(h)G.hour=h;for(let i=0;i<3;i++)Game.frame(1/30);let k=0;const t=performance.now();while(k++<60)Game.frame(1/60);return+((performance.now()-t)/60).toFixed(1)};
+ // map
+ const c=document.createElement('canvas');c.width=l.W*2;c.height=l.H*2;const x=c.getContext('2d');for(let j=0;j<l.H;j++)for(let i=0;i<l.W;i++){const q=l.I(i,j),z=l.wall[q];x.fillStyle=l.face[q]?'#7a4a3a':l.bank[q]?'#a06a50':l.solid[q]?'#222':l.keep[q]?'#f4f':l.bed[q]?'#68a':z>20?'#fff':z?'hsl(40 30% '+(45+z*2.6)+'%)':'#c98';x.fillRect(i*2,j*2,2,2)}x.fillStyle='#00f';for(const P of[l.spring,l.mouth,l.pass,l.wake])x.fillRect(P[0]*2-3,P[1]*2-3,7,7);window.MAP=c.toDataURL();
+ return{W:l.W,home:l.home,mouth:l.mouth,pass:l.pass,mv:l.mouthV,wz:[...new Set(l.wall)].join(),bl:l.blocks.length,b0:l.blocks[0]}},[n,seed]);await p.ev(()=>{if(window.Season&&0);return 1});
+const m=await p.evaluate(()=>MAP);require('fs').writeFileSync(pic('map'+n),Buffer.from(m.split(',')[1],'base64'));
+await p.ev(()=>{const l=G.land;let y=l.home[1],x=l.home[0]+20;while(!l.solid[l.I(x,y)]||y>l.home[1]-60)y--;return[x,y,at(x+.5,y+2.3,9)]});await shot('r0');
+await p.ev(()=>{const l=G.land,[x,y]=l.mouth;let q=y+1;while(l.wall[l.I(x,q)]===l.wall[l.I(x,y)]&&!l.solid[l.I(x,q)])q++;while(l.solid[l.I(x,q)])q++;return[x,y,q,at(x+.5,q+1,10)]});await shot('r1');
+await p.ev(()=>{const l=G.land,[x,y]=l.mouth;return at(x+.5,y+1.4,11)});await shot('r2');
+await p.ev(()=>{const l=G.land,[x,y]=l.pass;return at(x+.5,y+3,8)});await shot('r3');
+await p.ev(()=>{const l=G.land;let y=l.home[1],x=l.home[0]-30;while(!l.solid[l.I(x,y)]||y<l.home[1]+60)y++;return at(x+.5,y-1,12)});await shot('r4');
+await p.ev(()=>{const l=G.land,f=fair();const x=l.pass[0]-24;let X=x;while(l.solid[l.I(X,16)])X++;return[f,X,at(X+.5,16.4)]}).catch(e=>console.log(e));await shot('r5');
+await p.ev(()=>{const l=G.land;const X=l.W/2-30;let x=X;while(l.solid[l.I(x,20)])x++;while(l.solid[l.I(x,17)])x++;return[x,at(x+.5,16.4,15.5),JSON.stringify(Game.cam)]});await shot('r6');
+console.log(p.errs.length,p.errs.slice(0,3))},{seed});

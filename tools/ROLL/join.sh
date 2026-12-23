@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/948338513693/scratchpad/ROLL && cat head.js shaders.js core.js land.js play.js draw.js > /home/user/game-plan/picture-book/game.js && node --check /home/user/game-plan/picture-book/game.js && echo joined

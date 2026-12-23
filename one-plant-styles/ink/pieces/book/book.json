@@ -1,0 +1,539 @@
+{
+"earth heap small": {
+"size": [
+104,
+44
+],
+"foot": [
+56,
+27
+],
+"pxPerTile": 160,
+"flat": false
+},
+"earth heap": {
+"size": [
+145,
+68
+],
+"foot": [
+73,
+56
+],
+"pxPerTile": 160,
+"flat": false
+},
+"foot rock dry": {
+"size": [
+283,
+65
+],
+"foot": [
+136,
+25.799999999999997
+],
+"pxPerTile": 144,
+"flat": false
+},
+"foot rock": {
+"size": [
+290,
+68
+],
+"foot": [
+140,
+29.799999999999997
+],
+"pxPerTile": 144,
+"flat": false
+},
+"foot tree dry": {
+"size": [
+384,
+77
+],
+"foot": [
+189,
+15.5
+],
+"pxPerTile": 120,
+"flat": false
+},
+"foot tree small": {
+"size": [
+380,
+68
+],
+"foot": [
+190,
+13.5
+],
+"pxPerTile": 120,
+"flat": false
+},
+"foot tree wide 2": {
+"size": [
+540,
+88
+],
+"foot": [
+268,
+18.599999999999994
+],
+"pxPerTile": 120,
+"flat": false
+},
+"foot tree wide": {
+"size": [
+583,
+104
+],
+"foot": [
+294,
+28.200000000000003
+],
+"pxPerTile": 120,
+"flat": false
+},
+"foot wall 1": {
+"size": [
+813,
+105
+],
+"foot": [
+410,
+71
+],
+"pxPerTile": 76,
+"flat": false
+},
+"foot wall 2": {
+"size": [
+792,
+86
+],
+"foot": [
+397,
+55
+],
+"pxPerTile": 76,
+"flat": false
+},
+"grass blue eaten": {
+"size": [
+93,
+35
+],
+"foot": [
+47,
+17
+],
+"pxPerTile": 160,
+"flat": false
+},
+"grass blue low": {
+"size": [
+85,
+77
+],
+"foot": [
+43,
+61
+],
+"pxPerTile": 160,
+"flat": false
+},
+"grass blue tall": {
+"size": [
+139,
+155
+],
+"foot": [
+66,
+140
+],
+"pxPerTile": 160,
+"flat": false
+},
+"grass clover eaten": {
+"size": [
+92,
+36
+],
+"foot": [
+44,
+18
+],
+"pxPerTile": 160,
+"flat": false
+},
+"grass clover low": {
+"size": [
+99,
+62
+],
+"foot": [
+53,
+47
+],
+"pxPerTile": 160,
+"flat": false
+},
+"grass clover tall": {
+"size": [
+166,
+105
+],
+"foot": [
+76,
+90
+],
+"pxPerTile": 160,
+"flat": false
+},
+"grass gold eaten": {
+"size": [
+85,
+36
+],
+"foot": [
+42,
+18
+],
+"pxPerTile": 160,
+"flat": false
+},
+"grass gold low": {
+"size": [
+73,
+64
+],
+"foot": [
+32,
+47
+],
+"pxPerTile": 160,
+"flat": false
+},
+"grass gold tall": {
+"size": [
+188,
+168
+],
+"foot": [
+94,
+150
+],
+"pxPerTile": 160,
+"flat": false
+},
+"grass meadow eaten": {
+"size": [
+88,
+36
+],
+"foot": [
+44,
+18
+],
+"pxPerTile": 160,
+"flat": false
+},
+"grass meadow low": {
+"size": [
+89,
+63
+],
+"foot": [
+41,
+45
+],
+"pxPerTile": 160,
+"flat": false
+},
+"grass meadow tall": {
+"size": [
+165,
+119
+],
+"foot": [
+85,
+105
+],
+"pxPerTile": 160,
+"flat": false
+},
+"grass silver eaten": {
+"size": [
+85,
+36
+],
+"foot": [
+39,
+18
+],
+"pxPerTile": 160,
+"flat": false
+},
+"grass silver low": {
+"size": [
+117,
+66
+],
+"foot": [
+57,
+52
+],
+"pxPerTile": 160,
+"flat": false
+},
+"grass silver tall": {
+"size": [
+208,
+155
+],
+"foot": [
+104,
+141
+],
+"pxPerTile": 160,
+"flat": false
+},
+"ground under dead tree": {
+"size": [
+253,
+205
+],
+"foot": [
+140,
+106
+],
+"pxPerTile": 64,
+"flat": true
+},
+"ground under tree": {
+"size": [
+292,
+227
+],
+"foot": [
+146,
+104
+],
+"pxPerTile": 64,
+"flat": true
+},
+"ground under wall": {
+"size": [
+760,
+158
+],
+"foot": [
+380,
+76
+],
+"pxPerTile": 64,
+"flat": true
+},
+"ground yard": {
+"size": [
+388,
+231
+],
+"foot": [
+194,
+118
+],
+"pxPerTile": 64,
+"flat": true
+},
+"home": {
+"size": [
+1120,
+577
+],
+"foot": [
+570,
+534
+],
+"pxPerTile": 128,
+"flat": false
+},
+"icon axe": {
+"size": [
+68,
+96
+],
+"foot": [
+22,
+47
+],
+"pxPerTile": 96,
+"flat": false
+},
+"icon cutting": {
+"size": [
+88,
+98
+],
+"foot": [
+45,
+55
+],
+"pxPerTile": 96,
+"flat": false
+},
+"icon grass seed": {
+"size": [
+75,
+100
+],
+"foot": [
+40,
+54
+],
+"pxPerTile": 96,
+"flat": false
+},
+"icon hand": {
+"size": [
+97,
+104
+],
+"foot": [
+47,
+55
+],
+"pxPerTile": 96,
+"flat": false
+},
+"icon seed": {
+"size": [
+94,
+99
+],
+"foot": [
+58,
+44
+],
+"pxPerTile": 96,
+"flat": false
+},
+"icon spade": {
+"size": [
+87,
+93
+],
+"foot": [
+41,
+46
+],
+"pxPerTile": 96,
+"flat": false
+},
+"icon water": {
+"size": [
+106,
+92
+],
+"foot": [
+61,
+48
+],
+"pxPerTile": 96,
+"flat": false
+},
+"patch blue": {
+"size": [
+384,
+384
+],
+"pxPerTile": 128,
+"flat": true,
+"repeats": true
+},
+"patch clover": {
+"size": [
+384,
+384
+],
+"pxPerTile": 128,
+"flat": true,
+"repeats": true
+},
+"patch gold": {
+"size": [
+384,
+384
+],
+"pxPerTile": 128,
+"flat": true,
+"repeats": true
+},
+"patch meadow": {
+"size": [
+384,
+384
+],
+"pxPerTile": 128,
+"flat": true,
+"repeats": true
+},
+"patch silver": {
+"size": [
+384,
+384
+],
+"pxPerTile": 128,
+"flat": true,
+"repeats": true
+},
+"reed plumes": {
+"size": [
+199,
+252
+],
+"foot": [
+95,
+246
+],
+"pxPerTile": 160,
+"flat": false
+},
+"toadstools": {
+"size": [
+193,
+114
+],
+"foot": [
+99,
+104
+],
+"pxPerTile": 160,
+"flat": false
+},
+"wall 1": {
+"size": [
+785,
+376
+],
+"foot": [
+388,
+340
+],
+"pxPerTile": 76,
+"flat": false
+},
+"wall 2": {
+"size": [
+834,
+417
+],
+"foot": [
+430,
+381
+],
+"pxPerTile": 76,
+"flat": false
+}
+}

@@ -1,0 +1,7 @@
+// node look.cjs land seed overview|x,y [x,y..] ; hour via H env
+const L=require('./lib.cjs');const [,,n,sd,...pts]=process.argv;
+L.go(async p=>{await p.evaluate(([n,sd])=>{if(n>0||1){const l=new Land(n,sd,0);G.lands.push(l);G.land=l;l.live[l.homeI]=1;l.flow();l.count();try{Seeds.start(l)}catch(e){}try{Vaults.seed(l)}catch(e){}G.me.x=l.pod[0];G.me.y=l.pod[1]+1.2;GL.land=null;l.dirty=true;Game.cam=null;G.trail=null;UI.showing=null}document.querySelectorAll('body>*:not(canvas)').forEach(e=>e.style.visibility='hidden')},[+n,+sd]);
+await p.evaluate(h=>setT(h),+process.env.H||10);
+for(const q of pts){if(q==='over'){await p.evaluate(()=>{GL.qForce=1});await p.setViewportSize({width:2256,height:1680});await p.evaluate(()=>{GL.viewH=1680;GL.resize();Game.shot=[G.land.W/2,G.land.H/2]});}else{await p.setViewportSize({width:1600,height:930});await p.evaluate(q=>{GL.viewH=0;GL.resize();const[x,y]=q==='pod'?[G.me.x,G.me.y-3]:q.startsWith('s')?(s=>[s.x,s.y-4])(G.land.spots[+q.slice(1)]):q.split(',').map(Number);Game.shot=[x,y];G.me.x=x;G.me.y=y+3;if(q.startsWith('s')){G.me.y=y+4.6}},q)}
+await p.evaluate(()=>{for(let i=0;i<2;i++){run(2,.05)}});require('fs').writeFileSync(__dirname+`/o_${n}_${q.replace(',','x')}${process.env.T||''}.jpg`,Buffer.from((await p.evaluate(()=>{Game.draw(.01);return document.getElementById('g').toDataURL('image/jpeg',.9)})).split(',')[1],'base64'))}
+console.log(await p.evaluate(()=>[Atlas.y+Atlas.row,Atlas.full,JSON.stringify(G.land.spots.map(s=>s.name))].join(' ')))});

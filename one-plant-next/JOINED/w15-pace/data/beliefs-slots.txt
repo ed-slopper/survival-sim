@@ -1,0 +1,47 @@
+/* SLOTS for data/beliefs.js (global CREED). Written by BELIEF, read by CREED. The code is src/belief.js.
+   Everything is optional: a missing slot uses a few plain words inside belief.js. Extra ids are welcome, as long as they carry the fields below.
+   `const CREED={ ... }` in one file, plain strings, no em dashes, no real religion, no hate. Lines are said by a villager in the talk box: 1 to 3 sentences, under 230 letters.
+   A line may be a string or a list of strings (one is picked). First letter is put in capitals for you.
+
+   HOLDERS you may use in any line:
+   {a} the speaker  {b} the other person  {n} name of their belief  {o} name of the other belief  {who} who began it  {e} the real event it came from ("the flood of the first autumn")
+   {day} its day ("Tuesday", "first snow")  {place} where it meets ("the tree by the pond")  {sign} its sign ("a small door")  {num} how many they are now  {top} the most they ever were
+   {y} years since it began  {l} the land's name  {you} the player  {rule} one of its rules, short
+
+   k = family of thought: 'light' (the gnostic kind) | 'ground' (the world is good and was given) | 'other' (in between)
+
+world:{ id:{k, n:'short, "a prison"', say:[why the world is like that, really persuasive]} }
+   ids  light: prison mistake copy debt mould    ground: good nursery work    other: test machine guest
+maker:{ id:{k, n:'"a lesser maker who thinks he is the only one"', say:[...]} }
+   ids  light: lesser hurry copyist lender    ground: giver mother neighbour itself    other: engine plant sleeper nobody
+out:{ id:{k, n:'"knowing it"', say:[what the way out is / what there is to do]} }
+   ids  light: know door remember last    ground: fill feed handon stay    other: wait thank count hush
+rules:{ id:{k:'light'|'ground'|'other'|'any', n:'short, fits "They ___": "will not cut a plant"', say:[a believer explains it], not:[a neighbour outside it, on it]} }
+   ids  light: lamp (a lamp burns by day) nocut (will not cut a plant) noname (graves without names) pupil (each teaches one) garden (perfect garden, worth nothing) shutter (shutters closed on their day) few (they have decided not to have children) own (own nothing twice)
+        ground: bread (bread left on a wall) fence (straight fences) many (a full table) rest (nobody works on their day) sow (no bare ground) cut (cut everything back hard) names (children named for the dead) visit (call on somebody every week)
+        other: stones (stones in a row) wednesday (they keep Wednesday) thank (thank the machine) feed (feed the machine) duck (bow when the shooting plant fires) hush (say nothing on purpose) boot (one boot left outside) dog (the dog has a light in it)
+signs:{ id:{n:'"a small door"'} }   ids (I draw them): door ring lamp seed hand loaf leaf wave key dots ladder bar fork boot eye star
+names:{ light:[...], ground:[...], other:[...] }   patterns: "The Shut Door", "{who}'s People", "The {thing} Table". {thing} is a noun from the sign ("Lamp"), {who}, {day}. 25 or more each. Also split:['The Older {base}','{base} of the Pond Side'] ({base} = the old name without "The")
+seeds:{ id:{n:'"the flood"', say:[how it started, told by a believer; {e} is the event with its day]} }
+   ids: flood snow boot(a plant ate a boot) field(a field that never came up) capsule(somebody woken) phone(a telephone rang) death away(the player gone for a season) storm drought shooter(a plant that shoots) harvest fire child stranger mutant(a plant nobody expected) book quiet(nothing happened, for a long time)
+faith:{ light:{firm:[],soft:[]}, ground:{firm:[],soft:[]}, other:{firm:[],soft:[]}, none:[] }   what they say of it unasked. "They have a very good choir and no children, and they are cheerful about both."
+kids:{ light:[a couple who have decided not to; private, brief, not sad], ground:[], other:[] }
+child:{ light:[an adopted or born child in it, aged 6 to 15], ground:[], other:[] }
+about:{ 'light>ground':[], 'ground>light':[], 'light>other':[], 'ground>other':[], 'other>light':[], 'other>ground':[], split:[about the ones who left over something small; {over}] }
+cross:[married across the line, two families unhappy]
+turn:{ grief:[], young:[], clever:[], crop:[], love:[], kind:[], age:[changed their mind at fifty], book:[], child:[believes what the mother believed], left:[used to; does not now] }   how somebody came to it, {b} = who brought them
+fire:[ {k:['light','ground'], t:[['a','line'],['b','line'],['a','line']]} ... ]   short arguments by the fire. The light side must be really persuasive and so must the answer. 12 or more. Others: ['light','light'], ['ground','ground'], ['other','light'], ['other','ground'], ['ground','none'], ['light','none']
+split:{ id:{over:'which day it is', say:[one side], other:[the other side]} }   ids: day bread dog lamp names cut fence song child stones
+quarrel:{ id:{hot:1|2|3, say:[told by somebody on side A about {o}], other:[side B's half], a:'button: agree with {a} (under 34 letters)', b:'button: say {b}\'s people have a point', mid:'button: a third way', ra:[reply], rb:[reply], rmid:[reply], later:[said weeks after a good settling], news:'one plain line'} }
+   ids  1: feast(a feast disturbed) soup(a boycott of somebody's soup) songs(their children like the others' songs) tree(both want the same tree) name(a grave without a name)   2: fence(moved in the night) windows(a hall with its windows out) shove(a shove and a bruise, adults)   3: barn(a fire in an empty barn, nobody in it) away(a family leaving the valley)
+land:{ ask:[they ask you to lend ground for a hall], yes:[], no:[], ayes:'button', ano:'button', thanks:[later] }
+join:{ ask:[they ask you to come in], what:[they ask what you believe], yes:[], no:[], hush:[you would rather not say], left:[you stopped coming], b:{yes:'button',no:'button',hush:'button',come:'button',leave:'button'} }
+born:{ light:[shown when you carry on as somebody brought up in it], ground:[], other:[], none:[] }
+meet:[when you walk up to a meeting]    funeral:{ light:[], ground:[], other:[] }
+grave:{ light:[what a grave without a name says or does not say], ground:[], other:[] }
+plants:{ nocut:[], cut:[], mercy:[a changed plant is a mercy], sentence:[every seed is a sentence], duck:[], sow:[] }
+book:[ {k:'light'|'ground'|'other', t:'title', world:'prison', x:['page','page'], again:[said by whoever starts it again from this book], old:1 (old:1 = from before the mud or after the second one, lies about from the start)} ]   10 or more. The last member writes in it. {num} {top} {n} {who} {y} may be used when old is not set.
+news:{ born:[], split:[], hall:[], gone:[the last one of them died or stopped], back:[an old belief is back], cross:[], peace:[], fire:[], left:[a family left] }   one plain line each, shown small at the bottom of the screen; {n} {o} {a} {b}
+page:{ in:['Keeps with {n}'], soft:[], was:[], lead:[], none:[] }   ONE short line on a person's page
+hall:{ light:[what you see when you look at their hall], ground:[], other:[], stones:[], lamp:[], bread:[], ruin:[an empty one] }
+*/

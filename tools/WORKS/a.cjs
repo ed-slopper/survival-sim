@@ -1,0 +1,7 @@
+module.exports=async({p,shot,fresh,log})=>{await fresh();
+await log(()=>{const l=G.land,m=G.me;G.hour=11;const X=Math.floor(m.x)-7,Y=Math.floor(m.y)+6;window.X0=X;window.Y0=Y;for(let y=-5;y<10;y++)for(let x=-3;x<19;x++)if(l.in(X+x,Y+y)){const i=l.I(X+x,Y+y);l.solid[i]=0;l.live[i]=0;l.water[i]=0;l.keep[i]=0;l.busy[i]=0}l.props=l.props.filter(q=>Math.hypot(q.x-m.x,q.y-m.y)>13);l.ex.works.a.length=0;l._wks=null;l.dirty=true;m.y=Y+7;m.x=X+9;
+window.mkv=(t,x,y,v,id,n,w)=>{const p=Works.make(t,v);if(id&&!p.s){p.id=id;p.n=n;p.w=w;p.f=Works.now()}if(p.s&&id)p.s=id;return Works.add(l,p,X+x,Y+y)};
+['jug','jar','press','rack','mill','pot','churn','smoke'].forEach((t,k)=>{const x=k*2+(k>1?0:0),q=[0,2,4,7,10,13,-2,16][k];});
+let x=-2;for(const[t,w]of[['jug',1],['jar',1],['press',2],['rack',2],['mill',2],['pot',2],['churn',2],['smoke',2]]){mkv(t,x,-3,0);mkv(t,x,0,1,t==='smoke'?'hare':t==='mill'?'grain':'grape',8,t==='jug'?.4:.05);mkv(t,x,3,2,t==='smoke'?'hare':t==='mill'?'grain':'plum',8,9);x+=w+(w>1?.0:0)+1}
+mkv('basket',-2,6,0,[['apple',12],['grape',9]]);mkv('basket',0,6,1,[['nut',5]]);mkv('table',9,6,0,[['apple',6],['plum',5],['grape',4]]);mkv('chest',2,6,0,[['pumpkin',12],['apple',20],['plum',8]]);mkv('chest',5,6,0);return Works.list(l).length});
+await p.evaluate(()=>{run(1.5);calm()});await shot('a.png');await log(()=>[Works.list(G.land).map(p=>p.t+':'+(p.s?JSON.stringify(p.s):p.id+' '+(p.w||0).toFixed(2))).join(' '),G.day,G.hour])}

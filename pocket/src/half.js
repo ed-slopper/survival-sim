@@ -1,0 +1,41 @@
+'use strict';
+// ---------- the half megabyte edition: what stands in for the parts that stayed at home. Loads after phone.js, just before main.js
+// var, so that a script above may ask "is there one?" before this line has run
+var Family={near:[],where:null,act:new Map(),people:[],me(){return null},look:k=>k,mine:()=>G.look,shine:()=>1,age:()=>30,age_:()=>30,slot:h=>h>=21.3||h<5.8?'night':'work',goal:()=>null};
+// "you have a house" keeps the crates out of the game. Nobody has a house here
+var Homes={mine:()=>MINI.none,EXT:{},YARD:{}};
+// ---- what is at the end of the rope: one great dark room, rows of seats, a sheet as high as a house. A few things were left lying in it.
+// Cave (cave.js) does the walking, the digging and the light, this only builds the room. In the save: v.gear, v.got, v.hl (what was dug)
+var Ruins=(()=>{const Q=4,W=54,H=40,hy=Math.hypot,RED=['#43202a','#7c3640','#b05550','#d98873','#f6cda6'],DST=['#3a332e','#5c5248','#80745f','#a89a80','#d2c6aa'],SHT=['#4a4650','#7d7880','#aaa5a2','#d3cec2','#f1ecdf'],IRN=['#16141d','#2e2b38','#4c4858','#75707f','#a8a2ac'],
+ A=(k,w,h,f,o)=>Atlas.get('hl_'+k,()=>{const p=new Sculpt(w,h,7);f(p,p.r);return p.bake(o)}),
+ seats=v=>A('s'+v,62,30,(p,r)=>{for(let i=0;i<5;i++){const x=2+i*12;if(hash2(i,v)<.16)continue;const dn=hash2(i+9,v)<.3,y=hash2(i,v+5)*2|0;p.rect(x,20,1,8,IRN,{z:2});p.rect(x+10,20,1,8,IRN,{z:2});p.rect(x+1,6+y,9,15,RED,{z:4,t:.1});p.rect(x+2,5+y,7,1,DST,{z:5,t:.8});if(dn)p.rect(x+1,19,9,4,RED,{z:9,t:.9,ny:-.7});else p.rect(x+1,15,9,6,RED,{z:7,t:-.5});p.rect(x,14,1,7,IRN,{z:9,t:.6});for(let k=0;k<7;k++)p.px(x+1+r.int(9),6+y+r.int(5),DST,.3,{z:12})}for(let x=0;x<62;x++)for(let y=29;y>27-vnoise(x/6+v*5,2)*4;y--)p.px(x,y,DST,-1.2,{z:14})}),
+ sheet=()=>A('sheet',250,118,(p,r)=>{for(let x=0;x<250;x++){const top=6+Math.sin(x/250*Math.PI)*5+vnoise(x/9,1)*2,bot=104+vnoise(x/7,4)*9-(x>168&&x<196?(14-Math.abs(x-182))*4:0),f=Math.sin(x/5.3+vnoise(x/30,9)*7);for(let y=top;y<bot;y++){const st=vnoise(x/16,y/11+3)>.72?-.8:0,low=clamp((y-78)/30)*1.5;p.set(x,y,4,f*.35,0,SHT,.1+f*.22+st-low)}}p.rect(0,2,250,4,IRN,{z:9,t:.3});for(const x of[1,245])p.rect(x,2,4,114,IRN,{z:9});for(let i=0;i<25;i++)p.rect(5+i*10,5,1,3,DST,{z:12})}),
+ TOOL={shovel:p=>{p.stroke([[12,3],[9,28]],1.3,1.3,M.wood,{z:6,t:.3});p.stroke([[8,3],[16,4]],1.2,1.2,M.wood,{z:8,t:.4});p.ball(8.6,29,4,5,M.iron,{z:9,t:.4});p.ball(9,35,9,3.4,DST,{z:14,t:.1})},snips:p=>{for(const s of[-1,1]){p.stroke([[10,29],[10+s*6,21]],1.4,.6,IRN,{z:6,t:1.5});p.ball(10+s*4.4,33.4,3,3,M.red,{z:5})}p.ball(10,29,1.4,1.4,M.brass,{z:16})},charm:p=>{p.rect(3,28,14,8,DST,{z:4});p.rect(3,27,14,2,DST,{z:8,t:.9});p.ball(10,26,2.6,2.6,M.brass,{z:12,t:.6})}},made=new Map();
+ function build(l,v){const F=new Float32Array(W*Q*H*Q),B=new Uint8Array(F.length*4),gw=W*Q,gh=H*Q,sd=v.seed%97||l.seed%97,c=Cave.level(l,v.id,0),fl=sd%2?-1:1,s=new Space({w:W,h:H,kind:'cave',name:'',dirt:c.D,lamp:0,light:{amb:[0,0,0],sunC:[0,0,0],mist:0}}),cx=W/2,lv=v.hl=v.hl||{x:0,bites:[]};
+  for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const x=(i+.5)/Q,y=(j+.5)/Q,k=j*gw+i,n=(vnoise(x/2.6+sd,y/2.6)-.5)*1.1,a=Math.max(Math.abs(x-cx)-19-n,Math.abs(y-22)-12.5-n),b=Math.max(Math.abs(x-cx+fl*21)-4,Math.abs(y-31)-2.2)+n*.6,m=clamp(2.6-hy(x-cx+fl*19.6,y-31))*1;let d=Math.min(a,b);if(m>0&&d<.4)d=Math.max(d,m);F[k]=clamp(d,-3,3);B[k*4+1]=m>0?255:0;const w=1-hy((x-cx-fl*7)/6,(y-13.4)/1.7);B[k*4+2]=clamp(.4+w*.5)*255;B[k*4+3]=clamp(.35+vnoise(x/5,y/5+sd)*.45,0,.9)*255}
+  for(const[X,Y]of lv.bites)for(let j=0;j<gh;j++)for(let i=0;i<gw;i++){const d=hy((i+.5)/Q-X,(j+.5)/Q-Y)-.7;if(d<F[j*gw+i])F[j*gw+i]=d}
+  s.can.fill(0);Object.assign(s.pal,{vein:c.pal.vein,str:c.pal.str,grav:c.pal.grav});const at=(x,y)=>{const u=x*Q-.5,w=y*Q-.5,i=u|0,j=w|0,a=u-i,b=w-j,g=(p,q)=>F[clamp(q,0,gh-1)*gw+clamp(p,0,gw-1)];return(g(i,j)*(1-a)+g(i+1,j)*a)*(1-b)+(g(i,j+1)*(1-a)+g(i+1,j+1)*a)*b};
+  const rows=[],blk=[];for(let r=0;r<5;r++)for(const o of[-11.6,-3.9,3.9,11.6]){const x=cx+o,y=18+r*3.2;if(hash2(r*7+o,sd)<.14||r===3&&Math.abs(o)<4)continue;rows.push([x,y,(r*4+o+sd|0)%6&7]);for(let k=-1.5;k<2;k+=.6)blk.push([x+k,y-.25,.22])}
+  const put=[[cx+3.4,28.6],[cx-fl*21.4,31.6],[cx+fl*14,12.6]],got=v.got=v.got||{},T=G.tools||{};if(!v.gear){const o=k=>(G.lands||[]).some(q=>(q.vaults||[]).some(w=>(w.gear||[]).includes(k)));v.gear=[!T.shovel&&!o('shovel')?'shovel':'charm',!T.snips&&!o('snips')?'snips':'charm']}
+  Object.assign(s,{L:l.L,cave:1,dark:1,land:l,v,id:v.id,k:0,F,A:B,gw,gh,D:c.D,at,blk,lv,c:{pl:v.grow=v.grow||[]},drop:[cx,27.2],home:[cx|0,28],items:v.gear.map((k,i)=>({k,i,x:put[i][0],y:put[i][1]})),landed(){v.seen=1},
+   upload(){Land.prototype.upload.call(this);for(let i=0;i<F.length;i++)B[i*4]=clamp(.5+F[i]/6)*255;GL.data('cF',gw,gh,B,true)},
+   hall(w){const{x0,x1,y0,y1}=w,see=(x,y,q)=>x>x0-q&&x<x1+q&&y>y0-q&&y<y1+q+3;if(see(cx,10,12))GL.sprite(sheet(),cx*TS,10.2*TS,{sink:0,solid:1,band:4,z:9.6*TS});for(const[x,y,q]of rows)if(see(x,y,3))GL.sprite(seats(q),x*TS,y*TS+3,{sink:0,solid:1,band:5});for(const q of s.items)if(!got['g'+q.i]&&see(q.x,q.y,2)){GL.sprite(A(q.k,20,38,TOOL[q.k]),q.x*TS,q.y*TS+3,{sink:1});GL.light(q.x*TS,q.y*TS-10,26,[1,.85,.6],.3+.1*Math.sin(w.t*2),0,8)}}});
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x;s.solid[i]=at(x+.5,y+.6)>0?1:0;s.water[i]=!s.solid[i]&&B[(((y+.55)*Q|0)*gw+((x+.5)*Q|0))*4+2]>132?1:0}return s}
+ const me={drop(l,v){const k=l.n+'.'+l.seed+'.'+v.id;if(!made.has(k))made.set(k,build(l,v));return made.get(k)},init(){made.clear()},
+  do(T){const v=T.v,k=T.q.k;v.got['g'+T.q.i]=1;Juice.sound('reveal',1);Juice.sparks(T.x,T.y-.6,18,'#ffe08a');if(k==='charm')G.inv.charm=(G.inv.charm||0)+2;else Start.gotTool(k);UI.sig='';UI.bar()}};
+ // three a land: one at the bottom of the cave in the wall, the others where the ground sinks later
+ const seed=l=>{if(l.v3&&!(l.vaults&&l.vaults.length))l.vaults=[0,1,2].map(k=>({id:k,ver:4,x:l.home[0]|0,y:l.home[1]|0,th:k||l.n?'mall':'cinema',seed:(l.seed*613+k*7717+l.n*101)%9999991,n:l.n,dig:0,done:0,solved:{},got:{},clear:{}}))},ls=Land.prototype.start;Land.prototype.start=function(){const q=ls.apply(this,arguments);seed(this);return q};
+ const f=Cave.find,i0=Cave.init;Cave.init=function(){made.clear();for(const l of G.lands||[])seed(l);return i0.apply(this,arguments)};Cave.find=function(o,l){if(l.hall)for(const q of l.items)if(!l.v.got['g'+q.i]&&hy(o.wx-q.x,o.wy-q.y+.5)<1)return{t:'tool',own:me,q,v:l.v,x:q.x,y:q.y+.2,name:'',sub:''};return f.call(this,o,l)};
+ return me})();
+const MINI=(()=>{const none={land:-1};
+// ---- the frames of the pages arrive as letters: a line of colours, then a letter a dot
+MINIPIC.split('\n\n').forEach((t,n)=>{const[pal,...r]=t.split('\n'),P=pal.split(' ').map(h=>[0,2,4].map(i=>parseInt(h.substr(i,2),16)||0).concat(h?h.length>6?parseInt(h.slice(6),16):255:0)),c=document.createElement('canvas');c.width=r[0].length;c.height=r.length;const x=c.getContext('2d'),d=x.createImageData(c.width,c.height);
+ r.join('').split('').forEach((q,i)=>{const a=q.charCodeAt(0);d.data.set(P[a<58?a+4:a<91?a-65:a-71],i*4)});x.putImageData(d,0,0);document.documentElement.style.setProperty('--p'+n,'url('+c.toDataURL()+')')});
+// ---- the land: no crates, they are a house in pieces
+const st=Land.prototype.start;Land.prototype.start=function(){for(const p of this.props)if(p.t==='crate')for(let b=-1;b<1;b++)for(let a=-1;a<1;a++){const i=this.I(p.x+a*.5,p.y+b*.5-.01);if(this.in(p.x+a*.5,p.y+b*.5-.01)&&!this.floor[i])this.solid[i]=0}this.props=this.props.filter(p=>p.t!=='crate');return st.call(this)};
+// ---- sound: the game's own synthesizer, nothing is asked for from outside
+if(typeof Sound!=='undefined'){Sound.get=async()=>null;Sound.pack=async()=>null;Sound.none=true;Sound.noAir=true;Sound.N={};Sound.setVoice=null}
+// ---- no local AI, no villagers: their buttons go
+if(typeof Muse!=='undefined'){Muse.find=async()=>{};Muse.wake=()=>{}}
+const t=UI.tabSettings;UI.tabSettings=function(p){const r=t.apply(this,arguments),w=p.querySelector('.settings');if(w){const u=w.querySelector('.uis');if(u)u.remove();for(const b of[...w.querySelectorAll('button,p')])if(/hurt villagers|Local AI|local AI|Electric piano/.test(b.textContent))b.remove()}return r};
+return{none}})();

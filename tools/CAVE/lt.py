@@ -1,0 +1,17 @@
+import sys
+sys.path.insert(0,'.')
+from ed import F
+a=F('part2.js')
+a.r("return s?{r:128,k:1,c:tint(s),s}:null};","return s?{r:205*fire_(s),k:1.1,c:tint(s),s}:null};\n// how good a lamp a kind is: every step of glow or moonlight bred into it, and a little for each generation it has been kept\nconst fire_=s=>{let n=0;for(const q of s.genes||[])if(q.g==='glow'||q.g==='moon')n+=q.n||1;return mn(1.45,1+.075*mn(5,mx(0,n-1))+.02*mn(8,mx(0,(s.look.gen||1)-1)))};")
+a.r("function bright(s,x,y){","// what the eye can make out, a good deal more than what counts as lit for those who live down here (bright)\nfunction seen(s,x,y){const q=lit(),m=G.me;let b=bright(s,x,y);if(q)b=mx(b,clamp(1.15-hy(x-m.x,(y-m.y)*1.2)/(q.torch?16:q.r/20.5)));for(const p of plants(s))if(p.n>=3)b=mx(b,clamp(1.1-hy(x-p.x,(y-p.y)*1.2)/9));return b}\nfunction bright(s,x,y){")
+a.w()
+b=F('part3.js')
+b.r("// a small round pool that ends before the walls do: the shape of the passage must never be drawn by it\n GL.light(X,Y-7,78+b*4,c,.95*k,0,20);GL.light(X,Y-7,38,c,.4*k,0,12);","// round pools, one in the other, the widest the faintest: so the shape of the passage is never drawn by an edge of light. It opens a little more every day it stands\n const z=fire_(s)*(1+.2*clamp((G.day-(p.d===undefined?G.day:p.d)-3)/12));GL.light(X,Y-7,(235+b*5)*z,c,.8*k,0,30);GL.light(X,Y-7,104+b*4,c,.55*k,0,20);GL.light(X,Y-7,38,c,.3*k,0,12);")
+b.r("bright(l,o.wx,o.wy)>.2&&","seen(l,o.wx,o.wy)>.2&&")
+b.w()
+c=F('part5.js')
+c.r("GL.light(X,Y-6,250*(.86+.14*f),FIRE,1.7*f*k,1,34)","GL.light(X,Y-6,390*(.86+.14*f),FIRE,1.6*f*k,1,34)")
+c.w()
+d=F('part4.js')
+d.r("bright(l,T.x,T.y)<.16?null:T}","seen(l,T.x,T.y)<.16?null:T}")
+d.w()

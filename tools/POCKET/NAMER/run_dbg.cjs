@@ -1,0 +1,16 @@
+const load=require('./load.cjs'),N=+process.argv[2]||2000,mode=process.argv[3]||'rep',fs=require('fs');const F=['src/core.js','src/art.js','src/flora.js','src/odd.js','src/genes.js','src/ai.js','src/habits.js','src/drift.js','src/mutate.js'];
+const D='/home/user/game-plan/one-plant/data/';const book=process.argv[4]==='nobook'?[]:['data/book.js','data/inventions.js'];
+const tail=`;function addSpecies(s){s.id=G.species.length+1;G.species.push(s);return s}var SP=id=>G.species[id-1]||null;function hint(){}var UI={sig:''},Drops={list:[]},Atlas_={};`;
+fs.writeFileSync(__dirname+'/stub.js',tail);
+const box=load([...book,...F.slice(0,4),__dirname+'/stub.js',...F.slice(4),__dirname+'/dbgbook.js',__dirname+'/sim.js'],`;window.X={grow,Muse,Habit,Seedbook,G,R,GENES,baseG,ctxFor};`);
+box.process_exit=()=>process.exit(1);const X=box.X;const t=Date.now(),out=X.grow(N,40,process.argv[5],[]);console.error('ms',Date.now()-t);
+for(const o of out)if(!o.s.note||!o.s.name)console.log('MISS',JSON.stringify(o.s).slice(0,700));const ab=o=>o.s.fate==='small'?'small':o.s.g||o.s.hab&&o.s.hab[0].do||'?';
+if(mode==='read'){for(const o of out)console.log(o.s.name,'|',o.par.name+(o.mate?' x '+o.mate.name:''),'|',o.at,'|',o.s.unk?'(unk) '+o.s.nq+' // ':'',o.s.note,process.argv[6]?'| '+(o.s.g?X.GENES[o.s.g].name:o.s.fate==='small'?o.s.tw:X.Habit.say(o.s.hab[0])):'')}
+else{const c=(a)=>{const m=new Map();a.forEach(x=>m.set(x,(m.get(x)||0)+1));return m},nm=c(out.map(o=>o.s.name)),nt=c(out.map(o=>o.s.note)),p=v=>(v*100).toFixed(1)+'%';
+const gs=[...new Set(out.map(o=>o.garden))];let dn=0,ds=0,un=0;for(const g of gs){const a=g.filter(s=>s.id>1);dn+=a.length-new Set(a.map(s=>s.name)).size;ds+=a.length-new Set(a.map(s=>s.note)).size;un+=a.filter(s=>!s.name||!s.note).length}
+console.log('plants',out.length,'gardens',gs.length,'different names',nm.size,'names seen before',p(1-nm.size/out.length),'in one garden',dn);console.log('different sentences',nt.size,p(1-nt.size/out.length),'in one garden',ds,'without name or sentence',un);
+console.log('over 18 letters',out.filter(o=>o.s.name.length>18).length,'longest sentence',Math.max(...out.map(o=>o.s.note.length)),'hand names',p(out.filter(o=>Object.values(X.Seedbook.HAND).flat().includes(o.s.name)).length/out.length));
+console.log('forms',X.Seedbook.FORMS&&new Set(Object.values(X.Seedbook.FORMS).flat()).size,'hand',Object.values(X.Seedbook.HAND).flat().length);console.log('most used names',[...nm].sort((a,b)=>b[1]-a[1]).slice(0,12).map(x=>x.join(' ')).join(', '));console.log('most used sentences',[...nt].sort((a,b)=>b[1]-a[1]).slice(0,5).map(x=>x.join(' ')).join('\n  '));
+console.log([...c(out.map(ab))].sort((a,b)=>b[1]-a[1]).map(x=>x[0]+' '+p(x[1]/out.length)).join(', '));
+const bad=out.filter(o=>/undefined|NaN|\{|\}|  |\.\.|,\.|—|–/.test(o.s.name+o.s.note)||o.s.name.split(' ').length>2||X.Muse.RUDE.test(o.s.name+' '+o.s.note)||X.Muse.RUDE_NAME.test(o.s.name));console.log('broken',bad.length,bad.slice(0,8).map(o=>o.s.name+': '+o.s.note).join('\n'));
+for(const at of['dark','cold','dry','salt','rubble','edge','mild']){const a=out.filter(o=>o.at===at&&o.s.g);console.log(at,[...c(a.map(ab))].sort((x,y)=>y[1]-x[1]).slice(0,5).map(x=>x[0]+' '+p(x[1]/a.length)).join(', '))}}

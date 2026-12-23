@@ -1,0 +1,7 @@
+module.exports=async({p,fresh,shot,log})=>{await fresh();await log(()=>{for(let d=0;d<56;d++){const l=G.land;for(const q of l.plots.values())q.wet=1;for(let k=l.st||0;k<STEPS;k++)l.step();Game.newDay();Seeds.skip(l,24);G.hour=8;fast(.3);calm()}Game.save();return[G.day,G.land.part,G.land.pop/G.land.ok,JSON.stringify(G.land.ex.gr.k).length,localStorage.getItem('oneplant')?.length,Herd.land(G.land).a.map(a=>a.k+(a.w??''))+'']});
+await log(()=>{localStorage.setItem('keep',1);let b=[0,0];const l=G.land;for(let y=6;y<l.H-6;y+=2)for(let x=10;x<l.W-10;x+=2){const s=new Set;let n=0;for(let b=-5;b<6;b++)for(let a=-9;a<10;a++){const k=l.gk[l.I(x+a,y+b)];if(k){n++;s.add(k)}}const v=n+s.size*12;if(v>b[0]&&Game.free(l,x,y))b=[v,x,y]}G.me.x=b[1]+.5;G.me.y=b[2]+.5;Game.cam=null;G.hour=11;run(1);calm();window.B=b;return b});
+await shot('look1.png');
+await log(()=>{const l=G.land,m=G.me;// strips of the kinds side by side
+for(let y=-7;y<8;y++)for(let x=-13;x<14;x++){const i=l.I(m.x+x,m.y+y);if(l.solid[i]||l.water[i])continue;l.live[i]=0;l.soil[i]=.8;l.gk[i]=1+((x+13)/3.4|0)%Math.max(8,1);l.gh[i]=y<-3?250:y<1?150:y<4?70:18}
+while(G.gk.length<8)G.gk.push([['Mead ribbon','870333225311','Owl silk','546433223604'][(G.gk.length-6)*2],['876333225511','546433223604'][G.gk.length-6],0,0]);l.count();l.dirty=true;run(.3);calm();return G.gk.map(k=>k.slice(0,2))});await shot('look2.png');
+require('fs').writeFileSync('d57.json',JSON.stringify(await p.evaluate(()=>({oneplant:localStorage.getItem('oneplant')}))))}

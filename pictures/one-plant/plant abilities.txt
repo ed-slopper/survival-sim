@@ -1,0 +1,1453 @@
+ONE PLANT: EVERYTHING PLANTS CAN DO
+
+Part 1 is the 246 building blocks that your 10,043 ideas came down to. The AI
+can put them together, so one plant can have several.
+
+Part 2 is the finished abilities written so far, each made from those blocks.
+
+"Built" means it is in the new version being worked on, not in your download
+yet. "Easy", "medium" and "hard" is how much work it is.
+
+
+==============================================================================
+WHAT A PLANT CAN DO (201)
+==============================================================================
+
+ 1. Messages through the roots [first simple version built]: A sign, water,
+      light or warmth runs from plant to plant along the roots, with delay and
+      loss, and does something at the end.
+
+ 2. Move [built]: Walks tile by tile. Still missing: a goal and a way round
+      things, hopping, a yearly journey, going home.
+
+ 3. Show [built]: The plant carries a true number on its body. Still missing:
+      depth, slope, weight, thickness of a wall, bad air, days.
+
+ 4. Find [built]: Leans, turns or drips toward something hidden. Still
+      missing: iron, deep hollow, the sick, the oldest, light.
+
+ 5. Tell [built]: Changes before rain, cold, wind, foe or animal. Still
+      missing: collapse, flood, the coming death of a plant.
+
+ 6. Store [built]: Keeps water or seeds and gives them back. Still missing:
+      things, warmth, wind, sound, animals; giving back changed or elsewhere.
+
+ 7. Climb [built]: A run of living stems on a wall becomes a way up and down;
+      thin or young ones tear. Still missing: conditions (hour, frost, who).
+
+ 8. Warm [built]: Heat round it. Still missing: heat that stays in ground and
+      things and is carried.
+
+ 9. Light [built]: A lamp with reach and time. Still missing: charging by day,
+      fading, passing on, following.
+
+ 10. Spread [built]: Throws seed. Still missing: by water, by beast, seeds
+      that test the place, seeds from the sleeve.
+
+ 11. Wear it [built]: A worn plant with one effect. Still missing: drawn on
+      the figure, more than one place on the body, needs of its own.
+
+ 12. Gives you a power [first simple version built]: After eating or touching,
+      a timed change to the body: grip, jump, breath, quiet steps, warm, night
+      sight, heavy feet; also for an animal.
+
+ 13. Mimic [works by itself, you cannot use it yet]: Takes the look of plant,
+      stone, beast or thing; something gives it away.
+
+ 14. Trades with you [first simple version built]: Something is left with it;
+      later something fair lies there. Nothing is lost for good.
+
+ 15. Power in your hand [first simple version built]: A carried cutting, leaf
+      or fruit goes on doing its ability round the player, or where the player
+      faces, until used up.
+
+ 16. Guide [first simple version built]: Works out a walkable way to a place
+      and shows it one stage at a time, waiting for the walker.
+
+ 17. Blow [first simple version built]: A wind of its own in a cone, lane or
+      ring, out or in; moves dust, mist, sails, seeds, flames, light bodies.
+
+ 18. Sound [built]: Gives a note. Still missing: pitch by length or fill,
+      calls of beasts and world sounds.
+
+ 19. Bed [built]: A place to sleep the night. Still missing: one effect on
+      waking.
+
+ 20. Throwable pods [first simple version built]: Throws a pod along an arc to
+      an aimed place and runs any other ability of this list where it lands.
+
+ 21. Trail [first simple version built]: The ground counts feet for some days;
+      growth, light, gaps or flowers follow that count.
+
+ 22. Turns one thing into another [first simple version built]: Tile or thing
+      slowly becomes another by a table: mud to brick, sand to glass, hard to
+      loose, rust to iron.
+
+ 23. Record [first simple version built]: Keeps a sound of the game and gives
+      it back later or elsewhere; what hunts by ear goes there.
+
+ 24. Hide [built]: Creatures lose the player. Still missing: hiding a thing, a
+      path or a door.
+
+ 25. Fetch [first simple version built]: A visible arm takes hold of one thing
+      in reach and gives, ties, turns, holds or lays it down.
+
+ 26. Grip [built]: Holds player, animal or foe fast for some seconds,
+      unharmed.
+
+ 27. Bridge [built]: Walkable tiles from edge to edge, or low steps up a
+      shelf. Still missing: only there while a condition holds.
+
+ 28. Twin [first simple version built]: Two plants share one state at any
+      distance: open, wet, lit, warm, pressed.
+
+ 29. Tunnel [built]: In at one plant, out at another of its kind. Still
+      missing: which twin (parent, last bed), opening hours, things thrown in.
+
+ 30. Ride [built]: One trip down a slope, over water or before the wind on a
+      loose plant part.
+
+ 31. Shelter [built]: A tile where one kind of weather does not count.
+
+ 32. Push [built]: Shifts stone, player, animal or foe tile by tile.
+
+ 33. Follow [built]: A plant comes along. Still missing: it waits, gets lost,
+      walks a set distance beside.
+
+ 34. Sleep [built]: Puts animals or foes to sleep. Still missing: for people
+      and plants, woken by a named cause.
+
+ 35. Plants in rhythm [first simple version built]: Plants keep a beat and
+      copy their neighbours, so light, bending or sound falls into step or
+      runs as a wave.
+
+ 36. Mist [built]: Fog round it. Still missing: fog, dust and heavy air that
+      run downhill and fill hollows.
+
+ 37. Reveal [first simple version built]: Dust, frost, breath or pollen
+      settles on what cannot be seen and shows outline or tracks.
+
+ 38. Wet [built]: Wets the ground: springs, dew, drips.
+
+ 39. Glide [built]: A slow steered fall. Still missing: lift over warm ground,
+      petals and drops that fall slowly too.
+
+ 40. Feed [built]: Gives health back.
+
+ 41. Throws you [built]: Throws the player in an arc to a landing place that
+      has a way home.
+
+ 42. Cool [built]: Cold round it.
+
+ 43. Call [built]: Draws animals, foes or seeds.
+
+ 44. Revive [built]: Comes back at water. Still missing: from stump, root or
+      relative, whole or altered.
+
+ 45. Freeze [built]: Water bears a person for a time.
+
+ 46. Leads water [built]: Water goes along it to dry ground.
+
+ 47. Hush [built]: No sound inside its ring.
+
+ 48. Charge [works by itself, you cannot use it yet]: Sparks, lightning called
+      to one spot, a weak current along stems and metal.
+
+ 49. Present [first simple version built]: Leaves something one needs or lost
+      where it will be found.
+
+ 50. Bounce [built]: Throws a landing body up and on.
+
+ 51. Soil [built]: Better earth, stronger neighbours.
+
+ 52. Wall [built]: Keeps foes, animals or wind out, never the player.
+
+ 53. Pull [built]: Draws stone, player, animal, foe or seeds closer.
+
+ 54. Swing [built]: Hangs the player on a stem and carries them over. A true
+      pendulum, where the moment of letting go counts, is still missing.
+
+ 55. Repel [built]: Keeps animals, foes or the haunting away.
+
+ 56. Tame, know [built]: Gets used to a harmless step; opens for the one who
+      waters it.
+
+ 57. Dark [built]: A round of night.
+
+ 58. Mark [built]: The steps of the player show. Still missing: marks on
+      others.
+
+ 59. Spurt [works by itself, you cannot use it yet]: Grows to full size in
+      seconds, lifts or pushes what is there, then slumps.
+
+ 60. Burst [works by itself, you cannot use it yet]: Swelling, steam or a pod
+      goes off with a push to all sides.
+
+ 61. Dry [built]: Takes water out of the ground.
+
+ 62. Break [built]: Loose stone and crust go to pieces.
+
+ 63. Echo [built]: Gives taps back.
+
+ 64. Walk on water [built]: Walkable cover over water. Still missing: over mud
+      or a hole, sagging and tearing after a warning.
+
+ 65. Pace [built]: Faster or slower steps, for player, animal or foe.
+
+ 66. Swap [built]: Player, stone or plant change places.
+
+ 67. Join [built]: Neighbours share habits for a day.
+
+ 68. Ripen [built]: Ripens what grows near.
+
+ 69. All bloom at once [built]: All of a kind flower on one day, seed and die.
+
+ 70. Copy [built]: Does what its neighbour does.
+
+ 71. Living locks and gates [to build, easy]: Solid for all except those that
+      pass a test: what is carried, weight, hour, song, family, an order of
+      touches. Always seen to be shut, never the only way.
+
+ 72. Knocking sounds [to build, easy]: A tone or tick whose pitch, speed or
+      side follows a true value: hollow, near an edge, deep, ripe, about to
+      break.
+
+ 73. Useful when dead [to build, easy]: A dead plant stays as a thing: hollow
+      log, stump, skin, raft, hut, pipe, with a use of its own.
+
+ 74. Hires animals [to build, medium]: An animal takes a job (dig, sow, carry,
+      water, clean) and is paid in food, warmth or a place.
+
+ 75. Plants you can go inside [to build, medium]: A plant that can be entered:
+      a small inside place with its own light, weather and things left there;
+      may be larger than the outside.
+
+ 76. Builds things [to build, medium]: Puts up wall, floor, roof, frame or
+      heap piece by piece after a plan, and closes gaps.
+
+ 77. Changes shape [to build, medium]: One plant with two or more bodies
+      (shut, open, flat, tall; hard, slack), each with its own floor, wall and
+      use, changed by a trigger.
+
+ 78. Copies what you did [to build, medium]: Stores a path or gesture of the
+      player or a beast and plays it again with leaves, shape or steps, live
+      or late.
+
+ 79. See the unseen [to build, medium]: For some seconds or inside a leaf hole
+      another layer is seen: roots, water, warmth, hollows, old steps, living
+      things only.
+
+ 80. Merge [to build, medium]: Two plants that touch become one with both
+      abilities, and can be parted.
+
+ 81. Pump [to build, medium]: Lifts water a step or more uphill, or lets it
+      run against the slope for an hour.
+
+ 82. Bends time [to build, medium]: In its ring growth, falling, rot and
+      beasts run faster or slower.
+
+ 83. Decoy [to build, medium]: The haunting takes it for the player, or walks
+      a false round. Uses only its five plain rules.
+
+ 84. Pull it out [to build, easy]: The player takes hold and walks backward:
+      force against hold, with a rest between; a root, plug, lid or long vine
+      comes out.
+
+ 85. Sort [to build, easy]: Lays loose things in rows, rings or kinds, or
+      cleans a tile.
+
+ 86. Weather [to build, medium]: Rain, snow, fog or stillness over one patch
+      only, also carried off with the plant.
+
+ 87. Shade [to build, medium]: The real cast shadow becomes a list of tiles
+      that cool, bear, hide, let things pass or grow something. Hard light and
+      dark as steps belongs here.
+
+ 88. Grows along a line [to build, medium]: Grows tile by tile along a drawn
+      line, laid stones, footprints, light or toward a moving goal, and sets.
+
+ 89. Machine [to build, medium]: Takes root in an old thing in the ruins
+      (shutter, lift, clock, lamp, seat) and gives it back one movement or its
+      habit.
+
+ 90. Fire [to build, medium]: Embers and small flames that go from dry tile to
+      dry tile, are carried, kept, led along a line, with a hard limit.
+
+ 91. Pattern [to build, medium]: Each plant looks only at its neighbours and
+      changes: rings, stripes and waves go over a field, seen from the rim.
+
+ 92. Graft [to build, medium]: A part with its ability is put on another plant
+      by hand; over days it takes or not.
+
+ 93. Write [to build, easy]: Words from the stored story, or strokes the
+      player drew, appear, fade or are answered on leaves and mud.
+
+ 94. Mould [to build, medium]: Grows inside or round a thing and keeps that
+      form when it is gone: a door, a figure, a bowl.
+
+ 95. Heavier and lighter [to build, medium]: Changes the weight of a body or
+      thing: boulders carried, light steps, falling slowly, sinking deep.
+
+ 96. Mend [to build, easy]: Closes cracks, burns, gaps in dams, roofs and jars
+      back to whole.
+
+ 97. Lookout [to build, easy]: The view goes to a treetop, a seed or a bird
+      while the player holds on; the body stays.
+
+ 98. Raise [to build, hard]: Ground goes up a step: mound, ridge, bank, silted
+      ground, with new edges and new ways.
+
+ 99. Exchange [to build, easy]: Two plants trade one trait: height, colour,
+      warmth, age, season, ability. Both are drawn anew.
+
+ 100. Years [to build, easy]: Gives years to a plant or takes them, or hands
+      them from one to another; old plants get new uses.
+
+ 101. Ride a walking plant [to build, hard]: The player sits on a plant that
+      walks, rolls or creeps; it follows its own goal, or obeys a little;
+      getting off is always possible.
+
+ 102. Rope [to build, hard]: A line with two ends that can be tied, let down,
+      climbed, tugged, wound in and cut. Any vine can become one.
+
+ 103. Living elevator [to build, medium]: A leaf, bud or cup goes up and down
+      with whatever stands on it and lets it step off at a ledge; driven by
+      water, warmth, weight, or the hour.
+
+ 104. Wake [to build, easy]: Seeds, eggs, buds or beasts that sleep wait for
+      one treatment: warmth, scratch, smoke, sound, a flood.
+
+ 105. Roll [to build, easy]: A round plant or fruit rolls by slope, wind or
+      push, gathers or presses things, and stops.
+
+ 106. Scent [to build, medium]: A smell on tiles that drifts with the wind;
+      beasts, plants and foes follow or avoid it; seen as thin threads.
+
+ 107. Slippery and sticky [to build, easy]: Gives a tile, stone or slope
+      another property for a time: slippery, rough, sticky, springy, firm.
+      Changes walking, climbing and pushing there.
+
+ 108. Clean [to build, easy]: Takes salt, oil, rust or sickness out of water,
+      earth or a body, or lets one thing through and not another.
+
+ 109. Beam [to build, medium]: A ray of light traced tile by tile that leaves
+      turn, split, gather or pass down a stem; heats and lights where it ends.
+
+ 110. Cross [to build, easy]: Pollen of a known plant is carried by bee, wind,
+      sleeve or walker; the child mixes both.
+
+ 111. Wrong shadow [to build, easy]: The drawn shadow has another shape, hour
+      or number than the plant.
+
+ 112. Old ones raise the young [to build, easy]: Old plants feed, shade, carry
+      or call the young ones, also strange ones.
+
+ 113. Tool [to build, medium]: A part that comes off and works as a thing:
+      pole, hook, fan, blade, shutter, straw; keeps one habit of its plant.
+
+ 114. Passes things along [to build, medium]: A thing, lamp or person is
+      handed along a row of plants, seen all the way.
+
+ 115. Border [to build, medium]: A line between two plants or beds is worked
+      out each day; one kind of thing does not pass it.
+
+ 116. Cart [to build, medium]: Moves stones, logs, earth or a passenger from
+      one place to another over hours, and stacks them.
+
+ 117. Play [to build, medium]: A small fair game with turns: catch, race,
+      hide, copy the lights, tug. Learned by doing.
+
+ 118. Infect [to build, medium]: A condition goes from host to host by touch,
+      root, wind or tool, changes them and ends by a rule; also a fault in an
+      ability.
+
+ 119. Holds [to build, medium]: Single grip points on a cliff, reached one by
+      one with a leap; each bears a body for t seconds, some only at certain
+      times.
+
+ 120. Gear [to build, medium]: Joined moving parts: weight, water or turning
+      at one end moves the other. Seesaw, tipping cup, pulley, latch.
+
+ 121. Sink [to build, hard]: Ground goes down: pit, shaft, basin; what stands
+      there comes down slowly to the level below.
+
+ 122. Amplify [to build, easy]: Doubles, cancels, turns round or hands on the
+      ability of the plant next to it.
+
+ 123. Ward [to build, medium]: Watches over a chosen plant, person or door:
+      warns, stands in the way, catches, pulls out.
+
+ 124. Shows what is not there [to build, medium]: Shows a thing that is not
+      there, or hides one that is; a small true sign gives it away.
+
+ 125. Soften [to build, medium]: Watches for a falling body or thing in its
+      reach, takes the speed out, holds it or sets it down.
+
+ 126. Orbit [to build, easy]: Loose things go round the plant or in a small
+      whirl of water or dust, and can be taken out.
+
+ 127. Ghost pictures [to build, medium]: A pale picture of what stood or
+      happened here is drawn over the present, or of the likely next days.
+
+ 128. Dam [to build, medium]: Tiles that hold water back; the level rises
+      behind and breaks through when too high.
+
+ 129. Split [to build, medium]: One plant becomes several that know their
+      place and can come together again.
+
+ 130. Outline [to build, easy]: Growth, puddles or frost follow the buried
+      plan, faintly. Bound by the rule on hints: never plain, never pointed
+      at.
+
+ 131. Flying plants [to build, medium]: Seeds, leaves or a whole light plant
+      rise, steer, drift on a thread and land, with a load.
+
+ 132. Cloud [to build, medium]: A cloud as a thing: made, tied, pulled, drunk,
+      let rain, with its shadow on the ground.
+
+ 133. Bore [to build, hard]: Something goes along under the ground, shown by a
+      moving hump, and leaves a passage that can be walked.
+
+ 134. Shrinks you [to build, hard]: The player is the size of an ant for a
+      while, on a blown-up map made of the plants that stand there.
+
+ 135. Makes a copy [to build, easy]: Makes one more of a thing, plant or tile,
+      with one fault, under a hard limit.
+
+ 136. Map [to build, medium]: Draws the land, caves or water in small on a
+      leaf or in moss, true or a little old.
+
+ 137. Breathing air [to build, medium]: Gives, keeps or uses up breath: good
+      air in a stale cave pocket or under water, carried in a bladder.
+
+ 138. Still [to build, medium]: A falling stone, flame, stream or beast hangs
+      where it is and can be stepped on or gone round.
+
+ 139. Season [to build, medium]: One patch lives in another season or hour:
+      growth, colours, beasts and light follow.
+
+ 140. Answer [to build, medium]: About ten clear stances and murmurs with
+      fixed meanings: yes, no, come, stop, need, thanks.
+
+ 141. Parts the way [to build, medium]: Holds water, snow, rain, hedge or a
+      crowd of stems apart so that a way lies between, and lets it close.
+
+ 142. Uproot [to build, easy]: A whole plant is taken up with its earth and
+      set elsewhere, and it and its neighbours answer to that.
+
+ 143. Wheel [to build, medium]: A ring or trunk that turns in steps with
+      riders, cups or gaps on it, driven by water, wind or steps.
+
+ 144. Peace [to build, easy]: Within its ring nobody hunts, flees or fights.
+
+ 145. Dream garden [to build, hard]: Sleeping beside it opens a small dark
+      copy of the garden at another time; one thing comes along into the
+      morning.
+
+ 146. Walk on the treetops [to build, hard]: A second floor over the ground:
+      walk on the crowns, pass below, step off, fall through thin spots.
+
+ 147. See by sound [to build, medium]: A click runs out and comes back by
+      distance, and lights the struck edge for a blink. The dark can be walked
+      by ear.
+
+ 148. Walk through [to build, easy]: For a short time chosen stems or stones
+      do not stop the player; ends only where there is room to stand.
+
+ 149. Prop [to build, medium]: Roots, stems or a leaning trunk take the load
+      of slope, roof, plant or wall; when they die, it fails.
+
+ 150. Downstream [to build, medium]: Water carries signs, buds, colour or
+      things to what lies further down.
+
+ 151. Undo [to build, medium]: Puts a small patch back as it was some days
+      ago.
+
+ 152. Printed pictures [to build, medium]: Pictures, stripes, scars or
+      outlines of what stood before it appear on leaf, bark or stone.
+
+ 153. Bubble [to build, easy]: Shells of sap, mud or foam that rise, carry
+      something light, harden or break.
+
+ 154. Maze [to build, medium]: Stems close one passage and open another out of
+      sight; one true way is checked by the program each time.
+
+ 155. Belt [to build, easy]: Ground cover that carries whatever stands on it
+      slowly in one direction.
+
+ 156. Swarms [to build, hard]: Many small plants with one goal: they flow
+      round things, are led or driven, and can take a form and hold it.
+
+ 157. Quake [to build, easy]: A shock or beat in the ground shifts loose
+      stones, wakes, tests roofs.
+
+ 158. Reflect [to build, medium]: Water shows the place in another season, or
+      one thing more or less than is there.
+
+ 159. Pipe [to build, easy]: Water, light, wind, cold or sound goes in at one
+      plant and comes out at its twin.
+
+ 160. Train [to build, medium]: The player bends, braids or ties young stems
+      into a few clear forms, and they stay.
+
+ 161. Farther [to build, medium]: Steps toward it cover more or less ground.
+      Done by moving the walker quietly on bare ground.
+
+ 162. Perch [to build, medium]: Roots where plants do not grow: branch, wall,
+      roof, floating mat, back of a beast, and moves with it.
+
+ 163. Become something else [to build, hard]: The keys steer a creeper, root,
+      seed or beetle for a while, then the person is back.
+
+ 164. Snow [to build, medium]: Snow lies in depth per tile: drifts, is
+      stopped, melted, walked on, dug through.
+
+ 165. Heave [to build, easy]: Buried stones, seeds and rare old things come up
+      over days.
+
+ 166. Stack [to build, easy]: Like things on top of each other, with a side
+      that can be climbed and a limit.
+
+ 167. Veil [to build, easy]: Is seen only in rain, from one side, when one
+      stands still; it stays solid.
+
+ 168. Window to elsewhere [to build, hard]: One small live view of another
+      place, hour or year in a drop or leaf.
+
+ 169. Crack [to build, medium]: Opens a line in ground, ice or rock.
+
+ 170. Obey [to build, medium]: A walking or growing plant takes an order by
+      clap, pointing, thrown thing or pebbles.
+
+ 171. Spout [to build, medium]: A stream or warm breath thrown at an aimed
+      tile.
+
+ 172. Two versions of one place [to build, hard]: A patch with two versions of
+      itself, changed by side, step or minute.
+
+ 173. Breaks one rule of the world [to build, medium]: One rule of the world
+      does not hold in its ring: falling, hunger, picking up, doors closing.
+
+ 174. Tend [to build, medium]: Does one of the jobs of the player near it:
+      sow, water, weed, fill, prune.
+
+ 175. Tiny copy of the land [to build, hard]: A small copy of nearby ground;
+      what is done to one is done to the other.
+
+ 176. Horizon [to build, easy]: The far picture from the rim changes with what
+      has grown.
+
+ 177. Takeoff [to build, medium]: Turf, bark or a thin wall comes off in one
+      piece and is laid elsewhere.
+
+ 178. Living sap [to build, hard]: A slow liquid on tiles with its own laws:
+      runs uphill, sets under quick steps, hardens into a new shape.
+
+ 179. Shed [to build, easy]: Drops leaves, thorns or limbs by a rule, and they
+      lie there as things.
+
+ 180. Slip [to build, hard]: A sheet of mud, sand or snow comes down, stops at
+      rows of stems and leaves a ramp; dug roofs fall with warning.
+
+ 181. Standing water [to build, hard]: Water that stands as a wall, sheet or
+      ball and can be entered or let go. Drawn, not truly flowing.
+
+ 182. Creature [to build, hard]: A body of leaves or a dead stem moves like an
+      animal, has one ability, comes from a plant and can root again.
+
+ 183. Drift [to build, hard]: A patch of ground travels over the map with
+      everything on it.
+
+ 184. A hole you can carry [to build, hard]: A hole that can be picked up, put
+      on a wall or floor, and closed.
+
+ 185. Reaches the level below [to build, medium]: Roots, light or water of one
+      plant come through to the level below and act there.
+
+ 186. Turning ground [to build, hard]: A round of ground turns by quarter
+      turns, or is mirrored, with all that stands on it.
+
+ 187. Quench [to build, easy]: Fire does not enter its circle.
+
+ 188. Folded garden [to build, hard]: A bulb that lays out a ready patch of
+      land and takes it in again.
+
+ 189. Falls another way [to build, hard]: Loose things, water and leaves fall
+      another way in a prepared shape.
+
+ 190. Overgrow [to build, easy]: Grows on the edge of the picture itself and
+      can be brushed off. Never in the way.
+
+ 191. Filter [to build, easy]: The picture itself is changed in a soft ring:
+      fewer colours, outlines, night for day.
+
+ 192. Shell [to build, easy]: A body becomes hard against one kind of harm,
+      for itself or lent.
+
+ 193. Balance [to build, medium]: A narrow stem where the lean must be held
+      with left and right.
+
+ 194. Tilt [to build, hard]: A small plate of ground leans; loose things and
+      water go to the low side.
+
+ 195. Taken over by the ghosts [to build, hard]: The haunting takes a plant
+      over: small wrong signs, its ability against you, and a way back.
+
+ 196. Endless ground [to build, hard]: Ground that ends where it began:
+      leaving on one side enters on the other.
+
+ 197. Skip days [to build, easy]: The player stays inside while days go by,
+      and sees what changed.
+
+ 198. Lens [to build, medium]: A round of the picture is shown larger or
+      farther.
+
+ 199. Makes you big [to build, medium]: The player is drawn larger for a
+      while: longer reach and step, heavier, narrow ways shut.
+
+ 200. Carve [to build, hard]: Running water or wind lowers soft tiles over
+      days and cuts steps.
+
+ 201. Depth [to build, hard]: The mud has named layers; roots drink, mark or
+      wake one of them.
+
+
+==============================================================================
+WHAT CAN SET IT OFF (23)
+==============================================================================
+
+ 202. Hour, moon and season [first simple version built]: Beyond dawn, dusk
+      and night: a set hour, drifting clock, moon, season, one day in the
+      year, stars.
+
+ 203. Strength in numbers [first simple version built]: Past a number of its
+      kind that touch, the group does one thing none can do alone.
+
+ 204. Last act [first simple version built]: When it or a neighbour dies, one
+      last act runs, chosen by age and cause.
+
+ 205. Stepped on, weight [built]: Notices a foot or something heavy. Still
+      missing: how heavy, how many times, breaking under load after a creak.
+
+ 206. Sound [built]: A note, clap or noise in reach. No microphone.
+
+ 207. Knows its family [first simple version built]: Mother, child, sibling or
+      stranger; how many generations.
+
+ 208. Who is near [built]: Still missing: what is in the hand, tired, cold,
+      hurt, asleep; the state of plants and animals.
+
+ 209. Unseen [first simple version built]: Only outside the picture or behind
+      the back; or only while looked at.
+
+ 210. Wet, dry, rain [built]: Its own wetness or the weather.
+
+ 211. How one moves [first simple version built]: Running, walking backward,
+      creeping, stopping short, even steps, sitting, lying.
+
+ 212. Light and shade [built]: Sun, lamp or shadow falls on it.
+
+ 213. Stillness [built]: Somebody has not moved for a while.
+
+ 214. Cut [built]: Where and how it was cut.
+
+ 215. Feels how you touch it [to build, easy]: Told apart: stroke, long press,
+      knock, shake, twist, with direction and number.
+
+ 216. Needs a certain neighbor [to build, easy]: A pair of kinds (sling and
+      pod, lens and lamp) does something between them.
+
+ 217. Late answers [to build, easy]: The answer comes a minute, a day or a
+      season after the cause; or waits for one person.
+
+ 218. Several things at once [to build, easy]: Several conditions at once, in
+      order, or every nth time.
+
+ 219. Tune [to build, medium]: A short row of notes or knocks is recognised
+      loosely, or a chord adds up at one spot, and is finished or answered.
+
+ 220. While you were gone [to build, easy]: Worked out when one comes back
+      from another land or opens the game again; seen at first look.
+
+ 221. Planted in a shape [to build, easy]: Planted in a ring, row, square or
+      spiral, something happens inside or at the end.
+
+ 222. Two at once [to build, easy]: Needs two bodies in place: a villager, a
+      beast or a stone counts.
+
+ 223. Notices what changed [to build, medium]: Keeps a usual day and answers
+      only to what is new or missing.
+
+ 224. Distance [to build, easy]: Stronger or weaker with distance to one
+      being.
+
+
+==============================================================================
+WHAT A PLANT CAN REMEMBER AND WANT (22)
+==============================================================================
+
+ 225. Likes or dislikes you [first simple version built]: A number for each
+      being it met, moved by deeds, fading with time.
+
+ 226. Everything costs something [built]: Every ability takes something.
+
+ 227. Bonded pairs [to build, easy]: Two beings are tied for good, know each
+      other's place, and miss each other.
+
+ 228. Passed down [to build, easy]: What a plant lived through (scar, fear,
+      skill, liking) changes its seeds.
+
+ 229. Plant diary [to build, medium]: Up to eight short entries per plant
+      {day, what, who, where}, kept, dropped, shown.
+
+ 230. New power at every age [to build, easy]: Another ability at each stage
+      of life, up to a hundred years.
+
+ 231. Ground memory [to build, easy]: Tiles keep what stood, died or walked
+      there and hand it to what grows next.
+
+ 232. Learn [to build, medium]: Gets one ability from the list by seeing,
+      being taught or trying, keeps what worked; can teach by showing.
+
+ 233. How you raised it [to build, easy]: How a seedling was handled (dark,
+      music, bent, many hands) picks its ability.
+
+ 234. Chain [to build, medium]: What one plant does sets off the next, with
+      both, either, not, wait and hold; a cap on signals.
+
+ 235. Wish [to build, medium]: Lacks one thing, shows it, works toward it in
+      small steps, and is another plant once it has it.
+
+ 236. People notice it [to build, medium]: People notice a certain plant, have
+      a habit and a saying for it, and miss it when it is gone.
+
+ 237. Calm or bold [to build, easy]: Calm and bold as two numbers that go over
+      to neighbours and change pace and reach.
+
+ 238. Choose [to build, medium]: Weighs two or more things by need, kin and
+      chance, alone or by vote, or says no; the hesitation is seen.
+
+ 239. Plants that lie [to build, medium]: What is shown and what is true are
+      kept apart; others learn whom to believe.
+
+ 240. Name [to build, easy]: The name the player typed changes kinship, lean
+      or growth.
+
+ 241. Jobs in the bed [to build, medium]: Plants of a bed take different
+      duties, change over, and keep small customs.
+
+ 242. Debts [to build, easy]: Who gave what to whom; paid, forgiven, handed
+      on.
+
+ 243. Remembers your last game [to build, medium]: One line in a new world
+      knows a bit of the last. Kept in the browser.
+
+ 244. Chance [to build, easy]: Odds of chosen events in its ring, borrowed
+      from later.
+
+ 245. Follows stones you lay [to build, medium]: Stones laid round it are read
+      as a rule for what it does: closer, only at night, like the north one.
+
+ 246. Send a plant to someone [to build, hard]: A plant packed into a short
+      code for another player, checked on arrival.
+
+
+==============================================================================
+THE 3 THAT CANNOT BE DONE
+==============================================================================
+
+ - Bending a plant into any shape by hand. Instead you train it into a few
+      clear shapes, piece by piece.
+
+ - Walking upside down under a roof. Instead you go hand over hand below it,
+      or things fall upward.
+
+ - Gravity in any direction, like walking around a tree trunk. Instead water
+      and beetles run around the trunk.
+
+
+==============================================================================
+PART 2: ABILITIES WRITTEN SO FAR (491)
+==============================================================================
+
+Each line is what the game writes in your notebook after you have seen it
+happen once.
+
+
+The 378 made from blocks that are built
+---------------------------------------
+
+ 1. Its old stems held a climber. The thin new ones tore. (fairly common)
+ 2. Bent down and let go, the young stem threw its holder up to the ledge.
+      (fairly common)
+ 3. After a step on its root, the loose stone beside it lay in pieces. (fairly
+      common)
+ 4. Its roots reached the far side and carried a walker over the water.
+      (fairly common)
+ 5. At dusk its leaves closed round the sleeper and kept the cold out. (fairly
+      common)
+ 6. The dry leaf sheath slid down the slope with its rider. (fairly common)
+ 7. Under its dry head, a fall from the rim became a drift. (uncommon)
+ 8. Watered, its root swelled and moved the loose stone one step. (common)
+ 9. Someone blew into it, and it gave one low note. (common)
+ 10. The leaf carried a person who kept to its middle. (fairly common)
+ 11. Carried overhead, the leaf kept the rain off all day. (common)
+ 12. After three even steps past it, its lamps came on. (uncommon)
+ 13. At dawn its hairs held enough water for one handful. (common)
+ 14. Days after the rain, water still stood between its leaves. (common)
+ 15. It leaned toward the place where water lay under dry earth. (common)
+ 16. By morning the ground around its roots was damp from below. (common)
+ 17. The seedlings on its shaded side outlived the others. (common)
+ 18. Its fallen leaves had turned the ground dark and loose. (common)
+ 19. Its thick root rotted and left a soft place in the hard crust. (common)
+ 20. Not a drop fell under the leaf. (fairly common)
+ 21. Behind it the air was still. (common)
+ 22. The animals went round it. What grew inside was whole. (common)
+ 23. It was warm in the frost, and the snow around it had gone. (fairly
+      common)
+ 24. Its flowers had shut before the first drop fell. (common)
+ 25. An animal walked past the person standing still in it. (common)
+ 26. The canes let a person through and stopped what came behind. (fairly
+      common)
+ 27. A running step on the cushion ended one ledge further on. (fairly common)
+ 28. It swung a person over the gully and came back empty. (uncommon)
+ 29. On its wet leaves a walker went twice as far in a step. (common)
+ 30. For a while after it, steps made no sound. (common)
+ 31. Animals had come from far off to lick its leaves. (fairly common)
+ 32. One animal tried it. The rest left the whole bed alone. (common)
+ 33. Its seeds rode on a sleeve and came up somewhere else. (common)
+ 34. Its ripe pods split at a touch and threw their seeds. (common)
+ 35. One breath emptied its head. The seeds drifted toward others of its kind.
+      (common)
+ 36. Bees were on it all day, and everything near it set seed. (common)
+ 37. One sour leaf, and the walk seemed shorter. (common)
+ 38. The cut stem dripped clean water for a while, then closed. (fairly
+      common)
+ 39. Rain ran along its grooved leaf and reached the dry ground. (common)
+ 40. It was cut and left, and the plants around it stood taller. (common)
+ 41. The branch was bent down, and a new plant stood at its tip. (common)
+ 42. A night on its dry fronds left the ground cold behind. (common)
+ 43. Its leaves had rolled up tight before the frost came. (common)
+ 44. Something brushed past in the dark, and its dry pods rattled. (fairly
+      common)
+ 45. Some days after the cut, hard drops had formed along it. (uncommon)
+ 46. Pulled and dried, its leaf came apart in long threads. (common)
+ 47. Where no daylight came, it gave a weak light of its own. (rare)
+ 48. The black dust fell to the floor around it. (rare)
+ 49. The leaf eaters chose it and spared its neighbours. (common)
+ 50. What was put in its hollow trunk was dry a season later. (fairly common)
+ 51. The storm was not heard inside the old trunk. (uncommon)
+ 52. Under it the noon was bearable. (common)
+ 53. Its down, worn under the shirt, kept the frost out. (fairly common)
+ 54. Small frogs lived in its cups and called before rain. (uncommon)
+ 55. Cut to the ground, it sent up more stems than before. (common)
+ 56. Its roots had knitted a floor over the shallow water. (fairly common)
+ 57. Mist hung in its needles and fell under it as rain. (fairly common)
+ 58. Its fallen leaves were deep enough to jump into. (common)
+ 59. It opened at the same hour, clouds or not. (fairly common)
+ 60. Each step on it left a light that took a while to fade. (rare)
+ 61. It had grown down the wall far enough to climb from above. (uncommon)
+ 62. Its root reached the bottom of the shaft and held a person's weight.
+      (rare)
+ 63. The stubs of its old leaves made steps up the rock. (fairly common)
+ 64. Its branches had grown into the next tree and carried a walker. (rare)
+ 65. A gust bent it down and let it go with a person on it. (uncommon)
+ 66. A stone rolled onto the bent leaf and was thrown far off. (uncommon)
+ 67. In the rain the cushion was tight, and threw a walker higher. (uncommon)
+ 68. It moved in the wind, and carried its rider over when the gust came.
+      (rare)
+ 69. Held into the gust, the broad dry leaf carried its holder off. (rare)
+ 70. The dry pod floated, and took a person to the other bank. (fairly common)
+ 71. The dry bush came loose and rolled off with its rider. (uncommon)
+ 72. After rain the boulder stood loose in its clay and gave way to a hand.
+      (fairly common)
+ 73. The hollow under its roots came out at another of its kind. (uncommon)
+ 74. The fallen trunk was a dry way through the thicket. (uncommon)
+ 75. In the rain its hollow root opened, and a person came out lower down.
+      (rare)
+ 76. Its root shortened and dragged the loose stone along. (fairly common)
+ 77. A pull on one runner, and far down the bed a pod knocked. (fairly common)
+ 78. Wetted, its cord drew tight and brought the stone closer. (fairly common)
+ 79. The wind dropped seeds of other plants among its hairs. (common)
+ 80. It caught the thing that came past and drew it in. (uncommon)
+ 81. Its branches swept the animal to one side and settled. (fairly common)
+ 82. What came at it was pressed back three steps. (uncommon)
+ 83. It opened under the walker and moved them one step on. (fairly common)
+ 84. A gust in its long leaves swept the loose seeds along. (common)
+ 85. Its tendrils closed on a wrist and held it through the gust. (fairly
+      common)
+ 86. It held the animal by one foot for a moment and let go. (fairly common)
+ 87. Its leaf shut on what stepped there, and opened again empty. (fairly
+      common)
+ 88. Across the sticky mat every step took twice as long. (common)
+ 89. Its crushed leaf cooled the feet, and the walk went faster. (common)
+ 90. Its woody knees stood above the water, one step apart. (uncommon)
+ 91. In the frost it stood stiff and could be walked across. (uncommon)
+ 92. The snow lay behind it in a bank and melted there in spring. (fairly
+      common)
+ 93. At dusk the hedge closed, and nothing came in until dawn. (uncommon)
+ 94. The gap in the hedge was somewhere else each week. (rare)
+ 95. Rain washed the crust off, and old seeds lay open under its roots.
+      (fairly common)
+ 96. Where its sap had run, the stone broke at the next touch. (uncommon)
+ 97. It grew along the slope, and water followed the line it made. (fairly
+      common)
+ 98. Water came down along its root into the cave, drop by drop. (uncommon)
+ 99. The dew of the whole leaf ran to its tip and down to the earth. (common)
+ 100. Its folds stood wide after the rain and closed as it was used up.
+      (uncommon)
+ 101. In the driest week its stem still gave one swallow. (fairly common)
+ 102. Trodden on, it gave back the rain it had taken in. (common)
+ 103. Animals had hidden seeds under it and not come back for all. (fairly
+      common)
+ 104. Turned earth under it sprouted with plants nobody had sown. (fairly
+      common)
+ 105. The water round it froze first and carried a person. (uncommon)
+ 106. On the first cold morning thin ribbons of ice stood on its stem. (fairly
+      common)
+ 107. When its note sounded, the wet ground went hard. (rare)
+ 108. Snow lay on its branches. The ground under them was bare and dry.
+      (fairly common)
+ 109. In the storm the space among its stems was quiet. (fairly common)
+ 110. Those who slept in it in the ruins woke without cold breath near them.
+      (very rare)
+ 111. The rain ran off the closed leaves all night. (uncommon)
+ 112. The bark lay soft on the shoulders, and thorns did not go through.
+      (fairly common)
+ 113. Its long leaves, tied at the neck, sent the rain off behind. (fairly
+      common)
+ 114. Around the neck it stayed green, and the dust kept away. (rare)
+ 115. Pressed inside the coat, the moss held the warmth. (common)
+ 116. With its hooked stems on the coat, animals took the wearer for a bush.
+      (common)
+ 117. The ripe ball broke underfoot, and nobody could see through the cloud.
+      (fairly common)
+ 118. Lit from behind, its shadow stood like a person, and was followed.
+      (rare)
+ 119. After dusk its leaves hung down, and no eye found what sat behind.
+      (fairly common)
+ 120. The jelly of the cut leaf took the heat out of a burn. (common)
+ 121. Someone clapped three times. It gave the three back a moment later.
+      (fairly common)
+ 122. At dusk it gave back the last sound of the day. (uncommon)
+ 123. Its answer came late in the wide part and at once near a wall.
+      (uncommon)
+ 124. Struck in passing, each hollow stem had its own note. (common)
+ 125. Wind crossed its broken stems, and they gave one long low note. (common)
+ 126. Blown between two thumbs, one blade called, and an animal looked up.
+      (common)
+ 127. Its iced twigs touched, and the sound carried across the ravine. (fairly
+      common)
+ 128. A drop fell in its hollow, and the cave had a slow even beat. (fairly
+      common)
+ 129. A stone rolled against its dry fruit, and it sounded like a door.
+      (fairly common)
+ 130. A pull on the runner shook the pods at its far end. (fairly common)
+ 131. After dark it hummed with crickets until the air got cold. (fairly
+      common)
+ 132. In the heat its fruit burst with a crack, and everything near ran.
+      (uncommon)
+ 133. When one was struck, the others near it sounded too. (uncommon)
+ 134. Behind the thick moss, the voice in the ruins could not be heard.
+      (uncommon)
+ 135. The crickets in it stopped, and only then were the steps heard. (fairly
+      common)
+ 136. Rain on its thick leaves made no sound, and the drip could be heard.
+      (fairly common)
+ 137. It gave light until something came near. Then it went dark. (uncommon)
+ 138. After a day in the sun its seeds shone for a while in the dark. (rare)
+ 139. It had no light of its own, and doubled the light that reached it.
+      (uncommon)
+ 140. Its dust flared once over the flame and lit the whole room. (uncommon)
+ 141. Its dry sap gave a blue flash when it was broken in the dark. (rare)
+ 142. Daylight went in at its leaf and came out at its root in the cave.
+      (rare)
+ 143. It lit up at a voice and went out in the silence. (rare)
+ 144. In the gust all its lamps came on together. (rare)
+ 145. On warm nights small lights gathered in its branches. (rare)
+ 146. When the clouds came, it opened a pale lamp in the grey. (uncommon)
+ 147. Under it, at noon, the evening flowers had opened. (uncommon)
+ 148. It drew its leaves together, and the lamp behind it was gone. (uncommon)
+ 149. It drank the lamp dark, and afterwards it glowed by itself. (rare)
+ 150. Inside the bend of the hedge it was spring some weeks early. (fairly
+      common)
+ 151. After sunset the cushion gave back the warmth of the day. (fairly
+      common)
+ 152. It lay warm in the hand for a night, also in the ruins. (rare)
+ 153. Two leaves rubbed together grew warm and smelled of rain. (fairly
+      common)
+ 154. The heap of its cut leaves steamed on the cold morning. (common)
+ 155. Fruit left under it was still fresh weeks later. (fairly common)
+ 156. A lump of winter ice lay under its leaves until midsummer. (fairly
+      common)
+ 157. Water poured on it turned to steam, and the wall was gone in the white.
+      (uncommon)
+ 158. At sunrise there was a small bow of colours in its mist. (uncommon)
+ 159. At dusk mist lay round it, and nothing saw past the edge. (uncommon)
+ 160. The wet place around it could be walked on after a week. (fairly common)
+ 161. Shaken, it threw off its water and the ground stayed dry under it.
+      (common)
+ 162. What it had drunk from the brown pool stood clear in its leaves. (fairly
+      common)
+ 163. Rain stood on its leaf in one bead, then ran off to the earth. (fairly
+      common)
+ 164. Its cup filled, tipped over, knocked on the stone, and rose again.
+      (uncommon)
+ 165. It dripped all through the driest afternoon. (fairly common)
+ 166. The grass lay flat, and only then did the gust arrive. (common)
+ 167. One leaf moved in still air, where a crack led further down. (fairly
+      common)
+ 168. Its long leaf crooked toward the hill an hour before the animal came.
+      (fairly common)
+ 169. Its scales stood open in dry air and had closed by the time of rain.
+      (common)
+ 170. In the cave its roots snapped softly before anything came round the
+      corner. (uncommon)
+ 171. One was touched in the garden. Its cutting in the cave folded too.
+      (rare)
+ 172. The first step did nothing. At the second it closed. (uncommon)
+ 173. It no longer folded for the one who passed every day. (fairly common)
+ 174. It had put out one leaf for every visit. (fairly common)
+ 175. Its petals had a pale ring for every night of frost. (uncommon)
+ 176. The cut stem showed wide years and narrow ones. (fairly common)
+ 177. Dark bands on its bark showed how high the rain had stood. (fairly
+      common)
+ 178. Deep in the cave its leaves rose and sank with the day outside.
+      (uncommon)
+ 179. It flowered on one day, and so did every other of its kind. (very rare)
+ 180. All plants of its kind opened at the same moment, far apart. (rare)
+ 181. Its leaves had the shape of the plant it climbed on. (uncommon)
+ 182. Where the lamp plant stood beside it, it lit up as well. (rare)
+ 183. It was taken for a stone until a stone rolled against it. (uncommon)
+ 184. It bent the way its neighbour was bent, a moment later. (uncommon)
+ 185. It did at dawn what had been done to it the day before. (rare)
+ 186. It opened for the one who watered it, and stayed shut for others.
+      (uncommon)
+ 187. Months later it still hummed the notes someone had blown nearby. (rare)
+ 188. It stood one step nearer to the water every morning. (uncommon)
+ 189. The storm had carried it over the ridge, and it had rooted there.
+      (uncommon)
+ 190. It never stood where it had been left. (very rare)
+ 191. They stopped at the same place each year and left seedlings there.
+      (rare)
+ 192. It turned after the lamp and stayed turned when the lamp was gone.
+      (uncommon)
+ 193. Pulled up and set on the ground, it came along for a while. (very rare)
+ 194. Its runner had grown along behind the walker and showed the way back.
+      (rare)
+ 195. Its leaves turned to the living and not to the shape beside them. (rare)
+ 196. Someone stepped on one and stood at the other. (very rare)
+ 197. The plant stood where the stone had been, and the stone here. (very
+      rare)
+ 198. A seed was laid at its foot. By morning there was another. (rare)
+ 199. Ants carried its seeds off, and the seedlings stood along their path.
+      (common)
+ 200. It leaned along the ant path, toward the thing they were taking apart.
+      (uncommon)
+ 201. A drop fell into its cup and threw the seeds out. (common)
+ 202. Small plants stood along the edge of its leaf and fell when brushed.
+      (fairly common)
+ 203. After rain its seeds turned and drilled themselves into the crust.
+      (fairly common)
+ 204. Let go at the rim, its seed glided to the other wall. (uncommon)
+ 205. It rolled over the plain and left a line of seedlings. (fairly common)
+ 206. Its hard fruit opened only after it had been hot. (uncommon)
+ 207. After the first frost its seeds sprouted, not before. (common)
+ 208. A branch of another plant was bound to it and grew on there. (fairly
+      common)
+ 209. One was watered, and the one beside it stood up too. (fairly common)
+ 210. One leaf was bitten, and the plants around it turned bitter. (fairly
+      common)
+ 211. Its bare threads ran from plant to plant. What one felt, all felt.
+      (uncommon)
+ 212. One ripe fruit fell among the green ones, and they ripened. (fairly
+      common)
+ 213. The fruit near it turned sweet after the first cold night. (fairly
+      common)
+ 214. It smouldered in the sun, and seeds that had slept came up. (uncommon)
+ 215. It was tall when the seedlings were small, and died as they closed over.
+      (common)
+ 216. Insects fell into it, and the earth below grew fat. (fairly common)
+ 217. The white crust thinned round it, and grass came up there. (fairly
+      common)
+ 218. Under its fallen leaves the earth was loose and full of worms. (common)
+ 219. Where it had greened the mud, the wind raised no more dust. (common)
+ 220. Eaten to the ground, it came back twice as thick. (common)
+ 221. Birds slept in it. Plants from elsewhere came up beneath. (fairly
+      common)
+ 222. The animals lay down beside it and did not get up for hours. (fairly
+      common)
+ 223. At its low note whatever moved in the dark lay still. (rare)
+ 224. It held what ran across it long enough to walk away. (uncommon)
+ 225. Midges stuck to its drops, and the bed beside it had none. (fairly
+      common)
+ 226. Its broad leaf took the wind, and behind it the dust came down. (fairly
+      common)
+ 227. The seeds that blew over the plain ended in its net. (fairly common)
+ 228. Seeds dropped by a passing animal stayed in its cup. (fairly common)
+ 229. Its dust stuck to what had passed, and the shape could be seen. (rare)
+ 230. In the ruins its leaves turned toward the place where the cold came
+      from. (rare)
+ 231. Its root had crept to a bead of dark glass and stopped there. (very
+      rare)
+ 232. Its hairs were black, and the air in the room was clear. (rare)
+ 233. Its light went out, and nothing in the room moved until morning. (very
+      rare)
+ 234. Round it the breath no longer showed, and the cold stayed back. (rare)
+ 235. It said the same three notes in another corner, and the steps went
+      there. (rare)
+ 236. Its sap, rubbed on other leaves, kept the animals off them. (common)
+ 237. Something shook the branch, and ants came out of its thorns. (uncommon)
+ 238. In every strong wind it let a few seeds go, never all. (common)
+ 239. A handful of good earth lay ready in the fork of its trunk. (fairly
+      common)
+ 240. The mud its roots had cleaned was smooth and held a shape. (fairly
+      common)
+ 241. At dusk it held one drop of sweet water in each flower. (common)
+ 242. The fruit grew on the bare trunk, low enough for a child. (fairly
+      common)
+ 243. Beside someone who had sat there a while, it let one fruit fall.
+      (common)
+ 244. Water stood in the hole its dead root had left. (fairly common)
+ 245. One of its nuts was enough until evening. (fairly common)
+ 246. Its fruit hung on in the snow and was good then. (fairly common)
+ 247. When the nights froze and the days thawed, its cut ran sweet. (fairly
+      common)
+ 248. Hung between two stems, it held a sleeper off the wet ground. (uncommon)
+ 249. Under it people slept until the light came, whatever the hour.
+      (uncommon)
+ 250. Its crown closed when the hail began. (uncommon)
+ 251. Its middle had died long ago. Inside the ring no wind was felt.
+      (uncommon)
+ 252. Among its fronds the cold breath did not come any nearer. (rare)
+ 253. Snow lay over its bent stems like a roof, and the young plants lived
+      below. (fairly common)
+ 254. Ice filled its cup. The water below had not frozen. (uncommon)
+ 255. Things grew on its branches that would not grow on the ground.
+      (uncommon)
+ 256. Its mat drifted, and other plants grew on it. (uncommon)
+ 257. When the water rose it lifted, and stood above the flood. (uncommon)
+ 258. Its cut stems, lying together, bore a person across. (fairly common)
+ 259. On the pool the raised leaf caught the wind, and the pod ran. (uncommon)
+ 260. On its wet stems the great stone moved with one push. (fairly common)
+ 261. By evening its shoot had pushed the stone off itself. (fairly common)
+ 262. Rain got into the crack, and its seeds split the stone. (fairly common)
+ 263. The water in its split root froze, and the rock gave way. (uncommon)
+ 264. It drank the mud plug dry, and the plug fell to crumbs. (rare)
+ 265. Its roots had loosened the edge, and one could walk down there. (very
+      rare)
+ 266. Cut on one side, the dead trunk fell across the gap. (fairly common)
+ 267. In the passage the cold draught went round the room under its roots.
+      (uncommon)
+ 268. Its yellow dust stayed on the shoes and showed the way taken. (common)
+ 269. Whoever crossed it at dawn left a dark line in the silver. (common)
+ 270. Flowers came up where someone had walked in the wet. (uncommon)
+ 271. Its dried sap stretched, and sprang back to what it was. (uncommon)
+ 272. One end went down, and whoever stood at the other went up. (uncommon)
+ 273. Ice filled its frond stubs, and they bore a climber until noon.
+      (uncommon)
+ 274. The old trunk had rotted from within and was wide enough to sleep in.
+      (fairly common)
+ 275. Its strands hung slack by day and were tight enough to climb after dark.
+      (uncommon)
+ 276. From rim to rim its strands held whoever climbed along them. (rare)
+ 277. Its stem wound up the rock, wide enough for feet. (uncommon)
+ 278. From the crown it let itself down on one great leaf. (uncommon)
+ 279. Dropped thorns lay under it, and what ran there went slowly. (fairly
+      common)
+ 280. What had eaten its fruit walked in circles for a while. (fairly common)
+ 281. The drop on its leaf made one spot so hot that dry leaves smoked.
+      (uncommon)
+ 282. Once lit, its core glowed for a day without a flame. (uncommon)
+ 283. Its bark burned bright and warm and was soon gone. (uncommon)
+ 284. The wind went round the thin husk, and the light in it stayed.
+      (uncommon)
+ 285. The rotten wood shone faintly, and a piece of it was enough. (rare)
+ 286. A twig of it turned the pool blue in the sun. (fairly common)
+ 287. Where its root came through the cave roof, it stood above. (uncommon)
+ 288. In the dark it had grown long and thin toward the way out. (fairly
+      common)
+ 289. At dusk bats left the cave past it, along the shortest way. (uncommon)
+ 290. It grew thickest on one square of ground, and there was reason to dig.
+      (uncommon)
+ 291. In the dry month a straight pale line went through the grass. (rare)
+ 292. On sour ground it flowered blue, and beside it, on sweet, red. (fairly
+      common)
+ 293. Brown and curled for a year, it was green an hour after water. (fairly
+      common)
+ 294. As it dried it closed on what lay in it, and opened in water. (fairly
+      common)
+ 295. One clap, and a row of pods opened one after the other. (uncommon)
+ 296. The steps on it were heard at the next one, far down the path.
+      (uncommon)
+ 297. Its strings sounded higher as the wind grew. (uncommon)
+ 298. Its two small leaves turned slowly in the warm sun, and faster at noon.
+      (fairly common)
+ 299. With the last light every stem lay down, and by dawn they stood. (rare)
+ 300. Where a call had struck the wall, a row of seedlings came up. (uncommon)
+ 301. Its pod burst where it fell and lit the floor of the shaft. (uncommon)
+ 302. The thrown pod broke into fog a few steps ahead. (fairly common)
+ 303. It was thrown in front of the animals, and they lay down. (uncommon)
+ 304. The seed ball fell on the crust and brought its own earth. (fairly
+      common)
+ 305. The full pod was thrown over the gap and wetted the far bank. (fairly
+      common)
+ 306. A branch of it kept glowing in the hand for a long while. (uncommon)
+ 307. A leaf of it, held up, silenced the steps around its bearer. (uncommon)
+ 308. A twig of it stayed warm in the hand until it had dried. (fairly common)
+ 309. Its berry widened the eyes, and the cave had edges. (uncommon)
+ 310. Its root, chewed, kept the cold out until the evening. (fairly common)
+ 311. Its sap dried on the soles, and stone no longer gave a sound. (fairly
+      common)
+ 312. It took a strange seed and gave two back the next day. (uncommon)
+ 313. Steps near it left lights on the ground that went out one by one.
+      (uncommon)
+ 314. A note put into its shell came out again when the room was quiet. (rare)
+ 315. One was watered, and drops ran from its twin across the ravine.
+      (uncommon)
+ 316. The lamp was held to one. Its twin in the cave lit up. (rare)
+ 317. Frost settled on what could not be seen in the room. (uncommon)
+ 318. Its pollen hung in the draught, and there was a figure in it. (rare)
+ 319. The breath of the room grew visible over its wet leaves. (uncommon)
+ 320. After dark all of them lit and dimmed together. (uncommon)
+ 321. A fruit lay under it for the one who had watered it. (fairly common)
+ 322. Seven of them stood in a ring, and inside it no frost fell. (uncommon)
+ 323. Past a dozen of them, the whole room lost its echo. (fairly common)
+ 324. On its last evening it lit the whole garden once. (rare)
+ 325. Dying, it let all the water it had kept go into the bed. (fairly common)
+ 326. In the week it died it threw every seed it had. (fairly common)
+ 327. As it dried up, the animals came and lay down around it. (rare)
+ 328. At noon each day the whole bed went still for an hour. (fairly common)
+ 329. Nobody saw it flower, and every morning there were petals on the path.
+      (uncommon)
+ 330. It pricked only those who ran. (fairly common)
+ 331. Its pod was thrown into the dark corner, and the steps went there.
+      (rare)
+ 332. Where its pod broke, the animals left the bed in peace. (fairly common)
+ 333. Its pod cracked on the far wall, loud enough to turn a head. (fairly
+      common)
+ 334. Carried ahead like a lamp, a branch of it cleared the midges. (fairly
+      common)
+ 335. Its bough dripped mist round whoever carried it. (uncommon)
+ 336. After its berry the long way home was shorter. (common)
+ 337. After its fruit every step was slow and firm. (uncommon)
+ 338. It kept the strange seed overnight and laid clay beside two new ones.
+      (fairly common)
+ 339. Along the way people took past it, the earth grew dark and loose.
+      (fairly common)
+ 340. Around it, feet stood dry in the middle of the mud. (fairly common)
+ 341. In the dust near it every step left a dark, damp print. (uncommon)
+ 342. After every rain, a little more of the boulder was earth. (common)
+ 343. Overnight its roots had worked the loose stone into clay. (fairly
+      common)
+ 344. A note sung to one came out of the other, across the ravine. (uncommon)
+ 345. Kicked up, its pollen settled on what lay hidden in the grass. (fairly
+      common)
+ 346. All of its kind opened and closed together, once in a long breath.
+      (fairly common)
+ 347. Each morning something lay under it that had been missing the day
+      before. (uncommon)
+ 348. For the one who had watered it often, it held a leaf over the rain.
+      (fairly common)
+ 349. It had sweet drops only for the one who came with water. (fairly common)
+ 350. For someone it knew well it stayed lit. (uncommon)
+ 351. When someone ran past, it flashed along the whole path. (uncommon)
+ 352. Whoever ran through it came out covered in its seeds. (common)
+ 353. At running feet it shut and took the sound with it. (fairly common)
+ 354. At noon its leaves turned flat and made a room of shade. (common)
+ 355. At noon its pods went off one after another. (fairly common)
+ 356. It gave light only behind the back of the one who looked for it. (rare)
+ 357. Its note came only when no one was looking its way. (uncommon)
+ 358. Where enough of them stood, the bog bore a person. (fairly common)
+ 359. One alone was silent. A whole bed of them brought the birds. (fairly
+      common)
+ 360. Alone each of them bent. Together they stopped the wind. (common)
+ 361. A year after its death the ground there was the best in the garden.
+      (common)
+ 362. As it died, its roots let go of the rock, and the rock fell apart.
+      (uncommon)
+ 363. On the day it dried up it gave all its notes, one after another. (rare)
+ 364. Dead and brown, it gave off warmth for one more night. (uncommon)
+ 365. The wet end of the row fed the dry end, leaf by leaf. (fairly common)
+ 366. A light at the mouth of the cave went inward from plant to plant. (rare)
+ 367. The warmth of the fire went down the row in the night. (uncommon)
+ 368. Its great leaf beat once and blew the dust out of the passage. (fairly
+      common)
+ 369. In the gust its bell drew the loose seeds in and closed on them.
+      (uncommon)
+ 370. One leaf lit at a time, a little ahead, all the way home. (rare)
+ 371. Taken hold of, its runner showed the way to water, a turn at a time.
+      (uncommon)
+ 372. Small white shoots pointed the way out for whoever stood still. (rare)
+ 373. A tendril took hold of the stone in the path and drew it aside. (fairly
+      common)
+ 374. It reached down and drew the one on the ledge up by the wrist. (rare)
+ 375. Its cut tip kept turning in the hand toward the nearest hollow.
+      (uncommon)
+ 376. A fire by one, and the snow went from the other. (rare)
+ 377. On the first warm day of the year it gave one long note. (fairly common)
+ 378. In winter its leaves were gone, and the way through stood open.
+      (uncommon)
+
+
+The 113 that wait for blocks still to be built
+----------------------------------------------
+
+ 379. The hedge let through whoever carried nothing, and closed behind.
+      (uncommon)
+ 380. At three rising notes the stems leaned apart. (rare)
+ 381. The root floor sank and the way opened under something heavy. (uncommon)
+ 382. All day it was a wall. After dark there was a gap in it. (uncommon)
+ 383. It opened for the one who carried a leaf of its own kind. (rare)
+ 384. It was a wall to anyone who ran, and gave way to slow steps. (uncommon)
+ 385. A fruit was laid in its fork, and the thorns lay down. (rare)
+ 386. For a while after its fruit, hands kept hold of bare rock. (uncommon)
+ 387. Whoever had eaten it came down softly from the ledge. (rare)
+ 388. A pod held in the mouth gave six slow breaths under water. (uncommon)
+ 389. A smooth stone was left in its cup. A seed lay there next day. (fairly
+      common)
+ 390. Watered in the drought, it paid back later with fruit. (fairly common)
+ 391. It took one ripe fruit of another plant and gave back a cutting.
+      (uncommon)
+ 392. One leaf, held out, made a lee for whoever walked behind. (fairly
+      common)
+ 393. Where the ground was hollow, its pods ticked faster. (uncommon)
+ 394. The note was higher the nearer someone stood to the edge. (uncommon)
+ 395. A stone let down on its string rang once for each floor passed. (rare)
+ 396. Knocked, its fruit gave a dull sound on the day it was ripe. (common)
+ 397. The stem gave three rising creaks, and then it tore. (fairly common)
+ 398. It opened in the air into threads and came down over the runner.
+      (uncommon)
+ 399. Where feet had passed for a week, low flowers stood in a line. (fairly
+      common)
+ 400. It never grew where anyone walked, and the path stayed open. (fairly
+      common)
+ 401. After a week without feet, the way was closed again. (uncommon)
+ 402. Between its roots the mud had set as hard as brick. (fairly common)
+ 403. Its sap ran over the loose stones and made one stone of them. (uncommon)
+ 404. The trodden ground around it could be dug with one hand. (common)
+ 405. Where lightning had met its root, the sand was glass. (very rare)
+ 406. What was called beside it was heard again at the next frost. (rare)
+ 407. One opened at noon here, and the other in the night of the cave.
+      (uncommon)
+ 408. Someone leaned on one tree, and the other bent. (uncommon)
+ 409. The dead vine stood on for years, stiff as a ladder. (uncommon)
+ 410. Its bent dead stems still kept the rain off for a winter. (fairly
+      common)
+ 411. Dry, the fruit became a bowl. (common)
+ 412. After its death the trunk floated and could be stood on. (uncommon)
+ 413. The dead stem was hollow. Water poured in at the top came out below.
+      (fairly common)
+ 414. The root came out slowly, a pull and a rest, all five steps of it.
+      (common)
+ 415. Its vine was tied to the plug, and whoever walked back drew it out.
+      (uncommon)
+ 416. Pulled at together with its root, the stone lid came up. (uncommon)
+ 417. Their leaves fell into step, and a wave ran through the bed. (fairly
+      common)
+ 418. The first seed it dropped lay in a crack where its own kind stood.
+      (fairly common)
+ 419. In the hard winter a pile of seeds lay ready for the birds. (fairly
+      common)
+ 420. Its branches hung lower for the one who had watered it most. (uncommon)
+ 421. A thorn grew at the height where it had been stepped on. (fairly common)
+ 422. The seedlings were already open toward the one who had tended the
+      mother. (uncommon)
+ 423. The mother had been cut. Her seedlings grew with thicker bark.
+      (uncommon)
+ 424. Its mother had met the shapes. The seedling closed when they came.
+      (rare)
+ 425. Two were planted together, and each always leaned toward the other.
+      (fairly common)
+ 426. One of the pair was cut, and the other lost its leaves that week.
+      (uncommon)
+ 427. Beets came up well where beans had stood the year before. (common)
+ 428. Where the old tree had stood, its seedlings came up first. (fairly
+      common)
+ 429. Grown in the dark, it lit up at every small sound. (rare)
+ 430. Beside the reeds that hummed, it grew longer strings. (rare)
+ 431. Bent as a seedling, it made a seat in later years. (uncommon)
+ 432. It stood in many hands, and pulled its leaf away from none. (fairly
+      common)
+ 433. It was a cushion for years, then a bush, then a tree. (rare)
+ 434. In its first years it carried nobody. In its tenth it carried two.
+      (uncommon)
+ 435. One leaf was bitten. A minute later the last one in the row closed.
+      (uncommon)
+ 436. Whoever stooped through the slit stood in a dry room with a window.
+      (rare)
+ 437. Behind its hanging leaves there was space for one person to stand.
+      (fairly common)
+ 438. From outside it was one bush. Inside it took forty steps to cross. (very
+      rare)
+ 439. At noon it lay flat and could be walked on. At dusk it stood up.
+      (uncommon)
+ 440. In rain it stood up tall and lifted its crown above the water. (fairly
+      common)
+ 441. At a knock it closed to a ball and opened when it was quiet. (fairly
+      common)
+ 442. In the frost the soft leaf went hard and bore a load. (fairly common)
+ 443. Pushed, the closed plant rolled one step and opened there. (uncommon)
+ 444. Late in the evening its leaves moved as someone had walked at noon.
+      (rare)
+ 445. The leaves bent one by one along the way the animal had taken.
+      (uncommon)
+ 446. Through the hole in its leaf the roots under the path could be seen.
+      (uncommon)
+ 447. For a moment after its juice, the wet ground was darker than the dry.
+      (fairly common)
+ 448. Held to the eye, the red petal showed only what was warm. (uncommon)
+ 449. Under its wing of leaf all the steps of the day lay in the dust.
+      (uncommon)
+ 450. Through its dark petal the room was empty except for one place. (very
+      rare)
+ 451. Two that had touched for a year had one skin and both habits. (rare)
+ 452. Two shoots of different plants grew up as one stem with two kinds of
+      leaves. (very rare)
+ 453. Warm air went up in its stem and drew fresh air in below. (uncommon)
+ 454. Its leaves opened and closed, and the water stood a step higher.
+      (uncommon)
+ 455. In the night the water rose in its root to the upper bed. (rare)
+ 456. Inside its circle the seedlings were a week ahead. (very rare)
+ 457. Fruit laid in its shade was as fresh as on the first day. (very rare)
+ 458. It stood in the coat by the door, and the shapes went to it. (rare)
+ 459. The sound of steps went round the far side of the room. (rare)
+ 460. In the evening its shadow crossed the gap and carried a walker. (very
+      rare)
+ 461. Its shadow moved over the bed and left it cooler all day. (common)
+ 462. A strip of green stood only where its shadow lay at noon. (fairly
+      common)
+ 463. Whoever stood in its shadow could not be told from it. (uncommon)
+ 464. The coal went from dry leaf to dry leaf in a slow line. (fairly common)
+ 465. A burned strip stood between the fire and the bed. (uncommon)
+ 466. One drop on its leaf sent a thin beam across the room. (uncommon)
+ 467. Its shiny leaf threw the sun into the passage. (uncommon)
+ 468. It laid one stone on another, and by winter there was a wall. (uncommon)
+ 469. Over the pit its roots knitted, row by row, until they held. (rare)
+ 470. From the walls its branches met overhead and closed. (uncommon)
+ 471. It had watched the lamp plant all winter. In spring it gave light. (very
+      rare)
+ 472. It pushed the stone, failed, and pushed from the other side. (rare)
+ 473. It fed the mole, and the mole dug its bed. (uncommon)
+ 474. An animal carried its seed up the wall for the sweet skin around it.
+      (fairly common)
+ 475. For the shelter, birds sowed the bare ground around it. (fairly common)
+ 476. One branch came down and lifted the seed to its crown. (uncommon)
+ 477. To the one who was hurt it bent down a leaf with water in it. (uncommon)
+ 478. By morning the pebbles lay in rows, the smallest first. (uncommon)
+ 479. It played the first three notes and waited for the fourth. (rare)
+ 480. Its flowers opened only on nights with a full moon. (uncommon)
+ 481. Only someone walking backward found the gap in it. (very rare)
+ 482. At soft steps it stayed open and went on shining. (uncommon)
+ 483. Stroked from stem to tip, the hairy leaf gave off warmth. (common)
+ 484. One knock, and the sleeping seeds in the pod sprouted. (uncommon)
+ 485. A hand was held on the bud until it opened. (fairly common)
+ 486. It crept closer only while no one looked. (rare)
+ 487. It shaded strangers and let the light through to its own. (uncommon)
+ 488. Beside the bent stem, the round pod was in the right place to be thrown.
+      (rare)
+ 489. The lens leaf stood by the dry one, and at noon there was a coal. (rare)
+ 490. It hummed deeper the heavier the thing someone carried past. (uncommon)
+ 491. Its fronds closed round the wounded one and opened when they could
+      stand. (rare)
+

@@ -1,0 +1,2 @@
+# builds my own copy so the shared src stays on the last good version
+H=/tmp/claude-0/s/948338513693/scratchpad/POCKET/HERD; rm -rf $H/pk; mkdir -p $H/pk; for f in /home/user/game-plan/pocket/*; do n=$(basename $f); case $n in build.mjs|src) cp -r $f $H/pk/;; out*) ;; *) ln -s $f $H/pk/$n;; esac; done; mkdir -p $H/pk/.cache; cp $H/v2.js $H/pk/src/herd.js; cd $H/pk && node build.mjs /home/user/game-plan/one-plant ${1:-$H/out} 2>&1 | tail -4

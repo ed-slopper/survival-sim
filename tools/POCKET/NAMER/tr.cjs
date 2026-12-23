@@ -1,0 +1,2 @@
+const fs=require('fs');let s=fs.readFileSync('run.cjs','utf8').split("const t=Date.now()")[0];s+=`
+const {Muse,Habit}=X,C={};for(const d of Habit.DO)for(const l of Muse.SAY(d)||[])if(!/[.?] \\w|board|paint|the wood|a nail|no reason|^(Small|Clack|Bits|A |Six|Pluck)/.test(l)){let no=0;for(const on of Habit.ON){const src=Habit.say({on,do:d,to:'nearest plant',amt:1}).toLowerCase();if(Muse.TRUE.some(([a,b])=>a.test(l.toLowerCase())&&!b.test(src)))no++}if(no)console.log(d,no+'/'+Habit.ON.length,l)}`;fs.writeFileSync('tr2.cjs',s);

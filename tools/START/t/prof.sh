@@ -1,0 +1,2 @@
+rm -rf prof; node --cpu-prof --cpu-prof-dir=prof "$@" >/dev/null; node -e "
+const fs=require('fs'),d='prof/',f=fs.readdirSync(d)[0],p=JSON.parse(fs.readFileSync(d+f));const c={},n={};p.nodes.forEach(q=>n[q.id]=q);p.samples.forEach((s,i)=>{const q=n[s].callFrame,k=q.functionName+' '+q.url.split('/').pop()+':'+q.lineNumber;c[k]=(c[k]||0)+p.timeDeltas[i]/1000});console.log(Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,34).map(([k,v])=>k+' '+(v|0)).join('\n'))"; rm -rf prof

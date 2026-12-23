@@ -1,0 +1,13 @@
+# Lines LEAD must join (collected from reports)
+- index.html: data/lore/_index.js, act1-5, calls, people + ui/lore.css + src: carpet, chop, forest, lands, soil, lore, dress, reels (check order in each report)
+- family.js wakeSleeper end: if(typeof sleeperFix==='function')sleeperFix(p,this.age(p),1);
+- family.js load + morning: for(const p of G.people)sleeperFix(p,this.age(p));
+- vaults.js face(s): randomLook(r) -> sleeperLook(v.seed)
+- main.js fresh(): use Lore.opening
+- index.html before main.js: <script src=src/carpet.js></script>
+- lore: index after mix.css <link rel=stylesheet href=ui/lore.css>; before src/core.js data/lore/_index.js, act1-5, calls, people; before main.js src/lore.js; MODS after Family: typeof Lore!=='undefined'&&Lore; Game.fresh: this.story(typeof Lore!=='undefined'&&Lore.opening||[old])
+- ui.js HINTS 1: ['The coloured seeds are ripe. Knock them loose','<b>click the plant</b>']  2: ['Walk over the seeds, then plant one','<b>click dark earth</b>'] (soil rule wording, check with SOIL)
+- balance rerun with soil.js joined (was 25 and 28 days to 50% green for seeds 72, 73)
+- reels: index before src/vaults.js src/reels.js; PLACES wires vaults
+- chop: index before family.js src/chop.js; main.js MODS + `typeof Chop!=='undefined'&&Chop,`; before `if(Wild.has(G.tool)){` add `if(Chop.has(G.tool)){Chop.use(G.tool,o,first);return}`; `2)):Wild.pose()`->`2)):Chop.pose()||Wild.pose()`; `free=Wild.has(G.tool)||` append `Chop.has(G.tool)||`; `&&!Wild.has(G.tool)&&!l.deep`->`&&!Wild.has(G.tool)&&!Chop.has(G.tool)&&!l.deep`; ui.js `...Wild.tools()`->`...Wild.tools(),...Chop.tools()`
+- check cinema: hard glowing disc at player's feet gone? carpet+render recheck

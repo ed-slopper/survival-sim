@@ -1,0 +1,15 @@
+p='/tmp/claude-0/s/948338513693/scratchpad/ROLL/m/src/mutate.js';s=open(p).read()
+def r(a,b,n=1):
+    global s
+    assert s.count(a)==n,(s.count(a),a[:60]);s=s.replace(a,b)
+r("...(s.body?{body:s.body}:0)","...(s.body&&typeof s.body==='object'?{body:s.body}:0)")
+r("s.fate='small';s.tw=tw;s.body0=0;delete s.body0;return s}","s.fate='small';s.tw=tw;return s}")
+r("s.body=s.body||undefined;","")
+r("s.k=++S().k+'k';if(par.hab&&par.hab.length)s.hab=par.hab.slice(0,3);if(par.tr)s.tr={...par.tr};if(par.body&&typeof par.body==='object'){s.note=s.body;s.body=has(OD(),'near')?Odd.near(par.body,r):par.body;s.look.odd=s.body}else{s.note=s.body;delete s.body}","s.k=++S().k+'k';if(s.body&&has(OD(),'near')){s.body=Odd.near(s.body,r);s.look.odd=s.body}")
+r("Object.assign(t,{k:s.k,note:s.note,name:s.name,hab:s.hab,tr:s.tr,fate:'wild',g:d.g,rar:3});if(typeof s.body==='object'){t.body=s.body;t.look.odd=s.body}else delete t.body;return t","Object.assign(t,{k:s.k,note:s.note,name:s.name,fate:'wild',g:d.g,rar:3});return t")
+r("p.mut.s.note=p.mut.s.body;p.mut.s.g=p.mut.g;delete p.mut.s.body}","p.mut.s.g=p.mut.g}")
+r("if(s.body&&typeof s.body==='object')s.look.odd=s.body;","if(typeof s.body==='string'){s.note=s.body;delete s.body}if(s.body)s.look.odd=s.body;")
+r("const g=taught(l,i);","const g=Math.max(taught(l,i),p&&p.tg||0);")
+r("return{init,","return{taught,init,")
+r("return Odd.dud(d.id,v);","return Odd.dud(d.id,Odd.DUDS&&Odd.DUDS[d.id]&&Odd.DUDS[d.id].gives==='light'&&d.day?G.day-d.day>1?3:v:v,(SP(d.sp)||G.species[0]).look);")
+open(p,'w').write(s)

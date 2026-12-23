@@ -1,0 +1,4 @@
+module.exports=async({ev})=>{console.log(await ev(()=>{calm();const l=G.land;G.gk.push(['Test rich','966444444401',0,0]);const R=G.gk.length;for(let i=0;i<l.N;i++){if(l.solid[i]||l.can[i]||l.water[i])continue;l.gk[i]=R;l.gh[i]=130}l.count();const o=[],H=l.ex.herd.a;
+for(let d=0;d<3;d++){for(let k=l.st||0;k<STEPS;k++)l.step();Game.newDay();
+for(const a of H.filter(a=>a.k!='dog')){const c={t:0,gk:0,live:0,low:0,ok:0,solid:0};for(let z=0;z<400;z++){const X=a.x+(rnd()-.5)*13,Y=a.y+(rnd()-.5)*10,i=l.I(X,Y);if(!l.in(X,Y))continue;c.t++;if(l.solid[i]||l.can[i]||l.water[i]||l.floor[i]){c.solid++;continue}if(!l.gk[i]){c.gk++;continue}if(l.live[i]&&l.age[i]>9){c.live++;continue}if(l.gh[i]<=45){c.low++;continue}c.ok++}o.push(d+' '+a.k+' '+[a.x|0,a.y|0]+' none '+c.gk+' under plant '+c.live+' low '+c.low+' blocked '+c.solid+' ok '+c.ok+' ga '+(a.ga||0).toFixed(2)+' w '+a.w)}
+Seeds.skip(l,24);G.hour=9;fast(1);calm()}return o.join('\n')}))}

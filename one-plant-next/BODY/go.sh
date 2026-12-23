@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/948338513693/scratchpad/BODY; cp ../LIST/uses.js uses.js; node more-uses.cjs; cat u1.js u2.js u3.js u3b.js u3c.js u3d.js u4.js u5.js u6.js u7.js > use.js; node --check use.js && bash build.sh 2>&1 | tail -6; for f in use uses mutate odd genes main start; do node --check game/src/$f.js || echo BAD $f; done

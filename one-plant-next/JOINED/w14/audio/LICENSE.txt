@@ -1,0 +1,41 @@
+Where the sounds and music in this folder come from
+===================================================
+
+1. Music (music/*.ogg, except title, green and dust: see 3), place sounds (amb/*.ogg) and most effects (fx/*.ogg)
+   Every tune, chord and arrangement was written for this game as notes, then played by a program with home-made
+   instruments. That recording was given to Stable Audio 3 Small Music, which turned it into the finished piece.
+   Effects and place sounds were made by Stable Audio 3 Small SFX from written descriptions, then cut and balanced.
+   Files: stabilityai/stable-audio-3-optimized on Hugging Face (Stability AI's own copy, open to download, no login).
+   Nothing from the model itself is in this game, only what it produced.
+
+   Licence of the model: Stability AI Community License (July 5, 2024). The parts that matter here:
+   - Section 4c(iii): "As between You and Stability AI, You own any outputs generated from the Models or Derivative
+     Works to the extent permitted by applicable law."
+   - "Derivative Work" in that licence does not include the output of a model.
+   - Using the MODEL is free for people and companies that earn under 1,000,000 US dollars a year.
+   - Section 3: if you make a paid game (a commercial purpose), register once, free, before you sell it:
+     https://stability.ai/community-license
+   - Section 4b: outputs may not be used to train a foundation AI model, and must follow the law and
+     Stability AI's acceptable use policy.
+   The text reader inside the model is Google's T5Gemma, under the Gemma Terms of Use. Section 3.3:
+   "Google claims no rights in Outputs you generate using Gemma."
+
+   So: fine to ship in a free or small indie game. In many countries, sound made by an AI may have no copyright
+   of its own, so you may not be able to stop other people from copying these files.
+
+2. Notes, small tunes and talking (fx/n_*, birth, goodbye, sad, sleep, morning, va_*, vb_*, vc_*)
+   Made from scratch with maths by a script written for this game. No outside samples. No strings attached.
+
+3. New tunes (music/title.ogg, green.ogg, dust.ogg)
+   Written for this game as notes and played by a program: home-made synths together with recordings of real instruments.
+   No AI model took part in the sound of these files. The instrument recordings:
+   - Upright piano, shaker: Versilian Community Sample Library, https://github.com/sgossner/VCSL (CC0 1.0, no conditions)
+   - Violins, violas, cellos, flute, clarinet, plucked double bass: VS Chamber Orchestra Community Edition,
+     https://github.com/sgossner/VSCO-2-CE (CC0 1.0, no conditions)
+   - Electric piano: samples are from jRhodes3d - https://github.com/sfzinstruments/jlearman.jRhodes3d
+     by Jeffrey Learman (CC BY 4.0, https://creativecommons.org/licenses/by/4.0). Its maker allows music made with it
+     freely, and asks for this credit where the samples themselves are passed on. Keep this line in the credits.
+
+This is a plain reading of the licences, not legal advice.
+
+Powered by Stability AI

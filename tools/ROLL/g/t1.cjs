@@ -1,0 +1,7 @@
+const O=require('./off.cjs');console.log('scripts',O.ms|0);const r=O.run;r(`Atlas.init();Quiet.join();Game.manual=true;0`);let t=performance.now();r(`Game.fresh({name:'x'});0`);console.log('land',performance.now()-t|0);
+r(`var tt={};var fr=n=>{for(let i=0;i<n;i++)Game.frame(1/30)};fr(150);UI.untalk&&0;0`);
+console.log(r(`JSON.stringify({me:G.me,home:G.land.home,wake:G.land.wake,pod:G.land.pod,spring:G.land.spring,plantAt:G.land.plantAt,mouth:G.land.mouth,sprig:G.sprig,tool:G.tool,tip:G.tip,W:G.land.W,H:G.land.H})`));
+const look=()=>{const o=r(`(()=>{const q=Quiet,m=G.me;const t=performance.now();q.read(m.x-20,m.y-36,40,46,.05);return{ms:performance.now()-t,n:q.list.length/4,names:q.list.filter((v,i)=>i%4===0).map(s=>s.name),l:q.lights.length,env:q.env}})()`);const c={};for(const n of o.names){const k=n.replace(/\d+/g,'#');c[k]=(c[k]||0)+1}console.log(o.ms.toFixed(1),'ms',o.n,'things',o.l,'lights',JSON.stringify(c));return o};
+let o=look();for(let i=0;i<4;i++)look();console.log(JSON.stringify(o.env));
+r(`(()=>{const l=G.land;Start.plant(l.I(...l.plantAt));0})()`);t=performance.now();r(`fr(30*60)`);console.log('60s of play ms',performance.now()-t|0);look();
+t=performance.now();for(let i=0;i<+process.argv[2]||0;i++){r(`for(let k=0;k<6;k++)G.land.step();Game.newDay();G.land.wet.fill(.6);Game.busy=false`)}console.log('days ms',performance.now()-t|0,r(`JSON.stringify([G.day,G.land.pop,G.species.length])`));o=look();look();console.log(process.memoryUsage().heapUsed/1e6|0,'MB');

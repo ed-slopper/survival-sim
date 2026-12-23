@@ -1,0 +1,1 @@
+cd /tmp/claude-0/s/948338513693/scratchpad/ROLL; for s in $2; do for k in 1 2 3 4 5 6 7 8 9; do [ -f sv/$1$s.json.done ] || bash ../slot.sh timeout -k 5 100 node bot8.cjs $1 $s $3 >> sv/run.txt 2>&1; done; done

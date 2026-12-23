@@ -1,0 +1,3 @@
+const{film}=require('./lib.cjs');film(async p=>{
+await p.ev(()=>{calm();const l=G.land;window.D=Cave.mouthV(l);G.me.x=l.mouth[0]+.5;G.me.y=l.mouth[1]+.8;run(2);Cave.do({t:'cmouth'});run(45);const q=G.deep.c.pl[0];for(let i=0;i<5&&q.n<3;i++)Cave.morning(G.land);const s=SP(q.s),r=[];for(const[n,g]of[[1,1],[1,6],[3,4],[5,9]]){const z=JSON.parse(JSON.stringify(s));delete z.id;z.look.gen=g;for(const e of z.genes)if(/glow|moon/.test(e.g))e.n=n;const id=addSpecies(z).id;G.glow={s:id,n:2};r.push([n,g,Math.round(Cave.lit().r),+Cave.near(G.deep,G.me.x,G.me.y+4).toFixed(2)])}return r});
+console.log('errors',p.errs)},{seed:5});

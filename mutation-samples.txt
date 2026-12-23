@@ -1,0 +1,165 @@
+40 inventions in a row from the local 4B model (test run, day 12 setting). Nothing edited, nothing left out.
+The sentence is written by the game from the ability. The model chose the ability and the body from choices the game dealt it, and wrote the name and note.
+"Words lent" means the model's words were refused, so the note (and sometimes the name) was put together by the game.
+The word filter for names came after this run; none of these would be stopped by it.
+
+1. Briar Lock
+   When it is fired, it raises a wall of briars against the place you point at, strongly.
+   The path is suddenly a solid thicket, blocking every step.
+
+2. Moonstone
+   When an animal comes near, it makes a smooth stone, strongly, and then draws animals to it, but only with another plant beside it.
+   A smooth pebble rolls into the grass and stops.
+
+3. Shift Sand
+   At 3:14 exactly, it changes places with animals, strongly.
+   Fresh soil covers the lettuce, while a stone vanishes under your boot.
+
+4. Heat-Loose
+   Beside a fire, it warms loose seeds, strongly, but only with another plant beside it.
+   Steam curls up from the frost-free patch like a small horse.
+
+5. Tickler
+   When touched, it sticks a pod to whoever is closest, which goes off later, with force, and then shoots a fan of thorns at whoever is closest, but it dries out its own ground each time.
+   A black berry presses the fence wire, and the wood is trembling.
+
+6. Dawn Fern
+   When it is pushed, it makes the nearest plant hop one tile, strongly, but it does nothing in daylight.
+   The fern has shifted five steps to the north.
+
+7. Fistful
+   In a gust of wind, it shoots pods at whoever is closest, but it dries out its own ground each time.
+   A hard pea has hit your kneecap with a sickening crack.
+
+8. Split Stalk
+   When it is hurt, it shoots a seed at whoever is closest, which takes root where it hits, with force, and then explodes and leaves a crater of loose soil, but mud things come to it at night.
+   A green shoot breaks the wood handle where the stone struck.
+
+9. Seed Sling  [words lent]
+   When it rains, it shoots a seed at the ground around it, which takes root where it hits, with force, but a hard push can break it.
+   The roots have gone in as far as a nail.
+
+10. Fen Settler  [words lent]
+   When it is fired, it shoots a seed at the place you point at, which takes root where it hits, but a hard push can break it.
+   A green shoot stands in the mud, straight and unshaken.
+
+11. Frost Felt
+   When a shot goes past it, it makes the nearest of its own kind swell up huge, then slump, strongly, and then warms the nearest of its own kind, but mud things come to it at night.
+   A great green leaf blocks the path, hanging low with a long sag.
+
+12. Moon Bell
+   When light falls on it, it stores the light, and the third time lets it all go, strongly.
+   The silver arch shudders, then all the paper lamps ignite in a single rush.
+
+13. Cork Sprout  [words lent]
+   When someone walks past, it spits stone-eating sap at loose stones, strongly, but then it goes dark for a while.
+   The stones by the pond have gone soft at the corners, like soap.
+
+14. Canyon Jaw
+   When a plant near it dies, it spits stone-eating sap at the ground around it, strongly, and then makes the plants around it open.
+   The stones are bubbling and turning to powder where the roots touch the ground.
+
+15. Bellsong
+   When it hears a note, it throws loose seeds, strongly.
+   The seed pod lands in the gutter, exactly where the next beat should be.
+
+16. Nail Cap
+   When it is watered, it draws scrap metal out of the ground and fires it at mud creatures, but mud things come to it at night.
+   A rusted spoon flies through the fence and stops on the grass.
+
+17. Salt Snap
+   When it is hurt, it explodes and leaves a crater of loose soil, strongly, and then launches animals through the air.
+   The roof rattles as the whole house falls in on its own.
+
+18. Dusk Vine
+   When it is warmed, it draws people to it, strongly.
+   Three distinct tracks lead to the door, and one stops short at the rim.
+
+19. Crow's Crown
+   When it is crowded, it throws loose stones, strongly.
+   The doorframe is split, and three stones lie there in a row.
+
+20. Dye Cane
+   When a plant near it flowers, it takes its colour from water, very strongly, and then drops seeds for animals, but only with another plant beside it.
+   The berries on the fence are the same red as the water in the trough.
+
+21. Stone Arch  [words lent]
+   When it rains, it lifts loose stones into the air, strongly, but it does not live long.
+   Something bumps softly against the eaves.
+
+22. Splitter's Bells
+   When it stands alone, it splits a loose stone in two, strongly, but it wears out the ground it stands in.
+   One big stone is now two, and the crack is too clean to be natural.
+
+23. Crushed Mint
+   When it is pushed, it throws loose seeds, strongly, and then makes the nearest plant smaller, but it wears out the ground it stands in.
+   The stone path has three gaps where the bridge used to be, and the air smells of dry grass.
+
+24. Mud Hook
+   When something muddy comes near, it throws a vine round mud creatures and drags it in, strongly, but a hard push can break it.
+   A boot lies three feet away, and a vine stretches toward it.
+
+25. Robin's Bellows  [words lent]
+   When it is freezing, it breathes frost at what it hates.
+   The wool of the coat is hard as a board, and the wool is gone.
+
+26. Scald Bellows  [words lent]
+   When it is fired, it breathes hot steam at the place you point at, strongly, and then blows dizzy pollen at the place you point at, but it does nothing in daylight.
+   Steam hisses up the fence, and the paint peels off in a thin sheet.
+
+27. Hiss  [words lent]
+   When it is hurt, it spits stone-eating sap at what it hates, strongly.
+   It fizzes for a minute, and there is a hole.
+
+28. Paper Glow
+   When light falls on it, it lights up, strongly.
+   A moth lands on the silver thing and flies off into the black.
+
+29. Springstar
+   When touched, it launches loose stones through the air, strongly, and then makes the plants around it open, but it does not live long.
+   A stone arcs high above the compost heap before vanishing into the air.
+
+30. Drift-Clasp
+   Beside a fire, it stores water, and the third time lets it all go.
+   The third poppy head cracks open in a spray of white smoke.
+
+31. Goose Creel  [words lent]
+   When its ground is dry, it hides animals in the ground, strongly, but it does nothing in daylight.
+   A small mound rises where a rabbit was standing.
+
+32. Cold Heart
+   When it is pushed, it pushes the nearest of its own kind away, very strongly, and then throws a vine round what it hates and drags it in, but it dries out its own ground each time.
+   Three roots have been pulled from the bank, and the gravel is empty where they went.
+
+33. Home Sprout
+   When it is warmed, it lifts the nearest of its own kind into the air.
+   A clump of moss lifts from the rock and floats upward.
+
+34. Mudmouth
+   When something muddy comes near, it breathes frost at mud creatures, but only with another plant beside it.
+   The scarf is stiff and the mud things are frozen in a fan.
+
+35. Sky Seed
+   In a gust of wind, it shoots a seed at what it hates, which takes root where it hits, all with great force, and then throws the nearest plant, but a hard push can break it.
+   A small green shoot pokes out of the roof tiles, right where the sling missed.
+
+36. Split Fern
+   At 3:14 exactly, it splits the nearest plant in two.
+   The fern splits clean down the center, and a single berry rolls away.
+
+37. Swallow Knot
+   When it is crowded, it lifts animals into the air.
+   The boy's boots are hanging in the air by a single root.
+
+38. Jack's Bellows  [words lent]
+   When it is watered, it breathes hot steam at the plants around it, strongly, and then makes the nearest of its own kind smaller, but it wears out the ground it stands in.
+   The moss beside it is gone, leaving a smooth patch.
+
+39. Dawn Root
+   When a plant near it flowers, it drives roots up under whoever is closest, but mud things come to it at night.
+   The fence has three large humps running through the boards.
+
+40. Cat's Cradle
+   When it hears a note, it launches animals through the air.
+   A cat falls from the garden wall and lands in the pond.
+

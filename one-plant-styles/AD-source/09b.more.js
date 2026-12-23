@@ -1,0 +1,32 @@
+// ---------- 11b. PARTS THE GAME ASKS FOR: its extra haircuts, hats and small things
+Object.assign(CAPS,{
+ slick:['.6,3.6 .2,1.4 1.8,-.6 4.6,-1.3 7.6,-.6 9,1.4 8.7,3.6 7.6,1.2 4.8,.2 2,1.2','.4,1 2.4,-1 6.6,-1 8.8,1 9,5 7.4,8.4 4.5,9 1.6,8.4 0,5','7.6,1 5.8,-1.2 2.4,-1.2 .1,1 -.3,4.4 .4,8 2,8 2.6,5 4.6,2.4'],
+ shag:['.2,7.4 -1,4 -.4,.4 2,-1.6 5.6,-1.9 8.8,-.6 10,2.6 9.6,7 8.6,4 7,2.8 5.4,3.4 3.6,2.4 1.6,3.8','.2,1 2.2,-1.4 6.8,-1.4 9.2,1 9.6,5.4 8.4,9.4 6.4,8.6 4.6,9.8 2.6,8.8 .6,9.4 -.4,5','8.6,2.8 7.8,-.2 5.2,-1.9 1.8,-1.4 -.6,1.4 -.9,5 .2,9.2 1.8,8.4 2.8,8.8 3.2,5.4 6,3']});
+Object.assign(HAIR,{
+ // short at the sides, long on top
+ under(f,s,c){HAIR.stubble(f,s,c);const D=s.dir;f.paint(f.soft(s.hp(D==='back'?'1.2,2.6 1.4,-.4 4.6,-1.8 7.8,-.4 8,2.6 4.6,3.6':D==='side'?'8.4,2 8,-.6 5,-2 1.6,-1 .4,1.6 2.4,2.6 5.4,2':'1,2.6 1,-.2 3.6,-1.8 6.6,-1.7 9,0 9,2.6 7,1.6 4.6,2 2.4,1.4')),c,{t:3.1,round:1});if(D!=='back')f.pen(s.hp('3.6,-1 2.6,1.4'),1,f.last)},
+ hawk(f,s,c){HAIR.stubble(f,s,c);const D=s.dir;f.paint(f.soft(s.hp(D==='side'?'7.8,1.8 8.6,-1.6 6.8,-3.6 4.4,-4 1.6,-3 -.4,-.6 -.6,3 .6,5 1.6,2 4,.2':D==='back'?'3.2,6 3,0 3.4,-3.4 4.7,-4.4 6,-3.4 6.2,0 5.8,6':'3.4,2.2 3,-1 3.6,-3.6 4.8,-4.6 6,-3.6 6.4,-1 6,2.2')),c,{t:3.2,n:.8});f.pen(s.hp(D==='side'?'3.4,-3 3.6,.4':'4.7,-3.4 4.7,.8'),1,f.last)},
+ spike(f,s,c){const p=s.hp,D=s.dir;f.paint(f.poly(p(D==='back'?'0,4 -.8,1 .8,1 .6,-2 2.6,-.8 3.6,-3.4 5,-1.2 7,-3 7.4,-.6 9.6,-.8 9,1.8 9.8,4 8,8 4.6,8.8 1.4,8':D==='side'?'8.6,2.4 9.2,-.4 7.4,-.8 7.4,-3 5.2,-1.4 3.6,-3.4 2.4,-1 0,-2 .2,.6 -1.6,1.6 -.4,3.4 -1,5.6 .8,7.8 2,7.6 2.8,5 4.8,3':'.4,5 -1,3 .2,1.8 -.8,-.6 1.6,-.6 2.2,-3 4,-1.4 5.6,-3.6 6.6,-1.2 9,-2.2 8.8,.2 10.4,1.2 9.4,2.6 9.2,4.8 8.2,2.8 6.8,1.6 5.8,3 4.4,1.6 3,3 2,2.2')),c,{t:3.1,round:1});const l=f.last;f.pen(p('3.6,-1 3,1.4'),1,l);f.pen(p('6.6,-1 6.2,1.2'),1,l)}});
+Object.assign(HAT,{
+ topper(f,s,c,b){const p=s.hp,B=s.dir==='back';f.paint(f.poly(p('.9,.6 .7,-4 .2,-7.6 3,-8.4 6.6,-8 9,-8.6 8.6,-4 8.7,.6')),c,{t:3,n:.2});f.pen(p('6.4,-7.4 6,-4.6 7,-3'),1,f.last);f.paint(f.poly(p('.8,-1.6 8.7,-1.6 8.8,.6 .7,.6')),b,{t:3,cast:0});f.paint(f.soft(p(B?'-1.8,1.4 1,.2 4.5,-.1 8.4,.2 11,1.4 8.6,2.4 4.5,2.6 .8,2.4':'-2,1.2 .4,.3 4.5,0 9,.4 11,1.4 8.8,2.1 4.5,1.8 .2,2.2')),c,{t:3.4,v:.7,cast:1.2})},
+ flowers(f,s){const p=s.hp,D=s.dir;f.paint(f.line(p(D==='back'?'-.3,2.6 4.5,3.2 9.5,2.6':'-.3,2.2 4.5,.6 9.5,2.2'),1.5),'#5f8a3c',{t:3,cast:.8});const C=['#d8485a','#e8b84a','#ecdcb2','#c25a8a'];[-.2,2,4.6,7.2,9.3].forEach((x,i)=>{const y=(D==='back'?2.9:1.2)+Math.abs(x-4.5)*(D==='back'?-.05:.22);f.paint(f.line(p(`${x},${y} ${x+.02},${y}`),2.7),C[i%4],{t:3.4,cast:.5,round:1})})},
+ goggles(f,s){const p=s.hp,D=s.dir;f.paint(f.line(p(D==='back'?'-.2,2.4 9.4,2.4':'-.2,1.6 9.4,1.4'),1.6),'#5a3a30',{t:3,cast:.8});if(D==='back')return;for(const x of D==='side'?[7.4]:[2.8,6.6]){f.paint(f.line(p(`${x},.9 ${x+.02},.9`),3.4),'#b8863c',{t:3,cast:.7});f.paint(f.line(p(`${x},.9 ${x+.02},.9`),1.8),'#8ecad0',{t:4,cast:0})}}});
+Object.assign(W_,{
+ necklace(f,s,c,o={}){if(s.dir==='back')return;for(const[u,v]of s.dir==='side'?[[.5,.1],[.62,.24]]:[[-.36,.06],[-.2,.18],[.2,.18],[.36,.06]]){const[x,y]=s.T(u,v);f.px(x|0,y|0,c,3)}const[x,y]=s.T(s.dir==='side'?.7:0,.3);f.px(x|0,y|0,o.gem||'#5aa8a0',5);f.px(x|0,(y|0)+1,o.gem||'#5aa8a0',3)},
+ bandolier(f,s,c){W_.strap(f,s,c);const k=s.dir==='back'?-1:1;for(let i=1;i<6;i++){const u=i/6,[x,y]=s.T(lerp(-.62,.95,u)*k,u*.98);f.px(x|0,y|0,'#d8b45a',i%2?5:3)}},
+ // things on the arm that is on the left of the picture from the front
+ bandage(f,s){const a=s.dir==='back'?s.armR:s.armL;f.paint(f.line([mid(a.E,a.H,.25),mid(a.E,a.H,.75)],s.b.aw*.86),'#e8dcc4',{t:3.2,cast:0,c:.6});const[x,y]=mid(a.E,a.H,.5);f.pen([[x-1.4,y],[x+1.4,y+.6]],2,f.last)},
+ armplate(f,s){const a=s.dir==='back'?s.armR:s.armL,[x,y]=a.S;f.paint(f.soft([[x-3.4,y+3.4],[x-3.2,y-.8],[x,y-2.6],[x+2.6,y-1],[x+2.8,y+3],[x,y+4]]),'#8f98aa',{t:3.2,round:1});f.pen([[x-2.6,y+1.6],[x+2,y+1.8]],1,f.last)},
+ tattoo(f,s,c){const a=s.dir==='back'?s.armR:s.armL,q=mid(a.E,a.H,.45);for(const[i,j]of[[0,-1],[-1,0],[1,0],[0,1]])f.dye(f.line([[q[0]+i,q[1]+j],[q[0]+i+.01,q[1]+j]],1),c)}});
+Object.assign(LATE,{necklace:1,bandage:1,armplate:1,tattoo:1});
+const pipe=(f,s)=>{const p=s.hp,z=s.dir==='side';f.paint(f.line(p(z?'8,8.2 10.6,9':'6.2,8.3 9,9.2'),1),'#4a2e2a',{t:3,c:0});f.paint(f.poly(p(z?'10,7.6 12,7.6 11.8,10 10.2,10':'8.4,7.8 10.4,7.8 10.2,10.2 8.6,10.2')),'#7a4a2c',{t:3.2})};
+// ---------- 11c. A BABY, wrapped. The same drawing serves both sizes
+function babe(L,big,o={}){const xf=big?{k:3.5,ox:GX-9.2,oy:GY-19.4}:null,f=big?new Fig(64,64,xf):new Fig(112,84),x=GX,sk=L.skin,c=L.cloth,sh=o.shut;f.cx=big?32:GX;
+ f.paint(f.soft([[x-5.6,GY-9],[x,GY-11],[x+5.6,GY-9],[x+7,GY-4],[x+4.6,GY-.2],[x,GY+.6],[x-4.6,GY-.2],[x-7,GY-4]]),c,{t:3,round:1,n:.2});const w=f.last;
+ f.paint(f.soft([[x-5.8,GY-11.6],[x-4,GY-16.4],[x,GY-17.8],[x+4,GY-16.4],[x+5.8,GY-11.6],[x+4,GY-7],[x,GY-5.8],[x-4,GY-7]]),mix(c,'#fff0d0',.25),{t:3,round:1});
+ f.paint(f.soft([[x-4.3,GY-11.4],[x-3,GY-14.8],[x,GY-15.8],[x+3,GY-14.8],[x+4.3,GY-11.4],[x+3,GY-8],[x,GY-7.2],[x-3,GY-8]]),sk,{t:3.5,c:.5,cast:0});const F=f.last;
+ f.dye(f.and(f.soft([[x-3,GY-16],[x,GY-17],[x+3,GY-16],[x+2,GY-14.2],[x,GY-13.4],[x-2,GY-14.2]]),F),L.hair[1],F);f.shade(f.soft([[x+1.6,GY-15],[x+5,GY-13],[x+4,GY-8],[x+1.8,GY-8]]),-.5,F);
+ const warm=mix(sk,'#d8503c',.3);if(big){for(const d of[-1,1]){f.dye(f.line([[x+d*2.7,GY-9.7],[x+d*2.7+.01,GY-9.7]],1.8),warm,F);const[[a,b]]=f.P([[x+d*1.75,GY-11.2]]),A=Math.round(a),B=Math.round(b);if(sh||o.mood==='happy'||o.mood==='love')for(let i=-2;i<=2;i++)f.raw(A+i,B+(Math.abs(i)<2?(sh?1:-1):0),INK,1.4);else{for(let j=-2;j<=2;j++)for(let i=-1;i<=1;i++)f.raw(A+i,B+j,j<2?INK:(L.face.eye||'#4a3230'),j<2?1:2.6);f.raw(A-1,B-1,'#f0e4d4',5)}for(let i=-2;i<=1;i++)f.raw(A+i,B-6,L.hair[1],2.4)}
+   const m=(q,t,wd)=>{const k=f.rib(f.P(q),[wd]);f.paint(k,sk,{t,c:0,cast:0})};m([[x-.3,GY-9.9],[x+.3,GY-9.9]],4.5,2);m([[x-.4,GY-9.5],[x+.5,GY-9.5]],2,1.2);const up=o.mood==='sad'||o.mood==='worried'||o.mood==='angry'?-1:1;m([[x-1,GY-8.6],[x,GY-8.6+.35*up],[x+1,GY-8.6]],1,1.3)}
+ else{const X=x|0;if(sh){f.raw(X-2,GY-11,sk,1.5);f.raw(X+2,GY-11,sk,1.5)}else{f.raw(X-2,GY-11,INK,1);f.raw(X+2,GY-11,INK,1)}f.raw(X-3,GY-10,warm,3.2);f.raw(X+3,GY-10,warm,2.8);f.raw(X,GY-10,sk,4.6);f.raw(X,GY-9,sk,1.6)}
+ f.pen([[x-5.4,GY-7],[x-1,GY-4.4],[x+4.6,GY-2]],1,w);f.pen([[x+5,GY-7],[x+1.6,GY-4.6]],1,w);return f}

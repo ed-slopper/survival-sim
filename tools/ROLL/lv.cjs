@@ -1,0 +1,1 @@
+require('./lib.cjs').go('lv',async p=>{console.log(await p.evaluate(()=>{for(let t=0;t<200;t++)Game.frame(1/30);for(let k=0;k<3;k++){Game.newDay();for(let t=0;t<30;t++)Game.frame(1/30)}UI.menu('Plants');return 'day '+G.day+' plants '+G.land.pop+' Mutate '+typeof Mutate+' Drift '+typeof Drift}))},{save:'/tmp/claude-0/s/948338513693/scratchpad/grow/film/s71/d010.json',max:50})

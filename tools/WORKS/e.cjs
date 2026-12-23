@@ -1,0 +1,6 @@
+module.exports=async({p,shot,fresh,log,open})=>{await fresh();
+await log(()=>{fast(1);const l=G.land;return['new game, no test yard',Works.list(l).map(q=>q.t+' '+Math.round(Math.hypot(q.x-l.pod[0],q.y-l.pod[1]))+' tiles from the start'+(Works.stand(q,G.me)?'':' NO WAY TO IT'))]});
+await log(()=>{const h=Food.home;Food.home=()=>[{id:1}];fast(6);Food.home=h;const t=Works.list(G.land).filter(q=>q.t==='table');const s=Works.stock(G.land);const P={id:5,x:t[0].x-2,y:t[0].y+1};return['table',t.map(q=>[q.x,q.y]),'fire',G.land.fire,'pod',G.land.pod,'put by a person',Works.put(t[0],{id:'apple',n:30},0,P),'eaten',Works.stock(G.land)[0].take(3),JSON.stringify(t[0].s)]});
+await log(()=>{const j=Works.list(G.land).find(q=>q.t==='jug');Works.put(j,'plum',5);Wild.add('grape',3);Game.save();return JSON.stringify(j)});
+await p.evaluate(()=>{window.addEventListener('beforeunload',e=>0)});const u=p.url().replace('new=1&','');await p.goto(u,{waitUntil:'commit'});await p.waitForTimeout(1500);await p.waitForFunction(()=>typeof Game!=='undefined'&&Game.ready&&G.land,null,{timeout:90000});
+await log(()=>['after coming back',Works.list(G.land).map(q=>q.t+':'+(q.s?JSON.stringify(q.s):Works.state(q)+(q.id||'')+(q.n||''))),!!G.land.busy[G.land.I(Works.list(G.land)[0].x,Works.list(G.land)[0].y)],G.pantry])}

@@ -1,0 +1,1 @@
+D=$(dirname $0); for L in ${@:-AD}; do { echo "'use strict';"; echo "const Style$L=(()=>{"; cat $D/eng.js $D/$L.fig.js $D/$L.people.js; cat $D/$L.cast.js 2>/dev/null; cat $D/$L.tail.js; } > $D/../STYLES/$L.js && node --check $D/../STYLES/$L.js; done

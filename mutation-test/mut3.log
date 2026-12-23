@@ -1,0 +1,21 @@
+21s ROLLED: the seed popping gene in the flowers now switches on at the wrong time
+    RULE: when strong wind, flowers throw seeds
+    AI: Wind-Burst Bloom: The flower's petals violently burst open in high winds, showering the ground with seeds.
+13s ROLLED: the dawn opening gene broke, so the seed pods have lost it
+    RULE: seed pods no longer open itself
+    AI: The Locked Seed: The pods remain dark and tight, bursting open only when crushed by hand. 
+
+Name: The Locked Seed.
+10s ROLLED: the seed popping gene broke, so the bark have lost it
+    RULE: bark no longer throw seeds
+    AI: Dormant Bark: Bark no longer pops seeds, just hangs lifeless.
+15s ROLLED: the water storing gene in the roots now switches on at the wrong time
+    RULE: when night, roots store water
+    AI: Nocturnal Root Sponge: At night, the roots swell with glowing, translucent water sacs that pulse softly.
+9s ROLLED: the water storing gene broke, so the roots have lost it
+    RULE: roots no longer store water
+    AI: Drip-root: Leaky roots drip soil into the dirt like broken pipes.
+17s ROLLED: the curling gene in the flowers now switches on at the wrong time
+    RULE: when rain, flowers grab whatever touches it
+    AI: Grip-flower: curled petals snap and grip raindrops like sticky claws.
+DONE

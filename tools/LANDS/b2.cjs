@@ -1,0 +1,4 @@
+module.exports=async H=>{await H.go(7);H.log(await H.ev(()=>{const q=R.int;R.int=n=>n===1e6?77:q.call(R,n);const t=performance.now();Ways.go(1);Game.frame(.05);for(let i=0;i<40;i++)Game.frame(.05);R.int=q;const l=G.land,W=Season.at(l);return[performance.now()-t|0,l.n,W.dust,W.cloud,W.rain,W.temp,l.plan.ye,l.home,l.pass]}));
+const q=await H.ev(()=>{const l=G.land;return{h:l.home,s:l.sink,p:l.pass,b:l.plan.B[2],t:l.plan.T[1],r:l.brine[0]}});const v=process.env.V||'c';
+H.log(await H.ev(p=>{const l=G.land;return[l.props.filter(a=>Math.hypot(a.x-p[0]-14,a.y-p[1])<14),(l.fell||[]).filter(a=>Math.hypot(a.x-p[0]-8,a.y-p[1])<14)]},q.p));
+await H.pic(v+'_home',{h:11,at:[q.h[0]+2,q.h[1]+1]});await H.pic(v+'_north',{h:15,at:[100,26]});await H.pic(v+'_n2',{h:19,at:[60,18]});await H.pic(v+'_reef',{h:11,at:[q.p[0]+9,q.p[1]+3]});}

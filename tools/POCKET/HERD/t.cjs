@@ -1,0 +1,10 @@
+// node t.cjs <new|old> script.js : runs the phone page, evaluates script with helpers; pictures via shot()
+const {chromium}=require('/opt/node-tools/node_modules/playwright'),http=require('http'),fs=require('fs'),path=require('path');const[,,KK,SC,O='/tmp/claude-0/s/948338513693/scratchpad/POCKET/HERD/out']=process.argv,T={'.html':'text/html','.js':'text/javascript','.mp3':'audio/mpeg','.wasm':'application/wasm'};
+setTimeout(()=>{console.log('TIME');process.exit(2)},58000);
+(async()=>{const sv=http.createServer((q,r)=>{const u=q.url.split('?')[0],f=O+(u==='/'?'/index.html':u);if(!fs.existsSync(f)){r.writeHead(404);return r.end()}r.writeHead(200,{'content-type':T[path.extname(f)]||'application/octet-stream'});r.end(fs.readFileSync(f))}).listen(0);
+const b=await chromium.launch(),c=await b.newContext({viewport:{width:734,height:340},deviceScaleFactor:2,hasTouch:true,isMobile:true}),p=await c.newPage();let er=0;p.on('pageerror',e=>{er++;console.log('ERR',e.message,(e.stack||'').slice(0,300))});p.on('console',m=>['error','warning'].includes(m.type())&&!/GPU stall|GL Driver/.test(m.text())&&console.log(m.type(),m.text().slice(0,300)));
+if(KK!=='new')await p.addInitScript(s=>{if(!localStorage.getItem('oneplant'))for(const k in s)localStorage.setItem(k,s[k])},JSON.parse(fs.readFileSync('/tmp/claude-0/s/948338513693/scratchpad/grow/film/s71/fin91.json','utf8')));
+const open=async()=>{await p.goto('http://127.0.0.1:'+sv.address().port+'/');await p.waitForFunction(()=>window.__up&&Game.ready,null,{timeout:50000});await p.evaluate(()=>{Game.manual=true;window.run=(s,dt=.05)=>{for(let i=0;i<s/dt;i++)Game.frame(dt)};window.fast=(s,dt=.05)=>{const d=Game.draw;Game.draw=()=>{};run(s,dt);Game.draw=d}})};
+await open();if(KK==='new')await p.evaluate(()=>{const m=document.querySelector('.maker');});
+const shot=async(f,clip)=>{await p.evaluate(()=>{Game.frame(.016)});await p.screenshot({path:f,...(clip?{clip}:{})})};
+await require(path.resolve(SC))({p,open,shot,ev:(f,a)=>p.evaluate(f,a)});console.log('errors',er);process.exit(0)})().catch(e=>{console.log('FAIL',e.message);process.exit(1)});

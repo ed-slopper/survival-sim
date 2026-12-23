@@ -1,0 +1,615 @@
+One Plant without AI
+
+150 new plants as they came out of the seed book one after another, not picked. Each has its name, what it grew from and where, and the sentence in the notebook.
+
+
+Garden 1
+
+Rank Sprout
+  Home sprout, in soft ground
+  There is little to tell it from the home sprout, only that the leaves stink.
+
+Cellarwort
+  Rank Sprout, in deep shade
+  It came up in deep shade. At night, the leaves give off their own light.
+
+Little Cellar
+  Cellarwort, in cold ground
+  It is a child of Cellarwort, and rain runs off the leaves in beads. At night, the leaves give off light, so it grows in the dark.
+
+Wick Fern
+  Home sprout, in cold ground
+  At night, the roots give off light, so it grows in the dark. That is new. The home sprout never had it.
+
+Dull Sprout
+  Home sprout, in soft ground
+  You can tell it from the home sprout because the leaves hardly catch the light.
+
+Mother Clay
+  Dull Sprout, in dry ground
+  When something hurts it, it puts up a thorn hedge between itself and the nearest mud creature, but then it stays dark and still for a while. That makes it a good guard.
+
+Falsewort
+  Dull Sprout, on salt
+  The soil at its foot is the last to dry out. Dull Sprout has nothing of the kind.
+
+Plain Clay
+  Mother Clay, on salt
+  You would take it for Mother Clay, but the leaves are no longer hairy. When something hurts it, it puts up a thorn hedge between itself and the nearest mud creature.
+
+Dense Fern
+  Wick Fern, on salt
+  You can see Wick Fern in it, but the stem is solid right through. At night, the roots give off light, so it grows in the dark.
+
+Drifting Granny
+  Dull Sprout, in deep shade
+  This one has a trick that Dull Sprout does not know. Touch it and it blasts you with air and slides back a step.
+
+Waxy Granny
+  Drifting Granny, in cold ground
+  Rain runs off the leaves in beads. Otherwise it is Drifting Granny. Touch it and it blasts you with air and slides back a step.
+
+Seesaw
+  Waxy Granny, in deep shade
+  Touch it and it flings you through the air, but then it stays dark and still for a while. It has leaves like lace.
+
+Poker Thistle
+  Plain Clay, at the edge of the drop
+  Walk past and it scalds you with hot steam, then pulls the plants round it a step closer.
+
+Poor Seesaw
+  Seesaw, in soft ground
+  It is Seesaw again, except that the stem has half a turn in it, like rope. Touch it and it flings you through the air.
+
+Little Seesaw
+  Seesaw, at the edge of the drop
+  Only one thing has changed since Seesaw: the stem snaps if you bend it. Touch it and it flings you through the air.
+
+Gilt Parson
+  Little Seesaw, in deep shade
+  It is a child of Little Seesaw. Push it and it pulls scrap metal out of the ground and shoots it at you.
+
+Dull Thistle
+  Poker Thistle, in dry ground
+  The leaves hardly catch the light, though less than with Poker Thistle. Walk past and it scalds you with hot steam.
+
+Grey Thistle
+  Dull Thistle, in deep shade
+  It carries daisies at the top. Walk past and it plays a note to you, then pulls the plants round it a step closer.
+
+Wood Poker
+  Grey Thistle, at the edge of the drop
+  It is a child of Grey Thistle, and the stem stands straight in the wind. Walk past and it plays a note to you.
+
+Woodbine Tom
+  Dull Thistle, on salt
+  It came up on salt. When a mud creature comes near, it throws a vine round the creature and drags it in, then bites the nearest animal and spits it out again, but it never makes seeds.
+
+Choirboy's Honey
+  Grey Thistle, on salt
+  Grey Thistle has nothing of the kind. The leaves make nectar, and animals like it for that. Walk past and it plays a note to you.
+
+Light Honey
+  Choirboy's Honey, in soft ground
+  It stands about your height. Walk past and it plays a note to you, then pulls the plants round it a step closer.
+
+Sleepy Tom
+  Choirboy's Honey, in deep shade
+  It looks ordinary enough. When a mud creature comes near, it breathes frost at the creature and freezes it to the spot.
+
+Mortar Rattle
+  Choirboy's Honey, in rubble
+  Choirboy's Honey never did this. When a mud creature comes near, it shoots three pods at the creature.
+
+Bitter Rattle
+  Mortar Rattle, in rubble
+  You can see Mortar Rattle in it, but the leaves taste bitter. When a mud creature comes near, it shoots three pods at the creature.
+
+Show Dock
+  Sleepy Tom, in rubble
+  It is shaped like a knot. It pushes a loose stone a step away when you walk past.
+
+Rattle Mortar
+  Mortar Rattle and Choirboy's Honey, in dry ground
+  It has blades. It closes up for a few seconds when its ground dries out.
+
+Ditchdock
+  Show Dock, in soft ground
+  There is not much to look at. When it rains, it blows bubbles out of the nearest water, then swallows loose seeds, and the third time throws them all out, but it is slow to start.
+
+Ratmortar
+  Rattle Mortar, on salt
+  When it rains, it makes the plants round it open and ripen a seed, then drops nectar, which brings animals to eat it.
+
+Shuttlecock
+  Ditchdock, in soft ground
+  This one has a trick that Ditchdock does not know. Next to water, it throws loose seeds high in the air, but it is slow to start.
+
+Ned's Dock
+  Show Dock and Gilt Parson, at the edge of the drop
+  It stands about your height. It lifts the nearest animal off the ground for a few seconds when the wind blows hard.
+
+Poor Ratmortar
+  Ratmortar, in deep shade
+  When it rains, it makes the plants round it open and ripen a seed, then drops nectar, which brings animals to eat it. You need do nothing for it.
+
+Littletail
+  Ned's Dock, on salt
+  In a gust of wind, it lifts the nearest animal off the ground for a few seconds. It has that from Ned's Dock.
+
+Betty's Bell
+  Ned's Dock, in cold ground
+  When something warms it, it stores the light, and the third time shines very brightly. Then it blows up and leaves a hole full of good soil, but that wears out its own soil.
+
+Late Shuttlecock
+  Shuttlecock, on salt
+  The leaves hold on to your sleeve, a little more than with Shuttlecock. Next to water, it throws loose seeds high in the air.
+
+Falsefoot
+  Ned's Dock, in cold ground
+  The leaves hold on to your sleeve. Otherwise it is Ned's Dock. In a gust of wind, it lifts the nearest animal off the ground for a few seconds.
+
+Mould Cup
+  Littletail, at the edge of the drop
+  Water it and it breaks up the ground round it and makes the soil richer, but it never makes seeds. It carries cups at the top.
+
+Poor Falsefoot
+  Falsefoot, in deep shade
+  Falsefoot flowers green, and this one flowers yellow. In a gust of wind, it lifts the nearest animal off the ground for a few seconds.
+
+Kettle Ring
+  Falsefoot, in deep shade
+  It came up in deep shade. When it freezes, it warms the plants round it, then breaks up the ground under the plant next to it and feeds it, but that wears out its own soil.
+
+Old Shuttlecock
+  Late Shuttlecock, in dry ground
+  It came up beside water. It splashes water over the nearest animal when you water it, but only with another plant close by.
+
+
+Garden 2
+
+Shiny Sprout
+  Home sprout, in soft ground
+  You can see the home sprout in it, but the leaves are shiny enough to throw spots of light.
+
+Sticky Sprout
+  Home sprout, in soft ground
+  There is little to tell it from the home sprout, only that the leaves hold on to your sleeve.
+
+Bent Mallow
+  Sticky Sprout, in soft ground
+  It is Sticky Sprout again, except that it leans under its own weight.
+
+Bentdock
+  Shiny Sprout, in soft ground
+  Water it and it stores the light, and the third time shines very brightly. Then it splashes water over you, but never in daylight.
+
+Waxy Mallow
+  Bent Mallow, in soft ground
+  Rain runs off the leaves in beads, but not as much as with Bent Mallow.
+
+Bentbane
+  Shiny Sprout, in soft ground
+  The stem snaps if you bend it, as with Shiny Sprout, only more so.
+
+Yardcup
+  Bentdock, in soft ground
+  The leaves are shiny enough to throw spots of light, a little more than with Bentdock. Water it and it stores the light, and the third time shines very brightly.
+
+Meadow Thistle
+  Yardcup, in soft ground
+  It blows pollen at you and makes you dizzy when you push it, but only with another plant close by. Yardcup never did that.
+
+Cradle Fleece
+  Meadow Thistle, in soft ground
+  Keep your distance. Touch it and it breathes frost at you and freezes you to the spot, then puts the plant next to it to sleep for a while, but a hard push can snap it.
+
+Heavy Mallow
+  Waxy Mallow, in soft ground
+  The flowers are orange.
+
+Yard Bell
+  Cradle Fleece, in soft ground
+  It blasts you with air and slides back a step when you push it.
+
+Yard Fleece
+  Yard Bell, in soft ground
+  The seed pods throw seeds far away, but only when you touch it. It carries bells at the top. Push it and it blasts you with air and slides back a step.
+
+Sour Thistle
+  Meadow Thistle, in deep shade
+  The sap makes your mouth pucker. Meadow Thistle has nothing of the kind. Push it and it blows pollen at you and makes you dizzy.
+
+Kettle Thistle
+  Sour Thistle, in soft ground
+  It has small leaves. Walk past and it drives roots up through the ground under you, then makes the plants round it shrink a size.
+
+Roamfoot
+  Cradle Fleece, in soft ground
+  It looks ordinary enough. Push it and it sends a root along the ground that knocks you back.
+
+Old Kettle
+  Kettle Thistle, in soft ground
+  Kettle Thistle never did this. Push it and it bites you and knocks you back.
+
+Thirsty Kettle
+  Old Kettle, in soft ground
+  The soil at its foot is the first to dry out, though less than with Old Kettle. Push it and it bites you and knocks you back.
+
+Popbell
+  Roamfoot, in soft ground
+  It is a child of Roamfoot. The seed pods throw seeds far away. Push it and it sends a root along the ground that knocks you back.
+
+Mortar Nan
+  Roamfoot, in soft ground
+  When a mud creature comes near, it lobs an exploding pod at the creature, then makes the nearest one of its kind shrink a size, but that dries out its own ground.
+
+Wood Popbell
+  Popbell, in rubble
+  The leaves taste of salt, a little more than with Popbell. Push it and it sends a root along the ground that knocks you back.
+
+Nightcap
+  Popbell, in soft ground
+  When a mud creature comes near, it breathes frost at the creature and freezes it to the spot, then slows the nearest animal down for a few seconds, but it is slow to start.
+
+False Pop
+  Popbell, in soft ground
+  The stem stands straight in the wind, a little more than with Popbell. Push it and it sends a root along the ground that knocks you back.
+
+Lamb's Ear
+  Popbell, in soft ground
+  Leave it alone and watch. When a mud creature comes near, it strikes the creature with lightning, which jumps on to wet plants.
+
+Wool Tom
+  Wood Popbell and Sour Thistle, in soft ground
+  There is not much to look at. The stem stores water, so it grows in dry ground, but only at dawn. Push it and it sends a root along the ground that knocks you back.
+
+Late Ear
+  Lamb's Ear, in soft ground
+  Lamb's Ear flowers red, and this one flowers orange. When a mud creature comes near, it strikes the creature with lightning, which jumps on to wet plants.
+
+Late Night
+  Nightcap, in soft ground
+  You can see Nightcap in it, but the leaves are cold even in the sun. When a mud creature comes near, it breathes frost at the creature and freezes it to the spot.
+
+Light Ear
+  Late Ear, in soft ground
+  You would take it for Late Ear, but a cut stem weighs next to nothing. When a mud creature comes near, it strikes the creature with lightning, which jumps on to wet plants.
+
+Pond Lamb
+  Light Ear, in soft ground
+  You can tell it from Light Ear because the stem has half a turn in it, like rope. When a mud creature comes near, it strikes the creature with lightning, which jumps on to wet plants.
+
+Salty Night
+  Late Night, in soft ground
+  The leaves taste of salt, as with Late Night, only more so. When a mud creature comes near, it breathes frost at the creature and freezes it to the spot.
+
+Meadow Bellow
+  Late Night, in soft ground
+  It came up in soft ground. There are sharp thorns on the leaves, but only in the rain. When a mud creature comes near, it breathes frost at the creature and freezes it to the spot.
+
+Milk Yoke
+  Late Night, in soft ground
+  When plants crowd it, it turns the colour of a loose stone. It has needles.
+
+Early Pot
+  Meadow Bellow, in deep shade
+  At dusk, it warms anyone nearby, then lifts a loose stone off the ground for a few seconds, but a hard push can snap it. You need do nothing for it.
+
+Muckrake Nan
+  Meadow Bellow, in deep shade
+  It has needles. It breaks up the ground round it and makes the soil richer at night, but a hard push can snap it.
+
+Tom's Stile
+  Salty Night, in soft ground
+  It stands up to your waist. When an animal comes near, it frightens the animal away, but at night it can bring mud creatures.
+
+Tom's Bellow
+  Meadow Bellow, in soft ground
+  When a plant near it flowers, it looks just like the plant next to it for the rest of the day, then drops nectar, which brings animals to eat it, but now and then it dies of it.
+
+Spike Yoke
+  Milk Yoke, in soft ground
+  Milk Yoke never did this. When an animal comes near, it shoots a fan of thorns at the animal, then makes the plant next to it hop one step, but then it stays dark and still for a while.
+
+Muckrake Yoke
+  Spike Yoke, in soft ground
+  It looks ordinary enough. When a plant near it flowers, it plays the last note it heard again, but that dries out its own ground.
+
+Verger's Loam
+  Spike Yoke, in soft ground
+  The stem looks like white bark. Water it and it breaks up the ground round it and makes the soil richer, but it never makes seeds.
+
+Grey Spike
+  Spike Yoke, in soft ground
+  The leaves hold on to your sleeve, a little more than with Spike Yoke. When an animal comes near, it shoots a fan of thorns at the animal.
+
+Shiny Bellow
+  Tom's Bellow, in soft ground
+  The leaves are shiny enough to throw spots of light, but not as much as with Tom's Bellow. When a plant near it flowers, it looks just like the plant next to it for the rest of the day.
+
+
+Garden 3
+
+Under Root
+  Home sprout, in dry ground
+  Its roots go down to old water, so it grows in dry ground, but only in the midday sun. That is new. The home sprout never had it.
+
+Brittle Root
+  Under Root, in dry ground
+  The stem snaps if you bend it, though less than with Under Root. Its roots go down to old water, so it grows in dry ground, but only in the midday sun.
+
+Hairy Sprout
+  Home sprout, in dry ground
+  There is fine hair on the leaves. The home sprout has nothing of the kind.
+
+Brittle Sprout
+  Home sprout, in dry ground
+  You can tell it from the home sprout because the stem snaps if you bend it.
+
+Sticky Root
+  Brittle Root, in soft ground
+  It is a child of Brittle Root, and the leaves hold on to your sleeve. Its roots go down to old water, so it grows in dry ground, but only in the midday sun.
+
+Granny's Ear
+  Under Root, in cold ground
+  Plant it where mud comes. When it freezes, it breathes frost at the nearest mud creature and freezes it to the spot.
+
+Kettle Pea
+  Brittle Root, in dry ground
+  Touch it and it shoots a seed at you and roots you to the spot, then splashes water over the plants round it, but it never makes seeds. That is new. Brittle Root never did it.
+
+Stroll Veil
+  Hairy Sprout, in dry ground
+  It came up in dry ground. Push it and it sends a root along the ground that knocks you back, but it never makes seeds.
+
+Guinea Dust
+  Kettle Pea, in dry ground
+  It pulls scrap metal out of the ground and shoots it at you when you touch it, but a hard push can snap it. Keep children off it.
+
+Candleleaf
+  Kettle Pea, in dry ground
+  The leaves keep dry air and salt out. It has leaves like hearts. Touch it and it shoots a seed at you and roots you to the spot.
+
+Oily Ear
+  Granny's Ear, in dry ground
+  There is little to tell it from Granny's Ear, only that the leaves leave a greasy mark on your fingers. When it freezes, it breathes frost at the plant next to it.
+
+Clay Pea
+  Kettle Pea, in dry ground
+  Walk past and it scalds you with hot steam, then blows pollen at you and makes you dizzy, but it never makes seeds.
+
+Rose Candle
+  Candleleaf, in dry ground
+  Only one thing has changed since Candleleaf: the soil at its foot is the first to dry out. Touch it and it shoots a seed at you and roots you to the spot.
+
+Fleececap
+  Candleleaf, in dry ground
+  Leave it alone and watch. When a mud creature comes near, it breathes frost at the creature and freezes it to the spot.
+
+Chapel Ear
+  Oily Ear, in dry ground
+  Oily Ear flowers blue, and this one flowers green. When it freezes, it breathes frost at the plant next to it.
+
+Petal Pipe
+  Chapel Ear, in dry ground
+  It scalds you with hot steam when you push it, but it never makes seeds. Chapel Ear never did that.
+
+Dozing Sexton
+  Clay Pea, in dry ground
+  There is not much to look at. Walk past and it blows pollen at you and makes you dizzy.
+
+Late Fleececap
+  Fleececap, in dry ground
+  Touch it and it shoots a seed at you and roots you to the spot, then splashes water over the plants round it, but it never makes seeds. It has that from Fleececap.
+
+False Fleece
+  Late Fleececap, in dry ground
+  The stem snaps if you bend it, as with Late Fleececap, only more so. Touch it and it shoots a seed at you and roots you to the spot.
+
+Woodbine Tom
+  Chapel Ear, in dry ground
+  It has split leaves. When a mud creature comes near, it whips the creature and knocks it back, then buries a loose stone, which feeds the soil, but only with another plant close by.
+
+Lady's Cap
+  Dozing Sexton and Brittle Root, in dry ground
+  When its ground dries out, it buries a loose stone, which feeds the soil. Then it breaks up the ground round it and makes the soil richer, but then it stays dark and still for a while.
+
+Bent Bellow
+  Late Fleececap, in dry ground
+  The flowers have gone from green to yellow in one generation. Touch it and it shoots a seed at you and roots you to the spot.
+
+Pedlar's Crest
+  Woodbine Tom, in soft ground
+  It is shaped like a pair of prongs. When a mud creature comes near, it strikes the creature with lightning, which jumps on to wet plants, but that dries out its own ground.
+
+Brittle Crest
+  Pedlar's Crest, in dry ground
+  The stem snaps if you bend it, a little more than with Pedlar's Crest. When a mud creature comes near, it strikes the creature with lightning, which jumps on to wet plants.
+
+Dust Crest
+  Pedlar's Crest, in dry ground
+  Pedlar's Crest never did this. Water it and it breaks up the ground round it and makes the soil richer, but it never makes seeds.
+
+Claywort
+  Brittle Crest, in dry ground
+  It came up in dry ground. The roots store water, so it grows in dry ground. When a mud creature comes near, it strikes the creature with lightning, which jumps on to wet plants.
+
+Wellrope
+  Dust Crest, in dry ground
+  Next to a fire, it splashes water over the plant next to it. You need do nothing for it.
+
+Gloss Star
+  Dust Crest, in dry ground
+  It dries out the ground under the nearest one of its kind next to a fire, but now and then it dies of it.
+
+Clinging Meg
+  Claywort, at the edge of the drop
+  The leaves curl around whatever they touch. When a mud creature comes near, it strikes the creature with lightning, which jumps on to wet plants.
+
+Brick Pea
+  Claywort, in rubble
+  This one has a trick that Claywort does not know. Next to a fire, it throws the nearest animal two seeds, but it is slow to start.
+
+Shiny Star
+  Gloss Star, in dry ground
+  The leaves are shiny enough to throw spots of light, as with Gloss Star, only more so. Next to a fire, it dries out the ground under the nearest one of its kind.
+
+Picket
+  Wellrope, in soft ground
+  There are sharp thorns on the leaves, but only in the midday sun. The stem looks like bark. Next to a fire, it splashes water over the plant next to it.
+
+Limp Meg
+  Clinging Meg, in dry ground
+  Only one thing has changed since Clinging Meg: the stem flops over your hand. When a mud creature comes near, it strikes the creature with lightning, which jumps on to wet plants.
+
+Byre Pail
+  Picket, in dry ground
+  It is a child of Picket. Fire it and it splashes water over the nearest one of its kind, but now and then it dies of it.
+
+Lark Dial
+  Brick Pea, in dry ground
+  It came up in dry ground. It opens and ripens a seed when you water it, but at night it can bring mud creatures.
+
+Mitten Spire
+  Limp Meg, in dry ground
+  It has leaves like squares. It plays the last note it heard again when a plant near it flowers.
+
+Jack Goat
+  Limp Meg, in dry ground
+  It carries cups at the top. When its ground dries out, it drinks the ground under the plant next to it dry.
+
+Mitten Creel
+  Mitten Spire, in dry ground
+  It is shaped like a cage. It makes the plant next to it close up for a few seconds when its ground dries out.
+
+Shore Byre
+  Byre Pail, on salt
+  The stem snaps if you bend it, a little more than with Byre Pail. Fire it and it splashes water over the nearest one of its kind.
+
+Dripping Dolly
+  Lark Dial, in dry ground
+  It takes after Lark Dial. The roots store water. Water it and it opens and ripens a seed.
+
+
+Garden 4
+
+Gable Feather
+  Home sprout, in dry ground
+  There is not much to look at. Water it and it opens and ripens a seed.
+
+Jack Gourd
+  Home sprout, in deep shade
+  It came up in deep shade. At dusk, it draws anyone nearby close to it.
+
+Lamb's Mitten
+  Jack Gourd, in cold ground
+  Wool on the leaves keeps it warm, so it grows in the cold, but only when it freezes. At dusk, it draws anyone nearby close to it.
+
+Waxy Mitten
+  Lamb's Mitten, on salt
+  Rain runs off the leaves in beads, as with Lamb's Mitten, only more so. At dusk, it draws anyone nearby close to it.
+
+Jack Comb
+  Waxy Mitten, in rubble
+  It puts up a thorn hedge in front of itself when you walk past, but it never makes seeds. Waxy Mitten never did that.
+
+Light Feather
+  Gable Feather, in soft ground
+  You can tell it from Gable Feather because a cut stem weighs next to nothing. Water it and it opens and ripens a seed.
+
+January Pea
+  Jack Gourd, in cold ground
+  Keep your distance. Touch it and it shoots two pods at you.
+
+Nightcap
+  January Pea, at the edge of the drop
+  Touch it and it blows pollen at you and makes you dizzy, then breaks up the ground under the plant next to it and feeds it, but that dries out its own ground. It has spots.
+
+Plain Pea
+  January Pea, in soft ground
+  It is January Pea again, except that the sap is no longer sour. Touch it and it shoots two pods at you.
+
+Crusted Nan
+  Light Feather, on salt
+  It is shaped like a sail. The stem drinks salt and turns it to crystal, but only when you touch it. Water it and it opens and ripens a seed.
+
+Seesaw
+  Light Feather, at the edge of the drop
+  It carries stars at the top. It flings you through the air when you touch it.
+
+Winter Clock
+  Seesaw, in cold ground
+  Seesaw has nothing of the kind. The flowers open at exactly 3:14 and seven seconds. Touch it and it flings you through the air.
+
+Deep Pea
+  Plain Pea, in rubble
+  You can see Plain Pea in it, but it takes a spade to get it out. Touch it and it shoots two pods at you.
+
+Poor Mallow
+  Deep Pea, in dry ground
+  You would take it for Deep Pea, but the leaves stink. Touch it and it shoots two pods at you.
+
+Limp Clock
+  Winter Clock, in dry ground
+  The stem flops over your hand, a little more than with Winter Clock. Touch it and it flings you through the air.
+
+Cuckoo Mat
+  Poor Mallow, at the edge of the drop
+  Push it and it puts up a thorn hedge between itself and you, but that wears out its own soil. Stand back.
+
+Shuttlecock
+  Limp Clock, in deep shade
+  It stands about your height. Push it and it blasts you with air and slides back a step.
+
+Cliff Bodkin
+  Shuttlecock, at the edge of the drop
+  It is a child of Shuttlecock. Touch it and it shoots a fan of thorns at you, then bounces a loose stone into the air.
+
+Chalk Shuttlecock
+  Shuttlecock, in dry ground
+  The leaves are no longer sticky. Otherwise it is Shuttlecock. Push it and it blasts you with air and slides back a step.
+
+Early Pipe
+  Cuckoo Mat, at the edge of the drop
+  Cuckoo Mat never did this. Walk past and it scalds you with hot steam, then closes up for a few seconds, but it is slow to start.
+
+Shuttlecock Lock
+  Shuttlecock, at the edge of the drop
+  Walk past and it whips you and knocks you back. That is new. Shuttlecock never did it.
+
+Jack's Bodkin
+  Cliff Bodkin, in cold ground
+  When a mud creature comes near, it throws a vine round the creature and drags it in, but now and then it dies of it.
+
+Dull Bodkin
+  Jack's Bodkin, in deep shade
+  There is little to tell it from Jack's Bodkin, only that the leaves hardly catch the light. When a mud creature comes near, it throws a vine round the creature and drags it in.
+
+Cold Pipe
+  Early Pipe, in rubble
+  The leaves are cold even in the sun. Early Pipe has nothing of the kind. Walk past and it scalds you with hot steam.
+
+Yardbane
+  Jack's Bodkin, in soft ground
+  The flowers have gone from pink to red in one generation. When a mud creature comes near, it throws a vine round the creature and drags it in.
+
+Drift Thicket
+  Jack's Bodkin, in dry ground
+  It came up in dry ground. Next to water, it throws the plant next to it a step or two to the side.
+
+Early Parson
+  Drift Thicket, in deep shade
+  It looks ordinary enough. When it freezes, it lights the nearest one of its kind up, but then it stays dark and still for a while.
+
+Goat Parson
+  Early Parson, in cold ground
+  It came up in cold ground. It puts the plant next to it to sleep for a while at dusk.
+
+Bent Parson
+  Goat Parson, on salt
+  You would take it for Goat Parson, but it stands salt a little better. At dusk, it puts the plant next to it to sleep for a while.
+
+Poor Goat
+  Bent Parson, on salt
+  A dropped nail turns to point at its roots, a little more than with Bent Parson. At dusk, it puts the plant next to it to sleep for a while.

@@ -1,0 +1,20 @@
+const {open}=require('./lib.cjs'),up=+process.argv[2]||0,dpr=+process.argv[3]||1;(async()=>{
+await open({up,save:'d027',dpr},async p=>{const n=s=>p.shot('e_'+s+up),w=p.viewportSize();await p.ev(()=>{calm();run(3);calm();UI.cards=[];document.querySelector('#card').className='';clearTimeout(UI.ct);UI.showing=null;run(5);calm()});
+ // a letter, long
+ const id=await p.evaluate(()=>{const c=LORE.all||LORE.list||LORE.e||[];const a=(Array.isArray(c)?c:Object.values(c)).filter(e=>e&&e.x&&/letter|diary|log|note|almanac/.test(e.k||''));a.sort((a,b)=>String(b.x).length-String(a.x).length);return a.slice(0,3).map(e=>[e.id,e.k,String(e.x).length])});console.log(JSON.stringify(id),await p.evaluate(()=>Object.keys(LORE).join()));
+ if(id[0]){await p.ev(i=>{Lore.open(i);run(1)},id[0][0]);await p.waitForTimeout(600);await p.ev(()=>{const c=getComputedStyle(document.querySelector('.lpaper'));return[c.width,c.height,c.getPropertyValue('--k'),UI.open]});await n('letter');await p.tap(w.width*.6,w.height*.5);await p.waitForTimeout(400);await p.ev(()=>'open '+UI.open+' '+(document.querySelector('.lft')||{}).textContent);await p.tapOn('#tx');await p.ev(()=>'open '+UI.open)}
+ // cooking
+ await p.ev(()=>{G.pantry=G.pantry||{};for(const k of['redberry','honey','fatroot','browncap','perch','hare'])G.pantry[k]=3;Wild.openCook();run(1)});await p.waitForTimeout(300);await p.tapOn('#wcook .wrow .slot',1);await p.tapOn('#wcook .wrow .slot',2);await p.waitForTimeout(200);await n('cook');await p.ev(()=>JSON.stringify(Wild.ck.put));await p.tapOn('#tx');await p.ev(()=>'open '+UI.open);
+ // naming
+ await p.ev(()=>{try{const q=G.people.find(q=>q.id!==G.self);Family.mount(Family.nameBox(q))}catch(e){return e.message}});await p.waitForTimeout(300);await n('name');const f0=await p.evaluate(()=>{const i=document.querySelector('#talk input');return i&&i.getBoundingClientRect().toJSON()});if(f0){await p.tap(f0.x+20,f0.y+10);await p.ev(()=>'focus '+document.activeElement.tagName)}await p.ev(()=>{document.activeElement.blur();calm()});
+ // stones
+ await p.ev(()=>{G.land.awake=1;Game.gate();run(1)});await p.waitForTimeout(300);await n('gate');await p.tapOn('#tx');await p.ev(()=>'open '+UI.open);
+ // arcade
+ await p.ev(()=>{Vaults._.Arc.open(1);window.Arc_=Vaults._.Arc});await p.waitForTimeout(300);await p.tap(w.width/2,w.height/2);await p.ev(()=>{Arc_.step(.3);Arc_.on.hit=1;Arc_.step(.1);for(let i=0;i<9;i++)Arc_.step(.05);return'arc '+Arc_.on.st});await p.down(1,w.width*.6,w.height*.5);await p.move(1,w.width*.65,w.height*.5);await p.ev(()=>{for(let i=0;i<20;i++)Arc_.step(.05);return'x '+Arc_.on.x+' mx '+Arc_.on.mx});await p.up(1);await n('arc');await p.ev(()=>{Input.poll()});await p.tapOn('#tx');await p.ev(()=>'arc '+!!Arc_.on);
+ // a home
+ await p.ev(()=>{const h=(G.homes||[]).find(h=>h.id===(P(G.self)||{}).home)||(G.homes||[])[0];if(!h)return'no home';Homes.enter(h);run(80);calm();run(20);return JSON.stringify([G.deep&&G.deep.kind,Touch.act&&Touch.act.T.name])});await p.waitForTimeout(300);await n('home');
+ // controller takes over, then a finger
+ await p.ev(()=>{let P={connected:true,axes:[.8,0,0,0],buttons:Array(17).fill({pressed:false,value:0})};navigator.getGamepads=()=>[P];window.__P=P;run(3);return'pad '+Input.pad+' ax '+Input.ax.toFixed(2)+' '+getComputedStyle(document.querySelector('#tpad')).display});await p.ev(()=>{__P.axes=[0,0,0,0]});await p.down(1,90,w.height-150);await p.move(1,140,w.height-150);await p.ev(()=>{run(2);return'pad '+Input.pad+' ax '+Input.ax+' '+getComputedStyle(document.querySelector('#tpad')).display});await p.up(1);
+ // the long walk
+ await p.ev(()=>{try{G.deep=null;Space.stack=[];const s=G.species.slice(0,3).map(s=>({sp:s.id,n:3}));return'trip '+Trip.start({kind:'first',gifts:s})}catch(e){return e.message}});await p.ev(()=>{for(let i=0;i<20;i++)Game.frame(.05)});await p.waitForTimeout(300);await n('trip');await p.down(1,w.width-40,w.height-30);await p.ev(()=>{for(let i=0;i<40;i++)Game.frame(.05)});await p.up(1);await p.ev(()=>{for(let i=0;i<30;i++)Game.frame(.05);return'part '+Trip.part+' ask '+!!document.querySelector('#tripask')});await n('trip2');
+})})()

@@ -1,0 +1,3 @@
+[{"out":"/tmp/claude-0/s/948338513693/scratchpad/SOUND/raw/test_door.wav","prompt":"A heavy old wooden door creaks open slowly, close up, dry, foley","sec":3,"seed":1,"model":"sm-sfx"},
+{"out":"/tmp/claude-0/s/948338513693/scratchpad/SOUND/raw/test_step.wav","prompt":"Single footstep on dry gravel, close up foley, dry recording","sec":1.5,"seed":2,"model":"sm-sfx"},
+{"out":"/tmp/claude-0/s/948338513693/scratchpad/SOUND/raw/test_mus.wav","prompt":"Gentle felt piano and nylon guitar, warm tape, slow melancholic hopeful theme, low strings, D major, 72 BPM, instrumental","sec":60,"seed":3,"model":"sm-music"}]

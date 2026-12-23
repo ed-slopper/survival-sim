@@ -1,0 +1,1 @@
+MAX=110 node run.cjs 734x340@2 s5.js; MAX=100 node run.cjs 734x340@2 s2.js 34; node run.cjs 393x660@3 perf.js new; DIR=/home/user/game-plan/roll node run.cjs 393x660@3 perf.js old; node run.cjs 734x340@2 s4.js; node run.cjs 393x660@2 s5.js;  echo ALLDONE

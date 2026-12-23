@@ -1,0 +1,19 @@
+// whole games without a browser: days pass by the ordinary rules, then in at the mouth, light, dig, rope, theater, and all the way back. Also the torch, and the walk blind
+process.env.GAME=process.env.GAME||'';const o=require('./off.js');const r=(f,...a)=>o.run('('+f+')(...'+JSON.stringify(a)+')');
+o.run("window.run=(n,dt=.033)=>{for(let i=0;i<n;i++){G.time+=dt;Game.play(dt)}};window.calm=()=>{try{UI.untalk()}catch(e){}UI.cards=[];Game.fade=0;Game.fd=null;Game.busy=false};0");
+const sum={games:0,fail:0,sap:[],hot:[]};
+for(let s=+process.argv[2]||1;s<=(+process.argv[3]||4);s++){let a=s*7919;Math.random=()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+ let q;try{q=r(()=>{const R={err:[]},ck=(n,v)=>{if(!v)R.err.push(n)};Game.fresh({name:'x',me:'he'});calm();G.hint=9;let l=G.land;if(typeof Start!=='undefined'&&Start.calm)Start.calm();if(G.tools)for(const k in G.tools)G.tools[k]=1;
+  if(!l.live.some(v=>v))l.live[l.homeI]=1;let sap=0,hot=[];for(let d=0;d<20;d++){for(let k=0;k<6;k++)l.step();Game.newDay();G.hour=12.5;if(!sap)for(let i=0;i<l.N;i++)if(l.live[i]&&Cave.sappy(SP(l.live[i]))&&Plant.grown(i)){sap=G.day;break}if(Cave.hots(l).length)hot.push(G.day)}R.sap=sap;R.hot=hot.length;R.pop=l.pop;ck('sap',sap);ck('hot',hot.length>2);calm();
+  // torch
+  const h=Cave.hots(l)[0]||(Cave.heatDay(l),Cave.struck({l,x:l.home[0]+4,y:l.home[1]+3}),Cave.hots(l)[0]),sp=G.species.find(q=>Cave.sappy(q));if(h&&sp){G.inv.trims=[1,sp.id,sp.id];G.me.x=h.x;G.me.y=h.y+1;G.me.sw=0;const o={x:h.x|0,y:h.y|0,i:l.I(h.x,h.y),wx:h.x,wy:h.y-.2};Game.useAt(o,'trim',true);ck('torch',G.torch);G.inv.trims.push(1);G.torch=null;G.me.sw=0;Game.useAt(o,'trim',true);ck('green wood does not burn',!G.torch);G.inv.trims.pop()}else ck('no heat or sap to try',0);
+  // in
+  const D=Cave.mouthV(l);ck('mouth',l.mouth&&D!==null);G.me.x=l.mouth[0]+.5;G.me.y=l.mouth[1]+.85;G.me.sw=0;keys.w=1;for(let i=0;i<60&&!G.deep;i++)run(1);keys.w=0;run(50);ck('walk in',G.deep&&G.deep.cave);if(!G.deep){Cave.do({t:'cmouth'});run(50)}
+  let c=G.deep;const p0={s:1};G.glow={s:1,n:3};
+  // blind walk on every level, down by hand, then the odd hole
+  for(let k=0;;k++){c=G.deep;ck('level '+k,c&&c.k===k);let bad=0;for(const[q,n]of[['a',40],['w',40],['d',60],['s',40]]){keys[q]=1;run(n);keys[q]=0;if(!Cave.stand(c,G.me.x,G.me.y))bad++;if(G.deep!==c){globalThis.QK=q+n;bad+=100;break}}if(G.deep!==c){globalThis.LEFT=[k,!!G.deep,G.me.x,G.me.y,G.land.mouth,R.err.slice()];throw Error('LEFT '+QK+' '+JSON.stringify(LEFT))}ck('stood in earth '+k,!bad);const f=c.lv;let d=0;while(f.x<Cave.full(c)&&d<200){d++;G.me.x=c.X[0];G.me.y=c.X[1]+2;G.me.sw=0;Cave.do({t:'csag'});if(c.M&&c.c.pit.w)Cave.morning(l)}ck('dug '+k,f.x>=Cave.full(c));if(c.last)break;Cave.do({t:'chole'});run(60)}
+  G.glow={s:p0.s,n:2};G.me.sw=0;Cave.do({t:'chole'});run(3);const n=c.c.pl.length;Cave.morning(l);Cave.morning(l);ck('rope '+n,c.c.rope>=2);Cave.do({t:'chole'});let t=0;run(50);ck('on the rope',Cave.scene);while(Cave.scene&&t++<900)run(1);run(50);R.ride=+(t*.033).toFixed(1);const V=G.deep;ck('landed',V&&V.v&&V.v.id===D&&V.v.dig===3);if(V&&V.drop){G.me.x=V.drop[0];G.me.y=V.drop[1];Cave.up(V);run(50);t=0;while(Cave.scene&&t++<900)run(1);run(50);ck('back in the last cave',G.deep&&G.deep.last)}
+  for(let i=0;i<9&&G.deep;i++){Cave.up(G.deep);run(50)}ck('out',!G.deep);R.out=[+(G.me.x-l.mouth[0]).toFixed(1),+(G.me.y-l.mouth[1]).toFixed(1)];ck('by the mouth',Math.hypot(R.out[0]-.5,R.out[1]-.7)<3);
+  Game.save();const g=Game.read(localStorage.getItem('oneplant'));ck('save',g&&g.glow&&g.lands[0].ex.cave[D].rope>=2);return R})}catch(e){q={err:[e.message+(e.stack||'').split('\n').slice(1,12).join(' | ')]}}
+ sum.games++;if(q.err.length)sum.fail++;sum.sap.push(q.sap);sum.hot.push(q.hot);console.log(s,JSON.stringify(q))}
+console.log(JSON.stringify(sum));

@@ -1,0 +1,12 @@
+FAILED TimeoutError('timed out')
+12s ROLLED: a round gourd plant; near metal: flowers heat heat
+    AI (no): Gyro-Gourd: No, this is physically impossible as plants lack metal sensors.
+14s ROLLED: a round gourd plant; near its own kind: stem soften light
+    AI (no): Fragile Gourd: The stem turns soft and floppy near neighbors; this is physically impossible for a living plant.
+15s ROLLED: a low woolly shrub; sunlit: bark store air
+    AI (no): Mossy shrub: No, this is physically impossible; plants lack bark that stores air like lungs. Mossy shrub.
+13s ROLLED: a low woolly shrub; touched: bark stick stone
+    AI (no): Stone Bark Shrub: No, this is physically impossible because living plants cannot turn bark into stone upon contact.
+15s ROLLED: a low woolly shrub; near metal: roots soften neighbor plants
+    AI (no): metal root rot: This mutation is physically impossible for living plants because roots cannot chemically soften neighbors by detecting metal.
+DONE

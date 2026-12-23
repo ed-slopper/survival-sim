@@ -1,0 +1,52 @@
+import re
+p='works.js';t=open(p).read()
+def r(a,b,c=1):
+    global t
+    assert t.count(a)==c,(t.count(a),a[:70]); t=t.replace(a,b)
+def cut(a,b,new):
+    global t
+    i=t.index(a);j=t.index(b,i);t=t[:i]+new+t[j:]
+r("// ---------- making things: a vessel stands in the yard, something goes in, time passes, something else comes out.","// ---------- making things: put it in, wait, take it out. A jug (drinks), a jar (keeps), a pot over a fire (cooks). And the family's table, which only holds food.")
+cut("const T={","const MAX","const T={jug:{w:1},jar:{w:1},oven:{w:2},table:{w:2,keep:1,n:24,k:6}};\n")
+r("A basket holds a little and feeds nothing.","The table holds a little and feeds nobody but the family.")
+r("missing: the player):\n","missing: the player). v.t is 'jug' 'jar' 'oven' (the pot) or 'table':\n")
+r("'keep' for what only keeps things","'keep' for the table");r("A basket is {t,x,y,v,s:","A table is {t,x,y,v,s:")
+cut("const W={jug:","const root=" ,"""const W={jug:['wine',.75],jar:['jam',.5],oven:['pie',.12]},ON={fruit:'#e0863c',berry:'#b8405a',meat:'#b9504a',fish:'#8fb0bf',root:'#e6b45c',mush:'#b98a50',honey:'#ffc64a'},C={apple:'#e8b04a',pear:'#d8cf5a',plum:'#8a3f86',grape:'#7a3a94',bramble:'#4e2a5e',berry:'#cf4058',pumpkin:'#e88a2e',grain:'#e8c868',nut:'#a86e3e',orange:'#f0942e'};
+ """)
+r("h==='flour'?'#f3e3c0':h==='dried'?mix(c,'#5a3020',.4):h==='smoked'?mix(c,'#4a2018',.45):c","c")
+r("if(h==='juice'||h==='wine'){p.ball(10,12.5,6.4,5.6,h==='wine'?M.moss:M.glass,{});p.ball(10,13,5,4.2,m,{z:6});p.rect(7,4,6,4,h==='wine'?M.moss:M.glass,{z:3,nx:-.3})","if(h==='wine'){p.ball(10,12.5,6.4,5.6,M.moss,{});p.ball(10,13,5,4.2,m,{z:6});p.rect(7,4,6,4,M.moss,{z:3,nx:-.3})")
+cut("else if(h==='flour')","else if(h==='pie')","")
+cut("else if(h==='pie'){","}else if(h==='butter')","else{");cut("}else if(h==='butter')","};\n const known","}")
+r("'x_'+(h==='juice'&&t==='jug'?'wine':o[0])+'_'+root(id)","'x_'+o[0]+'_'+root(id)")
+r("// ---- baskets\n","// ---- the table\n")
+cut("const FIT={","const by=","const FIT={jug:(k,s,b)=>b?0:k==='fruit'||k==='berry'||k==='honey'?3:1,jar:(k,s,b)=>b?0:k==='fruit'||k==='berry'||k==='root'?2:1,oven:(k,s,b)=>b?0:k==='meat'||k==='fish'||k==='root'||k==='mush'||s==='mealy'?3:1};\n")
+r("// ---- helpers: what a plant gives because of what it became","// ---- nobody has to know: a warm plant, a fire or a warm place close by makes it go a little faster, frost a little slower")
+t=re.sub(r"if\(/\\bpop.*?o\.drop=1;","",t)
+cut("const BEAST","// how fast","")
+r("let warm=0,cold=0,own=1;","let warm=0,cold=0;")
+cut("if(p.t==='mill'){p.by=0"," let frost","\n");r("const h=own*(","const h=(")
+cut("// the land's own way of picking","// ---- time","")
+r("Out of a basket:","Off the table:")
+cut("const basket=(l,","// ---- some of them","")
+cut("const LEFT=","const leave","const LEFT=[['oven','jug','jar'],['jug','oven'],['jar','jug'],['oven','jar']];\n")
+r("d=5+k*2+q*.05","d=5+k*6+q*.05")
+r("stock,basket,leave","stock,leave")
+r("if(typeof Food!=='undefined'){Food.basket=basket;if(Food.from","if(typeof Food!=='undefined'){if(Food.from")
+r(" morning(l){for(const b of list(l))if(b.s)pick(l,b)},\n","")
+cut("if(s&&!s.deep&&l===s)for(const d of Drops","},\n block","")
+r("// what others may take or lay in: villagers, animals","// what lies on the table, for those who eat from it")
+open(p,'w').write(t)
+p='works-draw.js';t=open(p).read()
+r("p.rect(9,20,20,12,HOLE",'p.rect(9,20,20,12,HOLE') if 0 else None
+cut(" press:(v,c,d)"," oven:","");cut(" churn:(v,f)"," table:v=>","")
+cut(",\n chestB:v=>","};\nconst S=","")
+cut("plain=(t,v=0)=>",";\n// ---- what is","plain=(t,v=0)=>t==='jar'?S('jar',v,0,0):t==='oven'?S('oven',v,0):t==='table'?S('table',v):S('jug',v)")
+cut(" if(p.t==='basket'){GL","else if(p.t==='table')"," ");r(" else if(p.t==='table'){GL"," if(p.t==='table'){GL")
+cut(" else if(p.t==='press'){"," else if(p.t==='oven')","")
+cut(" else if(p.t==='churn')"," // it can be seen","")
+cut("else if(p.t==='smoke'){for","}\n if(dn&&!ghost","")
+r("&&p.t!=='rack')",")")
+r("const c=W>1?7:4,m=Math.min(s.length,W>1?14:9)","const c=7,m=Math.min(s.length,14)") if "const c=W>1?7:4,m=Math.min(s.length,W>1?14:9)" in t else None
+cut(",STRAW=","PLANK=",",STRAW=['#5a3420','#8f5c2c','#c48f42','#e6bd66','#fbe4a2'],")
+r("up=q.t==='basket'?.35:W>1?1.1:.6","up=W>1?1:.6")
+open(p,'w').write(t)

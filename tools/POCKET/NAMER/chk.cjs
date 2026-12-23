@@ -1,0 +1,1 @@
+const fs=require('fs');const s=fs.readFileSync('/home/user/game-plan/pocket/src/seedbook.js','utf8');console.log([...new Set([...s.matchAll(/(?:Muse|Habit|Drift|Odd|Flora|Season|Plant)\.\w+/g)].map(m=>m[0]))].join(' '))

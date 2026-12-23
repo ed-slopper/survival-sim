@@ -1,0 +1,22 @@
+// ---------- far off. The high ground ends in the north, and beyond it lies more of the same, then hills, and on a clear day one white mountain
+// The hills take their outline from l.blocks, slumped and filled in. They must read as hills and nothing else
+const HZ=14,VW=1424,PV=178,FAR=.12;
+const one=c=>[c,c,c,c,c],dith=(x,y)=>[[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]][y&3][x&3]/16;
+function ridge(l,side){const h=new Float32Array(VW),sd=l.seed%71+(side>0?40:0),mx0=VW*(side>0?.47:.42);for(const b of l.blocks)if(b.side===side)for(let k=0;k<b.lots.length;k++){const q=b.lots[k];if(q.front||k%2)continue;const c=VW/2+(q.x+q.w/2-l.W/2)*2.5,w=q.w*1.02,g=Math.exp(-Math.pow((c-mx0)/250,2)),v=(13+g*58)*(.5+.5*hash2(b.id*5+k,sd));for(let x=mx(0,fl(c-w));x<mn(VW,c+w);x++)h[x]=mx(h[x],v)}
+ for(let x=0;x<VW;x++)h[x]=mx(h[x],7+vnoise(x/40,sd)*9);const blur=r=>{const o=h.slice();for(let x=0;x<VW;x++){let s=0,n=0;for(let a=-r;a<=r;a++){const X=x+a;if(X>=0&&X<VW){s+=o[X];n++}}h[x]=s/n}};
+ blur(3);for(let x=1;x<VW;x++)h[x]=mx(h[x],h[x-1]-1.5);for(let x=VW-2;x>=0;x--)h[x]=mx(h[x],h[x+1]-1.9);blur(3);for(let x=0;x<VW;x++)h[x]+=(vnoise(x/13,sd+3)-.5)*9+(vnoise(x/4.5,sd+5)-.5)*3.6;return h}
+const view=l=>l._vw||(l._vw={a:ridge(l,-1),b:ridge(l,1),m:l.seed%2?.8:.2});
+const HILL=['#8c8ca6','#a5a2b6','#a6939f','#c0aba9','#cdb8ae','#d8c6b4'];
+function hills(l,k){const p=new Sculpt(PV,HZ*TS,3),V=view(l),B=HZ*TS-46,D=l.L.dirt,H=HZ*TS;for(let i=0;i<PV;i++){const x=k*PV+i,a=V.a[x],b=V.b[x]*.8+8;for(let y=0;y<H;y++){const u=B-y,d=dith(i,y);let c=null;if(u>=0){if(u<a){const g=vnoise((x+u*.6)/7+3,u/26),t=u/60+(g-.5)*.9+(d-.5)*.35;c=t<.12?HILL[4]:t<.3?HILL[3]:g>.52?HILL[2]:mix(HILL[2],HILL[0],.55)}else if(u<b){c=u/70+(d-.5)*.3<.2?HILL[4]:mix(HILL[1],HILL[3],vnoise((x-u*.5)/9,u/20)>.5?.35:.6)}else continue}
+   else{const q=-u/(H-B),e=y+(vnoise(x/60,y/5)-.5)*9,s=vnoise(x/90+y/19,e/4.2),f=clamp(q*1.05+(d-.5)*.16);c=mix(HILL[4],mix(D[3],'#c49a86',.4),f*.85);if(s>.62)c=mix(c,'#a88a92',.34-.1*q);else if(s<.28)c=mix(c,HILL[5],.45)}
+   p.set(i,y,2,0,0,one(c),0,0,1)}}return p.bake({line:0})}
+const sky=()=>{const p=new Sculpt(64,HZ*TS+80,3),S=['#8fa6c0','#a6b6c6','#bfc5c8','#d8d2c4','#e6d8c0'];for(let y=0;y<HZ*TS+80;y++)for(let i=0;i<64;i++){const t=clamp(y/(HZ*TS-46))*4.2+dith(i,y)-.5;p.set(i,y,1,0,0,one(S[clamp(rd(t),0,4)]),0,0,1)}return p.bake({line:0})};
+// broad, old and white, nothing like the hills
+const peak=l=>{const W=430,H=124,p=new Sculpt(W,H,3),sd=l.seed%31;for(let i=0;i<W;i++){const d=(i-W/2)/(W/2),q=ab(d-.03),h=clamp(1-q)*(112*Math.pow(clamp(1-q*1.02),1.35)*.78+14)+(vnoise(i/11,sd)-.5)*7*clamp(q*4)+(q<.05?-3*(1-q/.05):0);for(let y=0;y<H;y++){const u=H-y;if(u>h)continue;const cr=(vnoise(u/13,sd+9)-.5)*26*clamp((112-u)/40)+(vnoise(u/4,sd+3)-.5)*5,east=i-W*.515-cr>0;const s=u-46-(vnoise(i/8+u/30,sd+2)-.5)*34-(vnoise(i/3,u/9)-.5)*12,g=vnoise((i+(east?-u:u)*.55)/8,u/40+sd),dd=dith(i,y);let c;if(s>0)c=g+(east?-.16:.12)+(dd-.5)*.14>.47?'#eeeef0':g>.3?'#d3d9e6':'#b9c3d8';else c=g>.5?'#a9b2c8':'#9aa5be';const z=clamp(1-u/44)+(dd-.5)*.2;if(z>.75)continue;c=mix(c,'#d8d2c4',clamp(z)*.8);p.set(i,y,2,0,0,one(c),0,0,1)}}return p.bake({line:0})};
+// the brink itself: a ragged edge of the ground you stand on
+const brink=(l,k)=>{const p=new Sculpt(128,34,3),D=l.L.dirt,sd=l.seed%41;for(let i=0;i<128;i++){const X=k*128+i,t=15+(vnoise(X/71,sd)-.5)*13+(vnoise(X/23,sd+4)-.5)*4.5+(vnoise(X/7,sd+8)-.5)*1.8,lp=1.4+vnoise(X/19,sd+2)*1.6,dp=8+vnoise(X/37,sd+6)*8;for(let y=fl(t);y<34;y++){const u=y-t,q=u/dp;if(u<0||q>1||q>.45&&dith(X,y)<(q-.45)*1.9)continue;const st=vnoise(X/5,y*1.6+k)>.63;p.set(i,y,3,0,u<lp?-.35:0,D,u<lp?.45:u<lp+1?-.35:st?-.35:.05-q*.1,0)}}return p.bake({line:0})};
+function horizon(l,vw){const c=Game.cam;if(!c||c[1]>HZ*TS+8||l.deep)return;const q=c[0]*FAR,y=HZ*TS,V=view(l);let clear=1;try{const w=Season.at(l);clear=clamp(1.15-w.cloud*1.1-w.rain*3-w.fog*2-w.snow*3-w.dust*3)}catch(e){}
+ for(let x=fl(c[0]/64)*64;x<c[0]+vw;x+=64)GL.sprite(sprite('st_sky',sky),x+32,y,{flat:1,sink:0,z:-6.95e4});
+ if(clear>.03)GL.sprite(sprite('st_pk'+l.seed%31,()=>peak(l)),rd(c[0]-q*.8+VW*V.m),y-46,{flat:1,sink:0,z:-6.94e4,a:clear});
+ for(let k=0;k<8;k++){const x=rd(c[0]-q)+k*PV;if(x<c[0]+vw&&x+PV>c[0])GL.sprite(sprite('st_hl'+l.n+k,()=>hills(l,k)),x+PV/2,y,{flat:1,sink:0,z:-6.93e4})}
+ for(let x=fl(c[0]/128)*128;x<c[0]+vw;x+=128)GL.sprite(sprite('st_br'+l.n+'_'+x/128,()=>brink(l,x/128)),x+64,y+15,{flat:1,sink:0,z:-6.92e4})}

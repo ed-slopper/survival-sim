@@ -1,0 +1,1 @@
+import fs from 'fs';const r=f=>fs.readFileSync(f,'utf8').trim(),s=[r('f/book.js'),r('f/names.js').replace('@@HAND@@',()=>r('hand5.txt')),r('f/sent.js'),r('f/hooks.js')].join('\n')+'\n';fs.writeFileSync('/home/user/game-plan/pocket/src/seedbook.js',s);console.log('bytes',Buffer.byteLength(s),/—|–/.test(s)?'DASH':'');

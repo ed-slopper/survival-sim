@@ -1,0 +1,2 @@
+import fs from'fs';const m=new WebAssembly.Module(fs.readFileSync(new URL('./squeeze.wasm',import.meta.url)));
+export const squeeze=(b,n)=>{const e=new WebAssembly.Instance(m).exports,enc=n===undefined,N=enc?b.length:n,cap=Math.max(b.length,N)+1024,a=e.room(cap*2),o=a+cap;new Uint8Array(e.memory.buffer).set(b,a);const p=e.run(a,b.length,o,N,enc?1:0);return new Uint8Array(e.memory.buffer).slice(o,o+(enc?p:N))};

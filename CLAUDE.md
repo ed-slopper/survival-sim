@@ -1,0 +1,25 @@
+# One Plant: read this first
+The owner builds only with AI, reads replies on a phone or PC: short, plain, friendly words, no jargon. Dictated messages may be garbled. They want the best game, cozy, not the most sellable. They/them.
+
+## Files
+- `one-plant/` live pixel game (plain scripts, one global scope, WebGL2, TS=16). `puppet-game/` source of the claymation game, `puppet-game-out/` the packed state that is online, `puppet-game-out2/` its next state. `puppet-3d/` demo. `pocket/` phone editions (`node build.mjs ../one-plant <out>`, `EDITION=half`).
+- `one-plant-next/` work in progress, one folder per part, each with a `patch*.py` for a copy of the live game; joined states in `one-plant-next/JOINED/`.
+- Plans at the top level. `SIMPLE.md` and `GOAL.md` win over all others, then the newest block in each file. `TODAY.md`: order in which parts go live. `OWNER-EYES.md`: how to play-test.
+- `tools/`: test scripts from the cloud. Their paths (`/home/user/game-plan`, `/tmp/claude-0/...`, `/opt/node-tools`) belong to that Linux machine and must be adapted; Playwright has to be installed here.
+- Online pages: branch `gh-pages` of github.com/ed-slopper/survival-sim. Its folder `apoc/` belongs to another project: never touch it.
+- Left out here: old backups, voice models, raw videos.
+
+## Test hooks
+`?new=1` fresh game, `?ai=off`; `Game.manual=true; Game.frame(dt)`. Saves: localStorage `oneplant*`, `oneplant.half`, `puppetgame`.
+
+## Decided, do not reopen
+- One plant only, never foreign plants or seeds. Where it grows decides how it changes; nothing predetermined; trimming is cloning; daily watering. No crafting menus. AI decides mutations but nobody ever waits for AI; the game must work without it.
+- Easy to get, deep to play: one sentence per system. No pipes, no Factorio scale, no given money (it may arise from swapping), the player never has to eat (eating heals). Making: put in, wait, take out (pot, jar, jug). Automation is only the household (partner, children), who must be fed.
+- Every land drains the plant until somebody lives there. Lands open by what one has grown, never by keys or levels.
+- Slow start: about 4 plants on day 7, 10 on day 14, 25 on day 21, 50 on day 30; out of the ravine on day 25 to 35.
+- Do not tell the player what to do. No signs, labels or words in ruins; no perfect stairs; the theater is never named; no arcade. First cave pitch black and without enemies. Player always in the middle of the picture. As little on screen as possible.
+- Set after 19 January 2038, theater closed in 2029. The invented empire never gets the name of its real-world legend. No real place names, nothing that points to a real city. People left by boat, no spaceships. Nobody speaks in the first land; first voice by a mended radio in the third. The player's origin is never told.
+- Look: pixel art softened like an old screen; claymation in real 3D, default view "Movie set" (all sliders left). People style A+D, game voice A final. Music frozen unless asked.
+- Nothing that looks like private body parts (openings low, wide, lopsided, angular). No gore, children never hurt, romance only between adults of 20 and over, nothing sexual.
+- Art original, nothing copied from films or games, no real person's voice.
+- Nothing personal about the owner in files, searches or uploads. No names of AI models in the repository. No pull requests unless asked.
