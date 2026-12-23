@@ -42,7 +42,7 @@ const Soil={life(l,v){if(!l.v3||l.deep)return v;const x=Start.stOf(l);if(x.pc===
   for(const p of l.props)if(p.t==='deadtree'&&l.soil[l.I(p.x,p.y-.5)]>.1)this.feed(l,p.x,p.y-.5,1.4,.03)},
  tick(l,dt){if(!G.land._pk&&!Game.busy)this.pockets(G.land);if((this.t=(this.t||0)-dt)>0||l!==G.land)return;this.t=.5;for(const d of Drops.list)if(d.k==='fruit'&&d.t>88&&!d.rot){d.rot=1;this.feed(l,d.x,d.y,1.2,.07)}for(const b of l.beasts)if(!b.mv&&this.SIZE[b.kind]!==undefined&&rnd()<.0025)this.drop(l,b.x+(b.flip?-.4:.4),b.y+.05,this.SIZE[b.kind])},
  // the tile under your hand. Bright where a plant will take, dull and closed where it will not
- aims(){return G.tool==='seed'||G.tool==='trim'||G.tool==='charm'||G.tool==='grow'&&!!G.part},
+ aims(){if(G.cup>0)return false;const t=G.inv.trims.length>0;return G.tool==='seed'?!!G.sprig||t||seedCount()>0:G.tool==='trim'?t:G.tool==='charm'?G.inv.charm>0:G.tool==='grow'&&!!G.part},
  takes(l,i){return G.tool==='grow'?Parts.can(i,G.part):Plant.canPlot(i)},
  cue(i){const l=L();if(!this.aims()||l.deep||l.live[i]||l.water[i]||l.plots.has(i))return null;return this.takes(l,i)?null:[.74,.66,.66]},
  draw(l,e){if(l.deep)return;for(const d of this.mood(l).dung){if(d.x<e.x0||d.x>e.x1||d.y<e.y0||d.y>e.y1)continue;GL.sprite(Atlas.get('dung'+d.k+(d.d>1?1:0),()=>dungArt(d.k,d.d>1)),d.x*TS,d.y*TS,{sink:0,flat:1,z:d.y*TS-6})}

@@ -162,15 +162,22 @@ const wetNear=(l,x,y,r)=>{let b=null;for(let v=-2;v<3;v++)for(let u=-2;u<3;u++){
 // n: how much the vessel holds, in handfuls. Bare hands are 1 and leak; what a gourd holds is counted by whoever carries it
 function scoop(p,n=1,on1){p=p||G.me;const l=L();if(!cups(l))return false;const w=on1?wetNear(l,p.wx,p.wy,.85):wetNear(l,p.x,p.y,2.1);if(w){for(let k=0;k<6;k++)Juice.drop(w[0]+.5+(rnd()-.5)*.6,w[1]+.6);GL.ripple&&GL.ripple((w[0]+.5)*TS,(w[1]+.55)*TS,.8)}
  else{if(!on(l)||dewy()<.25)return false;let i=-1;for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const X=(p.x|0)+u,Y=(p.y|0)+v;if(l.in(X,Y)&&l.live[l.I(X,Y)]&&l.age[l.I(X,Y)]>9)i=l.I(X,Y)}const s=of(l);if(i<0||s._dw===G.day+'.'+i)return false;s._dw=G.day+'.'+i;Juice.rustle(i,1);for(let k=0;k<5;k++)Juice.drop(i%l.W+rnd(),(i/l.W|0)+.7)}
- if(n<=1)G.cup=70;Juice.noise({f:900,to:1500,d:.16,v:.05,q:.6});for(let k=0;k<3;k++)Juice.tone(420+k*130,{v:.022,d:.07,at:k*.05,from:.7});return true}
+ if(n<=1){G.cup=FULL;lx=null;G.stat.cups=(G.stat.cups||0)+1}Juice.noise({f:900,to:1500,d:.16,v:.05,q:.6});for(let k=0;k<3;k++)Juice.tone(420+k*130,{v:.022,d:.07,at:k*.05,from:.7});return true}
 const hands=()=>G.cup>0?1:0;
+// what two hands hold runs out between the fingers: slowly when you stand, a little with every step. About eleven steps, then the hands are shaken dry
+const FULL=70,FLICK=.95;let lx=null,ly=0,fk=-9;
+const flicking=()=>{const u=G.time-fk;return u>=0&&u<FLICK},pace=()=>flicking()?0:G.cup>0?.5:1,left=()=>G.cup>FULL*.62?3:G.cup>FULL*.28?2:1;
+const pose=()=>flicking()?'flick'+(fl((G.time-fk)*9)%2):G.cup>0&&!(G.me.sw>0)?'cup'+left():'';
+const where=()=>{const m=G.me,s=rnd()<.5?-1:1;return m.dir===2?[m.x+(m.flip?-.55:.55),m.y+.06,.62]:[m.x+s*(.28+rnd()*.14),m.y+(m.dir===1?-.1:.25),1.05]};
+function gone(){G.cup=0;fk=G.time;const m=G.me;m.go=null;m.vx=m.vy=0;Juice.noise({f:1700,d:.13,v:.03,q:.6});Juice.noise({f:2100,d:.12,v:.025,q:.6,at:.24})}
 function soak(l,x,y,v=.72,n=1){const i=l.I(x,y),s=of(l);if(l.wet)l.wet[i]=mx(l.wet[i]||0,v);if(s)s._M[i]=mx(s._M[i],mn(1,s._M[i]+.22*n));const p=l.plots&&l.plots.get(i);if(p)p.wet=1;l.dirty=true}
 function pour(x,y,n=0){const l=L();if(!(n>0||hands())||!cups(l)||!l.in(x,y))return false;x=fl(x);y=fl(y);if(!(n>0))G.cup=0;soak(l,x,y,.72,n||1);if(n>2)for(const[a,b]of N4)if(l.in(x+a,y+b))soak(l,x+a,y+b,.45,.5);for(let k=0;k<9;k++)Juice.drop(x+.5+(rnd()-.5)*.7,y+.6+(rnd()-.5)*.4);Juice.noise({f:2100,d:.2,v:.035,q:.6});for(let k=0;k<3;k++)Juice.tone(700+rnd()*500,{v:.02,d:.06,at:k*.05,from:.7});return true}
 function drink(){if(!hands())return false;G.cup=0;Juice.noise({f:700,d:.09,v:.05,ty:'lowpass'});Juice.tone(240,{v:.03,d:.09,to:.7,at:.12});return true}
 const fill=o=>{const l=L();if(!cups(l)||!o)return false;const s=of(l),g=s&&s._dug.get(o.i);if(!l.water[o.i]&&!(g&&g.f>.3))return false;for(let k=0;k<9;k++)Juice.drop(o.x+rnd(),o.y+rnd());return true};
 // ---------- every frame
 let sT=0,fT=0,dT=0;
-function tick(l0,dt){if(G.cup>0){G.cup=G.cup-dt;if((dT-=dt)<0){dT=.5+rnd()*1.2;if(G.me)Juice.bit({x:G.me.x+(rnd()-.5)*.3,y:G.me.y+.05,z:.6,vx:0,vy:0,vz:0,g:13,c:'#8fd0dc',w:1,l:.5,d:1})}if(G.cup<=0)G.cup=0}
+function tick(l0,dt){if(G.cup>0&&G.me){const m=G.me,d=lx===null?0:Math.hypot(m.x-lx,m.y-ly);lx=m.x;ly=m.y;G.cup-=dt+(d<2?d*5.4:0);if((dT-=dt*(m.mv?3:1))<0){dT=.3+rnd()*.7;const[x,y,z]=where();Juice.bit({x:x+(rnd()-.5)*.16,y,z,vx:0,vy:0,vz:0,g:13,c:rnd()<.3?'#dff6f8':'#8fd0dc',w:1,l:.5,d:1})}if(G.cup<=0)gone()}else lx=null;
+ if(flicking()&&rnd()<dt*34){const m=G.me,s=rnd()<.5?-1:1;Juice.bit({x:m.x+s*.42,y:m.y+.05,z:.75,vx:s*(.8+rnd()*1.6),vy:(rnd()-.5)*.8,vz:.6+rnd()*1.4,g:12,c:rnd()<.4?'#dff6f8':'#8fd0dc',w:1,l:.5,d:1})}
  const l=G.land,s=of(l);if(!s||l0!==l)return;if((fT-=dt)<0){fT=.5;if(flowTo(l,s,.035)||s._ch){s._ch=0;wetten(l,s)}if(!s.rain&&l.rain&&s.sent){s.rain=G.day;l.dirty=true}}
  for(const i of s.oil)if(rnd()<dt*.35)s._bub={i,t:G.time,u:rnd()};
  if(!G.me||Game.busy)return;let d=99;for(const q of s.sp)d=mn(d,Math.hypot(q.x+.5-G.me.x,q.y+.5-G.me.y)-q.p);
@@ -182,7 +189,15 @@ const A={
  // what the water has washed clean round the mouth: a few flat stones and a lip of pale mud
  rim:(v,D,f)=>{const p=new Sculpt(44,30,v+5),r=p.r,m=['#3a2f38','#5b4d50','#80706a','#a5958a','#c9bba9'],w=[mix(D[0],'#2a1c22',.35),mix(D[0],'#3a2a2c',.2),D[1],D[2],D[3]];const n=f?4:8;for(let k=0;k<n;k++){const a=f?.35+k/(n-1)*2.4+(hash2(k,v)-.5)*.3:Math.PI+.1+k/(n-1)*(Math.PI-.2),rx=11.5+hash2(k,v+2)*4,ry=6+hash2(k,v+4)*2;if(f&&k===1+v%2)continue;const s=1.5+hash2(k,v+6)*(f?1.6:2.6);p.ball(22+Math.cos(a)*rx,16+Math.sin(a)*ry,s+1.1,s*.78,hash2(k,v+8)<.45?w:m,{z:10+Math.sin(a)*5,t:-.2+hash2(k,v+9)*.5})}return p.bake()},
  heap:(v,D,h)=>{const p=new Sculpt(24,20,v+3);p.ball(12,14,9+h,4+h*1.5,D,{t:-.2});p.ball(9+v%3,12-h,5+h,3+h*1.2,D,{z:3,t:.1});for(let k=0;k<14;k++)p.px(3+hash2(k,v)*18,7+hash2(k,v+1)*10,D,hash2(k,v+2)*3-1,{z:30});return p.bake()},
- cup:()=>{const p=new Sculpt(7,4);p.rect(1,0,5,1,C[2],{flat:1,e:.1});p.rect(0,1,7,1,C[1],{flat:1});p.rect(1,2,5,1,C[0],{flat:1});p.px(2,0,C[4],0,{e:.3});return p.bake({line:0})}};
+ // two open hands with water in them, over the spring while yours are empty
+ sign:()=>{const o='#2a1420',p=new Sculpt(23,21),R=['......w.w......','...wWWWWWWWw...','.nnBBBBBBBBBnn.','nHHnbbbbbbbnHHn','nHhHnnnnnnnHhHn','nhHHHHhnhHHHHhn','.nhhHHHnHHHhhn.','...nnhhnhhnn...'],K={n:'#6a3428',H:'#f0b48a',h:'#d08a62',b:'#4a9fc0',B:'#6cc4e0',w:'#4a9fc0',W:'#a4e2f2'};for(let y=0;y<16;y++)for(let x=0;x<23;x++){const q=Math.hypot(mx(0,ab(x-11)-7.6),mx(0,ab(y-7.5)-4.1));if(q<3.5)p.px(x,y,q>2.4?o:'#fff6dc',.35)}for(let y=0;y<4;y++)for(let x=-4+y;x<=4-y;x++)p.px(11+x,15+y,ab(x)>2-y?o:'#fff6dc',.35);R.forEach((r,y)=>[...r].forEach((c,x)=>{if(K[c])p.px(4+x,4+y,K[c],.35)}));return p.bake({line:0})},
+ drop:()=>{const R=['...o...','..oWo..','..oBo..','.oWBBo.','oWBBBBo','oWBBBbo','obBBbbo','.obbbo.','..ooo..'],K={o:'#20364a',W:'#dff6f8',B:'#7cc6d6',b:'#57a3b8'},p=new Sculpt(7,9);R.forEach((r,y)=>[...r].forEach((c,x)=>{if(K[c])p.px(x,y,K[c],0,{e:.3})}));return p.bake({line:0})}};
+// empty hands near a spring: the picture of what they could do. It stays away once you have done it a few times, unless you point at the water
+function sign(l,s,t){const m=G.me,o=Game.over;if(!m||G.deep||G.sprig||Game.demo||Game.busy||UI.open||UI.talking||flicking())return;
+ if(G.cup>0){if(o&&!l.water[o.i]&&!l.solid[o.i]&&!Game.thing(o))GL.sprite(Atlas.get('wa_drop',A.drop),(o.x+.5)*TS,(o.y+.5)*TS+rd(Math.sin(t*4)),{sink:0,flat:1,z:1e6,glow:.6,a:Game.reach(o.x+.5,o.y+.7)?1:.6});return}
+ if(vesselOn())return;for(const q of s.sp){const X=q.x+.5,Y=q.y+.6,d=Math.hypot(m.x-X,m.y-Y),on=o&&Math.abs(o.wx-X)<1.1&&o.wy<Y+.8&&o.wy>Y-3.2;if(d>9||!on&&!(d<5&&(G.stat.cups||0)<6))continue;
+  const k=on?1.18:1;GL.sprite(Atlas.get('wa_sign',A.sign),X*TS,(Y-1.95)*TS-q.p*8+rd(Math.sin(t*3)*1.4),{sink:0,flat:1,z:1e6,glow:on?.9:.7,sx:k,sy:k})}}
+const vesselOn=()=>G.tool==='can'||!/^(seed|hand|trim|axe|wood|)$/.test(G.tool||'');
 // the spring itself: a stem of water that comes in uneven pushes, breaks at the top and falls in drops
 function jet(l,q,t,night,s){const X=(q.x+.5)*TS,Y=(q.y+.6)*TS,v=(q.x*7+q.y*13)%97,D=l.L.dirt,bu=s._burst&&s._burst.x===q.x&&s._burst.y===q.y?clamp(1-(t-s._burst.t)/7):0;
  const push=u=>{const a=vnoise(u*1.15,v)*.55+vnoise(u*4.3,v+3)*.45,c=(u+v)%8.3;return (.5+.62*a)*(c<.55?.35+c*.5:c<1.2?1.32-(c-.55)*.35:1)},top=17+q.p*8+bu*34,H=top*push(t);
@@ -200,7 +215,7 @@ function draw(l,e){const s=of(l);if(!s||l!==G.land){mist=0;return}const{x0,x1,y0
  const h=hc();for(const q of s.sp)if(see(q.x,q.y))jet(l,q,t,night,s);
  for(const[i,n]of s._up){const x=i%l.W,y=i/l.W|0;if(see(x,y))GL.sprite(Atlas.get('wa_hp'+(i%5)+n+l.n,()=>A.heap(i%5,l.L.dirt,n)),(x+.5)*TS,(y+1)*TS+1,{sink:1})}
  for(const i of s.oil){const x=i%l.W,y=i/l.W|0,b=s._bub;if(b&&b.i===i&&t-b.t<.9){const u=(t-b.t)/.9;GL.sprite(dot(u<.8?'#4a4458':'#8a7fa8',u<.4?2:3,2,0),(x+.3+b.u*.4)*TS,(y+.55+b.u*.15)*TS,{sink:0,flat:1,z:y*TS})}}
- if(G.cup>0&&G.me&&!G.deep){const m=G.me;GL.sprite(Atlas.get('wa_cup',A.cup),m.x*TS+(m.dir===2?(m.flip?-6:6):0),(m.y-.66)*TS+(m.mv&&fl(m.step)%2?-1:0),{sink:0,flat:1,z:m.y*TS+(m.dir===1?-2:4)})}
+ sign(l,s,t);
  // dew: small lights that sit on the leaves until the sun has them
  const w=dewy();if(w>.05&&!l.rain){let n=0;for(let y=y0;y<y1&&n<90;y++)for(let x=x0;x<x1&&n<90;x++){const i=y*l.W+x;if(!l.live[i]||l.age[i]<4)continue;const sp=SP(l.live[i]);if(!sp)continue;const f=Seeds.foot(i,l),H=mn(3,Flora.height?Flora.height(sp.look):1.2)*(.35+.65*clamp(l.age[i]/12)),k=i===l.homeI?4:2;for(let c=0;c<k;c++){if(hash2(i,c+G.day)>.35+w*.6)continue;const b=(t*.35+hash2(i,c+9)*7)%1;n++;GL.sprite(dot(b<.12?'#ffffff':'#bfe6ee',1,1,b<.12?.9:.25),(f.x+(hash2(i,c+3)-.5)*.5)*TS,(f.y-H*(.25+.6*hash2(i,c+5)))*TS,{sink:0,flat:1,z:f.y*TS+6,a:.55+.45*w})}}}
  // over deep water a thread of mist stands at dawn, on some days
@@ -261,7 +276,7 @@ if(typeof GL!=='undefined'&&GL.hook){GL.hook.ground.push((gl,e)=>{const l=typeof
  if(typeof Wild!=='undefined'&&Wild.stock){const st=Wild.stock;Wild.stock=function(l){if(on(l)&&life(l)<2)return;return st.call(this,l)}}}
 // 0 nothing lives in the water, 1 a pool has lasted some days, 2 long enough for fish
 const life=l=>{const s=of(l);return!s?2:s.life>=K.fish?2:s.life>=5?1:0};
-return{K,on,of,scoop,pour,hands,drink,fill,lay,dug,piled,front,life,morning,morningG,tick,draw,dewy,
+return{K,on,of,scoop,pour,hands,pace,pose,flicking,drink,fill,lay,dug,piled,front,life,morning,morningG,tick,draw,dewy,
  springAt:(l,x,y)=>{const s=of(l);return!!s&&isSpring(s,fl(x),fl(y))},takes:(l,i)=>Soil.ok(l,i)&&!l.water[i],rained:l=>{const s=of(l);return!s||!!s.rain},at:(l,x,y)=>{const s=of(l);return s&&l.in(x,y)?s._M[l.I(x,y)]:0},
  init(){for(const l of G.lands||[])if(on(l)){const s=of(l);wetten(l,s);s._seen=0;l.dirty=true}},
  // tar stops you; a deep hole does not, it can be climbed

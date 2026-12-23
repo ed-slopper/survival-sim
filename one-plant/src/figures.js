@@ -67,7 +67,7 @@ const step=fr=>{const u=((fr%4)+4)%4*2,i=u|0,a=WALK[i],b=WALK[(i+1)%8];return a.
 function skel(L,dir,fr,p={}){const b={...BODY,...L.body},walk=fr!=null,s={b,dir,fr,walk,p},side=dir==='side',back=dir==='back',ks=b.leg/21,seat=p.seat;
  const ph=walk?fr*Math.PI/2:0,bob=walk?-(1-Math.abs(Math.cos(ph)))*1.1+(p.dy||0):p.dy||0,hx=p.hip||0,hy=seat!=null?seat+1.6:b.leg-bob;
  const hip=V(GX+hx+(seat!=null&&side?-3.4:0),GY-hy),lean=(p.lean||0)+(side?b.stoop*1.1+(walk?.8:0):0);
- const top=V(hip[0]-hx+(p.chest||0)+lean,GY-hy-b.tor+(b.stoop*.4)+Math.abs(p.lean||0)*.3);s.hip=hip;s.top=top;s.tS=p.tS||0;s.tH=p.tH||0;
+ const top=V(hip[0]-hx+(p.chest||0)+lean,GY-hy-b.tor+(b.stoop*.4)+Math.abs(p.lean||0)*.3+(p.ty||0));s.hip=hip;s.top=top;s.tS=p.tS||0;s.tH=p.tH||0;
  // cloth space: u across the body (-1..1), v down it (0 shoulder, 1 hip, more = skirt)
  const F=b.flare||2.4,hi=back&&b.belly?b.hi*.86:b.hi,fw=side?[[0,b.sh*.3+1.9],[.25,b.ch*.3+2.4],[.62,3.6+b.belly*.55],[1,3.9+b.belly*.35],[2.6,4.4+F]]:[[0,b.sh-1.1],[.22,b.ch],[.62,b.wa],[1,hi],[2.6,hi+F]];
  const wd=v=>{for(let i=1;i<fw.length;i++)if(v<=fw[i][0]||i===fw.length-1){const[a,c]=fw[i-1],[d,e]=fw[i];return lerp(c,e,(v-a)/(d-a))}};
@@ -314,10 +314,10 @@ const DIG={spade:[ // G top hand, T tip, dy knees bent, lean; from the ground po
  spadeF:[{G:[-3,-28],T:[1,-6]},{G:[-2,-23],T:[1,1],dy:1.2},{G:[-2,-20],T:[1,1.4],dy:2.4},{G:[-5,-22],T:[5,-9],soil:1}],
  swingF:[{G:[-2,-37],T:[-6,-52]},{G:[-2,-28],T:[9,-33]},{G:[-3,-20],T:[1,1],dy:2.4},{G:[-3,-20],T:[0,-1],dy:1.6}]};
 function build(L0,dir='front',fr=null,act,o={}){const big=act==='portrait',L=leaned(L0,o.lean===undefined?api.lean:o.lean);act=act||(fr==null?'idle':'walk');if(big)dir='front';
- const side=dir==='side',back=dir==='back',front=dir==='front',chair=L.chair&&!big&&act!=='sleep',ph=!chair&&(act==='walk'||act==='carry'||act==='lift')?fr:null,moving=ph!=null,F=(fr||0)%4|0,b=L.body,ka=(b.up+b.fo)/13,kh=(b.leg+b.tor)/34,asleep=act==='sleep',gone=L.missing||{};
+ const side=dir==='side',back=dir==='back',front=dir==='front',chair=L.chair&&!big&&act!=='sleep',ph=!chair&&(act==='walk'||act==='carry'||act==='lift'||act==='cup')?fr:null,moving=ph!=null,F=(fr||0)%4|0,b=L.body,ka=(b.up+b.fo)/13,kh=(b.leg+b.tor)/34,asleep=act==='sleep',gone=L.missing||{};
  const still=front&&!moving&&(act==='idle'||act==='talk'||act==='blink'),p=still?{...L.pose}:{},lay={first:[],body:[],L:[],R:[],top:[]},hn={L:'rest',R:'rest'},shut=asleep||act==='blink'||o.shut;if(o.free&&still){if(L.hand){delete p.hL;delete p.aL}if(L.off||L.hand==='guitar'){delete p.hR;delete p.aR}}let mouth=act==='talk'&&(F===1||F===2)||o.mouth;
  // 'main' is the person's right hand: left in the picture from the front, right from behind, near when seen from the side
- const M=back?'R':'L',O=back?'L':'R',sdOf=a=>a==='L'?-1:1;let main=L.hand,off=gone.arm?null:L.off;const slung=[];const drop=asleep||big||['dig','water','carry','sit','lift','swing','shake','low','give'].includes(act)||o.free;
+ const M=back?'R':'L',O=back?'L':'R',sdOf=a=>a==='L'?-1:1;let main=L.hand,off=gone.arm?null:L.off;const slung=[];const drop=asleep||big||['dig','water','carry','sit','lift','swing','shake','low','give','cup','flick'].includes(act)||o.free;
  for(const i of L.back||[])slung.push(i);let toolIn=null;for(const i of[main,off])if(KIND[i]==='tool')toolIn=toolIn||i;
  if(!still||big){if(KIND[main]==='slung'){slung.push(main);main=null}if(KIND[off]==='slung'){slung.push(off);off=null}}
  if(drop){main=off=null}
@@ -350,13 +350,18 @@ function build(L0,dir='front',fr=null,act,o={}){const big=act==='portrait',L=lea
  if(act==='shake'){const n=fr|0,k=n>>1,q=n&1,a=side?1:sdOf(M),z=([x,y])=>[x*kh*a,y*kh],hd=side?[[[12.5,-27],[13,-25]],[[14,-31],[13,-29]],[[10.5,-42],[11.5,-38]]][k][q]:[[[11,-25],[11.5,-23]],[[13,-30],[12,-28.5]],[[9,-43],[10,-39]]][k][q];p.lean=side?(k?.3:.9):0;p['h'+M]=z(hd);hn[M]=k?'grip':'fist';if(side){p.fL=[-3,0];p.fR=[3.6,0]}
   if(!k)jobs.push([back?'first':M,s=>{const h=s['arm'+M].H,e=side?[h[0]+(q?9.5:11),h[1]+(q?8:-5)]:[h[0]+a*(q?8:9),h[1]+(q?8:-5)];f.paint(f.line([[h[0]-a*2,h[1]+(q?-1.7:1)],h,e],1.3),'#a4672e',{t:3.2,c:.5})}])}
  if(act==='carry'){const ld=o.load||L.load||'crate',y=-(b.leg+b.tor)+13.2*ka;if(side){p.aL=[7,10.4];p.aR=[8.4,10.4];hn.L='flat';jobs.push(['body',s=>ld!=='none'&&PROP.load(f,s.armL.S[0]+8.6,s.armL.S[1]+11.4*ka,ld)])}else{p.hL=[-4.6,y];p.hR=[4.8,y];hn.L=hn.R=back?'none':'flat';jobs.push([back?'first':'body',s=>ld!=='none'&&PROP.load(f,s.top[0],GY+y+1,ld)])}}
+ // water in two hands: bent over it, eyes on it. n 1 to 3: how much is left. Drawn with the hands, so it can never float
+ if(act==='cup'){const n=o.cup||3,y=-(b.leg+b.tor)+17.5*ka;p.dy=2.4;if(side){p.lean=5.4;p.ty=3;p.hip=-1.6;p.hx=1.4;p.hy=2.2;p.aL=[5.6,9.2];p.aR=[7.2,9.2];hn.L=hn.R='flat'}else{p.ty=back?2.6:3;p.hy=back?2.4:3;p.hL=[-2.6,y-3.4];p.hR=[2.8,y-3.4];hn.L=hn.R=back?'none':'flat'}
+  if(!back)jobs.push(['top',s=>{const g=gone.arm,h=side?add(s.armL.H,.8,0):g?s.armL.H:mid(s.armL.H,s.armR.H,.5),x=Math.round(h[0]),y=Math.round(h[1])-2,w=side?2:3,q=(a,b,c)=>f.px(x+a,y+b,c,3);for(let a=-w+(n<2);a<=w-(n<2);a++){q(a,0,n>1?'#93d3dd':'#57a3b8');if(n>1&&Math.abs(a)<w)q(a,1,'#57a3b8');if(n>2&&Math.abs(a)<w)q(a,-1,'#93d3dd')}q(-1,n>2?-1:0,'#dff6f8')}])}
+ // nothing left: up straight again and the hands shaken dry
+ if(act==='flick'){const u=F%2;if(side){p.aL=u?[7.6,8.4]:[4.2,11];p.aR=u?[4.6,10.6]:[8,7.8]}else{p.aL=u?[-6.4,8]:[-3.4,11];p.aR=u?[6.4,8]:[3.4,11]}hn.L=hn.R=back?'rest':'open'}
  if(act==='low'){p.dy=b.leg*.42;p.lean=side?1.6:0;if(side){p.hL=[9.5*kh,-3];p.hR=[11*kh,-4];p.fL=[-4,0];p.fR=[4,0]}else{p.hL=[-3,-5];p.hR=[3.4,-5];p.fL=[-4,0];p.fR=[4,0];if(back)hn.L=hn.R='none'}}
  if(act==='give'){p.lean=side?.8:0;if(side){p.aL=[9,5.5];p.aR=[10,5];hn.L='flat'}else{p.hL=[-3.6,-(b.leg+b.tor)+11*ka];p.hR=[3.8,-(b.leg+b.tor)+11*ka];hn.L=hn.R=back?'none':'flat'}}
  if(act==='sit'){p.seat=o.seat===undefined?Math.min(8,b.leg*.42):o.seat;const k=L.sitHold;if(side){p.aL=[5.2,9.6];p.aR=[6.4,9.4]}else if(back){p.aL=[-.6,9];p.aR=[.6,9];hn.L=hn.R='none'}else{p.hL=[-4.2,-p.seat-2.4];p.hR=[4.4,-p.seat-2.2]}if(k&&KIND[k]==='small'&&!back){jobs.push([side?'L':'L',s=>PROP[k](f,s.armL.H)]);if(!side)p.hL=[-2.6,-p.seat-6]}}
  if(asleep){p.hL=[-3,-b.leg-1.6];p.hR=[1.6,-b.leg-3.4];p.fL=[-2.6,0];p.fR=[2.8,0]}
  if(big){delete p.hL;delete p.hR;p.tS=(L.pose&&L.pose.tS||0)*.6}
  if(gone.leg&&!side&&!p.fL){}
- if(chair){const st=p.seat=9;p.fy=1.4;p.dy=p.lean=p.hip=p.chest=p.sway=0;p.tS=p.tH=0;delete p.fL;delete p.fR;const go=act==='walk'&&fr!=null,w=b.hi+3.4,c=go?Math.cos(fr*Math.PI/2):0;if(side){if(act==='idle'||act==='blink'||go||act==='sit'){p.aL=p.aR=null;p.hL=[-2.6+c*4,-14.4+Math.abs(c)*1.2];p.hR=[-1.4+c*4,-14.4]}}else if(act==='carry'){p.hL=[-4.2,-st-6];p.hR=[4.2,-st-6]}else if(go){p.hL=[-w,-13-c*1.6];p.hR=[w,-13-c*1.6]}else if(['idle','blink','sit','talk'].includes(act)){const T=act==='talk'&&F>1;if(!(T&&p.aL)&&!main){p.hL=[-3.8,-st-3];delete p.aL}if(!(T&&p.aR)&&!off){p.hR=[4,-st-2.8];delete p.aR}if(back)hn.L=hn.R='none'}
+ if(chair){const st=p.seat=9;p.fy=1.4;p.dy=p.lean=p.hip=p.chest=p.sway=0;p.tS=p.tH=0;delete p.fL;delete p.fR;const go=act==='walk'&&fr!=null,w=b.hi+3.4,c=go?Math.cos(fr*Math.PI/2):0;if(side){if(act==='idle'||act==='blink'||go||act==='sit'){p.aL=p.aR=null;p.hL=[-2.6+c*4,-14.4+Math.abs(c)*1.2];p.hR=[-1.4+c*4,-14.4]}}else if(act==='carry'||act==='cup'){p.hL=[-4.2,-st-6];p.hR=[4.2,-st-6]}else if(go){p.hL=[-w,-13-c*1.6];p.hR=[w,-13-c*1.6]}else if(['idle','blink','sit','talk'].includes(act)){const T=act==='talk'&&F>1;if(!(T&&p.aL)&&!main){p.hL=[-3.8,-st-3];delete p.aL}if(!(T&&p.aR)&&!off){p.hR=[4,-st-2.8];delete p.aR}if(back)hn.L=hn.R='none'}
   if(act==='carry')for(const j of jobs)if(!side)j[1]=s=>(o.load||L.load||'crate')!=='none'&&PROP.load(f,s.hip[0],GY-st-5,o.load||L.load||'crate')}
  const s=skel(L,dir,ph,p);s.skin=L.skin;s.L=L;s.play=0;
  const xf=big?{k:2.7,ox:s.head[0]+.2-32/2.7,oy:s.head[1]-42/2.7}:null,f=big?new Fig(64,64,xf):new Fig(112,84);if(big)f.cx=32;else f.cx=GX;f.shoe=L.shoe;if(chair)chairBack(f,s,L.chair,(fr||0)*.5);
@@ -597,7 +602,7 @@ const DIRN=['front','back','side'];
 // same person, sized to a cell that others can use again: 32, 48, 64 .. wide and 56 or 72 high, feet at the bottom in the middle
 function cell(s,kid){const W=Math.max(kid?32:48,Math.ceil(s.w/16)*16),H=s.h<=56&&kid?56:s.h<=72?72:Math.ceil(s.h/8)*8;const c=new ImageData(W,H),n=new ImageData(W,H),ox=(W-s.w)>>1,oy=H-s.h;for(let y=0;y<s.h;y++){const a=y*s.w*4,b=((y+oy)*W+ox)*4;c.data.set(s.c.data.subarray(a,a+s.w*4),b);n.data.set(s.n.data.subarray(a,a+s.w*4),b)}return{w:W,h:H,c,n,foot:s.foot||0,sh:kid?18:26}}
 const figure=(k,dir=0,f=0,pose='',o={})=>{const L=of(k);if(L.baby){if(pose==='bed')return head_(babe(L,0,{shut:1}).done(GY+1),12);const s=babe(L,0,{shut:pose==='sleep'||pose==='bed'||pose==='blink'}).done(GY+1);return cell(s,1)}
- const kid=k.age==='child'||k.age==='kid',D=DIRN[dir]||'front',m=/^([a-z]*)(\d?)$/.exec(pose||''),n=+m[2]||0;let act=m[1],fr=f?f-1:null;if(!act)act=f?'walk':'idle';else if(act==='carry'||act==='lift'){}else fr=n;
+ const kid=k.age==='child'||k.age==='kid',D=DIRN[dir]||'front',m=/^([a-z]*)(\d?)$/.exec(pose||''),n=+m[2]||0;let act=m[1],fr=f?f-1:null;if(!act)act=f?'walk':'idle';else if(act==='carry'||act==='lift'){}else if(act==='cup')o={...o,cup:n};else fr=n;
  if(act==='bow')act='idle';if(act==='sleep')return{...draw_(L,'front',null,'idle',{shut:1,free:1}),sh:0};
  if(act==='bed'){const s=build(L,'front',null,'sleep',{bare:1}).done(GY+1),y=GY-(L.body.leg+L.body.tor+(L.body.neck||2)),n=s.h-1-(s.foot||0)-(GY+1-y)-1;return head_(s,n)}
  if(act==='carry')o={load:'none',...o};if(o.free&&act==='walk'||o.free&&act==='idle')o={...o,free:1};

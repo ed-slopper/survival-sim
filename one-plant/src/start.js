@@ -372,7 +372,7 @@ const cared=(l,i)=>{const q=l._tn.get(i);return!!q&&q[1]>=1&&q[2]===l.live[i]};
 const inShade=(l,i)=>{const W=l.W,h=l.wall[i];for(const d of[-W,-2*W,1,2,-1,-2]){const j=i+d;if(j>0&&j<l.N&&(l.face[j]||l.bank[j]||l.wall[j]>h))return true}return false};
 // st.ct=[[tile, day it was cut]]. cutAt: may this one be cut today? Not before it is four days old. If so it is noted
 const REGROW=3,OLD=22;
-function cutAt(l,i){if(l.age[i]<OLD&&i!==l.homeI)return false;const x=st(l);x.ct=(Array.isArray(x.ct)?x.ct:[]).filter(q=>Array.isArray(q)&&G.day-q[1]<REGROW&&l.live[q[0]]);if(x.ct.some(q=>q[0]===i))return false;x.ct.push([i,G.day]);return true}
+function cutAt(l,i,ask){if(l.age[i]<OLD&&i!==l.homeI)return false;const x=st(l);x.ct=(Array.isArray(x.ct)?x.ct:[]).filter(q=>Array.isArray(q)&&G.day-q[1]<REGROW&&l.live[q[0]]);if(x.ct.some(q=>q[0]===i))return false;if(ask)return true;x.ct.push([i,G.day]);return true}
 function cutDay(l){const x=st(l);if(x.ct)for(const[i,d]of x.ct)if(l.live[i]&&l.age[i]<=22&&G.day-d<REGROW)l.age[i]=mn(l.age[i],4+2*(G.day-d))}
 const oneNew=l=>{if(!l.v3||!l.ex)return true;const x=st(l);if(G.day-(x.nw||0)<2)return false;x.nw=G.day;return true};
 function tendDay(l){cutDay(l);const m=tended(l),gd=typeof Guild!=='undefined'&&Guild.of(l),w=W_()&&W_().of(l);if(!m||!l.face)return;const W=l.W,lit=gd?gd._lt:new Map(),seen=new Set();
@@ -522,7 +522,7 @@ function dig(o,need){const l=G.land,i=o.i,x=o.x+.5,y=o.y+.7,rk=rockAt(l,o);if(l.
 function pile(o){const l=G.land,i=o.i;if(!(G.inv.dirt>0)||l.solid[i]||l.can[i]||l.live[i]||l.plots.has(i)||l.busy[i])return;const w=W_();if(w&&w.piled&&w.piled(l,o.x,o.y)===false)return;swing(.25);G.inv.dirt--;Juice.sound('dig');Juice.dust(o.x+.5,o.y+.7,10,l.L.dirt[2]);l.dirty=true;belt()}
 // water comes before planting and shaking: a tap anywhere on the spring you see cups some, whatever the hand holds, and with water in the hands the next tap pours it, also over a grown plant
 const WETS=['seed','hand','trim','','axe','wood'];
-function wetAt(o){const l=G.land,w=W_();if(!o||!w||!w.scoop||!w.springAt||!G.tools||G.deep||!v3(l)||!WETS.includes(G.tool))return null;const q=(x,y)=>({x,y,i:l.I(x,y),wx:x+.5,wy:y+.6,wet:1});if(w.hands())return l.water[o.i]||l.solid[o.i]?null:q(o.x,o.y);if(l.water[o.i])return q(o.x,o.y);if(l.live[o.i])return null;let b=null,bd=9;for(let v=-1;v<3;v++)for(let u=-1;u<2;u++){const X=o.x+u,Y=o.y+v;if(!l.in(X,Y)||!l.water[l.I(X,Y)]||!w.springAt(l,X,Y))continue;const a=Math.abs(o.wx-X-.5),c=o.wy-Y-.5,d=Math.hypot(a,c);if(a<.95&&c>-1.6&&c<.8&&d<bd){bd=d;b=q(X,Y)}}return b}
+function wetAt(o){const l=G.land,w=W_();if(!o||!w||!w.scoop||!w.springAt||!G.tools||G.deep||!v3(l)||!WETS.includes(G.tool))return null;const q=(x,y)=>({x,y,i:l.I(x,y),wx:x+.5,wy:y+.6,wet:1});if(w.hands())return l.water[o.i]||l.solid[o.i]?null:q(o.x,o.y);if(l.water[o.i])return q(o.x,o.y);if(l.live[o.i])return null;let b=null,bd=9;for(let v=-1;v<4;v++)for(let u=-1;u<2;u++){const X=o.x+u,Y=o.y+v;if(!l.in(X,Y)||!l.water[l.I(X,Y)]||!w.springAt(l,X,Y))continue;const a=Math.abs(o.wx-X-.5),c=o.wy-Y-.5,d=Math.hypot(a,c);if(a<.95&&c>-2.8&&c<.8&&d<bd){bd=d;b=q(X,Y)}}return b}
 function wetDo(q){const w=W_(),l=G.land;if(w.hands()){if(!l.water[q.i]){swing(.25);w.pour(q.x,q.y)}}else if(w.scoop(q,1,1))swing(.3)}
 // true: the hands have done something, or there was nothing to do
 function bare(o,first){const l=G.land,w=W_(),i=o.i,at=w&&w.scoop?null:Math.hypot(o.x-l.spring[0],o.y-l.spring[1])<1.5;
