@@ -112,3 +112,4 @@ html.phone[data-ui] .grid .cell{--cs:84px;width:84px;min-height:104px}
 html.phone[data-ui] .grid .cell canvas{zoom:1;width:72px!important;height:72px!important;object-fit:contain}html.phone[data-ui] .grid .cell small{width:78px;overflow:hidden;line-height:1.05}
 #arc>div{display:grid;justify-items:center}html.phone #arc>div{font-size:20px!important}
 html.phone #ui:has(#menu.show) :is(#near,#hint,#toasts){visibility:hidden}
+html.phone.sideways[data-ui] #hint{bottom:auto;top:calc(var(--zt) + 2px);width:calc(100vw - var(--zl) - var(--zr) - 290px);translate:-20px 0}html.phone.sideways[data-ui] #hint span{font-size:21px}

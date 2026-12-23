@@ -128,7 +128,7 @@ const start=e=>{lastTouch=now();mine();put();for(const c of e.changedTouches){co
   else if(f.k==='bag')bagB.classList.add('down');
   else if(f.k==='use'){if(us)continue;walk=null;if(G.me)G.me.go=null;us={id:f.id,x,y,ax:0,ay:0};useB.classList.add('down');aimNow();press('mousedown')}
   else if(f.k==='act'){ac=f.id;walk=null;actB.classList.add('down');doAct()}
-  else if(f.k==='left'&&!st){f.hold=setTimeout(()=>{if(F.has(f.id)&&!f.moved&&!st&&playing()){f.k='stick';startStick(f.id,f.x,f.y)}},170)}
+  else if(f.k==='left'&&!st){const on=homey()&&findT(x,y);f.hold=setTimeout(()=>{if(!F.has(f.id)||f.moved||st||!playing())return;if(on){f.k='land';f.held=1;holdLand(f)}else{f.k='stick';startStick(f.id,f.x,f.y)}},on?320:170)}
   else{f.k='land';f.hold=setTimeout(()=>{if(!F.has(f.id)||!playing())return;f.held=1;if(LONG()||G.tool==='axe'||G.tool==='grow'&&!findT(f.x,f.y)){walk=null;ms_=f.id;mouse.x=f.x;mouse.y=f.y;mouse.moved=now();press('mousedown')}else holdLand(f)},f.k==='land'?300:300)}
  }};
 const move=e=>{let own=false;for(const c of e.changedTouches){const f=F.get(c.identifier);if(!f)continue;const x=c.clientX,y=c.clientY;f.x=x;f.y=y;if(!f.moved&&Math.hypot(x-f.x0,y-f.y0)>(f.k==='page'?10:9)){f.moved=1;if(f.k==='page'){if(f.hot)f.hot.classList.remove('tpress');say_()}}
@@ -174,7 +174,7 @@ const aimNow=()=>{const m=G.me,a=m.aim===undefined?Math.PI/2:m.aim,c=Math.cos(a)
  else if(us&&G.tool==='can'&&!L().deep)aim=thirsty(m,c,s);
  if(!aim)aim=[c*1.05,-.25+s*1.05];[mouse.x,mouse.y]=seePt(m.x+aim[0],m.y+aim[1]);if(us)mouse.moved=now()};
 let nT=0,sigA='',sigU='';
-const findAct=()=>{const m=G.me,a=m.aim===undefined?Math.PI/2:m.aim;let b=null,bd=9;const look_=(wx,wy,cost)=>{if(cost>=bd)return;const o=over(wx,wy),T=thing(o);if(T&&Game.reach(T.x,T.y,T.t==='pod'?3.2:2.6)){b={T,o};bd=cost}};
+const findAct=()=>{const m=G.me,a=m.aim===undefined?Math.PI/2:m.aim;let b=null,bd=9;const look_=(wx,wy,cost)=>{if(cost>=bd)return;const o=over(wx,wy),T=thing(o);if(T&&!(T.t==='homeput'&&!T.q)&&Game.reach(T.x,T.y,T.t==='pod'?3.2:2.6)){b={T,o};bd=cost}};
  for(const d of[.6,1.1,1.6])for(const q of[0,.45,-.45])look_(m.x+Math.cos(a+q)*d,m.y-.2+Math.sin(a+q)*d,d*.2+Math.abs(q));
  if(!b)for(const d of[.7,1.3])for(const q of[1,-1,1.6,-1.6,2.3,-2.3,3.14])look_(m.x+Math.cos(a+q)*d,m.y-.3+Math.sin(a+q)*d,d+Math.abs(q)*.4);
  if(!b&&G.tool==='grow'){const o=over(m.x+Math.cos(a)*1.05,m.y-.25+Math.sin(a)*1.05),p=o&&L().parts.get(o.i);if(p)b={T:{t:'part',v:p.t==='vine'},o}}return b};

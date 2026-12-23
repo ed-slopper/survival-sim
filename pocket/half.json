@@ -44,6 +44,72 @@
    "file": "src/people.js",
    "from": "People.face=function",
    "to": "People.HC="
+  },
+  {
+   "file": "src/figures.js",
+   "from": "// ---------- 11f. THE PEOPLE FROM BEFORE",
+   "to": "// ---------- 12. THE DOOR",
+   "put": "const thenLook=k=>describe({...k,then:undefined}),sleeperLook=()=>({}),castLook=()=>({}),sleeperWear=k=>k,sleeperFix=p=>p,CASTS={},JOBF={},shoeOn=()=>{},headThen=shoeOn,earThen=shoeOn;\n"
+  },
+  {
+   "file": "src/ai.js",
+   "from": "async find(){",
+   "to": "place(c){",
+   "put": "async find(){},\n "
+  },
+  {
+   "file": "src/ai.js",
+   "from": "SYS:'You keep",
+   "to": "key:(p,c)=>",
+   "put": ""
+  },
+  {
+   "file": "src/ai.js",
+   "from": "async work(){",
+   "to": "wish(w){",
+   "put": "async work(){},\n "
+  },
+  {
+   "file": "src/ai.js",
+   "from": "const ABOUT={",
+   "to": "const HUES=",
+   "put": ""
+  },
+  {
+   "file": "src/ai.js",
+   "from": "SPARKS:'kettle",
+   "to": "IDS:{I:",
+   "put": ""
+  },
+  {
+   "file": "src/ai.js",
+   "from": "rule1:p=>",
+   "to": "// how bold a plant may be",
+   "put": ""
+  },
+  {
+   "file": "src/ai.js",
+   "from": "async habit(",
+   "to": "join(a,b,wild)",
+   "put": ""
+  },
+  {
+   "file": "src/ai.js",
+   "from": "// ---------- the body and the words",
+   "to": "// words with a second meaning",
+   "put": ""
+  },
+  {
+   "file": "src/ai.js",
+   "from": "fault(name,note",
+   "to": "known(n){",
+   "put": ""
+  },
+  {
+   "file": "src/ai.js",
+   "from": "// a habit that is safe and different",
+   "to": "// ---------- the answers",
+   "put": "step(){return null},\n "
   }
  ],
  "patches": [
@@ -52,6 +118,18 @@
    "old": "'oneplant",
    "new": "'oneplant.half",
    "count": "*"
+  },
+  {
+   "file": "src/ai.js",
+   "old": "'oneplant.ideas'",
+   "new": "'oneplant.half.ideas'",
+   "count": "*"
+  },
+  {
+   "file": "src/bag.js",
+   "old": "helpers need a little, a house needs '+(typeof Build!=='undefined'?Build.need:30)+'.'",
+   "new": "helpers need a little.'",
+   "count": 1
   }
  ],
  "cssCut": [

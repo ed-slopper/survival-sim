@@ -13,7 +13,7 @@ const html=rd(GAME+'/index.html'),have=f=>fs.existsSync(f);
 const key=(...a)=>crypto.createHash('md5').update(a.map(String).join('|')).digest('hex').slice(0,14);
 // ---- code
 const list=[...html.matchAll(/<script[^>]*src="?([^">\s]+)/g)].map(m=>[m[1],GAME+'/'+m[1]]).filter(l=>!HALF||!like(HALF.drop,l[0])),main=list.findIndex(l=>/main\.js$/.test(l[0]));
-for(const f of['phone.js','herd.js','touch.js','pace.js'])if(have(D+'/src/'+f)){const e=[f,D+'/src/'+f];f==='phone.js'||f==='herd.js'?list.splice(list.findIndex(l=>/main\.js$/.test(l[0])),0,e):list.push(e)}
+for(const f of['seedbook.js','phone.js','herd.js','touch.js','pace.js'])if(have(D+'/src/'+f)){const e=[f,D+'/src/'+f];/^(seedbook|phone|herd)/.test(f)?list.splice(list.findIndex(l=>/main\.js$/.test(l[0])),0,e):list.push(e)}
 if(HALF)list.splice(list.findIndex(l=>/main\.js$/.test(l[0])),0,['half.js',D+'/src/half.js']);
 // pictures as letters (half/pics.py), painted when the game opens
 const PIC=HALF&&JSON.parse(rd(D+'/half/pics.json')),PN=HALF?Object.keys(PIC):[];
@@ -40,14 +40,14 @@ const leb=n=>{const o=[];do{let b=n&127;n>>>=7;if(n)b|=128;o.push(b)}while(n);re
 // letters the css never asks for by url are already gone; loose pictures a script asks for by name
 const loose=[...new Set([...code.join('\n').matchAll(/["'`]((?:ui|data)\/[\w./-]+\.(?:png|jpg|webp))/g)].map(m=>m[1]))].filter(f=>have(GAME+'/'+f));
 // ---- sound
-const mp3=(f,args)=>{const o=C+'/'+key(f,fs.statSync(f).size,args.join(' '))+'.mp3';if(!have(o))run('ffmpeg',['-v','error','-y','-i',f,...args,'-map_metadata','-1','-write_xing','0','-id3v2_version','0','-f','mp3',o]);return fs.readFileSync(o)};
+const mp3=(f,args)=>{const o=C+'/'+key(f,fs.statSync(f).size,args.join(' '))+'.mp3';const t=o+'.'+process.pid;if(!have(o)){run('ffmpeg',['-v','error','-y','-i',f,...args,'-map_metadata','-1','-write_xing','0','-id3v2_version','0','-f','mp3',t]);fs.renameSync(t,o)}const b=fs.readFileSync(o);if(b.length<200){throw Error('empty sound '+f)}return b};
 const dur=f=>+run('ffprobe',['-v','error','-show_entries','format=duration','-of','csv=p=0',f]).toString();
-const A=GAME+'/audio',MUSIC=+(process.env.MUSIC||44),RATE=process.env.RATE||'32k',map={fx:{},amb:{}};
+const A=GAME+'/audio',MUSIC=+(process.env.MUSIC||41),RATE=process.env.RATE||'32k',map={fx:{},amb:{}};
 const join=(k,fs_,args)=>{const b=[];let at=0;for(const[n,f,x=[]]of fs_){const d=mp3(f,[...x,...args]);map[k][n]=[at,d.length];at+=d.length;b.push(d)}return Buffer.concat(b)};
 const fx=fs.readdirSync(A+'/fx').filter(f=>/\.(ogg|mp3|wav)$/.test(f)&&!/^v[bc]_/.test(f)).sort().map(f=>[f.replace(/\.\w+$/,''),A+'/fx/'+f]);
 const amb=fs.readdirSync(A+'/amb').filter(f=>/\.ogg$/.test(f)).sort().map(f=>[f.slice(0,-4),A+'/amb/'+f,
  // eleven seconds whose end melts into its beginning
- ['-filter_complex','[0]atrim=2:13,asetpts=PTS-STARTPTS[a];[0]atrim=0:2,asetpts=PTS-STARTPTS[b];[a][b]acrossfade=d=2:c1=qsin:c2=qsin']]);
+ ['-filter_complex','[0]asplit[p][q];[p]atrim=2:13,asetpts=PTS-STARTPTS,afade=t=out:st=9:d=2:curve=qsin[a];[q]atrim=0:2,asetpts=PTS-STARTPTS,afade=t=in:st=0:d=2:curve=qsin,adelay=9000:all=1[b];[a][b]amix=inputs=2:duration=first:normalize=0']]);
 const files=HALF?{}:{'fx.mp3':join('fx',fx,['-ac','1','-ar','22050','-b:a','32k']),'amb.mp3':join('amb',amb,['-ac','1','-ar','22050','-b:a','32k'])};
 if(!HALF)for(const f of fs.readdirSync(A+'/music').filter(f=>/\.ogg$/.test(f))){const d=dur(A+'/music/'+f),t=Math.min(d,MUSIC);files['m-'+f.slice(0,-4)+'.mp3']=mp3(A+'/music/'+f,['-t',String(t),'-af',(d>t?`afade=t=out:st=${t-5}:d=5,`:'')+'loudnorm=I=-17:TP=-2:LRA=9','-ac','1','-ar','24000','-b:a',RATE])}
 // ---- the page
