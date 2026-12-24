@@ -967,5 +967,5 @@ const VA={TH,BOOKS,FURN,A,art:spr,podShell,pod,build,kit:{C,tx,bx,glow,crack,TB,
  init(){toHomes();for(const l of G.lands||[])seedLand(l);G.books=G.books||[];G.inv.furn=G.inv.furn||[];V.sp=null;V.hold=null},
  seed:seedLand,fix,book:i=>BOOKS[i],
  morning(l){},tick(l,dt){if(l.kind==='vault')tickIn(l,dt);else if(!l.deep)tickOn(l,dt)},draw(l,w){if(l.kind==='vault')drawIn(l,w);else if(!l.deep)drawOn(l,w)},
- thing,do:act,block:(l,x,y)=>!!l.solid[l.I(x,y)],_:{OUT,GW,DO,NAMES,walkable,wakeAll(s){for(const f of s.fo)if(f[4]&&!f[5]){f[5]=1;Foes.spawn(f[0],f[1],f[2],0);const m=Foes.list[Foes.list.length-1];Object.assign(m,{rm:f[3],st:'idle',s:0,hx:f[1],hy:f[2],max:m.hp})}},V,space,paint,solve,ground,setup,make,prep,force,CS,warm,Arc,film,capReady,LAY}};
+ thing,do:act,block:(l,x,y)=>{const i=l.I(x,y);return!!l.solid[i]&&!Boulder.has(l,i)},_:{OUT,GW,DO,NAMES,walkable,wakeAll(s){for(const f of s.fo)if(f[4]&&!f[5]){f[5]=1;Foes.spawn(f[0],f[1],f[2],0);const m=Foes.list[Foes.list.length-1];Object.assign(m,{rm:f[3],st:'idle',s:0,hx:f[1],hy:f[2],max:m.hp})}},V,space,paint,solve,ground,setup,make,prep,force,CS,warm,Arc,film,capReady,LAY}};
 return VA})();

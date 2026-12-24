@@ -1,7 +1,7 @@
 // pushable boulders. A: scatter, pushing, holes, fence at night, saving. P: pictures. Cross: ripe plants
 module.exports=async({p,log,shot})=>{const N=process.env.NAME;await p.evaluate(()=>{try{calm()}catch(e){}UI.menu(null);Game.manual=true;Game.aimMouse=()=>{};G.hour=11;G.land.rain=0;run(.3);
  window.AREA=()=>{const l=G.land;for(let r=6;r<40;r++)for(let a=0;a<40;a++){const x=Math.round(l.pod[0]+Math.cos(a/40*6.28)*r),y=Math.round(l.pod[1]+Math.sin(a/40*6.28)*r);let ok=1;for(let b=-4;b<5&&ok;b++)for(let c=-5;c<8;c++){const X=x+c,Y=y+b,i=l.I(X,Y);if(!l.in(X,Y)||l.solid[i]||l.water[i]||l.can[i]||l.live[i]||l.plots.has(i)||l.floor[i]||l.keep[i]||l.busy[i]||Water.depth(l,i)){ok=0;break}}if(ok)return[x,y]}};
- window.PUT=(x,y,v=0)=>{const l=G.land,b={i:l.I(x,y),v,r:0};l.ex.bld.push(b);l.solid[b.i]=1;return b};
+ window.PUT=(x,y,v=0)=>{const l=G.land,b={i:l.I(x,y),v,r:0};l.ex.bld.push(b);l.solid[b.i]=1;l._bs=null;return b};
  window.HOLD=(k,t)=>{keys[k]=1;run(t);keys[k]=0}});
 if(N[0]==='A'){
 await log(()=>{const l=G.land,o=[];for(let n=0;n<5;n++){const q=Object.create(l);q.seed=l.seed+n*977;const t=performance.now(),s=Boulder.scatter(q);o.push([s.length,'nearest',Math.min(...s.map(b=>Math.hypot(b.i%l.W-l.pod[0],(b.i/l.W|0)-l.pod[1])|0)),(performance.now()-t).toFixed(1)+'ms'].join(' '))}return['in this land',l.ex.bld.length,...o]});

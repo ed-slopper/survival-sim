@@ -2,7 +2,7 @@
 // ---------- small boulders. Too heavy to lift, not too heavy to shove: lean on one and it grinds along, slowly, one tile after the other.
 // They come to rest on whole tiles, so a row of them closes. What walks at night has to go round. A hole swallows one and is flat again
 const Boulder=(()=>{
-const N=16,LEAN=.4,SPEED=.78,R=.93;let at=null,go=null,lean=0,axis='',puff=0,rest=0,last=-9,up=0;const RISE=.2;
+const N=16,LEAN=.4,SPEED=.78,R=.93;let at=null,go=null,lean=0,axis='',puff=0,rest=0,last=-9,up=0,toil=0,sweat=0;const RISE=.2;
 const out=l=>!!l&&l===G.land&&!G.deep&&!l.kind;
 const list=l=>l&&l.ex&&l.ex.bld||[];
 // the loose rocks every land came with are the same thing: same look, same weight
@@ -11,7 +11,7 @@ const old=(l,p)=>p._b||(p._b={p,v:(p.v||0)%4,r:((p.v||0)*3+((p.v||0)>>2))%4,get 
 const all=l=>mine(l)?list(l).concat(l.props.filter(p=>p.rock).map(p=>old(l,p))):list(l);
 const has=(l,i)=>{const n=l.props.length*1000+list(l).length;if(!l._bs||l._bsN!==n){l._bs=new Set(all(l).map(b=>b.i));l._bsN=n}return l._bs.has(i)};
 const find=(l,i)=>has(l,i)?all(l).find(b=>b.i===i):undefined;
-let firm=0;const hold=l=>{for(const b of all(l))l.solid[b.i]=1};
+let firm=0;const hold=l=>{l._bs=null;for(const b of all(l))l.solid[b.i]=1};
 // nothing on this tile and nothing that has to stay open
 const bare=(l,i)=>!l.solid[i]&&!l.water[i]&&!l.can[i]&&!l.live[i]&&!l.busy[i]&&!l.keep[i]&&!l.floor[i]&&!l.plots.has(i)&&!l.parts.has(i)&&i!==l.homeI;
 // where they lie on the first day: scattered, never in the way, never beside water or the bed
@@ -45,7 +45,9 @@ function tick(l,dt){if(!out(l)){go=null;lean=up=0;return false}if(at!==l)come(l)
   // let go and it scrapes on to where it lies still. Weight, not a wheel
   const v=on?SPEED*(.75+.25*Math.sin(q.u*Math.PI)):SPEED*1.15;q.u=Math.min(1,q.u+v*dt);
   if((puff-=dt)<0){puff=.16;const[x,y]=spot(l,q.b);Juice.dust(x+q.dx*.3,y,2,l.L.dirt[2])}
-  if(on){const[x,y]=spot(l,q.b);const e=Math.min(1,dt*7);if(q.dx){m.x+=(x-q.dx*R-m.x)*Math.min(1,dt*14);m.y+=(y-.03-m.y)*e}else{m.y+=(y-q.dy*(q.dy>0?.98:.6)-m.y)*Math.min(1,dt*14);m.x+=(x-m.x)*e}turn(m,q.dx,q.dy);m.vx=m.vy=0;m.mv=1;m.step=(m.step||0)+dt*3.4;lean=1}
+  if(on){const[x,y]=spot(l,q.b);const e=Math.min(1,dt*7);if(q.dx){m.x+=(x-q.dx*R-m.x)*Math.min(1,dt*14);m.y+=(y-.03-m.y)*e}else{m.y+=(y-q.dy*(q.dy>0?.98:.6)-m.y)*Math.min(1,dt*14);m.x+=(x-m.x)*e}turn(m,q.dx,q.dy);m.vx=m.vy=0;m.mv=1;m.step=(m.step||0)+dt*3.4;lean=1;
+   // hard work shows after a moment: now and then a single drop
+   toil+=dt;if(toil>1.2&&(sweat-=dt)<0){sweat=.6+Math.random()*.7;Juice.bit({x:m.x-(q.dx?q.dx*.05:.3*(Math.random()<.5?-1:1)),y:m.y+.05,z:1.15,vx:q.dx?-q.dx*(.5+Math.random()*.5):(Math.random()-.5),vy:0,vz:1.1,g:8,c:'#c8eef8',w:1,l:.7,d:1})}}else toil=0
   if(q.u>=1){const d=[q.dx,q.dy];done(l);if(on){const b=find(l,q.to);if(b)start(l,b,d[0],d[1])}}
   return !!on||rise(m,dt)}
  if(rise(m,dt))return true;
