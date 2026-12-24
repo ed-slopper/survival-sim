@@ -33,7 +33,7 @@ function gen(l,r){const{W,H,N}=l,sd=l.seed%50,I_=Start.I_;Object.assign(l,{v3:tr
  l.solid.fill(0);Start.relief(l);
  // home: on the bottom, in the lee of a tongue, where the only sweet water comes up
  const t=P.T[2];let hx=rd(t.x+t.w+15),hy=rd(P.sh(t.x+15)-14);const room=(x,y)=>{for(let b=-9;b<10;b++)for(let a=-11;a<14;a++)if(!l.in(x+a,y+b)||l.solid[l.I(x+a,y+b)]||w[l.I(x+a,y+b)])return 0;return 1};{let bd=1e9,B=null;for(let y=hy-30;y<hy+12;y++)for(let x=hx-24;x<hx+30;x++){const d=Math.hypot(x-hx,(y-hy)*1.3);if(d<bd&&room(x,y)){bd=d;B=[x,y]}}if(B)[hx,hy]=B}l.home=[hx,hy];
- const px=hx+7,py=hy-6;l.pod=[px+.5,py+.4];I_.tiles('ledge',l.seed%3,false,0,(a,b)=>{const x=px+2+a,y=py+b+1;if(ab(x-px)<3&&y>py-1||y>py)return;l.solid[l.I(x,y)]=1});
+ const px=hx+7,py=hy-6;l.pod=[px+.5,py+.4];I_.tiles('den',l.seed%3,false,0,(a,b)=>{const x=px+a,y=py+b+1;if(ab(x-px)<3&&y>py-1||y>py)return;l.solid[l.I(x,y)]=1});
  l.spring=l.pond=[hx-6,hy+2];l.plantAt=[hx-4,hy+3];l.soft=[l.plantAt];l.wake=[hx+9.5,hy+6.5];l.fire=[-60,-60];l.hearth=[hx+3.5,hy-3.6];l.stairs=[-60,-60];l.church=l.gate=null;
  l.hz=HZ;
  // ---- the ground. Salt lies thickest where water stood last; the shore and the sheltered corner by the spring have the least

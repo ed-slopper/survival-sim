@@ -148,6 +148,7 @@ float life(vec2 w,float h){vec4 k=texelFetch(dS,ivec2(clamp(floor(w/16.),vec2(0)
 // lumps: xy the lump's name, z how far from its rim, w how high on it we are (-.5 top, .5 foot)
 vec4 lump(vec2 p,vec2 z,float k){vec2 c=(p+vec2(vn(p/7.+k),vn(p/7.+k+9.))*3.)/z,q=floor(c),f=c-q;float a1=9.,a2=9.;vec2 b=q;float y=0.;
  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 o=vec2(i,j),r=o+vec2(h21(q+o+61.+k),h21(q+o+17.+k))*.9+.05-f;float d=dot(r,r);if(d<a1){a2=a1;a1=d;b=q+o;y=r.y;}else if(d<a2)a2=d;}return vec4(b,sqrt(a2)-sqrt(a1),-y);}
+uniform vec3 nest;
 void main(){
  vec2 p=floor(vec2(uv.x,1.-uv.y)*res)+cam,t=p/16.,tuv=t/size;
  vec4 A=texture(dA,tuv),B=texture(dB,tuv),S=texture(dS,tuv);vec4 C=texelFetch(dC,ivec2(clamp(floor(t),vec2(0),size-1.)),0);
@@ -164,7 +165,7 @@ void main(){
  if(worn>.27)s=min(s,.58);                                             // trodden edges stay brown
  float damp=smoothstep(.3,.6,S.b+(vn(p/6.)-.5)*.3);
  if(s<.17){ // dead: hairline cracks run on across the smooth places, fainter than the great ones
-  if(q<1||cz>.36||sz>.36||vn(t*.45+70.)<.42)discard;vec4 z=lump(p,vec2(15.,11.),33.);if(z.z>.07||h21(floor(p/2.)+4.)<.2)discard;c=pal(dirt,.7);nrm.y=.3;
+  if(q<1||cz>.36||sz>.36||vn(t*.45+70.)<.42+.26*nest.z*(1.-smoothstep(27.,31.,length((t-nest.xy)*vec2(1.,1.2))+(fbm(t*.16+3.)-.5)*16.))*smoothstep(5.,8.5,length((t-nest.xy)*vec2(1.,1.2))))discard;vec4 z=lump(p,vec2(15.,11.),33.);if(z.z>.07||h21(floor(p/2.)+4.)<.2)discard;c=pal(dirt,.7);nrm.y=.3;
  }else{
   vec4 sm=lump(p,vec2(3.7,3.),20.);float hk=h21(sm.xy+11.),soft=vn(p/13.+5.);
   if(s<.44){ // loosened: the crust has let go. Broken plates, some already gone to crumbs, dark where nothing lies
@@ -194,4 +195,4 @@ void main(){
  c*=mix(1.,.8,damp);
  o0=vec4(c,1);o1=vec4(normalize(nrm).xy*.5+.5,0.,0.);
 }`;
-GL.hook.ground.push((gl,e)=>{const l=typeof L==='function'&&L();if(!l||l.deep||Soil.on!==l||!e.data||!e.data.dS)return;if(!P)P=e.prog(e.FSV,FS(e));const u=P.u;gl.useProgram(P.p);gl.bindVertexArray(e.empty);gl.uniform2f(u.res,e.w,e.h);gl.uniform2f(u.cam,...e.cam);gl.uniform2f(u.size,l.W,l.H);gl.uniform1f(u.time,e.time);gl.uniform1i(u.q,e.q===undefined?2:e.q);e.bind(u.dA,e.data.dA,0);e.bind(u.dB,e.data.dB,1);e.bind(u.dC,e.data.dC,2);e.bind(u.dS,e.data.dS,3);gl.uniform3fv(u.dirt,l.pal.dirt);gl.uniform3fv(u.grass,l.pal.grass);gl.drawArrays(gl.TRIANGLES,0,3)})}
+GL.hook.ground.push((gl,e)=>{const l=typeof L==='function'&&L();if(!l||l.deep||Soil.on!==l||!e.data||!e.data.dS)return;if(!P)P=e.prog(e.FSV,FS(e));const u=P.u;gl.useProgram(P.p);gl.bindVertexArray(e.empty);gl.uniform2f(u.res,e.w,e.h);if(u.nest)gl.uniform3fv(u.nest,GL.nest||[0,0,0]);gl.uniform2f(u.cam,...e.cam);gl.uniform2f(u.size,l.W,l.H);gl.uniform1f(u.time,e.time);gl.uniform1i(u.q,e.q===undefined?2:e.q);e.bind(u.dA,e.data.dA,0);e.bind(u.dB,e.data.dB,1);e.bind(u.dC,e.data.dC,2);e.bind(u.dS,e.data.dS,3);gl.uniform3fv(u.dirt,l.pal.dirt);gl.uniform3fv(u.grass,l.pal.grass);gl.drawArrays(gl.TRIANGLES,0,3)})}
