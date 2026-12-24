@@ -32,7 +32,7 @@ const badge=(k,z)=>{const n=LIST.findIndex(q=>q[0]===k),s=Lens.pic(9000+n*37,(n*
 function check(loud){const h=have();for(const[k,,,f]of LIST){if(h[k]!==undefined)continue;let ok=false;try{ok=f()}catch(e){}if(ok){h[k]=loud?G.day||1:0;if(loud)queue.push(k)}}}
 function toast(k){const q=LIST.find(q=>q[0]===k);if(!q)return;if(!box){box=el('div','');box.id='deed';document.body.append(box)}box.innerHTML='';const w=el('div','');w.append(el('b','',q[1]),el('small','',q[2]));box.append(badge(k,1.5),w);box.className='show';up=5.5;Juice.sound('deed')}
 // the longest straight run of boulders that touch
-function row(l){const s=new Set(Boulder.list(l).map(b=>b.i));let m=0;for(const i of s)for(const d of[1,l.W]){if(s.has(i-d))continue;let n=0,j=i;while(s.has(j)){n++;j+=d}m=Math.max(m,n)}return m}
+function row(l){const s=new Set(Boulder.all(l).map(b=>b.i));let m=0;for(const i of s)for(const d of[1,l.W]){if(s.has(i-d))continue;let n=0,j=i;while(s.has(j)){n++;j+=d}m=Math.max(m,n)}return m}
 function tick(l,dt){if(!G.stat||Game.demo)return;const m=G.me;
  // an older game: what already happened is written down without a word
  if(first!==G.stat){first=G.stat;queue=[];day=G.day;abed=0;deep=0;if(!G.deeds&&(G.day||1)>1){if((G.day||1)>1)G.stat.slept=G.stat.slept||1;check(false)}have()}

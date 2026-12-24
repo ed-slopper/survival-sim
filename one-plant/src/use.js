@@ -108,7 +108,10 @@ function boat(l,h,d){const s0=[G.me.x,G.me.y];fly(l,{boat:1,snd:'splash',free(o,
 const nearLand=(l,x,y,o)=>{for(let r=0;r<12;r++)for(let a=0;a<16;a++){const X=x+Math.cos(a/16*TAU)*r,Y=y+Math.sin(a/16*TAU)*r;if(open(l,X,Y)&&wayBack(l,X,Y,...o))return[fl(X)+.5,fl(Y)+.75]}return o};
 // ---------- stones moved, once more after loading
 const rockAt=(l,x,y,r)=>{let b=null,bd=r;for(const p of l.props)if(p.rock){const d=hy(p.x-x,p.y-.4-y);if(d<bd){bd=d;b=p}}return b},tileOf=(l,p)=>l.I(p.x,p.y-.01);
-function rockTo(l,p,j,quiet){const a=tileOf(l,p),dx=j%l.W-a%l.W,dy=(j/l.W|0)-(a/l.W|0);l.solid[a]=0;if(l.water[j]){l.water[j]=0;l.props.splice(l.props.indexOf(p),1);if(!quiet){Juice.sound('splash');for(let k=0;k<9;k++)Juice.drop(p.x+dx+(rnd()-.5),p.y+dy-.3);(l.gone=l.gone||[]).push(a)}}else{p.x+=dx;p.y+=dy;l.solid[j]=1;if(!quiet){const q=mem(l).rk.find(q=>q[1]===a);if(q)q[1]=j;else mem(l).rk.push([a,j]);p.hit=G.time;Juice.sound('stone');Juice.dust(p.x,p.y,10,l.L.dirt[2])}}l._low=null;l.ok=0;l.dirty=true}
+function rockTo(l,p,j,quiet){const a=tileOf(l,p),dx=j%l.W-a%l.W,dy=(j/l.W|0)-(a/l.W|0);l.solid[a]=0;if(l.water[j]){l.water[j]=0;l.props.splice(l.props.indexOf(p),1);if(!quiet){Juice.sound('splash');for(let k=0;k<9;k++)Juice.drop(p.x+dx+(rnd()-.5),p.y+dy-.3);(l.gone=l.gone||[]).push(a)}}else{p.x+=dx;p.y+=dy;l.solid[j]=1;if(!quiet){const q=mem(l).rk.find(q=>q[1]===a);if(q)q[1]=j;else mem(l).rk.push([a,j]);p.hit=G.time;Juice.sound('stone');Juice.dust(p.x,p.y,10,l.L.dirt[2])}}l._low=l._bs=null;l.ok=0;l.dirty=true}
+// shoved by hand: only where it stands and that it stands there. What fell down a hole is written down as nowhere
+function rockMove(l,p,j){const a=tileOf(l,p),q=mem(l).rk.find(q=>q[1]===a);p.x+=j%l.W-a%l.W;p.y+=(j/l.W|0)-(a/l.W|0);if(q)q[1]=j;else mem(l).rk.push([a,j]);l._low=l._bs=null}
+function rockGone(l,p){const a=tileOf(l,p),q=mem(l).rk.find(q=>q[1]===a);if(q)q[1]=-1;else mem(l).rk.push([a,-1]);l.gone=l.gone||[];if(!l.gone.includes(-1))l.gone.push(-1);l.props.splice(l.props.indexOf(p),1);l._low=l._bs=null}
 function shoveRock(l,x,y,dx,dy,r=1.7){const p=rockAt(l,x,y,r);if(!p)return false;const a=tileOf(l,p);if(!dx&&!dy){dx=p.x-x;dy=p.y-.4-y}const d=ab(dx)>=ab(dy)?[Math.sign(dx)||1,0]:[0,Math.sign(dy)],X=a%l.W+d[0],Y=(a/l.W|0)+d[1];if(!l.in(X,Y))return false;const j=Y*l.W+X;if(l.solid[j]||l.live[j]||l.plots.has(j)||l.can[j]&&!l.live[j]||j===l.I(G.me.x,G.me.y))return false;rockTo(l,p,j);return true}
 // ---------- the vine on the wall. Its foot, the way in, how high the wall is, and how far it has grown
 const vines=new WeakMap();
@@ -360,7 +363,7 @@ const know=()=>(G.species||[]).filter(s=>useOf(s)),book=()=>G.us||(G.us={last:0,
 function feel(l,i,p){const x=i%l.W,y=i/l.W|0,f={},near=(r,g)=>{let n=0;for(let b=-r;b<=r;b++)for(let a=-r;a<=r;a++)if(l.in(x+a,y+b)&&g((y+b)*l.W+x+a,a,b))n++;return n},S=ST(),nd=k=>l.need[k][i];
  f.dry=clamp((nd(0)-.35)*2.4)*(l.wet[i]<.2?1:.4);f.wet=clamp(l.wet[i]*2);f.salty=clamp((nd(1)-.3)*2.4);f.cold=clamp((nd(2)-.3)*2.4);f.dark=f.shade=clamp((nd(3)-.25)*2.4);
  if(S&&l.face){f.wall=near(2,j=>l.face[j]>0||l.bank[j])?1:0;for(const d of D4){const B=S.beyond(l,x,y,d[0],d[1],2);if(B&&B.rise<0)f.brink=1}f.wind=clamp((l.wall[i]||0)/16+(f.brink?.4:0));if(f.wall&&!f.brink)f.dark=f.shade=mx(f.dark,.5)}
- f.stone=clamp(near(3,j=>l.solid[j]&&Game.low(l,j))/2+nd(4)*.8);f.water=near(3,j=>l.water[j])?1:0;const n=near(3,j=>l.live[j]);f.open=clamp(1-n/14);f.old=clamp((l.soil[i]-.55)*2.5);
+ f.stone=clamp(near(3,j=>l.solid[j]&&(Game.low(l,j)||Boulder.has(l,j)))/2+nd(4)*.8);f.water=near(3,j=>l.water[j])?1:0;const n=near(3,j=>l.live[j]);f.open=clamp(1-n/14);f.old=clamp((l.soil[i]-.55)*2.5);
  f.alone=n<3?1:0;f.kin=clamp(near(3,j=>l.live[j]===(p?p.sp:l.live[i]))/6);f.plants=f.many=clamp(n/12);f.trees=near(3,j=>{const s=l.live[j]&&SP(l.live[j]);return s&&Flora.tier(s.look)>2})?1:0;f.flowers=near(3,j=>{const s=l.live[j]&&SP(l.live[j]);return s&&s.look.flowers})?.7:0;f.animals=(l.beasts||[]).some(b=>hy(b.x-x,b.y-y)<9)?1:.15;
  const t=marks(l)[i]||{};f.trodden=clamp(l.worn[i]/60+(t.step||0)/6);f.trimmed=t.cut?1:0;f.shaken=t.shake?1:0;f.sung=t.sung?1:0;f.watered=p&&!p.dryN&&p.wet?1:.2;if(p&&p.dryN)f.dry=mx(f.dry,.8);f.carried=p&&p.kind==='trim'?1:0;f.sheltered=f.wall?.6:near_.some(q=>q.u.v==='shelter'&&hy(q.x-x,q.y-y)<2.5)?1:0;return f}
 // what was done near a tile lately, noted in tiles of three
@@ -414,7 +417,7 @@ let tied=0;function tie(){if(tied)return;tied=1;const wrap=(o,k,f)=>{const w=o&&
  if(typeof Mutate!=='undefined'&&Mutate.hurtYou)wrap(Mutate,'hurtYou',(w,...a)=>worn('thorns')?true:w(...a));
  if(typeof Muse!=='undefined'&&Muse.next){let k=0;wrap(Muse,'next',w=>todo.length&&++k%2?()=>think():w())}}
 const init=()=>{tie();vines.delete(G.land);mo=null;hold=null;buf={};volL=null;W(G.land,0);if(G.me)G.me.hz=0};
-const self={V,verb,works,Art,SHAPE,LAID,LEVEL,WORD,feel,offer,weigh,vary,plain,body,child,keep,tell,verse,ahead,done,chance,tier,know,fire,at,P,mem,M,moving,holds,safe,under,worn,grip,vineAt,vineLen,reg,wayBack,spot,shoveRock,BYID,near:()=>near_,state:()=>({mo,hold,buf,ice,soon,steps,near:near_}),scan,active,
+const self={V,verb,works,Art,SHAPE,LAID,LEVEL,WORD,feel,offer,weigh,vary,plain,body,child,keep,tell,verse,ahead,done,chance,tier,know,fire,at,P,mem,M,moving,holds,safe,under,worn,grip,vineAt,vineLen,reg,wayBack,spot,shoveRock,rockMove,rockGone,BYID,near:()=>near_,state:()=>({mo,hold,buf,ice,soon,steps,near:near_}),scan,active,
  set spot_(v){spotAt=v},init,tick(l,dt){tick(l,dt);if(v3(l))tear(l)},draw,morning,thing,do:do_};
 if(typeof Odd!=='undefined'&&Odd.PLAN)shapes();
 return self})();

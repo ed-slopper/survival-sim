@@ -2,10 +2,16 @@
 // ---------- small boulders. Too heavy to lift, not too heavy to shove: lean on one and it grinds along, slowly, one tile after the other.
 // They come to rest on whole tiles, so a row of them closes. What walks at night has to go round. A hole swallows one and is flat again
 const Boulder=(()=>{
-const N=16,LEAN=.4,SPEED=.78,R=.93;let at=null,go=null,lean=0,axis='',puff=0,rest=0,last=-9;
+const N=16,LEAN=.4,SPEED=.78,R=.93;let at=null,go=null,lean=0,axis='',puff=0,rest=0,last=-9,up=0;const RISE=.2;
 const out=l=>!!l&&l===G.land&&!G.deep&&!l.kind;
 const list=l=>l&&l.ex&&l.ex.bld||[];
-const find=(l,i)=>list(l).find(b=>b.i===i);
+// the loose rocks every land came with are the same thing: same look, same weight
+const mine=l=>!!l&&!l.deep&&!l.kind;
+const old=(l,p)=>p._b||(p._b={p,v:(p.v||0)%4,r:((p.v||0)*3+((p.v||0)>>2))%4,get i(){return l.I(p.x,p.y-.01)},set i(j){Use.rockMove(l,p,j)}});
+const all=l=>mine(l)?list(l).concat(l.props.filter(p=>p.rock).map(p=>old(l,p))):list(l);
+const has=(l,i)=>{const n=l.props.length*1000+list(l).length;if(!l._bs||l._bsN!==n){l._bs=new Set(all(l).map(b=>b.i));l._bsN=n}return l._bs.has(i)};
+const find=(l,i)=>has(l,i)?all(l).find(b=>b.i===i):undefined;
+let firm=0;const hold=l=>{for(const b of all(l))l.solid[b.i]=1};
 // nothing on this tile and nothing that has to stay open
 const bare=(l,i)=>!l.solid[i]&&!l.water[i]&&!l.can[i]&&!l.live[i]&&!l.busy[i]&&!l.keep[i]&&!l.floor[i]&&!l.plots.has(i)&&!l.parts.has(i)&&i!==l.homeI;
 // where they lie on the first day: scattered, never in the way, never beside water or the bed
@@ -15,14 +21,14 @@ function scatter(l){const r=new Rng(l.seed*31+l.n*7+5),W=l.W,o=[],p=l.pod||[W/2,
   if(!ok||s&&s.sp.some(q=>Math.hypot(q.x-x,q.y-y)<4)||o.some(q=>Math.hypot(q.i%W-x,(q.i/W|0)-y)<3)||l.props.some(q=>Math.hypot(q.x-x-.5,q.y-y-.8)<1.8)||l===G.land&&Math.hypot(G.me.x-x-.5,G.me.y-y-.8)<3)continue;
   o.push({i:y*W+x,v:r.int(4),r:r.int(4)})}
  return o}
-function come(l){at=l;go=null;lean=0;l.ex=l.ex||{};if(!l.ex.bld)l.ex.bld=scatter(l);for(const b of l.ex.bld)l.solid[b.i]=1;l.ok=0}
+function come(l){at=l;go=null;lean=0;l.ex=l.ex||{};if(!l.ex.bld)l.ex.bld=scatter(l);hold(l);firm=0;l.ok=0}
 // may a boulder come to lie here? 1 yes, 2 it goes down into a hole
 function room(l,j,X,Y){if(!l.in(X,Y)||l.solid[j]||l.live[j]||l.plots.has(j)||l.parts.has(j)||l.keep[j]||l.busy[j]||l.floor[j]||l.can[j]||j===l.homeI)return 0;
  const x=X+.5,y=Y+.6,on=q=>Math.hypot(q.x-x,q.y-y)<.85;if(Foes.list.some(on)||l.beasts.some(on)||typeof Herd!=='undefined'&&Herd.land(l).a.some(on))return 0;
  const s=Water.of(l);if(s&&s._up.has(j))return 0;if(s&&s._dug.has(j))return 2;return l.water[j]?0:1}
-function start(l,b,dx,dy){const X=b.i%l.W+dx,Y=(b.i/l.W|0)+dy,j=Y*l.W+X,k=room(l,j,X,Y);if(!k)return false;go={b,dx,dy,from:b.i,to:j,u:0,hole:k===2};l.solid[b.i]=0;l.solid[j]=1;l.ok=0;b.i=j;b.f=go.from;Juice.sound('boulder');return true}
+function start(l,b,dx,dy){const X=b.i%l.W+dx,Y=(b.i/l.W|0)+dy,j=Y*l.W+X,k=room(l,j,X,Y);if(!k)return false;go={b,dx,dy,from:b.i,to:j,u:0,hole:k===2};l.solid[b.i]=0;l.solid[j]=1;l.ok=0;b.i=j;b.f=go.from;l._bs=null;Juice.sound('boulder');return true}
 function done(l){const q=go,b=q.b;typeof Deeds!=='undefined'&&Deeds.add('shoved');go=null;delete b.f;last=G.time;const x=q.to%l.W+.5,y=(q.to/l.W|0)+.9;
- if(q.hole){const s=Water.of(l),g=s._dug.get(q.to),wet=g&&g.f>.1,deep=g?g.d:1;l.solid[q.to]=0;for(let k=0;k<6&&s._dug.has(q.to);k++)Water.piled(l,q.to%l.W,q.to/l.W|0);if(deep>1){typeof Deeds!=='undefined'&&Deeds.add('plugged');l.ex.bld.splice(l.ex.bld.indexOf(b),1);Juice.shake(1.6);Juice.sound('crumble');Juice.dust(x,y,14,l.L.dirt[1]);if(wet){Juice.sound('splash');for(let k=0;k<9;k++)Juice.drop(x+rnd()-.5,y-.3)}}else l.solid[q.to]=1}
+ if(q.hole){const s=Water.of(l),g=s._dug.get(q.to),wet=g&&g.f>.1,deep=g?g.d:1;l.solid[q.to]=0;for(let k=0;k<6&&s._dug.has(q.to);k++)Water.piled(l,q.to%l.W,q.to/l.W|0);if(deep>1){typeof Deeds!=='undefined'&&Deeds.add('plugged');if(b.p)Use.rockGone(l,b.p);else l.ex.bld.splice(l.ex.bld.indexOf(b),1);l._bs=null;Juice.shake(1.6);Juice.sound('crumble');Juice.dust(x,y,14,l.L.dirt[1]);if(wet){Juice.sound('splash');for(let k=0;k<9;k++)Juice.drop(x+rnd()-.5,y-.3)}}else l.solid[q.to]=1}
  l.ok=0;l.dirty=true}
 const spot=(l,b)=>{const x=b.i%l.W+.5,y=(b.i/l.W|0)+.95;if(!go||go.b!==b)return[x,y];const k=1-go.u;return[x-go.dx*k,y-go.dy*k]};
 // what the player leans on, back first: only square on, so that one can always slip past
@@ -31,18 +37,21 @@ const can=()=>{const m=G.me;return m&&Jump.free()&&!Jump.up&&!m.go&&!(m.sw>0)&&!
 const want=()=>{let x=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+(Input.ax||0),y=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0)+(Input.ay||0);const d=Math.hypot(x,y);return d>.3?[x/d,y/d]:null};
 // the back goes against it, so one looks the other way
 const turn=(m,dx,dy)=>{m.dir=dx?2:dy>0?1:0;if(dx)m.flip=dx>0};
+// letting go: a moment to get up, on the spot. Nobody walks about bent over
+const rise=(m,dt)=>{if(up<=0)return false;up=Jump.up?0:up-dt;m.vx=m.vy=0;m.mv=0;if(up<=0){up=0;lean=0;return false}return true};
 // true: the player is busy with a boulder and does not walk by themselves
-function tick(l,dt){if(!out(l)){go=null;lean=0;return false}if(at!==l)come(l);const m=G.me,w=can()?want():null;
- if(go){const on=w&&w[0]*go.dx+w[1]*go.dy>.6,q=go;if(on)rest=0;else rest+=dt;
+function tick(l,dt){if(!out(l)){go=null;lean=up=0;return false}if(at!==l)come(l);if((firm-=dt)<0){firm=1;hold(l)}const m=G.me,w=can()?want():null;
+ if(go){const q=go,[bx,by]=spot(l,q.b),near=rest===0||Math.abs(m.x-bx)<(q.dx?1.15:.5)&&Math.abs(m.y-by)<(q.dx?.5:1.15),on=w&&w[0]*q.dx+w[1]*q.dy>.6&&near;if(on){rest=0;up=0}else{if(rest===0)up=RISE;rest+=dt}
   // let go and it scrapes on to where it lies still. Weight, not a wheel
   const v=on?SPEED*(.75+.25*Math.sin(q.u*Math.PI)):SPEED*1.15;q.u=Math.min(1,q.u+v*dt);
   if((puff-=dt)<0){puff=.16;const[x,y]=spot(l,q.b);Juice.dust(x+q.dx*.3,y,2,l.L.dirt[2])}
   if(on){const[x,y]=spot(l,q.b);const e=Math.min(1,dt*7);if(q.dx){m.x+=(x-q.dx*R-m.x)*Math.min(1,dt*14);m.y+=(y-.03-m.y)*e}else{m.y+=(y-q.dy*(q.dy>0?.98:.6)-m.y)*Math.min(1,dt*14);m.x+=(x-m.x)*e}turn(m,q.dx,q.dy);m.vx=m.vy=0;m.mv=1;m.step=(m.step||0)+dt*3.4;lean=1}
   if(q.u>=1){const d=[q.dx,q.dy];done(l);if(on){const b=find(l,q.to);if(b)start(l,b,d[0],d[1])}}
-  return !!on}
+  return !!on||rise(m,dt)}
+ if(rise(m,dt))return true;
  const t=w&&touch(l,w);if(!t){lean=0;axis='';return false}
  const a=t.dx+','+t.dy+','+t.b.i;if(a!==axis){axis=a;lean=0}lean+=dt;if(lean>.06)turn(m,t.dx,t.dy);if(lean>=LEAN&&!start(l,t.b,t.dx,t.dy))lean=LEAN;m.vx=m.vy=0;m.mv=0;return true}
-const pose=()=>go&&rest===0?'push'+(1+Math.floor(go.u*4)%4):lean>.06?'push0':'';
+const pose=()=>go&&rest===0?'push'+(1+Math.floor(go.u*4)%4):up>0||lean>.06&&!go?'push0':'';
 // ---- how they look: a lump with flat sides that never turns
 const M4=[['#4a3a3c','#6d5650','#93776a','#b89a86','#d9bfa6'],['#37303a','#514953','#6f6569','#8d8180','#b0a297'],['#4e352e','#74503f','#9c7055','#c19474','#e0ba96'],['#40393a','#605550','#857669','#ab9a87','#cfbfa8']];
 // k: which of a few shapes. The top is a rough hump, never the same on both sides; the foot is broad and flat and goes a little way into the ground: no edge below it, or it would seem to float
@@ -57,5 +66,5 @@ const art=(v,k,l)=>Atlas.get('bld'+v+'_'+k+'_'+l.n%LANDS.length,()=>{const W=24,
  // loose earth lies up against the foot, a little higher at the ends
  const D=l.L.dirt;for(let x=1;x<W-1;x++){const e=Math.abs(x+.5-cx),t=vnoise(x/2.2+k*9,v*5+3)*1.9+(e>8?1.1:0)-.35;for(let y=0;y<t;y++)if(p.has(x,H-1-y)||e>8&&e<11.6&&y<1)p.px(x,H-1-y,D,y+1>=t?3+(hash2(x,v+k*5)<.3?1:0):2,{z:60,flat:1})}
  return p.bake()});
-function draw(l){if(!out(l))return;for(const b of list(l)){const[x,y]=spot(l,b),g=go&&go.b===b?go:null;if(Math.abs(x-G.me.x)>40||Math.abs(y-G.me.y)>26)continue;const dy=g&&g.hole&&g.u>.6?-(g.u-.6)*14:0,s=art(b.v,b.r%4,l);GL.sprite(s,Math.round(x*TS),Math.round(y*TS-dy)+2,{z:y*TS-2,gy:y*TS,sink:1,solid:true})}}
-return{tick,pose,draw,list,find,scatter,come,room,get go(){return go}}})();
+function draw(l){if(!mine(l))return;for(const b of all(l)){const[x,y]=spot(l,b),g=go&&go.b===b?go:null;if(Math.abs(x-G.me.x)>40||Math.abs(y-G.me.y)>26)continue;const dy=g&&g.hole&&g.u>.6?-(g.u-.6)*14:0,s=art(b.v,b.r%4,l);GL.sprite(s,Math.round(x*TS),Math.round(y*TS-dy)+2,{z:y*TS-2,gy:y*TS,sink:1,solid:true})}}
+return{tick,pose,draw,list,all,has,mine,find,scatter,come,room,get go(){return go}}})();
