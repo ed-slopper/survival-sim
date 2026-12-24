@@ -34,7 +34,7 @@ function tick(l,dt){if(l!==G.land||!on(l)||!G.me)return;const m=G.me;keep(l,dt);
 const pour=Water.pour;Water.pour=function(x,y,n){const r=pour.call(this,x,y,n),l=L();if(r&&on(l)&&l===G.land){const i=l.I(Math.floor(x),Math.floor(y));if(l.live[i]||l.plots.has(i)){const h=G.lands[0];(h.ex=h.ex||{}).wat=1}if(l.live[i])thanks(l,i)}return r};
 // while there are only a few plants the ground does not open by itself in the night: it waits for the water
 let soft=null,sl=null,st=0;const keep=(l,dt)=>{if(l.n!==0||!few(l)||G.sprig){soft=null;return}if((st-=dt)>0&&soft&&sl===l)return;st=.5;const X=l.homeI%l.W,Y=l.homeI/l.W|0,first=!soft||sl!==l;if(first){soft=new Set();sl=l}
- for(let b=-9;b<10;b++)for(let a=-9;a<10;a++){if(!l.in(X+a,Y+b))continue;const i=l.I(X+a,Y+b);if(l.soil[i]<Soil.CRUMB)continue;if(first||l.live[i]||l.plots.has(i))soft.add(i);else if(!soft.has(i))l.soil[i]=Soil.CRUMB-.01}};
+ for(let b=-9;b<10;b++)for(let a=-9;a<10;a++){if(!l.in(X+a,Y+b))continue;const i=l.I(X+a,Y+b);if(l.soil[i]<Soil.CRUMB)continue;if(first||l.live[i]||l.plots.has(i)||l.ex.heap&&l.ex.heap[0]===i)soft.add(i);else if(!soft.has(i))l.soil[i]=Soil.CRUMB-.01}};
 // the first few plants are the ones you put down yourself: nothing sows itself until there are four
 const holds=Soil.holds,gust=Soil.gust;Soil.holds=function(l,i){return l.n===0&&on(l)&&few(l)?0:holds.call(this,l,i)};Soil.gust=function(l,b){if(!(l.n===0&&on(l)&&few(l)))return gust.call(this,l,b)};
 const drop=Seeds.drop;if(drop)Seeds.drop=function(l,i,...a){Juice.sound('seedfall',0,i%l.W+.5,(i/l.W|0)+1);return drop.call(this,l,i,...a)};

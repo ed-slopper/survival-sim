@@ -1,0 +1,2 @@
+module.exports=async({p,log})=>{await p.waitForTimeout(500);await log(()=>{const l=G.land;const a=['part',Thoughts.part(),'day',G.day,'pop',l.pop,'mate',(Family.get(G.self)||{}).mate,'land',l.n];return a});
+await log(()=>{const h=G.hour,o=[];for(const x of[12,22]){G.hour=x;for(let k=0;k<4;k++){const n=Thoughts.next();o.push(x+':'+n);Thoughts.test(n)}}G.hour=h;return o})}

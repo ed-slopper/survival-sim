@@ -182,13 +182,13 @@ const room=l=>{if(l._room)return l._room;const{W,H}=l,h=new Float32Array(l.N),o=
  // nothing tall right in front of places people look at
  for(const p of[l.pod,l.fire,l.gate,l.stairs,l.church,...(l.faces||[]).map(f=>[f.x,f.y])])if(p)for(let b=-1;b<7;b++)for(let a=-3;a<4;a++){const x=(p[0]|0)+a,y=(p[1]|0)+b;if(x>=0&&y>=0&&x<W&&y<H)o[y*W+x]|=64}return o};
 // which drawing a living tile shows today: -1 none, else the stage for Flora.art
-me.shown=(l,i,s)=>{if(OLDW()){const q=Forest.shown(l,i,s);if(q!==undefined)return q}const f=of(s),a=l.age[i],x=i%l.W,y=i/l.W|0,h=hash2(x*3+1,y*5+2),keep=l.root[i]>150||s.count<8||i===l.homeI||l.can[i];const full=()=>me.ripe(l,i,s)?3:2;if(keep)return a<4?0:a<10?1:full();
+me.shown=(l,i,s)=>{if(OLDW()){const q=Forest.shown(l,i,s);if(q!==undefined)return q}const f=of(s),a=l.age[i],x=i%l.W,y=i/l.W|0,h=hash2(x*3+1,y*5+2),keep=l.root[i]>150||s.count<8||i===l.homeI||l.can[i];const full=()=>me.ripe(l,i,s)?3:2;if(keep)return a<4?0:a<Tend.full(l,i)?1:full();
  const c=vnoise(x/6+s.id*3.7,y/6+s.id*1.3);
  if(f.rad<1){const d=f.d*(.45+c*1.1);return a<4?(h<.42?0:-1):a<10?(h<.4?1:-1):h<d?full():h<d+.12?1:-1}
  const q=room(l)[i],need=Math.max(1,f.rad-(c>.47?1:0)),W=l.W;let win=(q&63)>=need&&c>.2;if(win&&f.tall>2.6&&((q&64)||l.floor[i]||[i-W,i-2*W,i-3*W].some(j=>l.solid[j]&&!(l.face&&(l.face[j]||l.bank[j])))))win=false;if(win&&f.rad===1&&h>.85)win=false;
  if(a<4)return win||h<.1?0:-1;if(a<10)return win||h<.05?1:-1;return win?full():h<.035?1:h<.1?0:-1};
 const SPAN=5; // in fruit three days out of every five, unless you picked it
-me.ripe=(l,i,s)=>{const f=of(s);if(!f.fruit||l.age[i]<10||l.deep)return false;const d=G.day||1,p=G.picked&&G.picked[l.n]&&G.picked[l.n][i];if(p)return d-p>=FRUIT[f.fruit].days;return(d+(hash2(i,77)*SPAN|0))%SPAN<3};
+me.ripe=(l,i,s)=>{const f=of(s);if(!f.fruit||l.age[i]<10||l.deep)return false;if(Tend.on(l)&&(l.age[i]<Tend.full(l,i)+8||!Tend.fed(l,i,true)))return false;const d=G.day||1,p=G.picked&&G.picked[l.n]&&G.picked[l.n][i];if(p)return d-p>=FRUIT[f.fruit].days;return(d+(hash2(i,77)*SPAN|0))%SPAN<3};
 me.gather=(l,i)=>{const s=SP(l.live[i]);if(!s||!me.ripe(l,i,s))return false;const f=of(s),q=FRUIT[f.fruit],x=i%l.W+.5,y=(i/l.W|0)+.95,n=q.give+(hasGene(s,'twin')?2:0)+(s.look.giant?1:0)+(rnd()<.25?1:0),hi=f.tier>2;((G.picked||(G.picked={}))[l.n]||(G.picked[l.n]={}))[i]=G.day;for(let k=0;k<n;k++)Drops.add('fruit',x+(rnd()-.5)*(hi?2:.7),y+(hi?rnd()*.5:0),{id:f.fruit,z:hi?1.4+rnd()*1.4:.5,vz:hi?0:2.6});(Juice.rustle?Juice.rustle(i):Juice.wob(i,.4));Juice.leaves(x,y-f.tall*.5,8,leafRamp(s));Juice.sound('fruit');l.dirty=true;return true};
 // hooks
 me.init=()=>{G.picked=G.picked||{};const a=G.species&&G.species[0];if(a&&!a.genes.length&&a.look.form==='bush')a.look.form='weed';for(const s of G.species||[])if(s.look.gen===undefined)s.look.gen=s.genes.reduce((n,q)=>n+(q.n||1),0);if(OLDW())Forest.init()};

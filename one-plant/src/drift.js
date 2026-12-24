@@ -132,7 +132,7 @@ function morning(l){if(!(l instanceof Land)||l.deep)return;St.clear();if(!(G.spe
    if(p.melt&&l.need[2][i]>.2&&rnd()<.4&&ease++<40){R0.soften(2,x,y,.8,.02*p.melt)}if(p.loosen&&l.need[4][i]>.2&&rnd()<.4&&ease++<40){R0.soften(4,x,y,.9,.035*p.loosen);n('loosen')}
    if(p.metal&&!iron&&rnd()<.02*p.metal&&R0.cap('driron',1)){iron=1;R0.thing(rnd()<.6?'spoon':'bell',x+(rnd()-.5)*.9,y+.35);n('metal')}
    if(p.creep&&moved<12&&!guard(l,i)&&rnd()<.5*p.creep){const e=N1.map(([a,b])=>{const j=i+a+b*l.W;return[j>0&&j<l.N?-l.need[3][j]+l.wet[j]*.4+rnd()*.3:-9,a,b]}).sort((a,b)=>b[0]-a[0]);for(const[,a,b]of e.slice(0,3)){const j=i+a+b*l.W;if(l.in(i%l.W+a,(i/l.W|0)+b)&&R0.can(j)&&R0.move(i,j)){moved++;if(me)traces.set(j,['creep',id]);did(s,'creep');if(log)log.push(['creep',id,-1]);return}}}}
-  const f=good(l,i,D);if(f>.05&&born<12&&rnd()<f*.35){const[a,b]=N1[rnd()*8|0],X=(x|0)+a,Y=(y|0)+b,j=Y*l.W+X;if(l.in(X,Y)&&!l.live[j]&&R0.can(j)&&l.canGrow(j,s)&&l.miss(j,s)<.4){l.live[j]=id;l.age[j]=0;l.root[j]=0;born++}}else if(f<-.05&&dead<12&&!guard(l,i)&&!l.root[i]&&rnd()<-f*.3){l.live[i]=0;dead++}};
+  const f=good(l,i,D);if(!Tend.on(l)&&f>.05&&born<12&&rnd()<f*.35){const[a,b]=N1[rnd()*8|0],X=(x|0)+a,Y=(y|0)+b,j=Y*l.W+X;if(l.in(X,Y)&&!l.live[j]&&R0.can(j)&&l.canGrow(j,s)&&l.miss(j,s)<.4){l.live[j]=id;l.age[j]=0;l.root[j]=0;born++}}else if(!Tend.on(l)&&f<-.05&&dead<12&&!guard(l,i)&&!l.root[i]&&rnd()<-f*.3){l.live[i]=0;dead++}};
  const o=rnd()*l.N|0;for(let t=0;t<l.N;t++)look1((o+t*7919)%l.N);if(born||dead||moved){l.dirty=true;l.dirtyCount=1}if(log)log.push(['day',born,dead,moved])}
 // ---------- drawing: a little lean, girth, gloss and droop, the same for every plant of the kind
 const statics=new WeakMap();

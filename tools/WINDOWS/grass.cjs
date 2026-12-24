@@ -1,0 +1,5 @@
+module.exports=async({p,log})=>{await p.evaluate(()=>{try{calm()}catch(e){}document.querySelector('#menu').className='';Game.manual=true;Game.cam=null;G.hour=8;run(.2);const l=G.land;l.rain=0;window.SP0=[];
+ const F=i=>!l.gk[i]&&!l.live[i]&&!l.solid[i]&&!l.water[i]&&!l.can[i]&&!l.floor[i]&&!l.busy[i]&&!l.keep[i]&&!l.plots.has(i)&&l.soil[i]>.3;for(let i=0;i<l.N&&SP0.length<8;i+=3)if(F(i)&&Grass.fit(l,i,Grass.tr(1))>.6)SP0.push(i);
+ if(!SP0.length)for(let i=0;i<l.N&&SP0.length<8;i++)if(F(i))SP0.push(i);G.inv.gs={1:50};G.gsel=1;for(const i of SP0){G.me.sw=0;Grass.use({x:i%l.W,y:i/l.W|0,i},'gseed',true)}l.count()});
+const q=()=>log(()=>{const l=G.land;let n=0,t=0,hs=0;for(let i=0;i<l.N;i++)if(l.gk[i]){n++;hs+=l.gh[i];if(l.gh[i]>70)t++}return['day',G.day,'plants',l.pop,'green',+(l.part*100).toFixed(2),'grass tiles',n,'tall',t,'sown heights',SP0.map(i=>l.gk[i]?l.gh[i]:'-').join(' ')]});
+await q();for(let k=0;k<8;k++){await p.evaluate(()=>{G.hour=21;Game.busy=false;const D=Game.draw;Game.draw=()=>{};Game.sleep();run(4);Game.draw=D;G.hour=8;try{calm()}catch(e){}});await p.waitForTimeout(80);await q()}}

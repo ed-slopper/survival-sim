@@ -390,8 +390,8 @@ const cared=(l,i)=>{const q=l._tn.get(i);return!!q&&q[1]>=1&&q[2]===l.live[i]};
 // a wall close by that throws shade here: to the north or at either side, not to the south
 const inShade=(l,i)=>{const W=l.W,h=l.wall[i];for(const d of[-W,-2*W,1,2,-1,-2]){const j=i+d;if(j>0&&j<l.N&&(l.face[j]||l.bank[j]||l.wall[j]>h))return true}return false};
 // st.ct=[[tile, day it was cut]]. cutAt: may this one be cut today? Not before it is four days old. If so it is noted
-const REGROW=3,OLD=22;
-function cutAt(l,i,ask){if(l.age[i]<OLD&&i!==l.homeI)return false;const x=st(l);x.ct=(Array.isArray(x.ct)?x.ct:[]).filter(q=>Array.isArray(q)&&G.day-q[1]<REGROW&&l.live[q[0]]);if(x.ct.some(q=>q[0]===i))return false;if(ask)return true;x.ct.push([i,G.day]);return true}
+const REGROW=3,OLD=22,oldAt=(l,i)=>Tend.on(l)?Tend.full(l,i)+4:OLD;
+function cutAt(l,i,ask){if(l.age[i]<oldAt(l,i)&&i!==l.homeI)return false;const x=st(l);x.ct=(Array.isArray(x.ct)?x.ct:[]).filter(q=>Array.isArray(q)&&G.day-q[1]<REGROW&&l.live[q[0]]);if(x.ct.some(q=>q[0]===i))return false;if(ask)return true;x.ct.push([i,G.day]);return true}
 function cutDay(l){const x=st(l);if(x.ct)for(const[i,d]of x.ct)if(l.live[i]&&l.age[i]<=22&&G.day-d<REGROW)l.age[i]=mn(l.age[i],4+2*(G.day-d))}
 const oneNew=l=>{if(!l.v3||!l.ex)return true;const x=st(l);if(G.day-(x.nw||0)<2)return false;x.nw=G.day;return true};
 function tendDay(l){cutDay(l);const m=tended(l),gd=typeof Guild!=='undefined'&&Guild.of(l),w=W_()&&W_().of(l);if(!m||!l.face)return;const W=l.W,lit=gd?gd._lt:new Map(),seen=new Set();
@@ -454,7 +454,7 @@ function*stepG(l,b=1){if(!l.v3||l.deep||!l.waterG||typeof Water==='undefined'||!
 if(typeof GL!=='undefined'){const fx=GL.fx;GL.fx=(a,k,s,X,Y,o)=>{if(fx)fx(a,k,s,X,Y,o);const m=G.me;if(!m||o.canopy||Game.demo||climbing()||!GL.see||!GL.see[3])return;const n=s.name;if(a[k-1]===1){a[k-1]=2;return}
  const z=o.z===undefined?Y:o.z,my=m.y*TS;
  // and a low spreading thing, when it hangs before their face
- if(s.flex===1&&s.h>=20&&!o.flat&&z>my+1&&ab(X-m.x*TS)<s.w/2+3&&Y-(o.lift||0)-s.h<my-9){a[k-1]=2;return}
+ // plants stay whole when you are behind them, always: your outline shows through instead
  if(!n||n[0]!=='f'||n[1]!=='o'||n[2]!=='_'||n[3]!=='t'&&n[3]!=='r')return;if(z>my+1&&ab(X-m.x*TS)<s.w/2+9&&Y-my<260)a[k-1]=2}}
 
 // keeping the game: the maps are written out beforehand, one a frame, and the save finds them ready
@@ -477,8 +477,9 @@ function runOf(l){const r=l.ex&&l.ex.st&&l.ex.st.rn;if(!r)return null;let v=l._r
  for(let k=1;k<n;k++){const w=r.w.find(q=>k>q[0]&&k<=q[1]);c[k]=c[k-1]+(w?w[2]/(w[1]-w[0]):1)}
  for(let k=0;k<n;k++){const z=mn(4,near[k],k,n-1-k);let sx=0,sy=0,m=0;for(let q=-z;q<=z;q++){sx+=r.p[k+q]%W;sy+=r.p[k+q]/W|0;m++}const e=mn(1,z/4)*1.5+.16;X[k]=sx/m+.5+(vnoise(k/4.3,l.seed%97)-.5)*e;Y[k]=sy/m+.6+(vnoise(k/3.7,l.seed%89+7)-.5)*e}
  v=l._rn={r,c,X,Y,T:c[n-1],F:r.w.length?c[r.w[0][0]]:c[n-1],foot:new Map(r.w.map(q=>[r.p[q[0]],q]))};return v}
-function runDay(l){if(!l.face||!l.pass)return;const x=st(l);if(!x.rn){if(G.day>=RUN&&l.live[l.homeI])soon(trailG(l));return}
- const v=runOf(l),r=v.r,g0=r.g;if(r.g>=v.T)return;if(r.g<v.F)r.g=mn(v.F,r.g+clamp((v.F-r.g)/mx(1,mx(ARRIVE,r.s+16)-G.day),2,11));else r.g=mn(v.T,r.g+clamp((v.T-r.g)/mx(1,mx(TOP+l.seed%6,r.s+26)-G.day),.4,6));r.g=+r.g.toFixed(2);
+function runDay(l){if(!l.face||!l.pass)return;const x=st(l);// it only goes on for a day on which you watered the plant it comes from
+ if(!Tend.fed(l,l.homeI,true)){x.mis=(x.mis||0)+1;return}const cd=G.day-(x.mis||0);if(!x.rn){if(cd>=RUN&&l.live[l.homeI])soon(trailG(l));return}
+ const v=runOf(l),r=v.r,g0=r.g;if(r.g>=v.T)return;if(r.g<v.F)r.g=mn(v.F,r.g+clamp((v.F-r.g)/mx(1,mx(ARRIVE,r.s+16)-cd),2,11));else r.g=mn(v.T,r.g+clamp((v.T-r.g)/mx(1,mx(TOP+l.seed%6,r.s+26)-cd),.4,6));r.g=+r.g.toFixed(2);
  // where it comes over a brink it takes root, if its kind can live there
  for(const w of r.w){const j=r.p[w[1]];if(g0<v.c[w[1]]&&r.g>=v.c[w[1]]&&!l.live[j]&&!l.solid[j]&&l.live[l.homeI]){enrich(l,j,.3);if(Soil.ok(l,j)&&l.miss(j,SP(l.live[l.homeI]))<.25){l.live[j]=l.live[l.homeI];l.age[j]=12;l.root[j]=120;l.dirty=true}}}}
 // it holds like any other plant that stands against a wall
@@ -617,8 +618,8 @@ const S={first3,I_:{ease,leads,clearAt,open,tiles,rock,fallen,dust},hop:v=>{hopT
   walls(l,x0,x1,y0,y1);drawRun(l,see);drawReach(l,see,D);drawDrift(l,see,D);drawHeaps(l,see,D);climber(l);if(l.face)(l.far||horizon)(l,GL.w);for(const c of l.fell||[])if(see(c.x,c.y,6))GL.sprite(sprite('st_f'+l.n+'_'+c.v+'_'+c.s,()=>fallen(l,c.v,c.s)),(c.x+c.s/2)*TS,(c.y+(c.s>3?2:1))*TS+3,{sink:0,solid:1,z:(c.y+(c.s>3?1.6:.7))*TS});
   for(const P of[l.pass,l.back])if(P&&see(...P))for(const s of[-1,1])GL.sprite(sprite('st_ps'+l.n+s,()=>fallen(l,s>0?4:2,s>0?4:3)),(P[0]+.5+s*3.1)*TS,(P[1]+1)*TS,{sink:0,z:(P[1]+.6)*TS});
   if((typeof Care!=='undefined'?Care.asks(l):G.tip==='water'&&!G.sprig)&&typeof Bag!=='undefined'&&Bag.thirst){const X=l.homeI%l.W,Y=l.homeI/l.W|0;const f=Seeds.foot(l.homeI,l);if(see(X,Y))Bag.thirst({dry:0},f.x*TS,f.y*TS,t,l.age[l.homeI]>9?15:8)}
-  if(lying()){const u=G.time-lie,s=sprite('lie'+(u<2.1?0:1),()=>personArt(Family.mine(),0,0,u<2.1?'sleep':''));if(u<2.7)GL.sprite(s,m.x*TS+20,m.y*TS-2,{rot:-Math.PI/2,sink:0,z:m.y*TS,gy:m.y*TS,flat:1});else GL.sprite(sprite('up',()=>personArt(Family.mine(),0,0,'sit')),m.x*TS,m.y*TS+1,{z:m.y*TS+1,sink:0})}
-  if(holding()&&!Game.busy&&!cl){const L_=lying(),f=m.flip?-1:1,b=m.mv?(fl(m.step)%2?-1:0):0,dn=L_&&G.time-lie<2.7;GL.sprite(sprite('sprig',A.sprig),L_?m.x*TS+(dn?3:0):m.x*TS+(m.dir===2?7*f:0),L_?m.y*TS-(dn?3:9):(m.y-.72)*TS+b,{z:m.y*TS+(m.dir===1&&!L_?-2:3),sink:0,flat:L_?0:1,flip:m.dir===2&&m.flip})}}};
+  let hnd=null;if(lying()){const u=G.time-lie;hnd=typeof Rest==='undefined'?(GL.sprite(sprite('lie'+(u<2.1?0:1),()=>personArt(Family.mine(),0,0,u<2.1?'sleep':'sit')),m.x*TS+(u<2.1?-20:0),m.y*TS,{rot:u<2.1?Math.PI/2:0,sink:0,z:m.y*TS+1,flat:1}),[m.x*TS,m.y*TS-6]):Rest.body(m.x,m.y,1-clamp((u-2.2)/1.5)*clamp((u-2.2)/1.5)*(3-2*clamp((u-2.2)/1.5)),u<2)}
+  if(holding()&&!Game.busy&&!cl){const L_=lying(),f=m.flip?-1:1,b=m.mv?(fl(m.step)%2?-1:0):0;GL.sprite(sprite('sprig',A.sprig),L_?hnd[0]:m.x*TS+(m.dir===2?7*f:0),L_?hnd[1]:(m.y-.72)*TS+b,{z:m.y*TS+(m.dir===1&&!L_?-2:3),sink:0,flat:L_?0:1,flip:m.dir===2&&m.flip})}}};
 // ---------- joining on, once
 let tied=0;function tie(){if(tied)return;tied=1;const wrap=(o,k,f)=>{const was=o[k];if(was)o[k]=function(...a){return f.call(this,was.bind(this),...a)}};
  wrap(Game,'click',function(was,first){if(lying())return;if(!holding()){const o=this.over,q=first&&G.me.sw<=0&&wetAt(o);if(q){const T=this.thing(o);if(!T||['pluck','fruit'].includes(T.t)){G.me.go=null;if(this.reach(q.x+.5,q.y+.7)){this.face(q.wx,q.wy);wetDo(q)}else this.walk(q,q.x+.5,q.y+.9);return}}return was(first)}const o=this.over;if(!o||!first)return;G.me.go=null;const T=this.thing(o);if(T&&['pod','why'].includes(T.t)){this.act(o);return}const l=G.land;let i=o.i;if(!takes(l,i)){i=near(o.wx,o.wy,1.15);if(i<0)return hard(o.wx,o.wy)}const x=i%l.W,y=i/l.W|0,q={x,y,i,wx:x+.5,wy:y+.6};if(this.reach(x+.5,y+.7)){this.face(x+.5,y+.6);plant(i)}else this.walk(q,x+.5,y+.9)});
@@ -632,7 +633,7 @@ let tied=0;function tie(){if(tied)return;tied=1;const wrap=(o,k,f)=>{const was=o
  wrap(Plant,'put',function(was,i,k,id){if(k==='trim'&&layLeaves(L(),i,id))return true;return was(i,k,id)});
  wrap(Flora,'shown',function(was,l,i,s){let r=was(l,i,s);if(r<2&&l._tn&&l._tn.size&&cared(l,i)&&l.age[i]>9)r=2;return r>1&&young(l,i,s)?1:r});
  if(Flora.as)wrap(Flora,'as',function(was,l,i,s){const e=was(l,i,s),m=l._tn;if(m?!m.size||!m.has(i):0)return e;const t=taller(l,i,s);return t!==s&&(e===s||Flora.height(t.look)>Flora.height(e.look))?t:e});
- wrap(Plant,'shake',function(was,i){const l=G.land;if(hands()&&!G.tools.snips&&l.live[i]&&this.grown(i)&&!Seeds.ripe(l,i)&&G.inv.trims.length<G.pocket){if(cutAt(l,i)){const a=l.age[i];this.trim(i);l.age[i]=a>36?a-6:4;return true}}return was(i)});
+ wrap(Plant,'shake',function(was,i){const l=G.land;if(!Tend.on(l)&&hands()&&!G.tools.snips&&l.live[i]&&this.grown(i)&&!Seeds.ripe(l,i)&&G.inv.trims.length<G.pocket){if(cutAt(l,i)){const a=l.age[i];this.trim(i);l.age[i]=a>36?a-6:4;return true}}return was(i)});
  wrap(Game,'act',function(was,o,only){if(holding()&&o){const T=this.thing(o);if(T&&!['pod','why'].includes(T.t))return false;if(!T&&only&&!mouse.down){const i=near(o.wx,o.wy,1.4);if(i>=0){plant(i);return true}hard(o.wx,o.wy);return false}}if(only&&!this.thing(o)&&S.kT&&!mouse.down&&!(L().live[o.i]&&Plant.grown(o.i))){const T=S.kT;this.face(T.x,T.y-.4);this.do(T);return true}return was(o,only)});
  wrap(Game,'chill',function(was,l,m){const k=was(l,m);return m!==G.me?k:lying()?0:ache>0?k*(1-.55*Math.pow(ache/ACHE,.8)):k});
  if(HINTS.length>7)HINTS.length=7; // the line about old earth is gone
@@ -649,7 +650,7 @@ let tied=0;function tie(){if(tied)return;tied=1;const wrap=(o,k,f)=>{const was=o
  const named_=T=>!T||['pluck','fruit','bud','crop'].includes(T.t)||T.own&&T.own===(typeof Family!=='undefined'&&Family)&&(T.p||T.q&&T.q.look)||T.own===Flora||!!(T.p&&T.p.name&&T.p.look);let hv=0;
  wrap(Game,'hover',function(was){hv=1;try{return was()}finally{hv=0}});
  wrap(UI,'near',function(was,t,sub){if(hv&&t){const o=Game.over,l=L(),T=o&&Game.thing(o);if(T?!named_(T):!(o&&!l.deep&&(l.plots.has(o.i)||l.live[o.i]||l.parts.has(o.i))))return was(null)}return was(t,sub)});
- S.sign=()=>{const k=S.key=S.key||$('#ui').appendChild(Object.assign(el('div','keysign'),{}));let T=null;if(!Game.demo&&!Game.busy&&!UI.open&&!$('#menu.show,#card.show')&&!UI.talking&&!Game.paused&&!(G.ride&&G.me.mv)&&!G.me.go&&!holding()&&!lying()){const l=L(),m=G.me,ok=o=>{const Q=o&&o.i>=0&&Game.thing(o);return Q&&!Q.plain&&!named_(Q)&&Q.x!==undefined&&Game.reach(Q.x,Q.y,Q.t==='pod'?3.2:2.6)?Q:null},at=(a,b)=>{const wx=m.x+a,wy=m.y+b;return ok({x:fl(wx),y:fl(wy),i:l.I(wx,wy),wx,wy})};T=ok(Game.facing())||at(0,-.3)||at(0,-1.2)||at(-1.1,-.2)||at(1.1,-.2)||ok(Game.over);if(!T&&!cl&&l.face){const C=wayHere(l);if(C)T={t:'climb',own:S,C,x:C.px+.5,y:C.py+1}}}S.kT=T;if(T){const t=Input.pad?'X':Input.label('act');if(k.textContent!==t)k.textContent=t}k.classList.toggle('show',!!T&&!!Game.cam)};
+ S.sign=()=>{const k=S.key=S.key||$('#ui').appendChild(Object.assign(el('div','keysign'),{}));let T=null;if(!Game.demo&&!Game.busy&&!UI.open&&!$('#menu.show,#card.show')&&!UI.talking&&!Game.paused&&!(G.ride&&G.me.mv)&&!G.me.go&&!holding()&&!lying()){const l=L(),m=G.me,ok=o=>{const Q=o&&o.i>=0&&Game.thing(o);return Q&&!Q.plain&&Q.t!=='pod'&&(typeof Quiet==='undefined'||Quiet.fresh(Q))&&!named_(Q)&&Q.x!==undefined&&Game.reach(Q.x,Q.y,Q.t==='pod'?3.2:2.6)?Q:null},at=(a,b)=>{const wx=m.x+a,wy=m.y+b;return ok({x:fl(wx),y:fl(wy),i:l.I(wx,wy),wx,wy})};T=ok(Game.facing())||at(0,-.3)||at(0,-1.2)||at(-1.1,-.2)||at(1.1,-.2)||ok(Game.over);if(!T&&!cl&&l.face){const C=wayHere(l);if(C)T={t:'climb',own:S,C,x:C.px+.5,y:C.py+1}}}S.kT=T;if(T){const t=Input.pad?'X':Input.label('act');if(k.textContent!==t)k.textContent=t}k.classList.toggle('show',!!T&&!!Game.cam)};
  // nothing calls, asks or lands
  wrap(Ships,'morning',function(was){if(!v3(G.land))return was()});
  wrap(Story,'can',function(was,k){return v3(G.land)&&!begun()?false:was(k)});

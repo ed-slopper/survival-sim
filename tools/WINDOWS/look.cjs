@@ -1,0 +1,6 @@
+module.exports=async({p,log,shot})=>{const N=process.env.NAME;await p.evaluate(()=>{try{calm()}catch(e){}UI.menu(null);Game.manual=true;Rest.show=1;Game.cam=null;G.hour=10;const l=G.land,m=G.me;l.rain=0;m.go=null;m.x=l.pod[0]+.5;m.y=l.pod[1]+3;Quiet.wake();run(.4)});
+await log(()=>['ui',document.documentElement.dataset.ui,document.documentElement.dataset.knit||'-',[...document.querySelectorAll('#bar')].map(e=>getComputedStyle(e).borderWidth)]);await shot(N+'1.png');
+await log(()=>{const l=G.land,o=[];for(let k=0;k<4;k++){Rest.heapT(l);const h=l.ex.heap;o.push(h&&[h[0]%l.W-Math.floor(l.pod[0]),(h[0]/l.W|0)-Math.floor(l.pod[1]),+l.soil[h[0]].toFixed(2)])}run(1);return o});await shot(N+'2.png');
+await p.evaluate(()=>{Quiet.wake();UI.menu('Bag');run(.2)});await p.waitForTimeout(300);await shot(N+'3.png');await p.evaluate(()=>UI.menu(null));
+// wheel over the place where the hidden bar is
+await p.evaluate(()=>run(8));const r=await p.evaluate(()=>{const b=document.querySelector('.handslot').getBoundingClientRect();return[Quiet.hidden,b.x+20,b.y+20]});await p.mouse.move(r[1],r[2]);const o=['hidden before',r[0]];for(let k=0;k<await p.evaluate(()=>UI.slots.length)+3;k++){await p.mouse.wheel(0,100);await p.waitForTimeout(40);o.push(await p.evaluate(()=>Belt.bag()?'BAG':G.tool||'HAND'))}await log(o=>o,o);await log(()=>['hidden after',Quiet.hidden])}

@@ -46,7 +46,8 @@ function basins(l,s){const{W,H,N}=l,h=s._hs,[x0,y0]=l.spring,c=[];for(let y=4;y<
 const RING=[4,8,16,32,64,128],NEAR=[4,8,16];
 function grid(l,s){const{W,H,N}=l,gw=W+1,A=s._A||(s._A=new Float64Array(gw*(H+1))),cw=s._cw=Math.ceil(W/4),ch=s._ch4=Math.ceil(H/4),big=s._big||(s._big=new Float32Array(cw*ch)),on=s._on||(s._on=new Uint8Array(cw*ch)),lc=s._lc||(s._lc=new Uint8Array(cw*ch)),S=G.species;lc.fill(0);
  if(s._rs!==S.length){s._rs=S.length;s._rot=S.map(q=>hasGene(q,'rot')?1.5:1)}const rot=s._rot;let x0=W,x1=-1,y0=H,y1=-1;
- for(let y=0,i=0;y<H;y++){let c=0;const o=(y+1)*gw,u=o-gw;for(let x=0;x<W;x++,i++){const id=l.live[i]||(l.gk&&l.gk[i]?-1:0);if(id){const g=id<0?.75:mn(1,.15+l.age[i]*.03)*(rot[id-1]||1);c+=g;lc[(y>>2)*cw+(x>>2)]=1;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}A[o+x+1]=A[u+x+1]+c}}
+ for(let y=0,i=0;y<H;y++){let c=0;const o=(y+1)*gw,u=o-gw;for(let x=0;x<W;x++,i++){const id=l.live[i];// grass does not count: only plants, and what animals leave, make new ground
+   if(id){const g=mn(1,.15+l.age[i]*.03)*(rot[id-1]||1);c+=g;lc[(y>>2)*cw+(x>>2)]=1;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}A[o+x+1]=A[u+x+1]+c}}
  s._box=[x0,y0,x1,y1];
  // squares that must be looked at: living ones and their neighbours, wet ones, and all that lie in reach
  const was=s._was||(s._was=new Uint8Array(cw*ch));was.set(on);on.fill(0);const mark=(i,r)=>{const X=(i%W)>>2,Y=(i/W|0)>>2;for(let b=mx(0,Y-r);b<=mn(ch-1,Y+r);b++)for(let a=mx(0,X-r);a<=mn(cw-1,X+r);a++)on[b*cw+a]=1};
@@ -96,10 +97,12 @@ function*earthG(l,b=1){const lk=liking(l,of(l));const s=of(l),{W,N}=l,nz=s._nz||
   so[i]=s0[i]=v;if(v>=Soil.CRUMB){n++;if(!l.live[i]&&w>.3&&wd>.1&&rnd()<1-Math.pow(1-K.seed*mn(1,wd),b))sow.push(i)}});
  for(const i of sow)blow(l,s,i);silt(l,s);s.ok=n;l.dirty=true;s._seen=0}
 // a seed on the wind: from any plant within one of the rings, the kind that minds this ground least
-function blow(l,s,i){const W=l.W,x=i%W,y=i/W|0,S=G.species;let bd=.5,id=0;for(let t=0;t<16;t++){const r=RING[t%6],X=x+fl((rnd()*2-1)*r),Y=y+fl((rnd()*2-1)*r);if(!l.in(X,Y))continue;const j=l.I(X,Y),q=l.live[j];if(!q||q===id||l.age[j]<5||!S[q-1])continue;if(!l.canGrow(i,S[q-1]))continue;const m=l.miss(i,S[q-1])+rnd()*.12+(typeof Guild!=='undefined'&&Guild.pick?Guild.pick(l,i,q):0);if(m<bd){bd=m;id=q}}if(id&&!l.plots.has(i)&&i!==l.homeI){l.live[i]=id;l.age[i]=0;l.root[i]=0}}
+function blow(l,s,i){if(Tend.on(l))return;const W=l.W,x=i%W,y=i/W|0,S=G.species;let bd=.5,id=0;for(let t=0;t<16;t++){const r=RING[t%6],X=x+fl((rnd()*2-1)*r),Y=y+fl((rnd()*2-1)*r);if(!l.in(X,Y))continue;const j=l.I(X,Y),q=l.live[j];if(!q||q===id||l.age[j]<5||!S[q-1])continue;if(!l.canGrow(i,S[q-1]))continue;const m=l.miss(i,S[q-1])+rnd()*.12+(typeof Guild!=='undefined'&&Guild.pick?Guild.pick(l,i,q):0);if(m<bd){bd=m;id=q}}if(id&&!l.plots.has(i)&&i!==l.homeI){l.live[i]=id;l.age[i]=0;l.root[i]=0}}
 // the lip in front of a spring stays bare, so that it can be seen. The other mud it brings up is good from the first hour. Whatever happens, some of it stays open to plant in
 const LIP=[[0,1],[-1,1],[1,1],[0,2]];
 function silt(l,s){const P=s._silt=new Set();const free=i=>!l.solid[i]&&!l.water[i]&&!l.can[i]&&!l.keep[i]&&!(s._dug.has(i)&&s._dug.get(i).d>1)&&!s._up.has(i);for(const q of s.sp){let n=0;const o=[];for(let b=-4;b<5;b++)for(let a=-4;a<5;a++){const x=q.x+a,y=q.y+b;if(!l.in(x,y))continue;const i=l.I(x,y),d=Math.hypot(a,b);if(!d||d>4.3||!free(i)||LIP.some(q=>q[0]===a&&q[1]===b))continue;o.push([d+hash2(i,31)*.8+(s._hs[i]-s._hs[l.I(q.x,q.y)])*s._k*.1,i])}o.sort((a,b)=>a[0]-b[0]);for(const[,i]of o){if(n++>5)break;P.add(i);l.floor[i]=0;if(l.soil[i]<.5)l.soil[i]=.5;s._C[i]=mx(s._C[i],.3)}}}
+// one tile gets richer from what was left there
+const heap=(l,i,v)=>{const s=of(l);l.floor[i]=0;l.soil[i]=mx(l.soil[i],v);if(s)s._s0[i]=mx(s._s0[i],l.soil[i]);l.dirty=true};
 const lay=(l,i)=>{const s=of(l);if(!s)return false;l.floor[i]=0;const put=(j,v)=>{if(l.solid[j]||l.water[j]||l.can[j])return;l.soil[j]=mx(l.soil[j],v);s._s0[j]=mx(s._s0[j],l.soil[j])};put(i,.72);for(const[a,b]of N4)if(hash2(i+a,b+5)<.75)put(i+a+b*l.W,.3);l.dirty=true;return true};
 // ---------- hollows and channels. A spring can only keep so many tiles open; the rest of what was dug stays mud until it runs stronger
 const room=q=>K.open+rd(q.p*5);
@@ -287,7 +290,7 @@ if(typeof GL!=='undefined'&&GL.hook){GL.hook.ground.push((gl,e)=>{const l=typeof
  if(typeof Wild!=='undefined'&&Wild.stock){const st=Wild.stock;Wild.stock=function(l){if(on(l)&&life(l)<2)return;return st.call(this,l)}}}
 // 0 nothing lives in the water, 1 a pool has lasted some days, 2 long enough for fish
 const life=l=>{const s=of(l);return!s?2:s.life>=K.fish?2:s.life>=5?1:0};
-return{zoomBy,K,on,of,scoop,pour,hands,closer,pace,pose,flicking,drink,fill,lay,dug,piled,front,life,morning,morningG,tick,draw,dewy,
+return{heap,zoomBy,K,on,of,scoop,pour,hands,closer,pace,pose,flicking,drink,fill,lay,dug,piled,front,life,morning,morningG,tick,draw,dewy,
  springAt:(l,x,y)=>{const s=of(l);return!!s&&isSpring(s,fl(x),fl(y))},takes:(l,i)=>Soil.ok(l,i)&&!l.water[i],rained:l=>{const s=of(l);return!s||!!s.rain},at:(l,x,y)=>{const s=of(l);return s&&l.in(x,y)?s._M[l.I(x,y)]:0},
  init(){for(const l of G.lands||[])if(on(l)){const s=of(l);wetten(l,s);s._seen=0;l.dirty=true}},
  // tar stops you; a deep hole does not, it can be climbed

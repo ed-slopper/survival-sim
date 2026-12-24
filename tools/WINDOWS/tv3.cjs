@@ -1,0 +1,2 @@
+module.exports=async({p,log,shot})=>{const N=process.env.NAME;await p.evaluate(()=>{try{calm()}catch(e){}UI.menu(null);G.hour=12;const m=G.me,l=G.land;m.x=l.pod[0]-4*(l.side||1);m.y=l.pod[1]+4;m.go=null;Game.cam=null;document.querySelector('#ui').style.display='none';run(.5)});
+for(const z of[1,1.3,1.7,2.44]){await p.evaluate(z=>{G.hour=12;Water.closer=()=>z;for(let i=0;i<30;i++)run(.05)},z);for(const c of[0,2]){await p.evaluate(([c,z])=>{GL.crt=c;GL.zoom=z;Game.frame(0);GL.zoom=z;Game.frame(0)},[c,z]);await shot(N+c+'_'+z+'.png')}}await log(()=>[GL.scale,GL.cv.width])}
