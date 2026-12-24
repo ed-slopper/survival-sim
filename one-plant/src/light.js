@@ -81,7 +81,7 @@ const ADD={comb:s=>swap(s,[['void main(){float lit9=1.',COMB_+'void main(){float
 out:s=>swap(s,[['uniform vec3 fadeC;','uniform vec3 fadeC;uniform vec3 mS,mH;uniform vec4 mT;uniform vec4 mX;'],
  // hot air over bare ground: far strips of it swim. Then the strips nearest to and farthest from you lose their sharpness a little
  ['vec3 c;if(crt>0)','if(mX.x>.02){float q=floor(p.y),am=smoothstep(.45,.95,uv.y)*mX.x;p.x+=floor(sin(q*.42-mX.y*4.2)*sin(q*.093+mX.y*1.1)*am*2.1+.5);}vec3 c;if(crt>0)'],
- [' c+=texture(b1,su).rgb*.42+texture(b2,su).rgb*.4;',' if(mX.z>0.){float e9=smoothstep(.36,.5,abs(uv.y-.5))*mX.z;if(e9>.01){vec2 d=vec2(1.6,1.6)/res;vec3 z=texture(t,su+d).rgb+texture(t,su-d).rgb+texture(t,su+vec2(d.x,-d.y)).rgb+texture(t,su+vec2(-d.x,d.y)).rgb;c=mix(c,z*.25,e9*.75);}}\n c*=mT.w;if(mT.z>0.)c+=(texture(b1,su).rgb*.42+texture(b2,su).rgb*.4)*mT.z;'],
+ [' c+=texture(b1,su).rgb*.42+texture(b2,su).rgb*.4;',' if(mX.z>0.){float e9=smoothstep(.36,.5,abs(uv.y-.5))*mX.z;if(e9>.01){vec2 d=vec2(1.6,1.6)/res;vec3 z=texture(t,su+d).rgb+texture(t,su-d).rgb+texture(t,su+vec2(d.x,-d.y)).rgb+texture(t,su+vec2(-d.x,d.y)).rgb;c=mix(c,z*.25,e9*.75);}}\n c*=mT.w;if(mT.z>0.)c+=(texture(b1,su).rgb*.3+texture(b2,su).rgb*.24)*mT.z;'],
  [' vec2 v=uv-.5;c*=1.-vig',` if(mT.x>0.){float l9=dot(c,vec3(.3,.59,.11));vec3 g=mix(mS,mH,smoothstep(.03,.66,l9)),q=c*g;q*=mix(1.,l9/max(dot(q,vec3(.3,.59,.11)),.001),.7);float bl=smoothstep(-.02,.3,(q.b-max(q.r,q.g))/max(q.b,.02)),sa=mT.x<.75?mix(1.06,mT.x,bl):mT.x;q=max(mix(vec3(dot(q,vec3(.3,.59,.11))),q,sa),0.);float l=dot(q,vec3(.3,.59,.11)),z=min(l,1.);q*=mix(1.,z*(3.-2.*z)+max(l-1.,0.),mT.y*.8); // contrast in brightness alone, or dark blues and evening reds turn into one flat colour
  float m9=max(q.r,max(q.g,q.b));c=m9>.95?mix(q,vec3(dot(q,vec3(.3,.59,.11))),min(.4,(m9-.95)*.6))/(1.+(m9-.95)*.3):q;}
  vec2 v=uv-.5;c*=1.-vig`]])};
@@ -89,7 +89,7 @@ const p0=GL.patch,u0=GL.uni,x0=GL.fx,e0=GL.end;
 GL.patch=(k,s)=>{const t=p0?p0(k,s):s;return ADD[k]&&ADD[k](t)||t};
 GL.uni=(k,g,u,H)=>{if(u0)u0(k,g,u,H);if(k==='comb'&&u.lA){const q=U||{A:[0,0,0,0],B:[0,0,0,0],C:[0,0,0,0]};if(!no1)no1=H.tex(1,1,g.RGBA8,g.RGBA,g.UNSIGNED_BYTE,g.NEAREST,new Uint8Array(4));g.uniform4f(u.lA,B.ok&&B.t?q.A[0]:0,q.A[1],q.A[2],q.A[3]);g.uniform4f(u.lB,...q.B);g.uniform4f(u.lC,...q.C);
  for(const[n,t,i]of[['bT',B.ok&&B.t?B.t[0][0]:no1,6],['dA9',H.data.dA||no1,7],['tT9',H.touch||no1,8]])if(u[n])H.bind(u[n],t,i);g.activeTexture(g.TEXTURE0);if(u.bO)g.uniform2f(u.bO,B.cam?(H.cam[0]-B.cam[0])/H.w:0,B.cam?-(H.cam[1]-B.cam[1])/H.h:0)}
- if(k==='out'&&u.mT){if(u.mX){const q=U&&U.C||[0,0,0,0];g.uniform4f(u.mX,v('air')?q[1]*.9:0,H.time%600,v('haze')?.55:0,0)}const a=U&&U.a;g.uniform3f(u.mS,...(a?a.slice(0,3):[1,1,1]));g.uniform3f(u.mH,...(a?a.slice(3,6):[1,1,1]));const x=U?U.x:1;g.uniform4f(u.mT,a?a[6]:0,a?a[7]:0,GL.noglow?0:1+Math.max(0,x-1)*1.1,x)}};
+ if(k==='out'&&u.mT){if(u.mX){const q=U&&U.C||[0,0,0,0];g.uniform4f(u.mX,v('air')?q[1]*.9:0,H.time%600,0,0)}const a=U&&U.a;g.uniform3f(u.mS,...(a?a.slice(0,3):[1,1,1]));g.uniform3f(u.mH,...(a?a.slice(3,6):[1,1,1]));const x=U?U.x:1;g.uniform4f(u.mT,a?a[6]:0,a?a[7]:0,GL.noglow?0:1+Math.max(0,x-1)*1.1,x)}};
 GL.fx=(a,k,s,X,Y,o)=>{if(x0)x0(a,k,s,X,Y,o);if(!still)return;a[k-4]=0};
 let still=0,no1=null;
 GL.end=e=>{try{still=!v('wind');frame(e)}catch(x){console.error('light',x)}return e0(e)};

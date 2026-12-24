@@ -169,8 +169,15 @@ const FULL=70,FLICK=.95;let lx=null,ly=0,fk=-9;
 const flicking=()=>{const u=G.time-fk;return u>=0&&u<FLICK},pace=()=>flicking()?0:G.cup>0?.5:1,left=()=>G.cup>FULL*.62?3:G.cup>FULL*.28?2:1;
 const pose=()=>flicking()?'flick'+(fl((G.time-fk)*9)%2):G.cup>0&&!(G.me.sw>0)?'cup'+left():'';
 const where=()=>{const m=G.me,s=rnd()<.5?-1:1;return m.dir===2?[m.x+(m.flip?-.55:.55),m.y+.06,.62]:[m.x+s*(.28+rnd()*.14),m.y+(m.dir===1?-.1:.25),1.05]};
-// with water in the hands the picture comes closer, so you see where it will land. It stays a moment after the pour, and never shows less than about seven steps round you
-let nearT=-9;function closer(z,dt){if(G.time<nearT)nearT=-9;if(G.cup>0||flicking())nearT=G.time;const want=Game.demo||Game.busy||G.time-nearT>.55?1:mx(1,mn(1.6,GL.w/(14*TS),GL.h/(11*TS)));z=lerp(z,want,1-Math.exp(-mn(.1,mx(0,dt||0))*(want>z?5:3.4)));return Math.abs(z-want)<.004?want:z}
+// the picture comes a little closer when you aim: water in the hands, a press on something, or standing still with the mouse on something near.
+// It stays there until you have walked on for a while without aiming. Water lost through the fingers lets go at once
+let near1=0,nAt=-9,nWalk=0,nX=0,nY=0,nMx=0,nMy=0,nStill=0,nCup=0;
+const aimsAt=(l,m)=>{const o=Game.over;if(!o||l!==G.land&&!l.deep||Math.hypot(o.wx-m.x,o.wy-m.y)>5)return false;return!!(!l.deep&&(l.live[o.i]||l.plots.has(o.i)||o.i+l.W<l.N&&l.live[o.i+l.W])||Game.thing(o))};
+function closer(z,dt){dt=mn(.1,mx(0,dt||0));const m=G.me,l=L(),st=Math.hypot(m.x-nX,m.y-nY);nX=m.x;nY=m.y;if(G.time<nAt||st>3){near1=0;nAt=-9;nWalk=0}else nWalk+=st;
+ const mv=Math.hypot(mouse.x-nMx,mouse.y-nMy)>2;nMx=mouse.x;nMy=mouse.y;nStill=st>.002?0:nStill+dt;const cup=G.cup>0;
+ if(cup||(mouse.down||mv&&nStill>.45)&&!UI.open&&aimsAt(l,m)){near1=1;nAt=G.time;nWalk=0}
+ else if(nCup&&flicking())near1=0;else if(near1&&G.time-nAt>5&&nWalk>7)near1=0;
+ nCup=cup||nCup&&flicking();const want=Game.demo||Game.busy||!near1?1:mx(1,mn(1.22,GL.w/(14*TS),GL.h/(11*TS)));z=lerp(z,want,1-Math.exp(-dt*(want>z?3:1.8)));return Math.abs(z-want)<.002?want:z}
 function gone(){G.cup=0;fk=G.time;const m=G.me;m.go=null;m.vx=m.vy=0;Juice.noise({f:1700,d:.13,v:.03,q:.6});Juice.noise({f:2100,d:.12,v:.025,q:.6,at:.24})}
 function soak(l,x,y,v=.72,n=1){const i=l.I(x,y),s=of(l);if(l.wet)l.wet[i]=mx(l.wet[i]||0,v);if(s)s._M[i]=mx(s._M[i],mn(1,s._M[i]+.22*n));const p=l.plots&&l.plots.get(i);if(p)p.wet=1;l.dirty=true}
 function pour(x,y,n=0){const l=L();if(!(n>0||hands())||!cups(l)||!l.in(x,y))return false;x=fl(x);y=fl(y);if(!(n>0))G.cup=0;soak(l,x,y,.72,n||1);if(n>2)for(const[a,b]of N4)if(l.in(x+a,y+b))soak(l,x+a,y+b,.45,.5);for(let k=0;k<9;k++)Juice.drop(x+.5+(rnd()-.5)*.7,y+.6+(rnd()-.5)*.4);Juice.noise({f:2100,d:.2,v:.035,q:.6});for(let k=0;k<3;k++)Juice.tone(700+rnd()*500,{v:.02,d:.06,at:k*.05,from:.7});return true}
