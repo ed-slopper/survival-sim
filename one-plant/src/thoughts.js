@@ -3,7 +3,7 @@
 // Nothing on the screen. Get up and the voice fades away. Every thought is heard once before any comes again. With no recordings nothing happens at all.
 // tools/WINDOWS/thoughts.mjs makes the recordings ready and writes audio/thoughts/list.js
 const Thoughts=(()=>{
-const FIRST=[3,5],GAP=[600,1200],KEY='oneplant.thoughts.heard',KEYR='oneplant.thoughts.rest';
+const FIRST=[20,60],GAP=[600,1200],KEY='oneplant.thoughts.heard',KEYR='oneplant.thoughts.rest';
 // rest: seconds of play until the next one may come. Kept, so that opening the game again does not bring it sooner
 let rest=0,kept=0;const keepRest=()=>{kept=20;try{localStorage.setItem(KEYR,Math.max(0,Math.round(rest)))}catch(e){}};let list=null,wait=null,el=null,on=0,cur='',old=[];
 // which part of the game you are in. A thought may be tied to some of these; one tied to nothing fits everywhere

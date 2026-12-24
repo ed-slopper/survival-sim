@@ -45,15 +45,17 @@ function tick(l,dt){if(!out(l)){go=null;lean=0;return false}if(at!==l)come(l);co
 const pose=()=>go&&rest===0?'push'+(1+Math.floor(go.u*4)%4):lean>.06?'push0':'';
 // ---- how they look: a lump with flat sides that never turns
 const M4=[['#4a3a3c','#6d5650','#93776a','#b89a86','#d9bfa6'],['#37303a','#514953','#6f6569','#8d8180','#b0a297'],['#4e352e','#74503f','#9c7055','#c19474','#e0ba96'],['#40393a','#605550','#857669','#ab9a87','#cfbfa8']];
-// k: which of a few shapes. The top is a rough hump, never the same on both sides; the foot is broad and flat and lies on the ground
-const art=(v,k)=>Atlas.get('bld'+v+'_'+k,()=>{const W=24,H=20,p=new Sculpt(W,H,v+31+k*7),g=new Rng(v*53+k*17+9),cx=12,foot=H-1.5,f=k%2?1:-1,o=()=>g.range(-1,1);
- const P=[[-10.6+o()*.4,foot],[-11+o()*.5,foot-5+o()],[-7.6+o(),foot-12.4+o()],[-1.5+o()*1.6,foot-16+o()*.9],[5.4+o(),foot-14+o()],[10+o()*.6,foot-7.6+o()*1.4],[10.8+o()*.3,foot]].map(q=>[q[0]*f,q[1]]);if(f<0)P.reverse();
+// k: which of a few shapes. The top is a rough hump, never the same on both sides; the foot is broad and flat and goes a little way into the ground: no edge below it, or it would seem to float
+const art=(v,k,l)=>Atlas.get('bld'+v+'_'+k+'_'+l.n%LANDS.length,()=>{const W=24,H=22,p=new Sculpt(W,H,v+31+k*7),g=new Rng(v*53+k*17+9),cx=12,foot=H+1.5,f=k%2?1:-1,o=()=>g.range(-1,1);
+ const P=[[-9.8+o()*.4,foot],[-11+o()*.5,foot-5.5+o()],[-7.6+o(),foot-14.4+o()],[-1.5+o()*1.6,foot-18.4+o()*.9],[5.4+o(),foot-16+o()],[10+o()*.6,foot-8.6+o()*1.4],[10+o()*.3,foot]].map(q=>[q[0]*f,q[1]]);if(f<0)P.reverse();
  const n=P.length,c=[1.5*f+o(),foot-9.5+o()],tone=P.map(()=>g.range(-.45,.45)),cr=(a,b,q)=>(b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0]);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const q=[x+.5-cx,y+.5];let d=99;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];d=Math.min(d,cr(a,b,q)/Math.hypot(b[0]-a[0],b[1]-a[1]))}if(d<0)continue;
   // the flat side this belongs to: the wedge between two corners and a ridge point off the middle. The lowest one is the front
   let w=n-1;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];if(cr(c,a,q)>=0&&cr(b,c,q)>=0){w=i;break}}
   const a=P[w],b=P[(w+1)%n],e=[(a[0]+b[0])/2-c[0],(a[1]+b[1])/2-c[1]],h=Math.hypot(e[0],e[1])||1,front=w===n-1;
-  p.set(x,y,(front?6:Math.min(d,5))+3,front?.05*f:e[0]/h*.6,front?.18:e[1]/h*.6,M4[v],tone[w]*.6-(front?.9:.6)-(foot-q[1]<2?.6:0)+(vnoise(x/2.6+40+k,y/2.6+v*9)-.5)*1.1+(vnoise(x/.9+9,y/5+v+k)>.82?-.7:0))}
+  p.set(x,y,(front?6:Math.min(d,5))+3,front?.05*f:e[0]/h*.6,front?.18:e[1]/h*.6,M4[v],tone[w]*.6-(front?.9:.6)-(H-q[1]<4?(4-H+q[1])*.22:0)+(vnoise(x/2.6+40+k,y/2.6+v*9)-.5)*1.1+(vnoise(x/.9+9,y/5+v+k)>.82?-.7:0))}
+ // loose earth lies up against the foot, a little higher at the ends
+ const D=l.L.dirt;for(let x=1;x<W-1;x++){const e=Math.abs(x+.5-cx),t=vnoise(x/2.2+k*9,v*5+3)*1.9+(e>8?1.1:0)-.35;for(let y=0;y<t;y++)if(p.has(x,H-1-y)||e>8&&e<11.6&&y<1)p.px(x,H-1-y,D,y+1>=t?3+(hash2(x,v+k*5)<.3?1:0):2,{z:60,flat:1})}
  return p.bake()});
-function draw(l){if(!out(l))return;for(const b of list(l)){const[x,y]=spot(l,b),g=go&&go.b===b?go:null;if(Math.abs(x-G.me.x)>40||Math.abs(y-G.me.y)>26)continue;const dy=g&&g.hole&&g.u>.6?-(g.u-.6)*14:0,s=art(b.v,b.r%4);GL.sprite(s,Math.round(x*TS),Math.round(y*TS-dy)+1,{z:y*TS-2,gy:y*TS+1,sink:1})}}
+function draw(l){if(!out(l))return;for(const b of list(l)){const[x,y]=spot(l,b),g=go&&go.b===b?go:null;if(Math.abs(x-G.me.x)>40||Math.abs(y-G.me.y)>26)continue;const dy=g&&g.hole&&g.u>.6?-(g.u-.6)*14:0,s=art(b.v,b.r%4,l);GL.sprite(s,Math.round(x*TS),Math.round(y*TS-dy)+2,{z:y*TS-2,gy:y*TS,sink:1,solid:true})}}
 return{tick,pose,draw,list,find,scatter,come,room,get go(){return go}}})();
