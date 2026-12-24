@@ -99,6 +99,8 @@ function*earthG(l,b=1){const lk=liking(l,of(l));const s=of(l),{W,N}=l,nz=s._nz||
 // a seed on the wind: from any plant within one of the rings, the kind that minds this ground least
 function blow(l,s,i){if(Tend.on(l))return;const W=l.W,x=i%W,y=i/W|0,S=G.species;let bd=.5,id=0;for(let t=0;t<16;t++){const r=RING[t%6],X=x+fl((rnd()*2-1)*r),Y=y+fl((rnd()*2-1)*r);if(!l.in(X,Y))continue;const j=l.I(X,Y),q=l.live[j];if(!q||q===id||l.age[j]<5||!S[q-1])continue;if(!l.canGrow(i,S[q-1]))continue;const m=l.miss(i,S[q-1])+rnd()*.12+(typeof Guild!=='undefined'&&Guild.pick?Guild.pick(l,i,q):0);if(m<bd){bd=m;id=q}}if(id&&!l.plots.has(i)&&i!==l.homeI){l.live[i]=id;l.age[i]=0;l.root[i]=0}}
 // the lip in front of a spring stays bare, so that it can be seen. The other mud it brings up is good from the first hour. Whatever happens, some of it stays open to plant in
+// how deep a spade can go, and how deep it went here
+const DEEP=4,depth=(l,i)=>{const s=of(l),q=s&&s._dug.get(i);return q?q.d:0};
 const LIP=[[0,1],[-1,1],[1,1],[0,2]];
 function silt(l,s){const P=s._silt=new Set();const free=i=>!l.solid[i]&&!l.water[i]&&!l.can[i]&&!l.keep[i]&&!(s._dug.has(i)&&s._dug.get(i).d>1)&&!s._up.has(i);for(const q of s.sp){let n=0;const o=[];for(let b=-4;b<5;b++)for(let a=-4;a<5;a++){const x=q.x+a,y=q.y+b;if(!l.in(x,y))continue;const i=l.I(x,y),d=Math.hypot(a,b);if(!d||d>4.3||!free(i)||LIP.some(q=>q[0]===a&&q[1]===b))continue;o.push([d+hash2(i,31)*.8+(s._hs[i]-s._hs[l.I(q.x,q.y)])*s._k*.1,i])}o.sort((a,b)=>a[0]-b[0]);for(const[,i]of o){if(n++>5)break;P.add(i);l.floor[i]=0;if(l.soil[i]<.5)l.soil[i]=.5;s._C[i]=mx(s._C[i],.3)}}}
 // one tile gets richer from what was left there
@@ -120,7 +122,7 @@ function dug(l,x,y){const s=of(l);if(!s||!l.in(x,y)||byMouth(l,x,y,2.6))return f
  Juice.dust(X,Y,9,l.L.dirt[g.d>1?0:1]);if(oilAt(s,i))return true;
  // the last open earth by a spring is not dug away
  if(!live&&g.d===1&&s._silt.has(i)){let n=0;for(let b=-6;b<7;b++)for(let a=-6;a<7;a++){const j=l.in(x+a,y+b)?l.I(x+a,y+b):-1;if(j>=0&&j!==i&&Soil.ok(l,j)&&!l.water[j]&&!l.solid[j]&&!l.floor[j])n++}if(n<5)return true}
- g.d=mn(4,g.d+1);s._dug.set(i,g);s._seen=0;s.hits++;l.dirty=true;if(g.d===1)l.soil[i]=mx(l.soil[i],.06),s._s0[i]=mx(s._s0[i],l.soil[i]);else{l.soil[i]=0;s._s0[i]=0;s._C[i]=0}
+ g.d=mn(DEEP,g.d+1);s._dug.set(i,g);s._seen=0;s.hits++;l.dirty=true;if(g.d===1)l.soil[i]=mx(l.soil[i],.06),s._s0[i]=mx(s._s0[i],l.soil[i]);else{l.soil[i]=0;s._s0[i]=0;s._C[i]=0}
  if(l.wet[i]>.45&&g.d>1&&rnd()<.16)Drops.add('clay',X,Y);
  if(g.d>2)for(const v of s.vein)if(!v.hit&&Math.hypot(v.x-x,v.y-y)<(g.d>3?2.3:1.1)){strike(l,s,v,x,y);break}
  return true}
@@ -290,7 +292,7 @@ if(typeof GL!=='undefined'&&GL.hook){GL.hook.ground.push((gl,e)=>{const l=typeof
  if(typeof Wild!=='undefined'&&Wild.stock){const st=Wild.stock;Wild.stock=function(l){if(on(l)&&life(l)<2)return;return st.call(this,l)}}}
 // 0 nothing lives in the water, 1 a pool has lasted some days, 2 long enough for fish
 const life=l=>{const s=of(l);return!s?2:s.life>=K.fish?2:s.life>=5?1:0};
-return{heap,zoomBy,K,on,of,scoop,pour,hands,closer,pace,pose,flicking,drink,fill,lay,dug,piled,front,life,morning,morningG,tick,draw,dewy,
+return{DEEP,depth,heap,zoomBy,K,on,of,scoop,pour,hands,closer,pace,pose,flicking,drink,fill,lay,dug,piled,front,life,morning,morningG,tick,draw,dewy,
  springAt:(l,x,y)=>{const s=of(l);return!!s&&isSpring(s,fl(x),fl(y))},takes:(l,i)=>Soil.ok(l,i)&&!l.water[i],rained:l=>{const s=of(l);return!s||!!s.rain},at:(l,x,y)=>{const s=of(l);return s&&l.in(x,y)?s._M[l.I(x,y)]:0},
  init(){for(const l of G.lands||[])if(on(l)){const s=of(l);wetten(l,s);s._seen=0;l.dirty=true}},
  // tar stops you; a deep hole does not, it can be climbed

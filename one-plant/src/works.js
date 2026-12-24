@@ -65,11 +65,11 @@ const ready=p=>{if(p.s)return p.s.length?{id:p.s[p.s.length-1][0],n:p.s[p.s.leng
 const stand=(p,from)=>{const l=landOf(p),W=w(p);let b=null,bd=1e9;for(let y=p.y-1;y<=p.y+1;y++)for(let x=p.x-1;x<=p.x+W;x++){if(y===p.y&&x>=p.x&&x<p.x+W||!Game.free(l,x,y))continue;const d=(from?Math.hypot(from.x-x-.5,from.y-y-.7):0)+(y<p.y?1.5:0);if(d<bd){bd=d;b={x:x+.5,y:y+.7}}}return b};
 // what lies on the table, for those who eat from it
 const stock=l=>{const o=[];for(const b of list(l))if(b.s)for(const[id,n]of b.s.length?b.s:[['',0]])o.push({x:b.x+w(b)/2,y:b.y+.9,id,n,table:1,put:(id,n=1,who)=>put(b,id,n,who||{}),take:(k=1)=>{const m=draw(b,id,k);if(m)tell('eaten',l,b,{id,n:m});return m}});return o};
-// ---- one thing at a time. The pot lies in the dust near where one woke; the wind lays its rim bare the day after something first grows that can be eaten. The jar and the jug are found or swapped for elsewhere: give()
+// ---- one thing at a time. They are earned, never found lying about: give()
 const had=k=>!!(g().got||{})[k]||[...(G.lands||[]).flatMap(list),...g().hand].some(p=>p.t===k&&!p.bur);
 const got=k=>{const w=g();(w.got=w.got||{})[k]=1},give=k=>{if(!T[k]||had(k))return false;got(k);g().hand.push(make(k,k==='jug'?0:1));tell('given',G.land,null,{k});return true};
-const eats=l=>{const F_=typeof Food!=='undefined'&&Food.of?s=>Food.of(s):s=>typeof Flora!=='undefined'&&Flora.food&&Flora.food(s.look),o=l.pod||l.home,n=new Set();for(let y=o[1]-20;y<o[1]+21;y++)for(let x=o[0]-24;x<o[0]+25;x++)if(l.in(x|0,y|0)){const i=l.I(x|0,y|0);if(l.live[i])n.add(l.live[i])}for(const id of n){const s=SP(id);if(s&&F_(s))return true}return false};
-const show=l=>{const s=st(l);if(l.n||s.pot||G.day<8)return;if(s.eday===undefined&&eats(l))s.eday=G.day;if(!(s.eday!==undefined?G.day>s.eday:G.day>=15)||had('pot'))return;const o=l.pod||l.home,b=find(l,[o[0]+(l.seed%2?-5:4),o[1]+4]);if(!b)return;s.pot=1;const p=make('pot',0);p.bur=3;clear(l,b);add(l,p,...b)};
+// nothing is handed out: no vessel turns up by itself any more. One that did in an older game goes again, once, and what was in it lies on the ground
+const show=()=>{},unshow=l=>{const s=l.ex&&l.ex.works;if(!s||!s.pot)return;delete s.pot;for(const p of s.a.filter(p=>p.t==='pot')){s.a.splice(s.a.indexOf(p),1);mark(l,p,0);if(p.id!==undefined&&typeof Drops!=='undefined')for(let k=0;k<(p.n||1);k++)Drops.add('fruit',p.x+1+(rnd()-.5),p.y+.9,{id:p.id})}l._wks=null;const q=g();if(q.got)delete q.got.pot;q.hand=q.hand.filter(p=>p.t!=='pot')};
 // one stroke of the hand
 const dig=p=>{const l=landOf(p);if(!l||!p.bur)return 0;p.bur--;if(!p.bur){delete p.bur;got('pot')}tell('dig',l,p,{left:p.bur||0});return 1};
 // two tiles of ground near o. Free ground first; where all is overgrown, a few of the commonest plants make room: never the home plant, a tended one or a rare kind
@@ -81,7 +81,7 @@ const board=l=>{const s=st(l);if(s.tab||typeof Food==='undefined'||!Food.home||!
  const b=find(l,o,h&&((X,Y)=>Math.abs(X+1-h.x-.5)<1.6&&Y<h.y+2));if(b){s.tab=1;clear(l,b);add(l,make('table',0),...b)}};
 const ids=()=>[...(G.lands||[]).flatMap(list),...g().hand].flatMap(p=>p.s?p.s.map(q=>q[0]):p.id===undefined?[]:[p.id]);let tt=0,tt2=0,bt=0;
 return{T,MAX,on,heat,F,Stand,now,list,at,near,ties:(l,p)=>ties(l).get(p)||[],ground,add,lift,make,put,take,ready,state,stand,landOf,fill,draw_:draw,look,done,count,room,fit,help,gift,run,stock,give,had,dig,undo,heavy,show,by,w,hand:()=>g().hand,
- init(){g();for(const l of G.lands||[])if(l.ex&&l.ex.works){l._wks=null;for(const p of l.ex.works.a)mark(l,p,1)}if(typeof Food!=='undefined'){if(Food.from&&!Food.from.includes(stock))Food.from.push(stock);if(Food.keep&&!Food.keep.includes(ids))Food.keep.push(ids)}},
+ init(){g();for(const l of G.lands||[])if(l.ex&&l.ex.works){unshow(l);l._wks=null;for(const p of l.ex.works.a)mark(l,p,1)}if(typeof Food!=='undefined'){if(Food.from&&!Food.from.includes(stock))Food.from.push(stock);if(Food.keep&&!Food.keep.includes(ids))Food.keep.push(ids)}},
  // the old machines that ran by themselves are gone; who has some keeps them. The others help what is near and come without a word
  old:m=>/^(vine|shaker|hollow|planter|rotter|rootling|dreamer)$/.test(m),
  tick(l,dt){if((tt-=dt)>0)return;tt=.4;const s=G.land;if(s&&s.v3&&!s.deep&&(bt=(bt+1)%12)===0){show(s);board(s)}for(const q of G.lands||[])if(q===s||(tt2=(tt2+1)%9)===0)run(q)},

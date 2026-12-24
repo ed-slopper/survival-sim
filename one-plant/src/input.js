@@ -1,10 +1,11 @@
 'use strict';
 // ---------- hands. Any key can be moved, and a controller works. Everything else in the game goes on hearing the first set of keys
 const Input=(()=>{
-const ACTS=[['up','Walk up','w'],['left','Walk left','a'],['down','Walk down','s'],['right','Walk right','d'],['use','Use what you hold','f',1],['act','Open, talk, pick up','e'],['next','Next tool','q',1],['seeds','Choose a seed','c',1],['same','Take seeds of the plant you point at','v',1],['bag','Bag','i',1],['book','Journal','tab'],['slow','Walk slowly','shift'],['turn','Turn a vine','r'],['take','Take a helper out','x']];
-const PADS=[['Left stick','Walk'],['Right stick','Point'],['A','Use what you hold'],['X','Open, talk, pick up'],['B','Back'],['Y','Bag'],['LB and RB','Change tool'],['RT','Choose a seed'],['LT','Walk slowly'],['View','Journal'],['Menu','Settings']];
-let B={},wait=null,pad=false,down=null;const def=()=>Object.fromEntries(ACTS.map(a=>[a[0],a[2]]));
-try{B={...def(),...JSON.parse(localStorage.getItem('oneplant.keys')||'{}')}}catch(e){B=def()}
+const ACTS=[['up','Walk up','w'],['left','Walk left','a'],['down','Walk down','s'],['right','Walk right','d'],['use','Use what you hold','f',1,'g'],['act','Open, talk, pick up','e',0,'f'],['jump','Jump',' '],['next','Next tool','q',1],['seeds','Choose a seed','c',1],['same','Take seeds of the plant you point at','v',1],['bag','Bag','i',1,'e'],['book','Journal','tab'],['slow','Walk slowly','shift'],['turn','Turn a vine','r'],['take','Take a helper out','x']];
+const PADS=[['Left stick','Walk'],['Right stick','Point'],['A','Use what you hold'],['X','Open, talk, pick up'],['B','Back'],['Y','Bag'],['LB and RB','Change tool'],['RT','Choose a seed'],['LT','Walk slowly'],['Left stick pressed','Jump'],['View','Journal'],['Menu','Settings']];
+let B={},wait=null,pad=false,down=null;const def=()=>Object.fromEntries(ACTS.map(a=>[a[0],a[4]||a[2]]));
+// v 2: F touches things and E is the bag. Who had moved other keys keeps those
+try{const o=JSON.parse(localStorage.getItem('oneplant.keys')||'{}');if(o.v!==2)for(const[n,k]of[['use','f'],['act','e'],['bag','i']])if(o[n]===k)delete o[n];B={...def(),...o,v:2};if(new Set(ACTS.map(a=>B[a[0]])).size<ACTS.length)B={...def(),v:2}}catch(e){B=def()}
 const keep=()=>{try{localStorage.setItem('oneplant.keys',JSON.stringify(B))}catch(e){}};
 const NM={' ':'Space',arrowup:'Up arrow',arrowdown:'Down arrow',arrowleft:'Left arrow',arrowright:'Right arrow',shift:'Shift',control:'Ctrl',tab:'Tab',enter:'Enter',alt:'Alt',capslock:'Caps Lock',backspace:'Backspace'};
 const nameOf=k=>NM[k]||(k.length>1?k[0].toUpperCase()+k.slice(1):k.toUpperCase());
@@ -33,7 +34,7 @@ addEventListener('keydown',e=>{if(e.repeat||e.key!=='Enter')return;const s=docum
 const I={ax:0,ay:0,get pad(){return pad},ACTS,PADS,nameOf,get binds(){return B},
  label:n=>nameOf(B[n]),
  set(n,k){if(k==='escape')return false;const o=ACTS.find(a=>a[0]!==n&&B[a[0]]===k);if(o)B[o[0]]=B[n];else if(/^[1-9]$/.test(k)||k==='j')return false;B[n]=k;keep();return true},
- reset(){B=def();keep()},listen(f){wait=f},cancel(){wait=null}};
+ reset(){B={...def(),v:2};keep()},listen(f){wait=f},cancel(){wait=null}};
 const was={};let sel=null,rep=0,aim=null,at=0,kd={};
 const vis=e=>{const r=e.getBoundingClientRect();return r.width>3&&r.height>3&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).pointerEvents!=='none'};
 // everything on the open page that can be pressed
@@ -63,6 +64,6 @@ I.poll=(P=[...(navigator.getGamepads?navigator.getGamepads():[])].find(p=>p&&p.c
  if(Game.paused){hold('a',x<-.4);hold('d',x>.4);hold('w',y<-.4);hold('s',y>.4);hold(' ',now[0]);if(hit[1]){key('keydown','escape');key('keyup','escape')}return done()}
  if(kd[' '])clear();if(kd.a||kd.d||kd.w||kd.s)clear();I.ax=x;I.ay=y;
  if(UI.talking){if(hit[0]||hit[1]||hit[2]){UI.untalk()}return done()}
- if(!Game.busy)point(rx,ry);if(hit[0])ms('mousedown');if(up(0))ms('mouseup');if(hit[2])ms('mousedown',2);if(hit[3])bag();if(hit[7])special('seeds',1);if(hit[4])next(-1);if(hit[5])next(1);hold('shift',now[6]);if(hit[8])key('keydown','tab'),key('keyup','tab');if(hit[9])key('keydown','escape'),key('keyup','escape');done()};
+ if(!Game.busy)point(rx,ry);if(hit[0])ms('mousedown');if(up(0))ms('mouseup');if(hit[2])ms('mousedown',2);if(hit[3])bag();if(hit[7])special('seeds',1);if(hit[4])next(-1);if(hit[5])next(1);hold('shift',now[6]);if(hit[10])key('keydown',' '),key('keyup',' ');if(hit[8])key('keydown','tab'),key('keyup','tab');if(hit[9])key('keydown','escape'),key('keyup','escape');done()};
 const loop=()=>{try{I.poll()}catch(e){console.warn(e)}requestAnimationFrame(loop)};requestAnimationFrame(loop);
 return I})();

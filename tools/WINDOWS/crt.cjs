@@ -1,0 +1,2 @@
+// the old TV look at every closeness, 1 soft screen, 2 old TV
+module.exports=async({p,log,shot})=>{const N=process.env.NAME;await p.evaluate(()=>{try{calm()}catch(e){}UI.menu(null);const m=G.me,l=G.land;l.rain=0;m.x=l.pod[0]-6;m.y=l.pod[1]+6;m.go=null;Game.cam=null;document.querySelector('#ui').style.display='none';run(.5)});await log(()=>['setting',GL.crt,'scale',GL.scale]);for(const z of[1,2.2])for(const c of[1,2]){await p.evaluate(([z,c])=>{G.hour=12;Water.closer=()=>z;GL.crt=c;for(let i=0;i<30;i++)run(.05);GL.zoom=z;Game.frame(0)},[z,c]);await shot(N+c+'_'+z+'.png')}}

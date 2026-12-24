@@ -7,8 +7,10 @@ const grown=(l,i)=>i>=0&&i<l.N&&l.live[i]&&!l.can[i]&&Plant.grown(i);
 // the grown plant under the mouse, or -1. A tree somebody already cut into is wood, not a plant to pick from
 const plant=(o,l)=>{if(!o||!l||l.deep||l!==G.land)return-1;const T=Game.thing(o);if(T){if(T.t==='pluck'||T.t==='fruit'&&T.own===Flora)return T.i;if(T.t!=='chop')return-1}
  const q=Chop.find(o,l);if(q){const i=q.i!==undefined?q.i:q.T&&q.T.k==='live'&&!q.T.n.length?q.T.i:-1;return grown(l,i)?i:-1}if(T)return-1;for(const j of[o.i,o.i+l.W])if(grown(l,j)&&!l.solid[j])return j;return-1};
+// a plant under the mouse that a click would get seeds from right now, or -1: the cross turns the colour of a ripe seed
+const RIPE=[.86,.36,.1],ready=(o,l)=>{if(!PICKS.includes(G.tool||'')||G.cup>0)return-1;const i=plant(o,l);return i>=0&&(Seeds.ripe(l,i)>0||!!(Flora.ripe&&Flora.ripe(l,i,SP(l.live[i]))))?i:-1};
 const busy=()=>G.cup>0||G.sprig||G.ride||UI.open||Game.busy||!G.me;
-const click=Game.click;Game.click=function(first){const o=this.over,l=L();
+const click=Game.click;Game.click=function(first){const o=this.over,l=L();if(G.tool==='axe'&&!busy()&&!l.deep&&Chop.foe()){Chop.strike();return}
  // the bare hand has its own way: a tap picks, holding on stamps
  if(!busy()&&o&&G.tool!==''&&PICKS.includes(G.tool)){const i=plant(o,l);if(i>=0&&!(Chop.busy&&Chop.busy())){if(first){G.me.go=null;want=null;this.shakeAt(i)}return}
   if(G.tool==='snips'&&!l.deep&&!this.thing(o)){if(first&&l.water[o.i])return click.call(this,first);return}}
@@ -20,4 +22,4 @@ Game.right=function(o){if(!o||!G.me)return;const l=L(),i=busy()?-1:plant(o,l),k=
  this.act(o,true)};
 const snip=(l,i)=>{const x=i%l.W,y=i/l.W|0,o={x,y,i,wx:x+.5,wy:y+.6};G.me.go=null;if(Game.reach(x+.5,y+.7)){Game.useAt(o,'snips',true);return}Game.walk(o,x+.5,y+.9);if(G.me.go){G.me.go.none=1;want={i,l,go:G.me.go}}};
 const frame=Game.frame;Game.frame=function(){const r=frame.apply(this,arguments);if(want&&G.me&&G.me.go!==want.go){const w=want;want=null;if(!G.me.go&&G.tool==='snips'&&w.l===G.land&&Game.reach(w.i%w.l.W+.5,(w.i/w.l.W|0)+.7,2.6))snip(w.l,w.i)}return r};
-return{plant}})();
+return{ready,RIPE,plant}})();

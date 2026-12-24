@@ -1,0 +1,6 @@
+// thoughts are rare: one, then quiet for ten to twenty minutes of play, also after getting up and after opening the game again
+module.exports=async({p,log})=>{await p.evaluate(()=>{try{calm()}catch(e){}UI.menu(null);G.hour=10;G.land.rain=0;Rest.show=1;const l=G.land;G.me.x=l.pod[0]+6;G.me.y=l.pod[1]+7;Game.manual=false;Game.draw=()=>{};window.PLAYS=[];const A=window.Audio;window.Audio=function(u){const a=new A(u);if(/thoughts/.test(u))PLAYS.push(u);return a}});
+let t=0;while(t++<20){await p.waitForTimeout(1000);if(await p.evaluate(()=>!!Thoughts.now))break}await log(t=>['first after s',t,'rest',Math.round(Thoughts.rest),'kept',localStorage.getItem('oneplant.thoughts.rest')],t);
+await p.evaluate(()=>{keys.d=1});await p.waitForTimeout(1500);await p.evaluate(()=>{keys.d=0});await p.waitForTimeout(8000);await log(()=>['got up, sat again: sitting',Rest.sitting(),'plays',PLAYS.length,'now',Thoughts.now]);
+// the rest of the wait, quickly
+await log(()=>{Game.manual=true;let s=0;while(Thoughts.rest>0&&s<1500){Thoughts.tick(.1);s+=.1}return['minutes until the next may come',+(s/60).toFixed(1),'plays meanwhile',PLAYS.length]});await log(()=>{let s=0;while(!Thoughts.now&&s<20){Thoughts.tick(.1);s+=.1}return['then after s',+s.toFixed(1),'plays',PLAYS.length,PLAYS]})}

@@ -6,7 +6,10 @@ const WAIT=5,DOWN=.5,UP=.12;let still=0,sat=0,up=0,bed=null;
 const inp=()=>keys.w||keys.a||keys.s||keys.d||keys.arrowup||keys.arrowdown||keys.arrowleft||keys.arrowright||Input.ax||Input.ay;
 const open_=l=>!!(l&&l===G.land&&!G.deep);
 // is there anything else going on with you
-const taken=l=>{const m=G.me;return m.mv||m.go||m.sw>0||m.sit||m.hz||mouse.down||G.sprig||G.ride||G.cup>0||Game.busy||Start.lying()||Start.climbing()||Stomp.busy()||Water.pose()||Chop.pose()||Wild.pose()||typeof Use!=='undefined'&&Use.moving()||G.time-(m.shakeT||-9)<.6||G.time-(m.hurt||-9)<2||l.water[l.I(m.x,m.y)]};
+const taken=l=>{const m=G.me;return m.mv||Jump.air||m.go||m.sw>0||m.sit||m.hz||mouse.down||G.sprig||G.ride||G.cup>0||Game.busy||Start.lying()||Start.climbing()||Stomp.busy()||Water.pose()||Chop.pose()||Wild.pose()||typeof Use!=='undefined'&&Use.moving()||G.time-(m.shakeT||-9)<1||G.time-(m.hurt||-9)<2||l.water[l.I(m.x,m.y)]};
+// is something open in front of you, and are you reading, pointing or choosing? Then you do not sit down. The belt has to have faded, the mouse to lie still
+const opened=()=>UI.open||typeof Pouch!=='undefined'&&Pouch.on||typeof Belt!=='undefined'&&Belt.bag();
+const doing=()=>opened()||UI.talking||performance.now()-mouse.moved<1000||!!document.querySelector('#near.show,#card.show,#tray.show,#bar:hover');
 const rise=()=>{if(sat>0)up=UP;sat=still=0};
 // ---- the bed. q: how far down you are, 0 standing to 1 flat. The feet stand still until you sit, then they slide out to the left; the head comes to lie on the right
 const DOWNT=1.55,UPT=1.35,ease=x=>x*x*(3-2*x),lieAt=l=>[l.pod[0],l.pod[1]+.62],look=()=>{const k=Family.mine();return[k,(G.self||0)+'_'+(k.v||0)+(k.age||'')+(k.yr||'')+(k.ad||'')]};
@@ -33,7 +36,7 @@ function tick(l,dt){const m=G.me;if(!m)return;up=Math.max(0,up-dt);if(!bed)goesI
   else{if(inp())bed.t+=dt*1.4;if(bed.t>UPT+.5){const k=Math.min(1,(bed.t-UPT-.5)/.3);m.y=footAt(l)[1]+k*(l.pod[1]+1.2-footAt(l)[1]);m.dir=0;m.flip=false;if(k>=1)bed=null}}return}
  if(G.slept&&out(l,m))G.slept=0;
  if(!open_(l)||inp()||taken(l)){rise();return}
- if(UI.open||UI.talking)return;still+=dt;if(still>WAIT){if(!sat)Juice.sound('legup');sat+=dt}}
+ if(opened()){rise();return}if(!sat&&doing()){still=0;return}if(UI.talking)return;still+=dt;if(still>WAIT&&(sat||typeof Quiet==='undefined'||Quiet.hidden)){if(!sat)Juice.sound('legup');sat+=dt}}
 const pose=()=>sat>0?'rest'+(sat<DOWN*.4?0:sat<DOWN?1:2):up>0?'rest0':'';
 // out from under the boulder: a few steps are enough
 const out=(l,m)=>!l.pod||Math.hypot(m.x-l.pod[0],(m.y-l.pod[1]-.6)*1.2)>4;

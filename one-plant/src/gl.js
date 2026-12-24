@@ -225,13 +225,13 @@ const BLUR=HEAD+`in vec2 uv;out vec4 o;uniform sampler2D t;uniform vec2 px;void 
 const OUT=HEAD+`in vec2 uv;out vec4 o;uniform sampler2D t,b1,b2;uniform vec2 res,scr,off;uniform float scale,sb,fade,vig,sat;uniform vec3 fadeC;uniform int crt;
 uniform sampler2D tH;uniform float tT;
 vec3 tube2(vec2 p){float z2=pow(scale/sb,1.4);float q=p.y-.5,b=floor(q),fy=q-b;vec3 a=vec3(0);float n=0.;for(int j=-1;j<3;j++){vec3 r=texelFetch(tH,ivec2(int(gl_FragCoord.x),int(clamp(b+float(j),0.,res.y-1.))),0).rgb;float l=clamp(dot(r,vec3(.3,.59,.11))*1.6,0.,1.),d=float(j)-fy,w=exp(-(crt>1?mix(5.2,3.6,l):mix(6.8,5.2,l))*z2*d*d);a+=r*w;n+=w;}
- vec3 c=sqrt(a/n);float l=clamp(dot(c,vec3(.3,.59,.11))*1.3,0.,1.),e=.5+.5*cos(6.2831853*(gl_FragCoord.y-.5)/max(3.,floor(sb+.5))),k=crt>1?.18:.09;c*=1.+k*.5-k*(1.-e)*(1.-.55*l);
- if(sb>2.5){int m=int(mod(gl_FragCoord.x,3.));c*=mix(vec3(1),vec3(m==0?1.13:.95,m==1?1.1:.96,m==2?1.15:.95),(crt>1?.3:.08));}return c;}
+ vec3 c=sqrt(a/n);float l=clamp(dot(c,vec3(.3,.59,.11))*1.3,0.,1.),e=.5+.5*cos(6.2831853*(gl_FragCoord.y-.5)/max(3.,floor(sb+.5))),k=crt>1?.38:.24;c*=1.+k*.5-k*(1.-e)*(1.-.55*l);
+ if(sb>2.5){int m=int(mod(gl_FragCoord.x,3.));c*=mix(vec3(1),vec3(m==0?1.13:.95,m==1?1.1:.96,m==2?1.15:.95),(crt>1?.6:.3));}return c;}
 vec3 px(vec2 g){vec2 u=(clamp(g,vec2(0),res-1.)+.5)/res;u.y=1.-u.y;return min(texture(t,u).rgb,vec3(1.25));}
 // an old tube: every dot runs softly into the next along its line, lines are drawn by a round beam that is wider where it is bright
 vec3 tube(vec2 p){float z2=pow(scale/sb,1.4);vec2 q=p-.5,b=floor(q),f=q-b;vec3 a=vec3(0);float n=0.,hk=(crt>1?2.6:4.4)*z2;for(int j=-1;j<3;j++){vec3 r=vec3(0);float m=0.;for(int i=-1;i<3;i++){float d=float(i)-f.x,w=exp(-hk*d*d);vec3 z=px(b+vec2(i,j));r+=z*z*w;m+=w;}r/=m;float l=clamp(dot(r,vec3(.3,.59,.11))*1.6,0.,1.),d=float(j)-f.y,w=exp(-(crt>1?mix(5.2,3.6,l):mix(6.8,5.2,l))*z2*d*d);a+=r*w;n+=w;}
- vec3 c=sqrt(a/n);float l=clamp(dot(c,vec3(.3,.59,.11))*1.3,0.,1.),e=.5+.5*cos(6.2831853*(gl_FragCoord.y-.5)/max(3.,floor(sb+.5))),k=crt>1?.18:.09;c*=1.+k*.5-k*(1.-e)*(1.-.55*l);
- if(sb>2.5){int m=int(mod(gl_FragCoord.x,3.));c*=mix(vec3(1),vec3(m==0?1.13:.95,m==1?1.1:.96,m==2?1.15:.95),(crt>1?.3:.08));}return c;}
+ vec3 c=sqrt(a/n);float l=clamp(dot(c,vec3(.3,.59,.11))*1.3,0.,1.),e=.5+.5*cos(6.2831853*(gl_FragCoord.y-.5)/max(3.,floor(sb+.5))),k=crt>1?.38:.24;c*=1.+k*.5-k*(1.-e)*(1.-.55*l);
+ if(sb>2.5){int m=int(mod(gl_FragCoord.x,3.));c*=mix(vec3(1),vec3(m==0?1.13:.95,m==1?1.1:.96,m==2?1.15:.95),(crt>1?.6:.3));}return c;}
 void main(){vec2 p=(uv*scr)/scale;p.y=(scr.y/scale)-p.y;p+=off;vec3 c;if(crt>0)c=tT>.5?tube2(p):tube(p);else{vec2 u=(floor(p)+.5)/res;u.y=1.-u.y;c=texture(t,u).rgb;}vec2 su=p/res;su.y=1.-su.y;
  c+=texture(b1,su).rgb*.42+texture(b2,su).rgb*.4;
  float pk=max(c.r,max(c.g,c.b));if(pk>.78){float k=.78+(1.-exp(-(pk-.78)*1.7))*.3;c*=k/pk;c=mix(c,vec3(k),clamp((pk-1.05)*.55,0.,.75));}                                // soft shoulder so lights never burn out
