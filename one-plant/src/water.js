@@ -203,10 +203,10 @@ const A={
  // two open hands with water in them, over the spring while yours are empty
  sign:()=>{const o='#2a1420',p=new Sculpt(23,21),R=['......w.w......','...wWWWWWWWw...','.nnBBBBBBBBBnn.','nHHnbbbbbbbnHHn','nHhHnnnnnnnHhHn','nhHHHHhnhHHHHhn','.nhhHHHnHHHhhn.','...nnhhnhhnn...'],K={n:'#6a3428',H:'#f0b48a',h:'#d08a62',b:'#4a9fc0',B:'#6cc4e0',w:'#4a9fc0',W:'#a4e2f2'};for(let y=0;y<16;y++)for(let x=0;x<23;x++){const q=Math.hypot(mx(0,ab(x-11)-7.6),mx(0,ab(y-7.5)-4.1));if(q<3.5)p.px(x,y,q>2.4?o:'#fff6dc',.35)}for(let y=0;y<4;y++)for(let x=-4+y;x<=4-y;x++)p.px(11+x,15+y,ab(x)>2-y?o:'#fff6dc',.35);R.forEach((r,y)=>[...r].forEach((c,x)=>{if(K[c])p.px(4+x,4+y,K[c],.35)}));return p.bake({line:0})},
  drop:()=>{const R=['...o...','..oWo..','..oBo..','.oWBBo.','oWBBBBo','oWBBBbo','obBBbbo','.obbbo.','..ooo..'],K={o:'#20364a',W:'#dff6f8',B:'#7cc6d6',b:'#57a3b8'},p=new Sculpt(7,9);R.forEach((r,y)=>[...r].forEach((c,x)=>{if(K[c])p.px(x,y,K[c],0,{e:.3})}));return p.bake({line:0})}};
-// empty hands near a spring: the picture of what they could do. It stays away once you have done it a few times, unless you point at the water
+// empty hands near a spring: the picture of what they could do. Once the first plant has had its water it never comes back (Care.knows)
 function sign(l,s,t){const m=G.me,o=Game.over;if(!m||G.deep||G.sprig||Game.demo||Game.busy||UI.open||UI.talking||flicking())return;
  if(G.cup>0){if(o&&!l.water[o.i]&&!l.solid[o.i]&&!l.live[o.i]&&!l.plots.has(o.i)&&!Game.thing(o))GL.sprite(Atlas.get('wa_drop',A.drop),(o.x+.5)*TS,(o.y+.5)*TS+rd(Math.sin(t*4)),{sink:0,flat:1,z:1e6,glow:.6,a:Game.reach(o.x+.5,o.y+.7)?1:.6});return}
- if(vesselOn())return;for(const q of s.sp){const X=q.x+.5,Y=q.y+.6,d=Math.hypot(m.x-X,m.y-Y),on=o&&Math.abs(o.wx-X)<1.1&&o.wy<Y+.8&&o.wy>Y-3.2;if(d>9||!on&&!(d<5&&(G.stat.cups||0)<6))continue;
+ if(vesselOn()||typeof Care!=='undefined'&&Care.knows())return;for(const q of s.sp){const X=q.x+.5,Y=q.y+.6,d=Math.hypot(m.x-X,m.y-Y),on=o&&Math.abs(o.wx-X)<1.1&&o.wy<Y+.8&&o.wy>Y-3.2;if(d>9||!on&&!(d<5&&(G.stat.cups||0)<6))continue;
   const k=on?1.18:1;GL.sprite(Atlas.get('wa_sign',A.sign),X*TS,(Y-1.95)*TS-q.p*8+rd(Math.sin(t*3)*1.4),{sink:0,flat:1,z:1e6,glow:on?.9:.7,sx:k,sy:k})}}
 const vesselOn=()=>G.tool==='can'||!/^(seed|hand|trim|axe|wood|)$/.test(G.tool||'');
 // the spring itself: a stem of water that comes in uneven pushes, breaks at the top and falls in drops

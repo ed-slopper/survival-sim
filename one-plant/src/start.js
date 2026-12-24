@@ -6,7 +6,7 @@
 // land.ex.st={home,out:{key:day},at:{key:[x,y]},g:[gourds lying about],lit}
 const Start=(()=>{
 const ab=Math.abs,rd=Math.round,fl=Math.floor,mn=Math.min,mx=Math.max;
-const LINES=['Your head hurts.'];
+const LINES=[]; // no words at the start: the blur tells it
 const TIP={hold:'Click soft ground to plant it.'};
 const st=l=>{const e=l.ex=l.ex||{},x=e.st=e.st||{};x.out=x.out||{};x.at=x.at||{};return x};
 const v3=l=>!!(l&&l.v3&&!l.deep&&!l.kind);

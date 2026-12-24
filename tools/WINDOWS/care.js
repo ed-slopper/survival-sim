@@ -31,7 +31,7 @@ function tick(l,dt){if(l!==G.land||!on(l)||!G.me)return;const m=G.me;keep(l,dt);
  if((nt-=dt)<0){nt=3+rnd()*5;const b=near(l,['rabbit','deer','hare','boar'],7);if(b&&!b.mv)Juice.sound('nibble',0,b.x,b.y)}
  if(!day&&!l.rain&&(ct-=dt)<0){ct=.9+rnd()*2.6;const g=l.green?l.green[l.I(m.x,m.y)]:0;if(rnd()<clampd(g*1.4))Juice.sound('cricket',0,m.x+(rnd()-.5)*16,m.y+3)}
  if((gt-=dt)<0){gt=16+rnd()*34;Juice.sound('gust',0,m.x+(rnd()-.5)*14,m.y+2)}}
-const pour=Water.pour;Water.pour=function(x,y,n){const r=pour.call(this,x,y,n),l=L();if(r&&on(l)&&l===G.land){const i=l.I(Math.floor(x),Math.floor(y));if(l.live[i])thanks(l,i)}return r};
+const pour=Water.pour;Water.pour=function(x,y,n){const r=pour.call(this,x,y,n),l=L();if(r&&on(l)&&l===G.land){const i=l.I(Math.floor(x),Math.floor(y));if(l.live[i]||l.plots.has(i)){const h=G.lands[0];(h.ex=h.ex||{}).wat=1}if(l.live[i])thanks(l,i)}return r};
 // while there are only a few plants the ground does not open by itself in the night: it waits for the water
 let soft=null,sl=null,st=0;const keep=(l,dt)=>{if(l.n!==0||!few(l)||G.sprig){soft=null;return}if((st-=dt)>0&&soft&&sl===l)return;st=.5;const X=l.homeI%l.W,Y=l.homeI/l.W|0,first=!soft||sl!==l;if(first){soft=new Set();sl=l}
  for(let b=-9;b<10;b++)for(let a=-9;a<10;a++){if(!l.in(X+a,Y+b))continue;const i=l.I(X+a,Y+b);if(l.soil[i]<Soil.CRUMB)continue;if(first||l.live[i]||l.plots.has(i))soft.add(i);else if(!soft.has(i))l.soil[i]=Soil.CRUMB-.01}};
@@ -39,4 +39,6 @@ let soft=null,sl=null,st=0;const keep=(l,dt)=>{if(l.n!==0||!few(l)||G.sprig){sof
 const holds=Soil.holds,gust=Soil.gust;Soil.holds=function(l,i){return l.n===0&&on(l)&&few(l)?0:holds.call(this,l,i)};Soil.gust=function(l,b){if(!(l.n===0&&on(l)&&few(l)))return gust.call(this,l,b)};
 const drop=Seeds.drop;if(drop)Seeds.drop=function(l,i,...a){Juice.sound('seedfall',0,i%l.W+.5,(i/l.W|0)+1);return drop.call(this,l,i,...a)};
 const menu=UI.menu;if(menu)UI.menu=function(...a){const was=this.open,r=menu.apply(this,a);if(!!was!==!!this.open)Juice.sound('bag');return r};
-return{tick,asks,still,done,next,thanks,few}})();
+// the hands over the spring are only there until the first plant has had its water, then never again
+const knows=()=>{const h=G.lands&&G.lands[0];return!!(h&&(h.ex&&h.ex.wat||h.pop>1||G.day>5))};
+return{knows,tick,asks,still,done,next,thanks,few}})();
