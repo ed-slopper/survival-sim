@@ -12,7 +12,7 @@ const SLOW=26;
 const Seeds={cur:0,seen:new Map(),
  of(l){return l.sd&&l.sd.length===l.N?l.sd:(l.sd=new Uint16Array(l.N))},
  // only a plant you can see bears seeds
- bears(l,i){const id=l.live[i];if(!id||l.age[i]<10||l.deep||(l.worn[i]>60&&i!==l.homeI))return null;const s=SP(id);return s&&(!Flora.shown||Flora.shown(l,i,s)>=2)?s:null},
+ bears(l,i){const id=l.live[i];if(!id||l.age[i]<10||l.deep)return null;const s=SP(id);return s&&(!Flora.shown||Flora.shown(l,i,s)>=2)?s:null},
  lucky(l,i){return hash2(i*7+3,(G.day||1)*13+l.n)<.035}, // now and then one plant has its day
  cap(l,i,s){const y=l.v3&&!this.lucky(l,i)&&l.age[i]<(i===l.homeI?40:60);return y?(i===l.homeI?2:1):Math.min(5,(this.lucky(l,i)?5:3)+(geneSum(s,'seeds')>.9?1:0)+(i===l.homeI?1:0))},
  // seeds a day this plant would like to make

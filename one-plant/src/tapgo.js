@@ -9,6 +9,6 @@ Game.click=function(first){const o=this.over,m=G.me,l=L(),k=G.tool;if(first&&o&&
 // tap what you hold once more and the hands are empty: they open, pick, stroke and talk, and use nothing up
 {const bar=UI.bar,pick=UI.pick,click=Game.click,use=Game.useAt,none=()=>G.tool==='';
 UI.bar=function(){if(!none())return bar.call(this);const o=this.tools();G.tool=o.length?o[0].k:'seed';try{bar.call(this)}finally{G.tool=''}this.sig='';for(const s of $('#bar').children)s.classList.remove('on')};
-UI.pick=function(k){if(k===G.tool&&('ontouchstart'in window||k!=='seed'&&k!=='grow')){this.tray(false);G.tool='';Juice.sound('ui',0);this.sig='';this.bar();return}return pick.call(this,k)};
+UI.pick=function(k){if(typeof Belt==='undefined'&&k===G.tool&&('ontouchstart'in window||k!=='seed'&&k!=='grow')){this.tray(false);G.tool='';Juice.sound('ui',0);this.sig='';this.bar();return}return pick.call(this,k)};
 if(use)Game.useAt=function(o,k,...r){return none()?undefined:use.call(this,o,k,...r)};
-Game.click=function(f){if(!none())return click.call(this,f);const o=this.over,m=G.me;if(!f||!o||!m||UI.open)return;m.go=null;if(this.act(o))return;if(!this.reach(o.x+.5,o.y+.7,2.3))this.walk(o,o.x+.5,o.y+.9)}}
+Game.click=function(f){if(!none())return click.call(this,f);const o=this.over,m=G.me;if(!f||!o||!m||UI.open)return;m.go=null;if(this.act(o))return;if(!this.reach(o.x+.5,o.y+.7,2.3))this.walk(o,o.x+.5,o.y+.9);else if(G.tools&&!G.deep&&G.land.v3&&G.land.finds.some(f=>f.trail&&f.x===o.x&&f.y===o.y))Start.dig(o,5)}}

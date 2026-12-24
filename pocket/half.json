@@ -32,7 +32,7 @@
   "src/white.js",
   "src/quay.js",
   "src/tales.js",
-  "src/stomp.js"
+  "src/stomp.js","src/care.js","src/belt.js"
  ],
  "css": [
   "style.css",

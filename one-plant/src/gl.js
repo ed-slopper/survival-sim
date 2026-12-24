@@ -162,7 +162,7 @@ void main(){
   u=bv;tn=tg(u);if(tn>0.&&tn<255.){leaf=1.;float h=mod(tn,64.)/64.;if(vW.x>.35&&bo.x>0&&h>.45)shine=min(1.,vW.x);}
  }else if(vE.z!=0.&&tg(u)<1.)discard;
  // looking through a crown: the leaves round you step aside one cluster at a time
- if(vE.w>.5&&mode<.5&&eye.w>.01){vec2 e=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)+cam-eye.xy;float r=length(e*vec2(1.,1.12))/max(1.,eye.z);if(r<1.){float by=bayer(vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)+cam),k=leaf>.5?fract(tn*.3819+.1)*.72+by*.28:by;if(k*.98+.01>max(leaf>.5||vE.w>1.5?0.:.5,smoothstep(.5,leaf<.5&&vE.w>1.5?.58:1.,r)+1.-eye.w))discard;}}
+ if(vE.w>.5&&mode<.5&&eye.w>.01){vec2 e=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)+cam-eye.xy;float r=length(e*vec2(1.,1.12))/max(1.,eye.z);if(r<1.){float by=bayer(vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)+cam),k=leaf>.5?fract(tn*.3819+.1)*.72+by*.28:by;if(k*.98+.01>max(vE.w>1.5?0.:.5,smoothstep(.5,leaf<.5&&vE.w>1.5?.58:1.,r)+1.-eye.w))discard;}}
  vec4 c=texelFetch(aC,u,0);if(c.a<.5)discard;
  // the shape of you behind a trunk
  if(mode>3.5){bool ed=tg(u+ivec2(1,0))<1.||tg(u-ivec2(1,0))<1.||tg(u+ivec2(0,1))<1.||tg(u-ivec2(0,1))<1.;if(ed){o0=vec4(.86,.8,.6,1.);o1=vec4(.5,.5,.2,.6);}else{if(mod(gl_FragCoord.x+gl_FragCoord.y,2.)>.9)discard;o0=vec4(c.rgb*.75,1.);o1=vec4(.5,.5,.1,.6);}return;}

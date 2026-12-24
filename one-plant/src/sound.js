@@ -3,10 +3,10 @@
 // synth in juice.js plays instead, at once. Loads after juice.js and takes over Juice.sound, Juice.music and Juice.wake.
 const Sound={
  // how many versions of each effect there are in audio/fx (name_0.ogg, name_1.ogg ...)
- N:/*N*/{birth:1,bite:2,bow:3,capsule:1,chop:4,cook:2,creak:3,crumble:3,dig:4,door:2,eat:3,fall:2,fill:2,fire:2,fruit:3,goodbye:1,hit:4,hurt:3,kiss:2,morning:1,n_gui_50:1,n_gui_62:1,n_kal_67:1,n_kal_79:1,n_pia_55:1,n_pia_67:1,n_swell:1,pick:4,place:3,plant:3,pour:3,reel:2,roar:2,sad:2,shake:4,sleep:1,snip:4,spit:3,splash:3,squish:3,step0:6,step1:6,steps:1,stone:2,swing:4,trap:2,va:30,vb:15,vc:15,wind:2}/*N*/,
+ N:/*N*/{birth:1,bite:2,bow:3,capsule:1,chop:4,cook:2,creak:3,crumble:3,dig:4,door:2,eat:3,fall:2,fill:2,fire:2,fruit:3,goodbye:1,hit:4,hurt:3,kiss:2,morning:1,n_gui_50:1,n_gui_62:1,n_kal_67:1,n_kal_79:1,n_pia_55:1,n_pia_67:1,n_swell:1,pick:4,place:3,plant:3,pour:3,reel:2,roar:2,sad:2,shake:4,sleep:1,snip:4,spit:3,splash:3,squish:3,step0:6,step1:6,steps:1,stone:2,swing:4,trap:2,va:30,vb:15,vc:15,wind:2,scoop:4,pourh:4,drip:6,flick:3,gulp:3,wade:4,brook:5,open:4,stamp:3,grind:4,legup:2,leaf:5,perk:3,seedfall:4,bag:3,break:3,chirp:6,cricket:3,buzz:3,nibble:4,gust:3}/*N*/,
  MUS:/*M*/['birth','dust','evening','frost','goodbye','green','hunt','love','mall','morning','night','orchard','salt','temple','title']/*M*/,AMB:['dust','green','night','cave','rain','house'],
  // loudness of each effect in dB, next to a normal one
- LV:/*L*/{bite:-3,bow:-2,cook:-6,creak:-5,crumble:-1,door:-5,eat:-3,fall:2,fill:-3,fire:-2,fruit:-3,hurt:-3,kiss:-8,pick:-3,place:-2,plant:-3,pour:-3,reel:-4,shake:-2,snip:-3,spit:-5,splash:-2,step0:-12,step1:-12,steps:-5,swing:-5,trap:-1,wind:-10,birth:-2,goodbye:-3,sad:-6,sleep:-6,morning:-6,n_swell:-2}/*L*/,
+ LV:/*L*/{bite:-3,bow:-2,cook:-6,creak:-5,crumble:-1,door:-5,eat:-3,fall:2,fill:-3,fire:-2,fruit:-3,hurt:-3,kiss:-8,pick:-3,place:-2,plant:-3,pour:-3,reel:-4,shake:-2,snip:-3,spit:-5,splash:-2,step0:-12,step1:-12,steps:-5,swing:-5,trap:-1,wind:-10,birth:-2,goodbye:-3,sad:-6,sleep:-6,morning:-6,n_swell:-2,scoop:-3,pourh:-3,drip:-9,flick:-5,gulp:-5,wade:-6,brook:-13,open:-2,stamp:2,grind:-5,legup:-12,leaf:-9,perk:-6,seedfall:-8,bag:-9,break:-3,chirp:-14,cricket:-22,buzz:-17,nibble:-10,gust:-15}/*L*/,
  file:location.protocol==='file:',buf:{},bad:{},last:{},when:{},live:0,base:392,
  synth:Juice.sound,synthMusic:Juice.music,synthWake:Juice.wake,
  // ---- starting up, on the first key or click
@@ -24,7 +24,7 @@ const Sound={
  decode(b){return new Promise(ok=>{try{const p=Juice.ac.decodeAudioData(b,ok,()=>ok(null));p&&p.catch&&p.catch(()=>ok(null))}catch(e){ok(null)}})},
  async get(path){if(this.file)return null;try{const r=await fetch('audio/'+path+'.ogg');return r.ok?await r.arrayBuffer():null}catch(e){return null}},
  pack(n){this.packs=this.packs||{};return this.packs[n]=this.packs[n]||new Promise(ok=>{const s=document.createElement('script');s.src='audio/pack-'+n+'.js';s.onload=()=>ok(window.SOUND_PACK||null);s.onerror=()=>ok(null);document.head.append(s)})},
- async preload(){const all=[];for(const n in this.N)for(let i=0;i<this.N[n];i++)all.push(n+'_'+i);const first=/^(step|shake|pick|plant|dig|pour|n_|place|snip|v[abc])/;all.sort((a,b)=>first.test(b)-first.test(a));if(!all.length)return;
+ async preload(){const all=[];for(const n in this.N)for(let i=0;i<this.N[n];i++)all.push(n+'_'+i);const first=/^(scoop|pourh|flick|drip|perk|open|step|shake|pick|plant|dig|pour|n_|place|snip|v[abc])/;all.sort((a,b)=>first.test(b)-first.test(a));if(!all.length)return;
   const probe=await this.get('fx/'+all[0]);let pk=null;if(!probe){pk=await this.pack('fx');if(!pk){this.none=true;return}}
   const one=async n=>{let b;if(pk){const s=pk[n];if(!s)return;const q=atob(s),u=new Uint8Array(q.length);for(let i=0;i<u.length;i++)u[i]=q.charCodeAt(i);delete pk[n];b=u.buffer}else b=n===all[0]?probe:await this.get('fx/'+n);const d=b&&await this.decode(b);if(d)this.buf[n]=d};
   let i=0;const run=async()=>{while(i<all.length){await one(all[i++]);if(pk)await new Promise(r=>setTimeout(r,8))}};await Promise.all([run(),run(),run()]);this.ready=true},
@@ -70,6 +70,7 @@ const Sound={
   wake(S,k,p){if(!S.n('gui',4,p,{v:.4}))return false;S.run('kal',[5,6,8],p,{at:.08,gap:.08,v:.32});return true},
   hit(S,k,p){return S.f('hit',p)&&(k?S.n('gui',4,p,{v:.35,at:.03}):true)},
   pet(S,k,p){if(!S.n('kal',6+k%3,p,{v:.26}))return false;S.run('kal',[7+k%3,8+k%3],p,{at:.08,gap:.08,v:.26});return true},
+  seedfall(S,k,p){return S.f('seedfall',p,{at:.3})},perk(S,k,p){return S.f('perk',p)},
   step(S,k,p){return S.f(k?'step1':'step0',p)},
   no(S,k,p){return S.n('gui',-7,p,{v:.09,d:.09})},
   // a key on glass: a tick, a little body under it, gone in a fiftieth of a second. Always the same pitch

@@ -509,9 +509,9 @@ let noT=-9,donT=-9;const hard=(x,y)=>{Juice.dust(x,y,3,G.land.L.dirt[3]);if(G.ti
 // the nearest tile that would take it, within r steps
 const near=(x,y,r=1.6)=>{const l=G.land;let b=-1,bd=r;for(let c=-2;c<3;c++)for(let a=-2;a<3;a++){const X=fl(x)+a,Y=fl(y)+c;if(!l.in(X,Y))continue;const i=l.I(X,Y),d=Math.hypot(X+.5-x,Y+.6-y);if(d<bd&&takes(l,i)){bd=d;b=i}}return b};
 // ---------- waking on the ground. The ache: dim edges that beat, sight that will not hold still, slow legs. It takes most of a minute to go
-let lie=null,ache=0,fog=null,fk='';const LIE=3.8,ACHE=46,lying=()=>!!(lie!==null&&v3(G.land)&&!G.deep&&G.time-lie<LIE&&G.time>=lie);
+let lie=null,ache=0,fog=null,fk='';const LIE=3.8,ACHE=11,lying=()=>!!(lie!==null&&v3(G.land)&&!G.deep&&G.time-lie<LIE&&G.time>=lie);
 function wake(){const l=G.land,m=G.me;m.x=l.wake[0]-.4;m.y=l.wake[1]+.9;m.vx=m.vy=0;m.dir=0;Game.cam=null;lie=G.time;ache=ACHE}
-function pain(dt){if(ache<=0&&!fog)return;ache=mx(0,ache-dt);const u=ache/ACHE,b=Math.pow(mx(0,Math.sin(G.time*3.9)),6)+.45*Math.pow(mx(0,Math.sin(G.time*3.9-.75)),6),q=GL.q===undefined?2:GL.q,blur=q>0?Math.round((Math.pow(u,1.5)*3.2+b*u*1.6)*4)/4:0,o=Math.round((u*.62+b*u*.38)*25)/25,k=blur+'.'+o;if(k===fk&&ache>0)return;fk=k;const c=$('#g');if(!fog){fog=el('div','ache');c.after(fog)}c.style.filter=blur?'blur('+blur+'px)':'';fog.style.opacity=o;if(ache<=0){c.style.filter='';fog.remove();fog=null;fk=''}}
+function pain(dt){if(ache<=0&&!fog)return;ache=mx(0,ache-dt);const u=ache/ACHE,b=Math.pow(mx(0,Math.sin(G.time*3.9)),6)+.45*Math.pow(mx(0,Math.sin(G.time*3.9-.75)),6),q=GL.q===undefined?2:GL.q,blur=q>0?Math.round((Math.pow(u,1.5)*2+b*u*.8)*4)/4:0,o=Math.round((u*.42+b*u*.26)*25)/25,k=blur+'.'+o;if(k===fk&&ache>0)return;fk=k;const c=$('#g');if(!fog){fog=el('div','ache');c.after(fog)}c.style.filter=blur?'blur('+blur+'px)':'';fog.style.opacity=o;if(ache<=0){c.style.filter='';fog.remove();fog=null;fk=''}}
 // ---------- what your hands do: cup water, pour it, plant, pick, dig with your fingers
 let dg={i:-1,n:0};const NEED=()=>G.tools?G.tools.shovel?1:G.tools.scrap?3:5:1;
 const rockAt=(l,o)=>l.props.find(p=>p.rock&&fl(p.x)===o.x&&fl(p.y-.01)===o.y),swing=t=>{G.me.sw=t;G.me.swT=G.time},belt=()=>{UI.sig='';UI.bar()},dirt=n=>{G.inv.dirt=mn(99,(G.inv.dirt||0)+n);if(G.tools&&!(G.tools.scrap||G.tools.shovel))G.inv.dirt=0};
@@ -528,7 +528,7 @@ function wetDo(q){const w=W_(),l=G.land;if(w.hands()){if(!l.water[q.i]){swing(.2
 function bare(o,first){const l=G.land,w=W_(),i=o.i,at=w&&w.scoop?null:Math.hypot(o.x-l.spring[0],o.y-l.spring[1])<1.5;
  if(first){if(w&&w.scoop){if(w.hands()){if(!l.water[i]){swing(.25);w.pour(o.x,o.y);return true}}else if(!(curSeed()&&!l.water[i]&&takes(l,i))&&!(l.live[i]&&Seeds.ripe(l,i))&&w.scoop(o,1,1)){swing(.3);return true}}
   else if(at){G.cup=1;swing(.3);Juice.sound('fill');return true}else if(G.cup){G.cup=0;swing(.25);l.wet[i]=1;if(l.plots.has(i))Plant.water(o.x,o.y);for(let k=0;k<7;k++)Juice.drop(o.x+rnd(),o.y+.4+rnd()*.5);l.dirty=true;return true}}
- if(l.water[i])return true;if(l.live[i]||(curSeed()||G.inv.trims.length)&&takes(l,i))return false;if(w&&w.hands&&w.hands())return true;if(first&&curSeed()&&!l.solid[i]&&!l.busy[i]&&!l.plots.has(i)&&typeof Soil!=='undefined'){const y=Soil.why(l,i);if(y)say(y)}dig(o,5);return true}
+ if(l.water[i])return true;if(l.live[i]||(curSeed()||G.inv.trims.length)&&takes(l,i))return false;if(w&&w.hands&&w.hands())return true;if(first&&curSeed()&&!l.solid[i]&&!l.busy[i]&&!l.plots.has(i)&&typeof Soil!=='undefined'){const y=Soil.why(l,i);if(y)say(y)}if(typeof Care!=='undefined'&&Care.still(l,o))return true;dig(o,5);return true}
 const size=()=>{if(!G.tools)return;const n=G.tools.can?G.canMax||10:G.gourd?G.gourd.n:0;G.tools.gourd=G.gourd?1:0;G.maxWater=n;G.water=mn(G.water||0,n)};
 function gotTool(k){if(k==='can')return;if(G.tools)G.tools[k]=G.tools[k]||1;size();belt();const s=UI.slots.find(q=>q.k===({scrap:'shovel',gourd:'can'}[k]||k));if(s){G.tool=s.k;belt();UI.name(s.t)}}
 // ---------- what comes later
@@ -549,6 +549,7 @@ const taken=l=>{const x=st(l),o=[[...l.pod],[...l.spring],...(l.sink?[[...l.sink
 // the first cave of the third land leads to the room with the radio, as the first one at home leads to the picture house. A cave somebody has already been down keeps its place
 function first3(l){if(l.n!==2||l.mouthV!==undefined||!v3(l)||!l.mouth||!l.vaults||!l.vaults.length)return;const x=st(l),m=l.vaults.find(v=>v.th==='museum');if(m&&(x.rv||!(x.sk||[]).length&&!l.vaults.some(v=>v.dig||v.seen||v.done))){x.rv=1;l.mouthV=m.id}}
 function sync(l){if(!v3(l))return;const x=st(l),kp=(X,Y,w,h,sol)=>{for(let b=0;b<h;b++)for(let a=0;a<w;a++)if(l.in(X+a,Y+b)){const i=l.I(X+a,Y+b);l.keep[i]=1;if(sol)l.solid[i]=1;if(l.live[i]&&i!==l.homeI)l.live[i]=0}};
+ if(x.wk)l.wake=[...x.wk];
  if(x.home!==undefined){l.homeI=x.home;l.plantAt=[x.home%l.W,x.home/l.W|0]}
  if(x.at.timber){l.timber=[...x.at.timber];if(!l.props.some(p=>p.st==='timber'))l.put('st_trunk',l.timber[0]+.5,l.timber[1]+1,{v:l.n%5,b:[4,1],st:'timber'})}
  if(l.n===0&&l.mouth&&l.vaults&&l.vaults.length)l.mouthV=(l.vaults.find(v=>v.th==='cinema')||l.vaults[0]).id; x.sk=x.sk||[];first3(l);l.sunk=x.sk;for(const q of x.sk)kp(q.x-4,q.y-3,9,7);
@@ -580,7 +581,8 @@ const S={first3,I_:{ease,leads,clearAt,open,tiles,rock,fallen,dust},hop:v=>{hopT
   if(l.vaults&&l.vaults.length){first3(l);x.sk=x.sk||[];const k=x.sk.length,V=l.vaults,m0=l.mouthV,p=k?V.find(q=>q.id===x.sk[k-1].v):m0!==undefined&&V.find(q=>q.id===m0),v=V.find(v=>v.id!==m0&&!x.sk.some(q=>q.v===v.id));if(p&&p.dig>=3&&!x.out['v'+p.id])x.out['v'+p.id]=G.day;
    if(v&&(p?G.day-(x.out['v'+p.id]||1e9)>=6:l.part>=goal*WHEN||l.pop>=MANY||l.pop>3&&G.day>11)){const a=k||!l.sink?site(l,-4,-3,9,7,30,80,taken(l),16,l.seed+G.day):l.sink;if(a&&Math.hypot(a[0]-G.me.x,a[1]-G.me.y)>22&&oneNew(l)){x.sk.push({x:a[0],y:a[1],v:v.id,d:G.day});sync(l)}}}
   if(!x.at.timber&&l.pop>14){const a=site(l,-3,-1,7,3,12,26,taken(l),7,l.seed+G.day);if(a&&Math.hypot(a[0]-G.me.x,a[1]-G.me.y)>20&&oneNew(l)){x.at.timber=a;x.out.timber=G.day;sync(l)}}
-  if(G.tip){if(l.live[l.homeI]&&l.age[l.homeI]<10)l.age[l.homeI]=10;Seeds.of(l)[l.homeI]=3|3<<3;G.tip=0;UI.help()}},
+  if(x.fs){x.fs=0;if(l.live[l.homeI])Seeds.of(l)[l.homeI]=Seeds.of(l)[l.homeI]&~7|3}
+  if(G.tip){if(l.live[l.homeI]&&l.age[l.homeI]<10)l.age[l.homeI]=10;Seeds.of(l)[l.homeI]=2;x.fs=1;G.tip=0;UI.help()}},
  tick(l,dt){if(l===G.land&&l.face&&!l._ln&&!G.sprig&&!G.deep){l._ln=new Map();soon(leanG(l))}pieces(GL.q?3.5:5);pain(dt);if(G.gourd&&G.gourd.w<.3&&G.water>0)G.water=mx(0,G.water-dt*.012);if(v3(l)&&l===G.land&&!G.deep)climbTick(l,dt);if((S.kt=(S.kt||0)-dt)<0){S.kt=.15;S.sign&&S.sign()}if(S.key&&S.kT&&Game.cam)S.key.style.transform=`translate(${rd(GL.sx(S.kT.x*TS-Game.cam[0])-15)}px,${rd(GL.sy((S.kT.y-2.9)*TS-Game.cam[1]))}px)`;const g=G.land;if(!v3(g)||l!==g)return;const x=st(g);if(lie!==null&&G.time-lie>=LIE)lie=null;
   if(G.sprig){G.tipT=(G.tipT||0)+dt;if(G.tipT>16&&!S.told){S.told=1;UI.help()}return}
   if(!g.live[g.homeI]&&!(typeof Drain!=='undefined'&&Drain.hold(g))){g.live[g.homeI]=G.species[0].id;g.root[g.homeI]=255;g.age[g.homeI]=mx(12,g.age[g.homeI]);g.count()}
@@ -594,7 +596,7 @@ const S={first3,I_:{ease,leads,clearAt,open,tiles,rock,fallen,dust},hop:v=>{hopT
   if(fuel(l)&&see(...l.hearth))GL.sprite(sprite('hearth',()=>A.hearth(D)),l.hearth[0]*TS,l.hearth[1]*TS,{sink:0});
   walls(l,x0,x1,y0,y1);drawRun(l,see);drawReach(l,see,D);drawDrift(l,see,D);drawHeaps(l,see,D);climber(l);if(l.face)(l.far||horizon)(l,GL.w);for(const c of l.fell||[])if(see(c.x,c.y,6))GL.sprite(sprite('st_f'+l.n+'_'+c.v+'_'+c.s,()=>fallen(l,c.v,c.s)),(c.x+c.s/2)*TS,(c.y+(c.s>3?2:1))*TS+3,{sink:0,solid:1,z:(c.y+(c.s>3?1.6:.7))*TS});
   for(const P of[l.pass,l.back])if(P&&see(...P))for(const s of[-1,1])GL.sprite(sprite('st_ps'+l.n+s,()=>fallen(l,s>0?4:2,s>0?4:3)),(P[0]+.5+s*3.1)*TS,(P[1]+1)*TS,{sink:0,z:(P[1]+.6)*TS});
-  if(G.tip==='water'&&!G.sprig&&typeof Bag!=='undefined'&&Bag.thirst){const X=l.homeI%l.W,Y=l.homeI/l.W|0;if(see(X,Y)&&!(l.wet[l.homeI]>.3))Bag.thirst({dry:0},(X+.5)*TS,(Y+.86)*TS,t,20)}
+  if((typeof Care!=='undefined'?Care.asks(l):G.tip==='water'&&!G.sprig)&&typeof Bag!=='undefined'&&Bag.thirst){const X=l.homeI%l.W,Y=l.homeI/l.W|0;const f=Seeds.foot(l.homeI,l);if(see(X,Y))Bag.thirst({dry:0},f.x*TS,f.y*TS,t,l.age[l.homeI]>9?15:8)}
   if(lying()){const u=G.time-lie,s=sprite('lie'+(u<2.1?0:1),()=>personArt(Family.mine(),0,0,u<2.1?'sleep':''));if(u<2.7)GL.sprite(s,m.x*TS+20,m.y*TS-2,{rot:-Math.PI/2,sink:0,z:m.y*TS,gy:m.y*TS,flat:1});else GL.sprite(sprite('up',()=>personArt(Family.mine(),0,0,'sit')),m.x*TS,m.y*TS+1,{z:m.y*TS+1,sink:0})}
   if(holding()&&!Game.busy&&!cl){const L_=lying(),f=m.flip?-1:1,b=m.mv?(fl(m.step)%2?-1:0):0,dn=L_&&G.time-lie<2.7;GL.sprite(sprite('sprig',A.sprig),L_?m.x*TS+(dn?3:0):m.x*TS+(m.dir===2?7*f:0),L_?m.y*TS-(dn?3:9):(m.y-.72)*TS+b,{z:m.y*TS+(m.dir===1&&!L_?-2:3),sink:0,flat:L_?0:1,flip:m.dir===2&&m.flip})}}};
 // ---------- joining on, once
@@ -618,7 +620,7 @@ let tied=0;function tie(){if(tied)return;tied=1;const wrap=(o,k,f)=>{const was=o
  wrap(UI,'help',function(was){const l=G.land,h=$('#hint');if(!v3(l)||G.deep||Game.demo)return was();const put=(a,b)=>{h.innerHTML=a&&!this.open?`<span>${a}</span><small>${b||''}</small>`:'';h.className=a&&!this.open?'show':''};put(G.sprig&&G.tip==='hold'&&G.tipT>16?TIP.hold:null)});
  wrap(UI,'tools',function(was){return S.belt(was())});
  wrap(UI,'pick',function(was,k){if(this.slots.some(s=>s.k===k))return was(k)});
- wrap(UI,'bar',function(was){const r=was();document.body.classList.toggle('hands',!!G.tools&&!G.deep&&(holding()||!this.slots.length));return r});
+ wrap(UI,'bar',function(was){const r=was();document.body.classList.toggle('hands',typeof Belt==='undefined'&&!!G.tools&&!G.deep&&(holding()||!this.slots.length));return r});
  document.head.append(Object.assign(document.createElement('style'),{textContent:'.hands #bar{opacity:0;pointer-events:none}#bar{transition:opacity .8s}.hands #ui>.keysign,#ui>.keysign{transition:opacity .15s}.keysign{position:absolute;left:0;top:0;min-width:20px;padding:1px 5px 2px;text-align:center;font-size:15px;line-height:18px;color:#3a2430;background:#f3e2bd;border:2px solid #4a2c34;border-bottom-width:4px;border-radius:5px;opacity:0;transition:opacity .15s;pointer-events:none}.keysign.show{opacity:.92}.ache{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(20,6,14,0) 26%,rgba(20,6,14,.62) 74%,rgba(12,3,9,.93));transition:opacity .08s linear}'}));
  if(typeof Soil!=='undefined'){wrap(Soil,'aims',function(was){return holding()||was()});wrap(Soil,'takes',function(was,l,i){return holding()?takes(l,i):was(l,i)});
   // no baths and beds lying about with old earth in them
@@ -639,5 +641,5 @@ let tied=0;function tie(){if(tied)return;tied=1;const wrap=(o,k,f)=>{const was=o
  wrap(Finds,'dig',function(was,x,y){const l=L();return v3(l)&&!l.finds.some(f=>f.trail&&f.x===x&&f.y===y)?false:was(x,y)});wrap(Finds,'pop',function(was,x,y){if(!v3(L()))return was(x,y)});
  wrap(Game,'story',function(was,lines,done){const me=v3(G.land)&&G.sprig;return was(me?LINES:lines,()=>{done&&done();if(me){lie=G.time;ache=ACHE;Juice.sound('wake')}})})}
 // a new game: no tools, the plant in your hands, on the ground. Tests that drive the game by hand get it planted for them and own everything, unless they ask to hold it (window.START_HANDS)
-S.fresh=()=>{const l=G.land;if(!v3(l))return;tie();S.told=0;l.finds.length=0;if(Game.manual&&!window.START_HANDS){sync(l);G.tip=0;st(l).home=l.homeI;return}G.canMax=0;G.gourd=null;G.tools={hands:1,scrap:0,gourd:0,shovel:0,can:0,snips:0};size();G.sword=0;lift();wake()};
+S.fresh=()=>{const l=G.land;if(!v3(l))return;tie();S.told=0;l.finds.length=0;if(Game.manual&&!window.START_HANDS){sync(l);G.tip=0;st(l).home=l.homeI;return}G.canMax=0;G.gourd=null;G.tools={hands:1,scrap:0,gourd:0,shovel:0,can:0,snips:0};size();G.sword=0;lift();if(l.n===0){const[a,b]=l.plantAt,q=[[5,1],[5,2],[6,1],[5,0],[6,3],[4,3],[-6,1],[-6,2],[-5,3]].find(([u,v])=>[[0,0],[-1,1],[1,1],[0,1],[-1,0]].every(([c,d])=>{const X=a+u+c,Y=b+v+d;return l.in(X,Y)&&!l.solid[l.I(X,Y)]&&!l.water[l.I(X,Y)]&&!l.can[l.I(X,Y)]}));if(q){st(l).wk=[a+q[0]+.5,b+q[1]+.5];l.wake=[...st(l).wk]}}wake()};
 return S})();

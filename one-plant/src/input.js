@@ -12,7 +12,7 @@ const key=(type,k)=>dispatchEvent(new KeyboardEvent(type,{key:k,bubbles:true,can
 const ms=(type,button=0)=>dispatchEvent(new MouseEvent(type,{button,clientX:mouse.x,clientY:mouse.y,bubbles:true}));
 const playing=()=>typeof Game!=='undefined'&&Game.ready&&!Game.demo&&!Game.paused&&!UI.open&&!document.querySelector('.maker');
 const bag=()=>{if(typeof Game==='undefined'||!Game.ready||Game.demo||Game.paused||document.querySelector('.maker'))return;UI.untalk();UI.menu(UI.open?null:'Bag')};
-const next=d=>dispatchEvent(new WheelEvent('wheel',{deltaY:d}));
+const next=d=>typeof Belt!=='undefined'?Belt.roll(d*100):dispatchEvent(new WheelEvent('wheel',{deltaY:d}));
 const special=(n,on)=>{if(n==='bag'){if(on)bag()}else if(n==='seeds'){if(on&&playing()){G.tool='seed';Pouch.toggle();UI.sig='';UI.bar()}}else if(n==='same'){if(on&&playing())Pouch.same()}else if(n==='next'){if(on&&playing())next(1)}else if(n==='use'){if(on){if(playing()&&!UI.talking)ahead();if(playing()||UI.talking)ms('mousedown')}else ms('mouseup')}};
 const typing=e=>e.target&&/^(INPUT|TEXTAREA)$/.test(e.target.tagName||'')&&e.target.type!=='range';
 const held={};

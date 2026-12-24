@@ -162,7 +162,7 @@ const wetNear=(l,x,y,r)=>{let b=null;for(let v=-2;v<3;v++)for(let u=-2;u<3;u++){
 // n: how much the vessel holds, in handfuls. Bare hands are 1 and leak; what a gourd holds is counted by whoever carries it
 function scoop(p,n=1,on1){p=p||G.me;const l=L();if(!cups(l))return false;const w=on1?wetNear(l,p.wx,p.wy,.85):wetNear(l,p.x,p.y,2.1);if(w){for(let k=0;k<6;k++)Juice.drop(w[0]+.5+(rnd()-.5)*.6,w[1]+.6);GL.ripple&&GL.ripple((w[0]+.5)*TS,(w[1]+.55)*TS,.8)}
  else{if(!on(l)||dewy()<.25)return false;let i=-1;for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const X=(p.x|0)+u,Y=(p.y|0)+v;if(l.in(X,Y)&&l.live[l.I(X,Y)]&&l.age[l.I(X,Y)]>9)i=l.I(X,Y)}const s=of(l);if(i<0||s._dw===G.day+'.'+i)return false;s._dw=G.day+'.'+i;Juice.rustle(i,1);for(let k=0;k<5;k++)Juice.drop(i%l.W+rnd(),(i/l.W|0)+.7)}
- if(n<=1){G.cup=FULL;lx=null;G.stat.cups=(G.stat.cups||0)+1}Juice.noise({f:900,to:1500,d:.16,v:.05,q:.6});for(let k=0;k<3;k++)Juice.tone(420+k*130,{v:.022,d:.07,at:k*.05,from:.7});return true}
+ if(n<=1){G.cup=FULL;lx=null;G.stat.cups=(G.stat.cups||0)+1}if(n<=1)Juice.sound('scoop');return true}
 const hands=()=>G.cup>0?1:0;
 // what two hands hold runs out between the fingers: slowly when you stand, a little with every step. About eleven steps, then the hands are shaken dry
 const FULL=70,FLICK=.95;let lx=null,ly=0,fk=-9;
@@ -171,27 +171,29 @@ const pose=()=>flicking()?'flick'+(fl((G.time-fk)*9)%2):G.cup>0&&!(G.me.sw>0)?'c
 const where=()=>{const m=G.me,s=rnd()<.5?-1:1;return m.dir===2?[m.x+(m.flip?-.55:.55),m.y+.06,.62]:[m.x+s*(.28+rnd()*.14),m.y+(m.dir===1?-.1:.25),1.05]};
 // the picture comes a little closer when you aim: water in the hands, a press on something, or standing still with the mouse on something near.
 // It stays there until you have walked on for a while without aiming. Water lost through the fingers lets go at once
+let wheel=1,wheelT=-9;try{wheel=mx(1,mn(2.6,+localStorage.getItem('oneplant.zoom')||1))}catch(e){}
+function zoomBy(d){wheel=mx(1,mn(2.6,wheel*Math.exp(-mx(-240,mn(240,d))*.0013)));if(wheel<1.02)wheel=1;wheelT=G.time;try{localStorage.setItem('oneplant.zoom',wheel.toFixed(3))}catch(e){}return wheel}
 let near1=0,nAt=-9,nWalk=0,nX=0,nY=0,nMx=0,nMy=0,nStill=0,nCup=0;
 const aimsAt=(l,m)=>{const o=Game.over;if(!o||l!==G.land&&!l.deep||Math.hypot(o.wx-m.x,o.wy-m.y)>5)return false;return!!(!l.deep&&(l.live[o.i]||l.plots.has(o.i)||o.i+l.W<l.N&&l.live[o.i+l.W])||Game.thing(o))};
 function closer(z,dt){dt=mn(.1,mx(0,dt||0));const m=G.me,l=L(),st=Math.hypot(m.x-nX,m.y-nY);nX=m.x;nY=m.y;if(G.time<nAt||st>3){near1=0;nAt=-9;nWalk=0}else nWalk+=st;
- const mv=Math.hypot(mouse.x-nMx,mouse.y-nMy)>2;nMx=mouse.x;nMy=mouse.y;nStill=st>.002?0:nStill+dt;const cup=G.cup>0;
+ const mv=Math.hypot(mouse.x-nMx,mouse.y-nMy)>2;nMx=mouse.x;nMy=mouse.y;nStill=st>.002?0:nStill+dt;const cup=G.cup>0||!!G.sprig&&!G.deep||G.tip==='water'&&l===G.land;
  if(cup||(mouse.down||mv&&nStill>.45)&&!UI.open&&aimsAt(l,m)){near1=1;nAt=G.time;nWalk=0}
  else if(nCup&&flicking())near1=0;else if(near1&&G.time-nAt>5&&nWalk>7)near1=0;
- nCup=cup||nCup&&flicking();const want=Game.demo||Game.busy||!near1?1:mx(1,mn(1.22,GL.w/(14*TS),GL.h/(11*TS)));z=lerp(z,want,1-Math.exp(-dt*(want>z?3:1.8)));return Math.abs(z-want)<.002?want:z}
-function gone(){G.cup=0;fk=G.time;const m=G.me;m.go=null;m.vx=m.vy=0;Juice.noise({f:1700,d:.13,v:.03,q:.6});Juice.noise({f:2100,d:.12,v:.025,q:.6,at:.24})}
+ nCup=cup||nCup&&flicking();const own=mx(1,mn(wheel,GL.w/(9*TS),GL.h/(8*TS))),want=Game.demo||Game.busy?1:mx(own,near1?mn(1.22,GL.w/(14*TS),GL.h/(11*TS)):1);z=lerp(z,want,1-Math.exp(-dt*(G.time-wheelT<1.2&&G.time>=wheelT?11:want>z?3:1.8)));return Math.abs(z-want)<.002?want:z}
+function gone(){G.cup=0;fk=G.time;const m=G.me;m.go=null;m.vx=m.vy=0;Juice.sound('flick')}
 function soak(l,x,y,v=.72,n=1){const i=l.I(x,y),s=of(l);if(l.wet)l.wet[i]=mx(l.wet[i]||0,v);if(s)s._M[i]=mx(s._M[i],mn(1,s._M[i]+.22*n));const p=l.plots&&l.plots.get(i);if(p)p.wet=1;l.dirty=true}
-function pour(x,y,n=0){const l=L();if(!(n>0||hands())||!cups(l)||!l.in(x,y))return false;x=fl(x);y=fl(y);if(!(n>0))G.cup=0;soak(l,x,y,.72,n||1);if(n>2)for(const[a,b]of N4)if(l.in(x+a,y+b))soak(l,x+a,y+b,.45,.5);for(let k=0;k<9;k++)Juice.drop(x+.5+(rnd()-.5)*.7,y+.6+(rnd()-.5)*.4);Juice.noise({f:2100,d:.2,v:.035,q:.6});for(let k=0;k<3;k++)Juice.tone(700+rnd()*500,{v:.02,d:.06,at:k*.05,from:.7});return true}
-function drink(){if(!hands())return false;G.cup=0;Juice.noise({f:700,d:.09,v:.05,ty:'lowpass'});Juice.tone(240,{v:.03,d:.09,to:.7,at:.12});return true}
+function pour(x,y,n=0){const l=L();if(!(n>0||hands())||!cups(l)||!l.in(x,y))return false;x=fl(x);y=fl(y);if(!(n>0))G.cup=0;soak(l,x,y,.72,n||1);if(n>2)for(const[a,b]of N4)if(l.in(x+a,y+b))soak(l,x+a,y+b,.45,.5);for(let k=0;k<9;k++)Juice.drop(x+.5+(rnd()-.5)*.7,y+.6+(rnd()-.5)*.4);Juice.sound('pourh',0,x+.5,y+.6);return true}
+function drink(){if(!hands())return false;G.cup=0;Juice.sound('gulp');return true}
 const fill=o=>{const l=L();if(!cups(l)||!o)return false;const s=of(l),g=s&&s._dug.get(o.i);if(!l.water[o.i]&&!(g&&g.f>.3))return false;for(let k=0;k<9;k++)Juice.drop(o.x+rnd(),o.y+rnd());return true};
 // ---------- every frame
 let sT=0,fT=0,dT=0;
-function tick(l0,dt){if(G.cup>0&&G.me){const m=G.me,d=lx===null?0:Math.hypot(m.x-lx,m.y-ly);lx=m.x;ly=m.y;G.cup-=dt+(d<2?d*5.4:0);if((dT-=dt*(m.mv?3:1))<0){dT=.3+rnd()*.7;const[x,y,z]=where();Juice.bit({x:x+(rnd()-.5)*.16,y,z,vx:0,vy:0,vz:0,g:13,c:rnd()<.3?'#dff6f8':'#8fd0dc',w:1,l:.5,d:1})}if(G.cup<=0)gone()}else lx=null;
+function tick(l0,dt){if(G.cup>0&&G.me){const m=G.me,d=lx===null?0:Math.hypot(m.x-lx,m.y-ly);lx=m.x;ly=m.y;G.cup-=dt+(d<2?d*5.4:0);if((dT-=dt*(m.mv?3:1))<0){dT=.3+rnd()*.7;const[x,y,z]=where();Juice.bit({x:x+(rnd()-.5)*.16,y,z,vx:0,vy:0,vz:0,g:13,c:rnd()<.3?'#dff6f8':'#8fd0dc',w:1,l:.5,d:1});if(rnd()<.7)Juice.sound('drip')}if(G.cup<=0)gone()}else lx=null;
  if(flicking()&&rnd()<dt*34){const m=G.me,s=rnd()<.5?-1:1;Juice.bit({x:m.x+s*.42,y:m.y+.05,z:.75,vx:s*(.8+rnd()*1.6),vy:(rnd()-.5)*.8,vz:.6+rnd()*1.4,g:12,c:rnd()<.4?'#dff6f8':'#8fd0dc',w:1,l:.5,d:1})}
  const l=G.land,s=of(l);if(!s||l0!==l)return;if((fT-=dt)<0){fT=.5;if(flowTo(l,s,.035)||s._ch){s._ch=0;wetten(l,s)}if(!s.rain&&l.rain&&s.sent){s.rain=G.day;l.dirty=true}}
  for(const i of s.oil)if(rnd()<dt*.35)s._bub={i,t:G.time,u:rnd()};
  if(!G.me||Game.busy)return;let d=99;for(const q of s.sp)d=mn(d,Math.hypot(q.x+.5-G.me.x,q.y+.5-G.me.y)-q.p);
  // the murmur: small round drops over a breath of noise, gone nine steps away
- if(d<9&&(sT-=dt)<0){sT=.12+rnd()*.2;const k=clamp(1-d/9);if(k>.03){Juice.tone(430+rnd()*rnd()*1100,{v:.013*k*k+.002*k,d:.05+rnd()*.05,from:.72,sl:.03});if(rnd()<.5)Juice.noise({f:1200+rnd()*900,d:.5,v:.012*k,q:.5})}}}
+ if(d<11&&typeof Sound!=='undefined'&&Sound.buf&&Sound.buf.brook_0){if((sT-=dt)<0){sT=1.25+rnd()*.5;const q=s.sp.reduce((a,b)=>Math.hypot(a.x-G.me.x,a.y-G.me.y)<Math.hypot(b.x-G.me.x,b.y-G.me.y)?a:b);Juice.sound('brook',0,G.me.x+(q.x+.5-G.me.x)*2.2,G.me.y+(q.y+.5-G.me.y)*2.2)}}else if(d<9&&(sT-=dt)<0){sT=.12+rnd()*.2;const k=clamp(1-d/9);if(k>.03){Juice.tone(430+rnd()*rnd()*1100,{v:.013*k*k+.002*k,d:.05+rnd()*.05,from:.72,sl:.03});if(rnd()<.5)Juice.noise({f:1200+rnd()*900,d:.5,v:.012*k,q:.5})}}}
 // ---------- drawing
 const C=['#2f6f8c','#57a3b8','#93d3dd','#dff6f8','#ffffff'],dot=(c,w,h=w,e=.12)=>Atlas.get('wa_'+c+w+'.'+h,()=>{const p=new Sculpt(w,h);p.rect(0,0,w,h,c,{flat:1,e});return p.bake({line:0})});
 const A={
@@ -285,7 +287,7 @@ if(typeof GL!=='undefined'&&GL.hook){GL.hook.ground.push((gl,e)=>{const l=typeof
  if(typeof Wild!=='undefined'&&Wild.stock){const st=Wild.stock;Wild.stock=function(l){if(on(l)&&life(l)<2)return;return st.call(this,l)}}}
 // 0 nothing lives in the water, 1 a pool has lasted some days, 2 long enough for fish
 const life=l=>{const s=of(l);return!s?2:s.life>=K.fish?2:s.life>=5?1:0};
-return{K,on,of,scoop,pour,hands,closer,pace,pose,flicking,drink,fill,lay,dug,piled,front,life,morning,morningG,tick,draw,dewy,
+return{zoomBy,K,on,of,scoop,pour,hands,closer,pace,pose,flicking,drink,fill,lay,dug,piled,front,life,morning,morningG,tick,draw,dewy,
  springAt:(l,x,y)=>{const s=of(l);return!!s&&isSpring(s,fl(x),fl(y))},takes:(l,i)=>Soil.ok(l,i)&&!l.water[i],rained:l=>{const s=of(l);return!s||!!s.rain},at:(l,x,y)=>{const s=of(l);return s&&l.in(x,y)?s._M[l.I(x,y)]:0},
  init(){for(const l of G.lands||[])if(on(l)){const s=of(l);wetten(l,s);s._seen=0;l.dirty=true}},
  // tar stops you; a deep hole does not, it can be climbed

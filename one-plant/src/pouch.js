@@ -30,7 +30,7 @@ const strain=d=>{const k=kinds().find(q=>q.l.some(s=>s.id===cur));if(!k||k.l.len
 // take in hand the seeds of the plant you point at
 const same=()=>{const o=Game.over;if(!o||G.deep)return;const l=L(),p=l.plots.get(o.i),id=p?p.sp:l.live[o.i],s=id&&SP(id);if(!s)return;if(N(id)>0){pick(id,1);tell(s)}else UI.toast('No '+s.name+' seeds in your bag')};
 const tell=s=>{told=performance.now()+2600;const n=$('#near');n.innerHTML='<b>'+esc(s.name)+'</b><br><i class=pst>'+esc(use(s))+'</i>'+what(s,1).map(t=>'<br>'+esc(t)).join('');n.className='show name';clearTimeout(UI.nt);UI.nt=setTimeout(()=>{n.className='';UI.ns=''},2600)};
-const P=UI.pick;UI.pick=function(k){if(k==='seed'){const was=G.tool==='seed';if(on){close();if(was){G.tool='';this.sig='';this.bar()}return}G.tool='seed';this.sig='';this.bar();if(kinds().length>1||was&&kinds().length)open();else P0('seed');return}close();return P.call(this,k)};
+const P=UI.pick;UI.pick=function(k){if(k==='seed'){const was=G.tool==='seed';if(on){close();if(was&&typeof Belt==='undefined'){G.tool='';this.sig='';this.bar()}return}G.tool='seed';this.sig='';this.bar();if(kinds().length>1||was&&kinds().length)open();else P0('seed');return}close();return P.call(this,k)};
 const P0=k=>{Juice.sound('ui');const s=SP(curSeed());if(s)tell(s)};
 // the seed pocket shows the plant and not another heap of coloured dots
 const T=UI.tools;UI.tools=function(){const o=T.call(this),q=o.find(x=>x.k==='seed'),id=curSeed();if(q&&id&&N(id)>0){q.ic=plantSprite(SP(id),2,1);q.t=SP(id).name+' seeds'}return o};
