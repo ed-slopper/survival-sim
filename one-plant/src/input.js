@@ -50,7 +50,7 @@ const hold=(k,on)=>{if(!!kd[k]===on)return;kd[k]=on;key(on?'keydown':'keyup',k)}
 const clear=()=>{for(const k in kd)if(kd[k])hold(k,false)};
 // the hand points one step ahead, and prefers a thing to bare ground
 const point=(rx,ry)=>{const m=G.me;if(!m||!Game.cam)return;const l=L(),far=Math.hypot(rx,ry)>.3,a=m.aim===undefined?Math.PI/2:m.aim,c=Math.cos(a),s=Math.sin(a);if(far)aim=[rx*3.4,ry*3];else if(at--<=0||!aim){at=5;aim=null;for(const d of[.7,1.2,1.7])for(const q of[0,.45,-.45]){const wx=m.x+Math.cos(a+q)*d,wy=m.y-.2+Math.sin(a+q)*d;if(!aim&&l.in(wx,wy)){let T=null;try{T=Game.thing({x:Math.floor(wx),y:Math.floor(wy),i:l.I(wx,wy),wx,wy})}catch(e){}if(T)aim=[wx-m.x,wy-m.y]}}if(!aim)aim=[c*1.05,-.25+s*1.05]}
- const k=GL.scale;mouse.x=((m.x+aim[0])*TS-Game.cam[0])*k;mouse.y=((m.y+aim[1])*TS-Game.cam[1])*k;mouse.moved=performance.now()};
+ const k=GL.scale;mouse.x=GL.sx((m.x+aim[0])*TS-Game.cam[0]);mouse.y=GL.sy((m.y+aim[1])*TS-Game.cam[1]);mouse.moved=performance.now()};
 I.poll=(P=[...(navigator.getGamepads?navigator.getGamepads():[])].find(p=>p&&p.connected))=>{I.ax=I.ay=0;if(!P){if(pad){pad=false;clear();mark(null)}return}
  const b=i=>!!(P.buttons[i]&&(P.buttons[i].pressed||P.buttons[i].value>.5)),d=(x,y)=>{const n=Math.hypot(x,y),z=.22;return n<z?[0,0]:[x/n*Math.min(1,(n-z)/(1-z)),y/n*Math.min(1,(n-z)/(1-z))]};let[x,y]=d(P.axes[0]||0,P.axes[1]||0);const[rx,ry]=d(P.axes[2]||0,P.axes[3]||0);if(b(14))x=-1;if(b(15))x=1;if(b(12))y=-1;if(b(13))y=1;
  const now={},hit={};let any=x||y||rx||ry;for(let i=0;i<17;i++){now[i]=b(i);hit[i]=now[i]&&!was[i];any=any||now[i]}const up=i=>was[i]&&!now[i];if(any)pad=true;const done=()=>Object.assign(was,now);if(!pad)return done();

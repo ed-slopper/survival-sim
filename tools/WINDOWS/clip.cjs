@@ -1,7 +1,7 @@
 const fs=require('fs');module.exports=async({p,log,shot})=>{await p.evaluate(fs.readFileSync(__dirname+'/common2.js','utf8'));const N=process.env.NAME;
 await p.evaluate(()=>{try{calm()}catch(e){}window.CUP0=G.cup;G.cup=0;G.gear=G.gear||{};G.gear.axe=1;G.tool='axe';G.hour=10;G.inv.trims=[];UI.sig='';UI.bar();Game.shot=null;UI.cards=[];document.querySelector('#menu').className=''});
 const pick=k=>p.evaluate(k=>{const l=G.land,m=G.me;let b=null,bd=1e9;for(let i=0;i<l.N;i++){if(!l.live[i]||i===l.homeI)continue;const x=i%l.W,y=i/l.W|0,o={x,y,i,wx:x+.5,wy:y+.6},q=Chop.find(o,l),tall=!!(q&&q.i===i);if(!!k!==tall||Chop.clip(o,l)!==i||Game.thing(o)&&!tall)continue;const d=Math.hypot(x-m.x,y-m.y);if(d<bd){bd=d;b=[x+.5,y+.6,i]}}return b},k);
-const at=(x,y)=>p.evaluate(([x,y])=>{run(.2);const s=GL.scale;return[(x*TS-Game.cam[0])*s,(y*TS-Game.cam[1])*s]},[x,y]);
+const at=(x,y)=>p.evaluate(([x,y])=>{run(.2);const s=GL.scale;return[GL.sx(x*TS-Game.cam[0]),GL.sy(y*TS-Game.cam[1])]},[x,y]);
 for(const k of[0,1]){const q=await pick(k);if(!q){await log(k=>['cup when loaded',CUP0,'no such plant',k],k);continue}
  await p.evaluate(q=>{G.inv.trims=[];Drops.list.length=0;G.me.x=q[0]+5;G.me.y=q[1]+1.5;if(!Game.free(G.land,G.me.x|0,G.me.y|0)){const f=[[-5,1],[4,3],[-4,3],[3,2],[2,3]].find(([a,b])=>Game.free(G.land,q[0]+a|0,q[1]+b|0));if(f){G.me.x=q[0]+f[0];G.me.y=q[1]+f[1]}}G.me.go=null;Game.cam=null;run(1)},q);await shot(N+k+'a.png');
  const go=async()=>{const c=await at(q[0],q[1]);await p.mouse.move(...c);await p.evaluate(()=>run(.05));await p.mouse.down();await p.evaluate(()=>run(.05));await p.mouse.up()};

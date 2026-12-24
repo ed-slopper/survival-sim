@@ -31,7 +31,8 @@
   "src/drain.js",
   "src/white.js",
   "src/quay.js",
-  "src/tales.js"
+  "src/tales.js",
+  "src/stomp.js"
  ],
  "css": [
   "style.css",
