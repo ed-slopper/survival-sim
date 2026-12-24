@@ -5,6 +5,8 @@ const Rest=(()=>{
 const WAIT=5,DOWN=.5,UP=.12;let still=0,sat=0,up=0,bed=null;
 const inp=()=>keys.w||keys.a||keys.s||keys.d||keys.arrowup||keys.arrowdown||keys.arrowleft||keys.arrowright||Input.ax||Input.ay;
 const open_=l=>!!(l&&l===G.land&&!G.deep);
+// you sit down out in the open, and under the ground too, as long as nothing there is after you
+const seat=l=>open_(l)||!!(l&&l===G.deep&&l.kind!=='home'&&!Space.to&&!(Foes.list||[]).some(f=>!f.dead));
 // is there anything else going on with you
 const taken=l=>{const m=G.me;return m.mv||Jump.air||m.go||m.sw>0||m.sit||m.hz||mouse.down||G.sprig||G.ride||G.cup>0||Game.busy||Start.lying()||Start.climbing()||Stomp.busy()||Water.pose()||Chop.pose()||Wild.pose()||typeof Use!=='undefined'&&Use.moving()||G.time-(m.shakeT||-9)<1||G.time-(m.hurt||-9)<2||l.water[l.I(m.x,m.y)]};
 // is something open in front of you, and are you reading, pointing or choosing? Then you do not sit down. The belt has to have faded, the mouse to lie still
@@ -35,7 +37,7 @@ function tick(l,dt){const m=G.me;if(!m)return;up=Math.max(0,up-dt);if(!bed)goesI
   else if(bed.s===1){if(!Game.busy){bed.s=2;bed.t=0;[m.x,m.y]=footAt(l);heap(l)}}
   else{if(inp())bed.t+=dt*1.4;if(bed.t>UPT+.5){const k=Math.min(1,(bed.t-UPT-.5)/.3);m.y=footAt(l)[1]+k*(l.pod[1]+1.2-footAt(l)[1]);m.dir=0;m.flip=false;if(k>=1)bed=null}}return}
  if(G.slept&&out(l,m))G.slept=0;
- if(!open_(l)||inp()||taken(l)){rise();return}
+ if(!seat(l)||inp()||taken(l)){rise();return}
  if(opened()){rise();return}if(!sat&&doing()){still=0;return}if(UI.talking)return;still+=dt;if(still>WAIT&&(sat||typeof Quiet==='undefined'||Quiet.hidden)){if(!sat)Juice.sound('legup');sat+=dt}}
 const pose=()=>sat>0?'rest'+(sat<DOWN*.4?0:sat<DOWN?1:2):up>0?'rest0':'';
 // out from under the boulder: a few steps are enough

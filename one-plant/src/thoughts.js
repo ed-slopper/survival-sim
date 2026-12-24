@@ -6,10 +6,14 @@ const Thoughts=(()=>{
 const FIRST=[20,60],GAP=[600,1200],KEY='oneplant.thoughts.heard',KEYR='oneplant.thoughts.rest';
 // rest: seconds of play until the next one may come. Kept, so that opening the game again does not bring it sooner
 let rest=0,kept=0;const keepRest=()=>{kept=20;try{localStorage.setItem(KEYR,Math.max(0,Math.round(rest)))}catch(e){}};let list=null,wait=null,el=null,on=0,cur='',old=[];
-// which part of the game you are in. A thought may be tied to some of these; one tied to nothing fits everywhere
-// start: the first days, a handful of plants. garden: many plants. family: somebody lives with you. lands: past the ravine. night: after dark
-const part=()=>{const l=G.land,q=[];const home=G.lands[0];if(G.lands.length>1||l.n>0)q.push('lands');else if(home.pop<10)q.push('start');if(home.pop>=10||G.lands.length>1)q.push('garden');try{const me=Family.get(G.self);if(me&&me.mate)q.push('family')}catch(e){}if(G.hour<5.5||G.hour>20)q.push('night');return q};
-let fit={};const fits=n=>{const w=fit[n];if(!w||!w.length)return true;const q=part();return w.some(x=>q.includes(x))};
+// what your life is like just now. One mood at a time, and the thoughts change with it; one tied to nothing fits everywhere
+// start: alone with a few plants, looking back. garden: BIG plants or more at home. family: somebody shares your life, or you have children. cave: under the ground, whatever waits above
+// beside the mood there may be: night (after dark, not in a cave), lands (past the ravine). "start+night" needs both, "start night" one of them
+const BIG=20;
+const kin=()=>{try{const me=Family.get(G.self);return!!(me&&(me.mate||G.people.some(p=>p.mum===me.id||p.dad===me.id)))}catch(e){return false}};
+const below=()=>!!(G.deep&&G.deep.kind!=='home');
+const part=()=>{if(below())return['cave'];const q=[kin()?'family':G.lands[0].pop>=BIG||G.lands.length>1?'garden':'start'];if(G.lands.length>1||G.land.n>0)q.push('lands');if(G.hour<5.5||G.hour>20)q.push('night');return q};
+let fit={};const fits=n=>{const w=fit[n];if(!w||!w.length)return true;const q=part();return w.some(x=>x.split('+').every(y=>q.includes(y)))};
 const rnd2=([a,b])=>a+Math.random()*(b-a);
 const load=()=>{if(list)return;list=[];try{rest=clamp(+localStorage.getItem(KEYR)||0,0,GAP[1])}catch(e){}const s=document.createElement('script');s.src='audio/thoughts/list.js';s.onload=()=>{list=[];for(const t of Array.isArray(window.THOUGHTS)?window.THOUGHTS:[])if(Array.isArray(t)){list.push(t[0]);fit[t[0]]=String(t[1]||'').split(' ').filter(Boolean)}else list.push(t)};s.onerror=()=>{};document.head.append(s);try{old=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){old=[]}};
 // heard: what was played already. Of those that fit the moment the unheard come first, and of them the ones made for this very moment. When all that fit were heard they start over. In the order they were spoken, so one can answer the one before
