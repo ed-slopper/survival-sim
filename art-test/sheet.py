@@ -41,6 +41,14 @@ def cut(f,out):
                 r,g,bl,_=q[a,b];d=bl-max(r,g)
                 if d>110:q[a,b]=(0,0,0,0)
                 elif d>40:q[a,b]=(r,g,max(r,g),int(255*(110-d)/70))
+        # the blue behind it leaves a violet line around things: close to the edge nothing may be bluer than it is green
+        if n not in('front','back','walk1','walk2'):
+            from PIL import ImageFilter
+            near=px.getchannel('A').filter(ImageFilter.MinFilter(9)).load()
+            for b in range(px.height):
+                for a in range(px.width):
+                    r,g,bl,al=q[a,b]
+                    if al and near[a,b]<250 and bl>g+4 and r<175:q[a,b]=(int(r*.92),g,min(bl,int(g*.95)),al)
         bb=px.getchannel('A').point(lambda v:255 if v>40 else 0).getbbox()
         if bb:px.crop(bb).save(f'{out}/{n}.png')
         print(n,bb,'touches the edge' if bb and (bb[0]<2 or bb[1]<2 or bb[2]>px.width-2 or bb[3]>px.height-2) else '')

@@ -5,6 +5,8 @@ $types = @{'.html'='text/html; charset=utf-8';'.js'='text/javascript; charset=ut
 $l = $null
 # the browser keeps the open game under the exact address, so the one used last time comes first
 $pf = [IO.Path]::Combine($root, 'my-saves', 'port.txt'); $ports = @(8123..8133); try { $q = [int][IO.File]::ReadAllText($pf); if ($ports -contains $q) { $ports = @($q) + $ports } } catch { }
+# already running from this folder? Then open the page there: a second one would get another address, and the garden is kept by address
+if ($q) { try { $w = [Net.HttpWebRequest]::Create("http://localhost:$q/saves/list"); $w.Timeout = 2500; $w.Proxy = $null; $w.Headers.Add('X-One-Plant', '1'); $a = $w.GetResponse(); $ok = [int]$a.StatusCode -eq 200; $a.Close(); if ($ok) { $u = "http://localhost:$q/$Page/index.html"; Write-Host "Already running, opening $u"; if (-not $env:ONEPLANT_NOBROWSER) { Start-Process $u }; exit 0 } } catch { } }
 foreach ($port in $ports) { try { $l = New-Object Net.HttpListener; $l.Prefixes.Add("http://localhost:$port/"); $l.Start(); break } catch { $l = $null } }
 if (-not $l) { Write-Host 'Could not start. Close other One Plant windows and try again.'; Read-Host 'Press Enter'; exit 1 }
 try { [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($pf)); [IO.File]::WriteAllText($pf, "$port") } catch { }
