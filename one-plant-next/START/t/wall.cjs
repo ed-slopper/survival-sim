@@ -1,0 +1,6 @@
+const{film,pic}=require('./hands.cjs'),fs=require('fs');const D='/tmp/claude-0/s/948338513693/scratchpad/START/';film(async p=>{await p.ev(()=>{calm();Start.wake();Start.calm();run(3)});
+const head=fs.readFileSync(D+'part1.js','utf8').split('\n').slice(0,40).join('\n');
+await p.addScriptTag({content:'(()=>{const fl=Math.floor,rd=Math.round,ab=Math.abs,mn=Math.min,mx=Math.max;\n'+fs.readFileSync(D+'partw.js','utf8')+'\nwindow.WX={relief,walls,cliff}})()'});
+await p.ev(()=>{const rd=Math.round,l=G.land,m=G.me;l.props=[];l.marks=[];l.can.fill(0);l.water.fill(0);l.wall=new Uint8Array(l.N);for(let y=0;y<l.H;y++)for(let x=0;x<l.W;x++){const e=58+rd((vnoise(x/16,3)-.5)*18+(vnoise(x/5,9)-.5)*5);l.wall[y*l.W+x]=y<e?(x>78&&x<100&&y>38?5:14):0}
+ l.solid.fill(0);WX.relief(l);l.crags=[];const X=60;let y=0;for(let k=20;k<l.H;k++)if(l.face[k*l.W+X])y=k;m.x=X+.5;m.y=y+3;const t=performance.now();WX.cliff(l,X>>3,(y-4)>>3);const t1=performance.now()-t;const d=Start.draw;Start.draw=function(l,w){WX.walls(l,w.x0,w.x1,w.y0,w.y1,99);return d.apply(this,arguments)};Game.cam=null;G.hour=9;for(let i=0;i<4;i++)Game.frame(1/30);return{t1,y}});await p.screenshot({path:pic('w0')});
+await p.ev(()=>{const m=G.me;m.x=90;m.y+=2;G.hour=16.5;Game.cam=null;for(let i=0;i<4;i++)Game.frame(1/30)});await p.screenshot({path:pic('w1')});console.log(p.errs.slice(0,3))},{seed:5});

@@ -1,0 +1,1 @@
+module.exports=async H=>{await H.go(7);const s=await H.ev(()=>{const q=R.int;R.int=n=>n===1e6?77:q.call(R,n);Game.travel(null,G.species[0]);for(let i=0;i<60;i++)Game.frame(.05);R.int=q;for(let i=0;i<3;i++)Game.newDay();Game.save();return localStorage.getItem('oneplant')});H.fs.writeFileSync(H.D+'/old3.json',s);H.log(s.length)}

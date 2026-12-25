@@ -5,7 +5,7 @@
 //   sound    effects and air in one file each, music shortened and lighter (needs ffmpeg, kept in .cache)
 //   patches  pocket/patches/*.json: [{file,old,new,count}] applied to the text of the scripts, must match
 import fs from'fs';import path from'path';import zlib from'zlib';import crypto from'crypto';import{execFileSync as run}from'child_process';import{createRequire}from'module';import{fileURLToPath}from'url';
-const D=path.dirname(fileURLToPath(import.meta.url)),GAME=path.resolve(process.argv[2]||D+'/../one-plant'),HALF=process.env.EDITION==='half'?JSON.parse(fs.readFileSync(D+'/half.json','utf8')):null,OUT=path.resolve(process.argv[3]||D+(HALF?'/out-half':'/out')),MAX=HALF?524288:5e6;
+const D=path.dirname(fileURLToPath(import.meta.url)).replace(/\\/g,'/'),GAME=path.resolve(process.argv[2]||D+'/../one-plant'),HALF=process.env.EDITION==='half'?JSON.parse(fs.readFileSync(D+'/half.json','utf8')):null,OUT=path.resolve(process.argv[3]||D+(HALF?'/out-half':'/out')),MAX=HALF?524288:5e6;
 // the half megabyte edition (EDITION=half): half.json says which scripts stay at home, what is cut, which sheets and letters it keeps; src/half.js stands in for the rest
 const like=(a,n)=>a.some(p=>p.endsWith('*')?n.startsWith(p.slice(0,-1)):n===p);
 const es=createRequire(import.meta.url)('esbuild'),rd=f=>fs.readFileSync(f,'utf8'),C=D+'/.cache';fs.mkdirSync(C,{recursive:true});fs.mkdirSync(OUT,{recursive:true});

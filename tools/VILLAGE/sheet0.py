@@ -1,6 +1,6 @@
 from PIL import Image
 d='/tmp/claude-0/s/948338513693/scratchpad/VILLAGE/t/'
-fs=['gift','pick','carry','make','trade','supper','bend','bowls']
+fs=['gift','pick','carry','make','copy','supper','trade','bend','bowls']
 W=Image.new('RGB',(1600,1200))
 import os
 fs=[f for f in fs if os.path.exists(d+'f_'+f+'.png')]

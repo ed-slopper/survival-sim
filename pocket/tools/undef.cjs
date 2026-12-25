@@ -1,6 +1,6 @@
 // names nobody defines, in the joined text: DUMP=/tmp/x.js EDITION=half node build.mjs ... ; node tools/undef.cjs /tmp/x.js
 // A use that stands behind "typeof Name" in the same statement or function is fine and not shown.
-const ts=require('/opt/node-tools/node_modules/typescript'),fs=require('fs'),f=process.argv[2];
+const ts=require('typescript'),fs=require('fs'),f=process.argv[2];
 const P=ts.createProgram([f],{allowJs:true,checkJs:true,noEmit:true,target:99,lib:['lib.esnext.d.ts','lib.dom.d.ts','lib.dom.iterable.d.ts'],strict:false,types:[]}),s=P.getSourceFile(f),t=s.text,C=P.getTypeChecker(),seen={};
 const walk=n=>{if(ts.isIdentifier(n)&&n.parent&&!(ts.isPropertyAccessExpression(n.parent)&&n.parent.name===n)&&!ts.isPropertyAssignment(n.parent)&&!ts.isTypeOfExpression(n.parent)&&!ts.isBindingElement(n.parent)&&!ts.isMethodDeclaration(n.parent)&&!ts.isLabeledStatement(n.parent)&&!ts.isBreakOrContinueStatement(n.parent)&&!C.getSymbolAtLocation(n)&&n.text!=='undefined'){
   // is there a typeof of the same name further up the tree, before this place?

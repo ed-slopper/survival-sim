@@ -1,6 +1,8 @@
 #!/bin/bash
-# build.sh : joined game + WHY + (START WATER RUINS if ALL=1) + CAVE
-S=/tmp/claude-0/s/948338513693/scratchpad; cd $S/CAVE
-sed 's|JOIN3/game/|CAVE/game/|' $S/JOIN3/join.py > join.py; WHY=1 python3 join.py; cp $S/WHY/why.js game/src/why.js; python3 $S/WHY/patch.py $S/CAVE/game
-if [ -n "$ALL" ]; then python3 $S/START/patch.py $S/CAVE/game; [ -f game/src/start.js ] || cp $S/START/start.js game/src/; python3 $S/WATER/patch.py $S/CAVE/game; [ -f game/src/water.js ] || cp $S/WATER/water.js game/src/; python3 $S/RUINS/patch.py $S/CAVE/game; [ -f game/src/ruins.js ] || cp $S/RUINS/ruins.js game/src/; fi
-python3 patch.py $S/CAVE/game; for f in game/src/*.js; do node --check $f || echo BAD $f; done
+# puts cave.js together from its parts, merges it into w14's own cave.js and makes patch_under.py again.
+# Edit here: under.js and the parts; for water.js, gl.js, main.js and index.html the files in merge/changed/
+cd "$(dirname "$0")" || exit 1; W=../JOINED/w14; T=$(mktemp -d) || exit 1
+cat part1.js part2.js part3.js part5.js part4.js shader.js > cave.js; node --check cave.js || exit 1
+cp -r "$W" "$T/n"; C=merge/changed; cp $C/water.js $C/gl.js $C/main.js under.js "$T/n/src/"; cp $C/index.html "$T/n/"
+cp merge/cave_w14.js "$T/n/src/cave.js"; git merge-file -q "$T/n/src/cave.js" merge/cave_base.js cave.js || exit 1
+python3 mkp.py "$W" "$T/n" patch_under.py "# the water under the farm: dig a spring free below, water comes up above; and the cave passages of Places for caves nobody has been in. For w14, before or after PLACES/patch.py. Use: python3 patch_under.py <game folder>"

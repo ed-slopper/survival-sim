@@ -1,0 +1,5 @@
+const lib=require('./lib.js');module.exports=async({p,shot,c,ready})=>{await lib(p);const st=k=>p.evaluate(k=>{run(4);mute(k*30);run(1);return[G.time.toFixed(1),Start.lying(),+G.me.x.toFixed(2),+G.me.y.toFixed(2),!!G.sprig,G.cup||0]},k);const tap=async(x,y)=>{await p.touchscreen.tap(x,y);console.log(x|0,y|0,JSON.stringify(await st(1.2)))};
+console.log(await p.evaluate(()=>JSON.stringify([G.land.plantAt,G.land.spring,G.land.wake,Stage.toPage(G.land.plantAt[0]+.5,G.land.plantAt[1]+.6),Stage.toPage(G.land.spring[0]+.5,G.land.spring[1]+.5)])));
+for(let i=0;i<2;i++)await st(1);
+const goal=async(k,f)=>{for(let i=0;i<9;i++){const q=await p.evaluate(k=>{const t=k==='home'?[G.land.homeI%G.land.W,G.land.homeI/G.land.W|0]:G.land[k],dx=t[0]+.5-G.me.x,dy=t[1]+.6-G.me.y,d=Math.hypot(dx,dy),f=k==='spring'&&d<4?1:d>2.2?2.1/d:1;return[...Stage.toPage(G.me.x+dx*f,G.me.y+dy*f),d]},k);await tap(q[0],q[1]);if(await p.evaluate(f)){console.log(k,'reached');break}}await st(3);await shot('l'+k)};
+await goal('plantAt','!G.sprig');await goal('spring','G.cup>0');await goal('home','!(G.cup>0)');console.log(await p.evaluate(()=>[G.land.wet[G.land.homeI],G.land.live[G.land.homeI]]))}

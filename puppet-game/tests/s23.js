@@ -1,0 +1,5 @@
+const lib=require('./lib.js');module.exports=async({p,shot})=>{await lib(p);let n=[];const s=async(k,f)=>{const r=f&&await p.evaluate(f);if(r!==undefined)console.log(k,JSON.stringify(r));await p.waitForTimeout(400);await shot(k);n.push(k);lib.sheet(n.join(' '),'v20')};
+await p.evaluate(()=>{up();mute(300);const l=G.land,g=l.homeI;G.sprig=null;G.tip=0;l.live[g]=l.live[g]||1;l.age[g]=l.age[g]||5;const o=[];window.O=o;for(let i=0;i<21;i++){day(1);o.push([G.day,l.pop])}});
+console.log(await p.evaluate(()=>JSON.stringify([O,G.land.part])));
+await s('n1',()=>{const l=G.land,g=l.homeI;G.me.x=g%l.W-1;G.me.y=(g/l.W|0)+2.2;G.tools=G.tools||{};Stage.cut=1;run(26,.05)});
+await s('n2',()=>{const l=G.land;for(let i=0;i<l.N;i++)if(l.live[i]&&l.age[i]>9&&i!==l.homeI&&Seeds.on(l,i)){G.me.x=i%l.W-.6;G.me.y=(i/l.W|0)+2;break}Stage.cut=1;run(26,.05)});console.log(await p.evaluate(()=>{Game.save();return Object.keys(localStorage).join()}))}

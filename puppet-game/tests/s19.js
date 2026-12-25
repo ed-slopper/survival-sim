@@ -1,0 +1,5 @@
+const lib=require('./lib.js');module.exports=async({p,shot})=>{await lib(p);let n=[];const s=async(k,f)=>{const r=await p.evaluate(f);if(r!==undefined)console.log(k,JSON.stringify(r));await p.waitForTimeout(300);await shot(k);n.push(k);lib.sheet(n.join(' '),'q19')};
+await p.evaluate(()=>{up();mute(900);G.sprig=null;G.tip=0});for(let i=0;i<20;i++){if(await p.evaluate(()=>Stage.kin))break;await p.waitForTimeout(700)}
+console.log('kin',await p.evaluate(()=>Stage.kin));
+await s('q1',()=>{day(1);const o=[];const age=[4,8,9,14,30,33,40,45,65,70],me=['he','she','he','she','she','he','she','he','he','she'];for(let i=0;i<10;i++){const p=Family.newcomer(G.land.n,{me:me[i],age0:Math.max(20,age[i])});p.age0=age[i];o.push(p)}Family.place(G.land);G.me.x=G.land.pod[0]+4;G.me.y=G.land.pod[1]+8;let i=0;for(const a of Family.act.values()){a.x=G.me.x-4.5+i%5*2.2+(i>4?.6:0);a.y=G.me.y-1.4-(i/5|0)*2;a.in=0;a.mv=0;a.wait=99;a.dir=0;a.pose='';a.tx=a.x;a.ty=a.y;i++}Stage.cut=1;run(12,.05);return[Family.near.length,Stage.stat()]});
+await s('q2',()=>{for(const a of Family.near){a.wait=0;a.go=null;a.tx=a.x+(a.id%2?6:-6);a.ty=a.y+1}run(16,.05);return Stage.stat().so});}

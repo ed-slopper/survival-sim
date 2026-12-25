@@ -1,0 +1,7 @@
+// when do people come: from a real save, nobody helps. mode 1: the player courts and marries the first who suits
+const L=require('./lib.js');const [,,save,seed,upto,mode]=process.argv;L.open(save,seed);
+console.log(L.o.run(`(()=>{const t0=performance.now(),at={},log=[];let wed=0,first=0;const sl0=G.stat.sleeper;const N=()=>G.people.filter(p=>p.id!==G.self&&!p.dead&&!p.vis&&!p.sit).length;const st=N();const T=[1,5,10,20,30];const s0=Family.me();out:while(G.day<${upto}){day();const n=N();for(const k of T)if(!at[k]&&n>=k)at[k]=G.day;
+if(${mode||0}){const s=Family.me();for(const p of G.people)if(p.id!==s.id&&p.land===s.land&&!p.sit&&!p.vis&&!p.met){p.met=1;p.love=0}if(!s.mate)for(const p of G.people)if(p.met&&Family.suits(p)){p.love=Math.min(10,p.love+2.4);if(Village.mayAsk(p)&&Family.ask(p)){wed=G.day;break}}if(!first){const c=Village.house().find(p=>Family.age(p)<20);if(c)first=G.day}
+ if(G.house){G.house.ok=1;G.house.d=G.day}const b=Works.list(G.land).find(v=>v.t==='table');if(!b)for(let k=0;k<13;k++)Works.tick(G.land,1);else if(!b.s.length)b.s.push(['redberry',20])}
+if(G.day%10===0)log.push(G.day+':'+n)}
+return '${save.split('/').pop()} seed ${seed} start '+st+' sleeper '+(sl0||0)+' | '+T.map(k=>k+'th day '+(at[k]||'-')).join(', ')+(${mode||0}?' | wed '+wed+' first child '+first:'')+' | '+log.join(' ')+' '+((performance.now()-t0)/1000|0)+'s '+WARN.join('|')})()`));process.exit()

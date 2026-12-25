@@ -1,0 +1,15 @@
+const{film,pic}=require('./hands.cjs');film(async p=>{const shot=async n=>{try{const u=await p.evaluate(()=>{Game.frame(1/60);return document.querySelector('canvas').toDataURL()});require('fs').writeFileSync(pic(n),Buffer.from(u.split(',')[1],'base64'))}catch(e){console.log('no picture',n,e.message.slice(0,80))}};
+await p.ev(()=>{calm();Start.wake();Start.calm();const l=G.land,m=G.me;G.sprig=0;l.live[l.homeI]=1;Start.calm();run(2);
+ const mk=(form,n)=>{const s={...G.species[0],id:G.species.length+1,name:form,genes:[],look:{...G.species[0].look,form,hue:100+n*20},count:0,best:0};G.species.push(s);return s.id};window.S1=mk('berrybush',1);window.S2=mk('birch',2);window.S3=mk('pine',3);
+ window.put=(x,y,id)=>{const i=l.I(x,y);l.live[i]=id;l.age[i]=40;l.root[i]=255;l.soil[i]=.8;l.count();l.dirty=true;return[Flora.shown(l,i,SP(id)),+Start.bears(l,i).toFixed(1)]};
+ window.push=(k,n)=>{keys[k]=1;for(let i=0;i<n;i++)Game.frame(1/60);keys[k]=0};
+ const[x,y]=l.mouth;let q=y;while(!l.solid[l.I(x,q)])q++;let f=q;while(l.solid[l.I(x,f)])f++;window.F=[x,f];
+ const r=[];for(const[a,id]of[[-2,S1],[0,S2]])r.push(put(x+a,f,id));
+ m.x=x-1.5;m.y=f+1.9;Game.cam=null;push('w',50);r.push(['bush',Start.climbing(),m.y-f,l.wall[l.I(m.x,m.y)]]);
+ m.x=x+.5;m.y=f+2;Game.cam=null;push('w',70);r.push(['birch',Start.climbing(),+(m.y-f).toFixed(1)]);G.hour=9.5;return r});await shot('c0');
+await p.ev(()=>{const l=G.land,m=G.me;for(let i=0;i<120;i++)Game.frame(1/60);const o=[Start.climbing(),l.wall[l.I(m.x,m.y)],+(m.y-F[1]).toFixed(1)];push('s',70);o.push(Start.climbing(),+(m.y-F[1]).toFixed(1));for(let i=0;i<100;i++)Game.frame(1/60);o.push(Start.climbing(),l.wall[l.I(m.x,m.y)],+(m.y-F[1]).toFixed(1));return o});
+await p.ev(()=>{const l=G.land,m=G.me,o=[];
+ for(const[dx,k]of[[1,'d'],[-1,'a']]){let hit=0;for(let y=30;y<l.H-40&&!hit;y++)for(let x=12;x<l.W-12&&!hit;x++){const B=Start.beyond(l,x,y,dx,0,1);if(!B||B.rise!==5||l.wall[l.I(x,y)]||l.solid[l.I(x,y)]||l.solid[l.I(x-dx,y)]||l.solid[l.I(x-2*dx,y)]||l.solid[l.I(x-dx,y+1)])continue;hit=1;put(x,y,S2);m.x=x+.5-dx*1.1;m.y=y+.8;Game.cam=null;push(k,50);o.push([k,x,y,Start.climbing()]);for(let i=0;i<120;i++)Game.frame(1/60);o.push([+m.x.toFixed(1),+m.y.toFixed(1),l.wall[l.I(m.x,m.y)]]);l.live[l.I(x,y)]=0;push(k==='a'?'d':'a',60);for(let i=0;i<100;i++)Game.frame(1/60);o.push(['back',+m.x.toFixed(1),l.wall[l.I(m.x,m.y)]])}if(!hit)o.push('none '+k)}
+ {let hit=0;for(let x=60;x<l.W-60&&!hit;x+=3)for(let y=l.home[1]+60;y<l.H-12&&!hit;y++){const B=Start.beyond(l,x,y,0,1,1);if(!B||B.rise<=0||l.solid[l.I(x,y)])continue;hit=1;o.push(['south rise',B.rise]);put(x,y,S3);const h=Start.bears(l,l.I(x,y));m.x=x+.5;m.y=y-.3;Game.cam=null;push('s',60);o.push([h,Start.climbing()]);for(let i=0;i<150;i++)Game.frame(1/60);o.push([l.wall[l.I(m.x,m.y)]])}}
+ return o});
+await p.ev(()=>{const l=G.land,m=G.me,[x,f]=F;m.x=x+.5;m.y=l.mouth[1]+1.8;Game.cam=null;l.live[l.I(x,f)]=0;push('s',32);return[Start.climbing(),m.y-f]});await shot('c1');console.log(p.errs.length,p.errs.slice(0,3))},{seed:5});

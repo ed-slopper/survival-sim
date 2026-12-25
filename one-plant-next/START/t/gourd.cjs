@@ -1,0 +1,5 @@
+const{film}=require('./hands.cjs');film(async p=>{
+await p.ev(()=>{calm();Start.wake();run(5);const l=G.land;for(let q=0;q<6&&G.sprig;q++){hand(...l.plantAt);run(300)}const x=l.wake[0]|0,y=(l.wake[1]|0)+3;l.ex=l.ex||{};const st=Start.st?Start.st(l):null;window.X0=[x,y];return{st:!!st,tools:G.tools,max:G.maxWater}});
+await p.ev(()=>{const l=G.land,[x,y]=X0;Start.stOf(l).g=[{x,y,n:4,w:.8,a:3,r:0}];G.me.x=x+.5;G.me.y=y+1.6;const o={x,y,i:l.I(x,y),wx:x+.5,wy:y+.6};const T=Game.thing(o);const a=T&&T.name;Start.stOf(l).g[0].a=6;const T2=Game.thing(o);if(T2)Game.do(T2);run(20);return{green:a,dry:T2&&[T2.t,T2.name,T2.sub],gourd:G.gourd,tools:G.tools,max:G.maxWater,slots:UI.slots.map(s=>s.k+':'+s.t)}});
+await p.ev(()=>{const l=G.land,s=l.spring;hand(s[0],s[1],'can');run(500);if(!G.water)hand(s[0],s[1],'can');run(60);const w=G.water;const h=l.homeI,x=h%l.W+2,y=(h/l.W|0)+1;const b=l.wet[l.I(x,y)];hand(x,y,'can');run(300);return{filled:w,after:G.water,wet:[b,l.wet[l.I(x,y)]]}});
+await p.ev(()=>{Game.save();const g=Game.read(localStorage.getItem('oneplant'));return[(g||G).gourd,(g||G).maxWater,(g||G).tools]});console.log('errors',p.errs.length)},{seed:4});

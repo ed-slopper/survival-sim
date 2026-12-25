@@ -1,0 +1,1 @@
+const o=require('./off.js');console.log(o.run(`(()=>{const out=[];for(let s=1;s<=8;s++){let h=0;for(let k=0;k<3;k++){const v=Cave.plan(s*371,k,k===2,s%2,s%3?null:[{w:5,h:4},{w:7,h:4},{w:6,h:5},{w:4,h:6}]);for(let i=0;i<v.F.length;i+=3)h=(h*31+Math.round(v.F[i]*999)+v.A[i*4+1])|0;h=(h*31+v.things.length+v.drip.length)|0}out.push(h)}return out.join(' ')})()`))

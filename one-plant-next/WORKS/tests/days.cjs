@@ -1,0 +1,6 @@
+// how it goes by itself: planted, watered each morning, slept. When does food grow, when does the pot show
+module.exports=async({p,log})=>{await p.evaluate(()=>{window.START_HANDS=1;Game.fresh({name:'',skin:0,hair:0,hairC:'#5a3424',top:0,topC:'#cf5247',pantC:'#4a5a86',hat:0,body:0,me:'she'});for(let i=0;i<60;i++){Game.frame(.05)}calm()});
+await log(()=>{const l=G.land;return['start',!!G.sprig,'vessels',Works.list(l).length,Works.hand().length,'live',l.pop,'day',G.day]});
+await p.evaluate(()=>{const l=G.land,[x,y]=l.plantAt;G.me.x=x+.5;G.me.y=y+1.6;fast(4);calm();Game.over={x,y,i:l.I(x,y),wx:x+.5,wy:y+.6};Game.click(true);fast(1)});
+await log(()=>['planted',!G.sprig,G.land.homeI,!!G.land.live[G.land.homeI]]);
+const T0=Date.now();for(let d=0;d<22&&Date.now()-T0<115000;d++){const r=await p.evaluate(()=>{const l=G.land;l.wet[l.homeI]=1;for(const q of l.plots.values())q.wet=1;G.hour=20;Game.sleep();for(let i=0;i<12;i++){const D=Game.draw;Game.draw=()=>{};Game.frame(.05);Game.draw=D}calm();fast(6);let e=0;for(let i=0;i<l.N;i++)if(l.live[i]&&Food.of(SP(l.live[i])))e++;const P=Works.list(l).find(q=>q.t==='pot');return[G.day,'plants',l.pop,'kinds',G.species.length,'edible',e,'pot',P?[P.x-l.pod[0],P.y-l.pod[1],Works.state(P)]:0]});if(d%4===3||r[6]&&!this.e||r[8]&&!this.q){console.log(JSON.stringify(r));if(r[6])this.e=1;if(r[8])this.q=1}}}

@@ -1,0 +1,9 @@
+module.exports=async H=>{const S=H.S||7;await H.go(S);
+H.log(await H.ev(()=>{const l=G.land,T=l.throat,W=l.W;window.reach=()=>{const s=new Uint8Array(l.N),q=[l.I(l.pod[0],l.pod[1]+1.3)];s[q[0]]=1;let m=999;for(let h=0;h<q.length;h++){m=Math.min(m,q[h]%W);for(const d of[1,-1,W,-W]){const j=q[h]+d;if(j<0||j>=l.N||s[j]||l.solid[j]||l.water[j])continue;s[j]=1;q.push(j)}}return m};
+const r0=reach();const s=G.species[0];let n=0;const F=Ways.PX+Ways.PW;for(let y=Math.floor(T.y-6);y<T.y+7;y+=2)for(const x of[F+1])if(n<6&&!l.solid[l.I(x,y)]){const i=l.I(x,y);l.live[i]=s.id;l.age[i]=20;l.root[i]=220;l.soil[i]=.6;n++}l.count();l.dirty=true;return[r0,n,Ways.force(l)]}));
+const at=await H.ev(()=>[33,G.land.throat.c(33)+1]);const o=[];let k=0,open=0;
+for(let i=0;i<22&&!open;i++){const r=await H.ev(()=>{Game.newDay();const l=G.land,w=Ways.st(l);return[G.day,w.p,w.o||0,Ways.force(l).r]});o.push(r);open=r[2];if(r[1]>.35&&!k){k++;await H.pic('e_plug'+k,{h:11,at})}}
+H.log(o);await H.pic('e_open',{h:11,at});H.log(await H.ev(()=>reach()));await H.pic('e_end',{h:11,at:[15,at[1]]});
+// on foot
+H.log(await H.ev(()=>{const l=G.land,W=l.W,pr=new Int32Array(l.N).fill(-1),q=[l.I(36,l.throat.c(36))];pr[q[0]]=-2;let e=0;for(let h=0;h<q.length&&!e;h++)for(const d of[1,-1,W,-W]){const j=q[h]+d;if(j<0||pr[j]!==-1||l.solid[j]||l.water[j])continue;pr[j]=q[h];q.push(j);if(j%W===12){e=j;break}}const P=[];for(let p=e;p>=0;p=pr[p])P.unshift([p%W+.5,(p/W|0)+.8]);let f=0;for(const[x,y]of P){for(let k=0;k<3&&G.land===l&&!Game.busy;k++){G.me.x+=(x-G.me.x)*.5;G.me.y+=(y-G.me.y)*.5;Game.frame(.04);f++}}for(let i=0;i<60;i++)Game.frame(.05);return['tiles',P.length,'land',G.land.n,G.me.x,G.me.y,'held',Drain.held(),UI.sig&&1]}));
+H.log(await H.ev(()=>{const l=G.land;0;for(let i=0;i<120&&G.land.n===1;i++){if(!Game.busy)G.me.x+=.1;Game.frame(.05)}for(let i=0;i<40;i++)Game.frame(.05);return[G.land.n,G.me.x,G.me.y]}))}

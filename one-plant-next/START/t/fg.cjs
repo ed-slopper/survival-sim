@@ -1,0 +1,9 @@
+// the pictures for the report: wake plant day5 day15 wall climb mouth lands
+const{film,pic}=require('./hands.cjs'),fs=require('fs');const S=__dirname+'/../';
+const mk=p=>async n=>{try{const u=await p.evaluate(()=>{for(let i=0;i<4;i++)Game.frame(1/60);return document.querySelector('canvas').toDataURL()});fs.writeFileSync(pic(n),Buffer.from(u.split(',')[1],'base64'));console.log(n,'ok')}catch(e){console.log('no picture',n,e.message.slice(0,80))}};
+const at=`window.fair=(h0=11,h1=13.5)=>{const d=Game.draw;Game.draw=()=>{};let n=0;while(n++<3000){const w=Season.at(G.land);if(w.dust<.01&&w.cloud<.35&&w.fog<.05&&w.rain<.01&&w.snow<.01&&G.hour>h0&&G.hour<h1)break;G.hour+=.25;if(G.hour>=24){G.hour-=24;G.day++}Game.frame(1/30);Game.frame(1/30)}Game.draw=d;return[G.day,+G.hour.toFixed(1),n]};window.at=(x,y,h)=>{G.me.x=x;G.me.y=y;Game.cam=null;if(h)G.hour=h;for(let i=0;i<3;i++)Game.frame(1/30);let m=0,s=0;for(let k=0;k<90;k++){const t=performance.now();Game.frame(1/60);const d=performance.now()-t;s+=d;m=Math.max(m,d)}return'ms '+(s/90).toFixed(1)+' worst '+m.toFixed(1)}`;
+const need=process.argv[2]||'abcd';
+(async()=>{
+await film(async p=>{const shot=mk(p);await p.evaluate(at);for(let n=0;n<4;n++){const r=await p.ev(n=>{if(n)Game.fresh({name:'x'});calm();Start.calm();const l=G.land,s=Water.of(l);const F=[];const side=n%3;let b=null;for(let i=l.W*30;i<l.N-l.W*30;i++){const m=s._T[i];if(m>.35&&!l.water[i]&&!l.wall[i]&&Math.hypot(i%l.W-l.spring[0],(i/l.W|0)-l.spring[1])>20){const h=hash2(i,n);if(!b||h>b[0])b=[h,i]}}const i=b?b[1]:l.homeI;G.me.x=i%l.W+.5;G.me.y=(i/l.W|0)+3;G.sprig=0;s._C.fill(.0);for(const[j]of[[i]]);for(let j=0;j<l.N;j++)if(s._T[j]>.3)s._C[j]=.8;s._seen=0;const f=fair();G.me.x=i%l.W+.5;G.me.y=(i/l.W|0)+3;Game.cam=null;for(let k=0;k<4;k++){G.time+=.2;Game.draw(.03)}return[l.seed,!!b,+s._T[i].toFixed(2),+s._M[i].toFixed(2),+s._C[i].toFixed(2),+l.wet[i].toFixed(2)]},n);console.log(n,JSON.stringify(r));await shot('G'+n)}},{seed:7});
+
+})();
