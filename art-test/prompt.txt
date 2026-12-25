@@ -1,0 +1,10 @@
+Redraw every item on this sheet in a hand-drawn 1930s rubber hose cartoon style: bold wavy black ink outlines of varying thickness, flat ink and watercolor fills, simple soft shading, slightly aged film colors. Original designs only, do not copy any existing cartoon character.
+
+Keep the layout exactly the same: a square image, a 4 by 4 grid, every item in the same place, at the same size and facing the same way. Every item stays whole inside its own square and never touches its neighbor. Add nothing, remove nothing. No text, no numbers, no grid lines, no frames.
+
+Keep the background one flat pure blue (#0000FF) with no shadows, gradients or texture on it. Do not use that blue in any item.
+
+Top row: the same person four times, from the front, from the back, and two walking steps seen from the side. Same person in all four: brown skin, short wavy black hair, long green jacket, blue pants, brown boots. Give them big expressive pie-cut eyes, white gloves, and bendy rubber hose arms and legs. Make the two walking steps bouncy, with opposite legs in front.
+Second row: the same plant growing up, first a tiny sprout, then a young plant, then the grown plant with a cream and red flower. Last, a cup-shaped plant holding water, with a pink curl. Give them springy, curved, lively shapes, no faces.
+Third row: a big leaning sandstone boulder with a small one (it takes up two squares), a gray rock, a bare dead tree.
+Bottom row: a piece of leafy vine going straight up, a pile of fallen leaves, then two square ground textures seen straight from above: dry orange dirt, and cracked dry orange dirt. The ground squares are flat textures that fill their whole square evenly.
