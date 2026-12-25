@@ -22,7 +22,7 @@ function settle(N){const n=N.length,it=n>260?50:n>120?120:220;N.forEach(q=>{cons
  let R=1;for(const q of N)R=Math.max(R,Math.hypot(q.x,q.y)+q.R*1.3);return R}
 function glass(W){const c=document.createElement('canvas');c.width=c.height=W;const X=c.getContext('2d'),D=X.createImageData(W,W),d=D.data,h=W/2;for(let y=0;y<W;y++)for(let x=0;x<W;x++){const r=Math.hypot(x+.5-h,y+.5-h)/(h-1);if(r>1)continue;const i=(y*W+x)*4,n=vnoise(x/52+3,y/52)*.62+vnoise(x/19,y/19+9)*.28+vnoise(x/8+5,y/8)*.1,b=((x&1)*2+(y&1)*3)%4/4-.4,e=1-.55*r*r;let k=[20+52*n,40+58*n,38+34*n].map(q=>q*e+b*4);const rim=(1-r)*(h-1);if(rim<5)k=rim<1.2?[42,28,24]:rim<3?(x-h<0&&y-h<0?[214,184,120]:[150,112,66]):[74,52,40];d[i]=k[0];d[i+1]=k[1];d[i+2]=k[2];d[i+3]=255}
  X.putImageData(D,0,0);return c}
-function open(host,o){const N=G.species.map(s=>({i:s.id,s,h:s.look.hue||0,b:s.look.bloom===undefined?s.look.hue||0:s.look.bloom,small:o.fam(s)?1:0,K:0})),by=new Map(N.map(q=>[q.i,q]));
+function open(host,o){const N=G.species.filter(s=>!s.nk).map(s=>({i:s.id,s,h:s.look.hue||0,b:s.look.bloom===undefined?s.look.hue||0:s.look.bloom,small:o.fam(s)?1:0,K:0})),by=new Map(N.map(q=>[q.i,q]));
  for(const q of N){const f=o.fam(q.s);let p=by.get(f||q.s.parent)||null;if(p&&p.small&&!q.small)p=by.get(o.fam(p.s))||p;q.P=p===q?null:p}
  // no rings of parents, whatever an old game may hold
  for(const q of N){let a=q,k=0;while(a.P&&k++<400)a=a.P;if(k>399)q.P=null;if(q.P)q.P.K++}for(const q of N)q.R=(q.small?5:8+Math.min(6,q.K*.8))*1.25+(q.P?0:5);

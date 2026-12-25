@@ -9,11 +9,15 @@ The owner builds only with AI, reads replies on a phone or PC: short, plain, fri
 - Online pages: branch `gh-pages` of github.com/ed-slopper/survival-sim. Its folder `apoc/` belongs to another project: never touch it.
 - Left out here: old backups, voice models, raw videos.
 
+- `my-saves/` (never in git): one folder per playthrough, written by `play.ps1`, shown by `src/saves.js` (key L). Only while the game is being built, not in the finished one. The version number shown there is the count of commits that touch `one-plant/`, with a + when there are uncommitted changes.
+- `src/dev.js`: the workbench, key ~ (fast forward, skip days, garden, people, places, weather). Only on this computer, not in the finished game.
+
 ## Test hooks
 `?new=1` fresh game, `?ai=off`; `Game.manual=true; Game.frame(dt)`. Saves: localStorage `oneplant*`, `oneplant.half`, `puppetgame`.
 
 ## Decided, do not reopen
 - One plant only, never foreign plants or seeds. Where it grows decides how it changes; nothing predetermined; trimming is cloning; daily watering. No crafting menus. AI decides mutations but nobody ever waits for AI; the game must work without it.
+- A seed only tells its parent. What a plant is and does stays secret (`s.nk`) in the bag, the seed menu and while it is young, until one stands grown before the player. A cutting is as known as its parent.
 - Easy to get, deep to play: one sentence per system. No pipes, no Factorio scale, no given money (it may arise from swapping), the player never has to eat (eating heals). Making: put in, wait, take out (pot, jar, jug). Automation is only the household (partner, children), who must be fed.
 - Every land drains the plant until somebody lives there. Lands open by what one has grown, never by keys or levels.
 - Slow start: about 4 plants on day 7, 10 on day 14, 25 on day 21, 50 on day 30; out of the ravine on day 25 to 35.

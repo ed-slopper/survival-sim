@@ -12,7 +12,7 @@ const es=createRequire(import.meta.url)('esbuild'),rd=f=>fs.readFileSync(f,'utf8
 const html=rd(GAME+'/index.html'),have=f=>fs.existsSync(f);
 const key=(...a)=>crypto.createHash('md5').update(a.map(String).join('|')).digest('hex').slice(0,14);
 // ---- code
-const list=[...html.matchAll(/<script[^>]*src="?([^">\s]+)/g)].map(m=>[m[1],GAME+'/'+m[1]]).filter(l=>!HALF||!like(HALF.drop,l[0])),main=list.findIndex(l=>/main\.js$/.test(l[0]));
+const list=[...html.matchAll(/<script[^>]*src="?([^">\s]+)/g)].map(m=>[m[1],GAME+'/'+m[1]]).filter(l=>!/(saves|dev)\.js$/.test(l[0])).filter(l=>!HALF||!like(HALF.drop,l[0])),main=list.findIndex(l=>/main\.js$/.test(l[0]));
 // what the game brings itself is not put in twice: the game's own wins, and the patches made for it are not needed
 const names=[...html.matchAll(/<script[^>]*src="?([^">\s]+)/g)].map(m=>path.basename(m[1])),own=f=>names.includes(f),DONE={'speed.json':'pace.js','zgrass.json':'grass.js'};
 for(const f of['seedbook.js','phone.js','herd.js','grass.js','tapgo.js','touch.js','pace.js'])if(have(D+'/src/'+f)&&!own(f)){const e=[f,D+'/src/'+f];/^(seedbook|phone|herd|grass)/.test(f)?list.splice(list.findIndex(l=>/main\.js$/.test(l[0])),0,e):list.push(e)}

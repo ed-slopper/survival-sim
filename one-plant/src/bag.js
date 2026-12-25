@@ -3,8 +3,8 @@
 const Bag=(()=>{
 const N=(n,a,b)=>n===1?a:b||a+'s';
 const things=()=>{const v=G.inv,o=[];
- for(const id in v.seeds)if(v.seeds[id]>0&&SP(+id))o.push({g:'To plant',t:SP(+id).name+' seeds',n:v.seeds[id],ic:SeedPic.pic(SP(+id)),d:Pouch.use(SP(+id))+' '+Pouch.what(SP(+id),2).join(' ')+' Water it every day until it stands.',hold(){G.seedSel=+id;G.tool='seed'}});
- const T={};for(const id of v.trims||[])T[id]=(T[id]||0)+1;for(const id in T)if(SP(+id))o.push({g:'To plant',t:SP(+id).name+' cutting',n:T[id],ic:icon('trim',leafRamp(SP(+id))),d:'It grows into an exact copy of the plant you cut it from.',hold(){const i=v.trims.lastIndexOf(+id);if(i>=0)v.trims.push(v.trims.splice(i,1)[0]);G.tool='trim'}});
+ for(const id in v.seeds)if(v.seeds[id]>0&&SP(+id))o.push({g:'To plant',t:Pouch.from(SP(+id))+' seeds',n:v.seeds[id],ic:SeedPic.pic(SP(+id)),d:Pouch.WAIT+' Water it every day until it stands.',hold(){G.seedSel=+id;G.tool='seed'}});
+ const T={};for(const id of v.trims||[])T[id]=(T[id]||0)+1;for(const id in T)if(SP(+id))o.push({g:'To plant',t:Pouch.from(SP(+id))+' cutting',n:T[id],ic:icon('trim',leafRamp(SP(+id))),d:'It grows into an exact copy of the plant you cut it from. '+(SP(+id).nk?'':Pouch.use(SP(+id))+' '+Pouch.what(SP(+id),2).join(' ')),hold(){const i=v.trims.lastIndexOf(+id);if(i>=0)v.trims.push(v.trims.splice(i,1)[0]);G.tool='trim'}});
  if(v.charm>0)o.push({g:'To plant',t:'Strange seed',n:v.charm,ic:SeedPic.strange(),d:'Plant it. What comes up will not be ordinary.',hold(){G.tool='charm'}});
  if(v.clay>0)o.push({g:'To build with',t:'Clay',n:v.clay,ic:icon('clay'),d:'From wet ground. It holds things together: helpers need a little, a house needs '+(typeof Build!=='undefined'?Build.need:30)+'.'});
  if(v.wood>0)o.push({g:'To build with',t:'Wood',n:v.wood,ic:icon('wood'),d:'For the fire.',hold(){G.tool='wood'}});

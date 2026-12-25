@@ -1,0 +1,5 @@
+module.exports=async({p,log,shot})=>{const N=process.env.NAME;await p.evaluate(()=>{try{calm()}catch(e){}UI.menu(null);if(G.deep)Game.toTop();G.hour=9;Game.manual=false});await p.waitForTimeout(400);await p.keyboard.press('Backquote');
+const B=t=>p.locator('#dev button',{hasText:t}).first().click();await B('My first');await B('Make seeds');
+const cnt=()=>{const l=G.land,m=G.me;let a=0,b=0;for(let i=0;i<l.N;i++)if(l.live[i]){let n=0;for(let k=0;k<5;k++)if((Seeds.of(l)[i]>>k*3&7)===3)n++;Math.hypot(i%l.W+.5-m.x,(i/l.W|0)+.5-m.y)<=10?a+=n:b+=n}return['near',a,'far',b,'lying',Drops.list.filter(d=>d.k==='seed').length,'bag',Object.values(G.inv.seeds).reduce((q,w)=>q+w,0),document.querySelector('.dvsay').textContent]};
+await log(cnt,'before');await B('Collect');await p.waitForTimeout(250);await shot('col_'+N+'.png');await p.waitForTimeout(3000);await log(cnt,'after');await B('Collect');await log(cnt,'again');
+await B('Max');await p.waitForTimeout(4000);await log(()=>[document.querySelector('.dvnow').textContent,G.day]);await shot('max_'+N+'.png');await B('Normal');await p.waitForTimeout(500);await log(()=>Dev.at)}

@@ -1,0 +1,57 @@
+'use strict';
+// ---------- the workbench. Only for building the game: the key left of 1 (~) opens it, and only when the game runs on this computer
+// Fast forward lets the whole world live through more moments between two pictures: the clock, plants, seeds, weather, animals and people. You yourself walk at your own pace
+const Dev=(()=>{
+const HERE=location.protocol==='file:'||/^(localhost|127\.0\.0\.1)$/.test(location.hostname),SP_=[1,2,5,10,25,50,100,200,2000],MAX=8,STEP=.05;
+let box=null,sign=null,k=0,owe=0,goal=null,days=0,wet=false,safe=false,quick=false,real=1,seen=[],last=0,kept=false;
+const ok=()=>HERE&&Game.ready&&!Game.demo&&!!G.land&&!!G.me&&!document.querySelector('.maker');
+const live=()=>ok()&&!Game.paused&&!Game.busy&&!UI.open;
+// ---- one more moment for everybody but you
+const HUSH=['sound','dust','sparks','bit','drop','flash','rustle','pop','heart','tone','noise','shake','stop','wob'],no=()=>{};
+function more(ms,done){const t0=performance.now(),m=G.me,was={x:m.x,y:m.y,vx:m.vx,vy:m.vy,go:m.go,mv:m.mv,sw:m.sw,step:m.step,dir:m.dir,flip:m.flip},held={...keys},dn=mouse.down,ax=Input.ax,ay=Input.ay,sv=Game.svT,rest=Rest.tick,land=G.land,deep=G.deep,J={};let n=0;
+ for(const q of HUSH)if(typeof Juice[q]==='function'){J[q]=Object.prototype.hasOwnProperty.call(Juice,q)?Juice[q]:null;Juice[q]=no}
+ for(const q in keys)keys[q]=0;mouse.down=false;Input.ax=Input.ay=0;Rest.tick=no;m.go=null;m.vx=m.vy=0;
+ try{while(live()&&!done(n)&&performance.now()-t0<ms){Game.svT=60;G.time+=STEP;if(wet)water();Game.play(STEP);n++;if(Start.working())Start.flush()}}
+ finally{for(const q in J)if(J[q])Juice[q]=J[q];else delete Juice[q];Object.assign(keys,held);mouse.down=dn;Input.ax=ax;Input.ay=ay;Rest.tick=rest;Game.svT=sv;if(G.me===m&&G.land===land&&G.deep===deep&&!G.ride&&!Game.busy)Object.assign(m,was)}
+ return n}
+let wd=-9;const water=(all)=>{const l=G.land;if(!all&&G.time-wd<2&&G.time>=wd)return;wd=G.time;for(let i=0;i<l.N;i++)if(l.live[i]){Tend.mark(l,i);l.wet[i]=Math.max(l.wet[i],.6)}for(const p of l.plots.values()){p.wet=1;Tend.mark(l,p.i)}if(all)l.dirty=true};
+const frame=Game.frame;Game.frame=function(dt){const r=frame.apply(this,arguments);if(!HERE||!G.land||this.demo)return r;
+ if(safe&&G.hp<G.maxHp){G.hp=G.maxHp;UI.hearts()}
+ if(days&&ok()&&!this.busy&&!this.paused){day();if(!--days){this.save();paint()}return r}
+ if(!live()){owe=0;last=0;return r}if(wet)water();dt=Math.min(.05,dt||0);let n=0;
+ if(goal!==null){let h=G.hour;more(26,()=>{const a=h,b=G.hour;h=b;const hit=(goal-a+24)%24<=(b-a+24)%24&&b!==a;if(hit)goal=null;return hit});if(goal===null)tell()}
+ else if(k){owe=Math.min(owe+dt*(SP_[k]-1),dt*SP_[k]+1);const want=Math.floor(owe/STEP);n=want?more(k===MAX?32:SP_[k]>25?22:14,i=>i>=want):0;owe-=n*STEP}
+ const now=performance.now();seen.push([Math.min(1,(now-(last||now-dt*1000))/1000),dt+n*STEP]);last=now;if(seen.length>30){real=seen.reduce((a,q)=>a+q[1],0)/Math.max(.001,seen.reduce((a,q)=>a+q[0],0));seen=[];tell()}return r};
+// like a night slept through, without lying down
+function day(){const l=G.land;Start.flush();if(wet)water(1);for(let q=Math.max(0,STEPS-(l.st||0));q>0;q--)for(const _ of Start.stepG(l));Game.newDay();G.hour=6.6;if(wet)water(1);l.dirty=true}
+const walk=Jump.pace;Jump.pace=function(){return walk.apply(this,arguments)*(quick?3:1)};
+// ---- what the buttons do. Before the first one the game is kept as it was, to go back to
+const keep=()=>{if(kept)return;kept=true;if(typeof Saves!=='undefined'&&Saves.on){Game.save();Saves.keep(1)}};
+const speed=n=>{k=clamp(n,0,SP_.length-1);owe=0;goal=null;seen=[];real=k===MAX?Math.max(real,200):SP_[k];if(k)keep();paint()};
+const out=()=>{if(G.deep)Game.toTop()},put=(x,y)=>{out();G.me.go=null;Start.resume({x,y});Game.cam=null};
+const each_=f=>{const l=G.land;for(let i=0;i<l.N;i++)if(l.live[i]&&!l.can[i])f(l,i)},fresh=()=>{G.land.count();G.land.dirty=true;UI.sig='';UI.bar()};
+const mine=()=>(G.species.find(s=>s.count>0)||G.species[0]).id,kids=()=>G.people.filter(p=>p.mum===G.self||p.dad===G.self);
+const front=(kind,s,d)=>{const q=Season.state(G.land),T=Season.now();q.f=q.f.filter(f=>f.t+f.d+f.o<T);if(kind)q.f.push({k:kind,t:T-1.2,p:.4,d,o:1.5,s,q:0,a:0,n:7,w1:1,...(kind==='snow'?{c:1}:{})})};
+const ACT={
+ 'Time':[['Go on to morning',()=>{goal=7}],['Noon',()=>{goal=12}],['Evening',()=>{goal=18.5}],['Night',()=>{goal=22}],['Skip 1 day',()=>{days=1}],['Skip 7 days',()=>{days=7}]],
+ 'Garden':[['Water everything',()=>water(1)],['Keep it all watered',()=>{wet=!wet},()=>wet],['Grow everything up',()=>{each_((l,i)=>{l.age[i]=Math.max(l.age[i],60)});fresh()}],['Make seeds ripe',()=>{each_((l,i)=>{const s=Seeds.bears(l,i);if(s)for(let q=0;q<Seeds.cap(l,i,s);q++)l.sd[i]|=3<<q*3});fresh()}],
+  // every ripe seed within 10 squares flies into the bag, the ones lying in the grass too
+  ['Collect all seeds',()=>{if(G.deep)return'Only up in the garden';const l=G.land,m=G.me,R=10,sd=Seeds.of(l);let n=0;for(let y=Math.floor(m.y-R);y<=m.y+R;y++)for(let x=Math.floor(m.x-R);x<=m.x+R;x++){if(!l.in(x,y)||Math.hypot(x+.5-m.x,y+.5-m.y)>R)continue;const i=l.I(x,y);if(!l.live[i])continue;const f=Seeds.foot(i,l);let id;while(id=Seeds.take(l,i)){Drops.add('seed',f.x,f.y,{id,z:.6,vx:0,vy:0,vz:0,fly:1,sp:3,wait:Math.min(1,n*.03)});n++}}
+   for(const d of Drops.list)if(d.k==='seed'&&!d.fly&&Math.hypot(d.x-m.x,d.y-m.y)<=R){d.fly=1;d.sp=3;d.wait=0;n++}l.dirty=true;return n?n+(n>1?' seeds':' seed'):'No ripe seeds near you'}],
+  ['20 more plants',()=>{const l=G.land,W=l.W,id=mine(),cx=l.homeI%W,cy=l.homeI/W|0;let n=0;for(let r=2;r<30&&n<20;r+=2)for(let b=-r;b<=r&&n<20;b+=2)for(let a=-r;a<=r&&n<20;a+=2){if(Math.max(Math.abs(a),Math.abs(b))!==r||!l.in(cx+a,cy+b))continue;const i=l.I(cx+a,cy+b);if(l.live[i]||l.solid[i]||l.can[i]||l.water[i]||l.plots.has(i)||l.floor&&l.floor[i]||l.busy[i]||!Game.free(l,cx+a,cy+b)||Math.hypot(cx+a-G.me.x,cy+b-G.me.y)<1.4)continue;l.live[i]=id;l.age[i]=40;l.soil[i]=Math.max(l.soil[i],.6);l.wet[i]=.6;Tend.mark(l,i);n++}fresh();return n+' plants'}]],
+ 'Things':[['10 seeds',()=>{const s=G.inv.seeds,id=mine();s[id]=(s[id]||0)+10}],['Cuttings',()=>{while(G.inv.trims.length<G.pocket)G.inv.trims.push(mine())}],['All tools',()=>{const t=G.tool;for(const q of['scrap','shovel','snips'])Start.gotTool(q);G.gear=G.gear||{};G.gear.axe=1;G.tool=t}],['Wood, clay, food',()=>{G.inv.wood=(G.inv.wood||0)+10;G.inv.clay=(G.inv.clay||0)+30;G.food=G.food||{};G.food.berry=(G.food.berry||0)+20}]],
+ 'Go to':[['The boulder',()=>put(G.land.pod[0],G.land.pod[1]+2)],['My first plant',()=>put(G.land.homeI%G.land.W+.5,(G.land.homeI/G.land.W|0)+2)],['The cave',()=>{const m=G.land.mouth;if(!m)return'No cave in this land';put(m[0]+.5,m[1]+3.4)}],['My house',()=>{const h=G.homes.find(h=>h.id===Family.me().home&&h.land===G.land.n);if(!h)return'You have no house yet';put(h.x+.5,h.y+2.4)}],
+  ['Movie theater',()=>{const l=G.land,v=(l.vaults||[]).find(v=>v.th==='cinema');if(!v)return'It is not in this land';out();const t=Ruins.drop(l,v);v.dig=3;v.roped=1;let id=mine();for(let q=0;q<4&&!Cave.isLit(SP(id));q++)id=Cave.wick(id);G.glow={s:id,n:3};G.tool='glow';G.me.go=null;Cave.go(t,t.drop[0],t.drop[1],()=>{t.landed&&t.landed()})}]],
+ 'People':[['Somebody who likes me',()=>{const s=Family.me();if(s.mate)return'You already share a home';const q=Family.newcomer(G.land.n,{age0:Math.max(20,Math.round(Family.age(s))),me:s.look.seek==='he'?'he':s.look.seek==='she'?'she':s.look.seek==='they'?'they':undefined});if(!Family.likes(q,s))q.look.seek='any';q.met=1;q.love=8.5;q.prob=null;q.seenDay=G.day;out();Family.where=null;setTimeout(()=>{const a=Family.act.get(q.id),m=G.me;if(a){a.x=a.tx=m.x+1.6;a.y=a.ty=m.y+.2;a.in=0;a.wait=25;a.go=null}},350);return q.name+' is here. Talk to them'}],['A baby tomorrow',()=>{const s=Family.me();if(!s.mate)return'You need a partner first';G.baby={d:G.day-3,a:G.self,b:s.mate}}],['Children 5 years older',()=>{const c=kids();if(!c.length)return'You have no children yet';for(const p of c)p.born-=5;Family.where=null}]],
+ 'Weather':[['Clear sky',()=>front()],['Rain',()=>front('shower',.7,5)],['Thunderstorm',()=>front('storm',.95,4)],['Snow',()=>front('snow',.8,8)]],
+ 'Me':[['Walk fast',()=>{quick=!quick},()=>quick],['Nothing hurts me',()=>{safe=!safe},()=>safe],['A thought soon',()=>{Thoughts.rest=0;return'Sit still for a minute'}]]};
+// ---- the box itself. The game goes on while it is open
+let say_='';const tell=()=>{const t=goal!==null||days?'...':k===MAX?Math.round(real)+'x':real<SP_[k]*.85?Math.max(1,Math.round(real))+'x (as fast as it can)':SP_[k]+'x';if(box){box.querySelector('.dvnow').textContent=t;box.querySelector('.dvsay').textContent=say_}
+ const on=HERE&&!box&&(k>0||goal!==null)&&ok();if(on&&!sign){sign=el('div','');sign.id='devsign';document.body.append(sign)}if(sign){sign.textContent='>> '+t;sign.style.display=on?'':'none'}};
+function paint(){if(!box)return tell();box.innerHTML='';const b=(t,f,c)=>{const x=el('button',c||'',t);x.onclick=()=>{x.blur();f()};return x},top=el('div','dvtop');top.append(el('b','','Speed of time'),b('x',toggle,'dvx'));const s=el('div','dvspeed');s.append(b('Slower',()=>speed(k-1)),el('span','dvnow',''),b('Faster',()=>speed(k+1),'dvgo'),b('Max',()=>speed(MAX),k===MAX?'on':''),b('Normal',()=>speed(0)));box.append(top,s,el('div','dvsay',''));
+ for(const g in ACT){const d=el('div','dvrow');box.append(el('i','',g));for(const[t,f,on]of ACT[g])d.append(b(t,()=>{if(!ok()||Game.busy||days)return;keep();let r;try{r=f()}catch(e){console.warn(e);r='That did not work here'}say_=typeof r==='string'?r:'';UI.sig='';UI.bar();paint()},on&&on()?'on':''));box.append(d)}
+ box.append(el('p','','~ opens and closes this. + and - change the speed too'));tell()}
+function toggle(){if(box){box.remove();box=null;say_='';return tell()}if(!ok())return;box=el('div','');box.id='dev';for(const t of['mousedown','mouseup','click','wheel','pointerdown','mousemove','contextmenu'])box.addEventListener(t,e=>e.stopPropagation());document.body.append(box);paint()}
+if(HERE)addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA)$/.test(e.target&&e.target.tagName)||document.querySelector('#saves'))return;
+ if(e.code==='Backquote'||e.key==='~'||e.key==='`'){e.preventDefault();e.stopImmediatePropagation();toggle()}else if((box||k)&&ok()&&(e.key==='+'||e.key==='='||e.key==='-')){e.preventDefault();speed(k+(e.key==='-'?-1:1))}},true);
+return{toggle,speed,ACT,get at(){return SP_[k]},get real(){return real},get going(){return goal!==null||days>0}}})();
