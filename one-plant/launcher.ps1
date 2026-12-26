@@ -49,7 +49,7 @@ if (-not $NoAI) {
 }
 $types = @{ ".html" = "text/html; charset=utf-8"; ".js" = "text/javascript; charset=utf-8"; ".css" = "text/css; charset=utf-8"; ".woff2" = "font/woff2"; ".png" = "image/png"; ".jpg" = "image/jpeg"; ".ogg" = "audio/ogg"; ".json" = "application/json" }
 # already running? Just open it again. (The browser keeps your garden under this exact address.)
-try { if ((Invoke-WebRequest "http://localhost:$Port/" -UseBasicParsing -TimeoutSec 2).Content -match "<title>One Plant") { Write-Host "One Plant is already running."; try { Start-Process "http://localhost:$Port/" } catch {}; exit 0 } } catch {}
+try { if ((Invoke-WebRequest "http://localhost:$Port/" -UseBasicParsing -TimeoutSec 2).Content -match "<title>(One|Last) Plant") { Write-Host "One Plant is already running."; try { Start-Process "http://localhost:$Port/" } catch {}; exit 0 } } catch {}
 $srv = $null; $First = $Port
 for ($k = 0; $k -lt 10; $k++) {
   try { $srv = New-Object System.Net.HttpListener; $srv.Prefixes.Add("http://localhost:$Port/"); $srv.Start(); break }

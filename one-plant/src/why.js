@@ -27,8 +27,8 @@ const settle=(p,base,o)=>{const{so,gr,seed,ht=11,weed=1}=o,R_=n=>hash2(seed*13+7
  for(let y=0;y<base;y++)for(let x=0;x<p.w;x++)if(p.has(x,y)&&!p.f[y*p.w+x]){const i=y*p.w+x,h=base-y;if(h<ht*1.3+vnoise(x/8,seed+9)*ht){p.t[i]-=.35;if(vnoise(x/4,y/3+seed)>.42)p.m[i]=so}}
  for(let x=x0;x<=x1;x++){const t=top(x),b=bot(x),sl=(top(x+1)-top(x-1))*.45;for(let y=Math.ceil(base-t);y<=base+b-1&&y<p.h;y++){const d=(y-base+t)/(t+b+.01);p.set(x,y,52+d*6,clamp(-sl,-.8,.8),-.62+d*.5,so,(vnoise(x/3,y/2)-.5)*1.1-.3+(d<.18?.4:0),0,0)}}
  for(let j=0;j<3;j++)p.ball(x0+5+R_(j)*(L-10),base-1,1.4+R_(j+9)*1.8,1.2+R_(j+5),M.stone2,{z:60});
- const lf=gr?WEED[seed%3]:DRYL;p.rig=0;for(let j=0,n=Math.max(2,Math.round(L/(gr?2.6:5)*weed));j<n;j++){const u=R_(j+30),x=x0+3+(weed<.6?(j%2?1-u*u*.3:u*u*.3):u)*(L-6),y=base-top(x)*.55+1,h=(gr?5+R_(j+80)*7:3+R_(j+80)*5)*(weed<.6?.62:1);for(const a of[-.55,0,.5])p.stroke(p.curve(x,y,-1.57+a+R_(j+60)*.3-.15,h*(1-Math.abs(a)*.4),a*.9,4),1,.3,lf,{z:64+j%3,t:.1})}
- if(gr&&weed>=.6)for(let j=0;j<2+seed%3;j++){const x=x0+6+R_(j+200)*(L-12),y=base-top(x)-4-R_(j+210)*5;p.ball(x,y,1.5,1.4,[M.cream,ramp(330,.45,.62),M.gold,ramp(262,.4,.62)][(seed+j)%4],{z:72,t:.4})}};
+ const lf=DRYL;p.rig=0;for(let j=0,n=Math.max(2,Math.round(L/(gr?2.6:5)*weed));j<n;j++){const u=R_(j+30),x=x0+3+(weed<.6?(j%2?1-u*u*.3:u*u*.3):u)*(L-6),y=base-top(x)*.55+1,h=(gr?5+R_(j+80)*7:3+R_(j+80)*5)*(weed<.6?.62:1);for(const a of[-.55,0,.5])p.stroke(p.curve(x,y,-1.57+a+R_(j+60)*.3-.15,h*(1-Math.abs(a)*.4),a*.9,4),1,.3,lf,{z:64+j%3,t:.1})}
+ if(0)for(let j=0;j<2+seed%3;j++){const x=x0+6+R_(j+200)*(L-12),y=base-top(x)-4-R_(j+210)*5;p.ball(x,y,1.5,1.4,[M.cream,ramp(330,.45,.62),M.gold,ramp(262,.4,.62)][(seed+j)%4],{z:72,t:.4})}};
 const soil=l=>l.L&&l.L.dirt?l.L.dirt:M.mud,spec=n=>CAMP[n-1];
 // a heap in the land. Half of it is under
 function heapArt(n,gr,so){const p=new Sculpt(64,34,n),v=n*7+3;scraps(p,32,23,v,.86+n%4*.05);for(let y=28;y<34;y++)for(let x=0;x<64;x++)p.cut(x,y);settle(p,26,{so,gr,seed:n,ht:1.6+n%3*.7,weed:.3});return p.bake()}

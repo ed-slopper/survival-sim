@@ -38,5 +38,7 @@ const pose=()=>G.cup>0?'':crouch?'jump0':air===1?v>V*.45?'jump1':v>-V*.35?'jump2
 // how far off the ground the picture of you is, and how much of it the hole hides
 const off=()=>z>0?z*PX:z*LOW;
 const cut=s=>{const c=z<0?Math.round(-z*PX):0;return c?{...s,h:Math.max(8,s.h-(s.foot||0)-c),foot:0}:s};
-return{HIGH,TOP,wet,steep,over,on,go,tick,pace,pose,off,cut,free,get z(){return z},get air(){return !!air},get up(){return z>.05}}})();
-{const f=Game.play;Game.play=function(dt){Jump.tick(L(),dt);return f.apply(this,arguments)}}
+// down in a deep hole the whole of you stays inside its walls: shoulders off the sides, and the feet back from the near edge, or you would seem to stand in the ground
+function inside(l,dt){const m=G.me;if(!m||!out(l)||air||crouch||z>-1.5)return;const y=m.y-.1,wall=(a,b)=>floor(l,a,b)>z+STEP,e=dt*7,W=.46,Y=Math.min(.6,(1-z*LOW)/TS+.2),x0=Math.floor(m.x),y0=Math.floor(y);let X=m.x,V_=m.y;const L_=wall(x0-.5,y),R_=wall(x0+1.5,y);if(L_&&X<x0+W)X=x0+W;if(R_&&X>x0+1-W)X=x0+1-W;if(wall(m.x,y0+1.5)&&y>y0+1-Y)V_=y0+1-Y+.1;m.x+=Math.max(-e,Math.min(e,X-m.x));m.y+=Math.max(-e,Math.min(e,V_-m.y))}
+return{HIGH,TOP,wet,steep,over,on,go,tick,inside,pace,pose,off,cut,free,get z(){return z},get air(){return !!air},get up(){return z>.05}}})();
+{const f=Game.play;Game.play=function(dt){Jump.tick(L(),dt);const r=f.apply(this,arguments);Jump.inside(L(),dt);return r}}

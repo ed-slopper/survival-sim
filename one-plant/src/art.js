@@ -211,8 +211,8 @@ const PROPS={
  heart:v=>mk(11,11,p=>{p.ball(3.6,4,3,3,M.red,{t:.6});p.ball(7.4,4,3,3,M.red,{t:.4});p.stroke([[5.5,4],[5.5,10]],4,0,M.red,{z:.5,t:.3});p.px(3,3,'#fff0e0',0)},1),
  bed:v=>mk(30,40,p=>{p.rect(4,4,22,32,M.wood,{z:1});p.ball(15,11,8,4,M.wool,{z:6});p.rect(5,15,20,20,M.red,{z:5,t:.2});p.rect(5,15,20,3,M.wool,{z:8})})
 };
-// the same drawing with every vine and tuft gone dry, for a land where almost nothing lives yet
-const DRYL=ramp(38,.36,.46),liveAt=(l,x,y,r=2)=>{let g=0,n=0;for(let b=-r;b<=r;b++)for(let a=-r;a<=r;a++)if(l.in(x+a,y+b)){const i=l.I(x+a,y+b);if(l.solid[i]||l.floor[i])continue;g+=l.green[i];n++}return n>0&&g/n>.4},dryArt=(l,key,fn,x,y,r)=>l.deep||(x===undefined?!(l.pop<8):liveAt(l,x,y,r))?Atlas.get(key,fn):Atlas.get(key+'_dry',()=>{const a=M.leaf,b=M.moss;M.leaf=DRYL;if(b)M.moss=DRYL;try{return fn()}finally{M.leaf=a;if(b)M.moss=b}});
+// the same drawing with every vine and tuft gone dry. Nothing in this world is alive but the one plant and what came of it, so whatever else ever grew is only seen dead
+const DRYL=ramp(38,.36,.46),asDead=fn=>{const a=M.leaf,b=M.moss;M.leaf=M.moss=DRYL;try{return fn()}finally{M.leaf=a;M.moss=b}},dryArt=(l,key,fn)=>Atlas.get(key+'_dry',()=>asDead(fn));
 const prop=(n,v=0)=>Atlas.get(n+v,()=>PROPS[n](v));
 // ---------- animals: two poses each, all built from the same few round shapes
 const BEASTS={

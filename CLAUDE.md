@@ -19,6 +19,8 @@ The owner builds only with AI, reads replies on a phone or PC: short, plain, fri
 
 ## Decided, do not reopen
 - One plant only, never foreign plants or seeds. Where it grows decides how it changes; nothing predetermined; trimming is cloning; daily watering. No crafting menus. AI decides mutations but nobody ever waits for AI; the game must work without it.
+- Nothing alive grows anywhere but that one plant and what comes of it: every other tree, weed or moss is dead and dry. No wild berries, roots or mushrooms.
+- The name grows with the save and never falls back: Last Plant, Last Garden, Last Forest, Last Couple, Last Child, Last Town, Last Nation, and One Plant when the game is completed (`src/title.js`).
 - A seed only tells its parent. What a plant is and does stays secret (`s.nk`) in the bag, the seed menu and while it is young, until one stands grown before the player. A cutting is as known as its parent.
 - Easy to get, deep to play: one sentence per system. No pipes, no Factorio scale, no given money (it may arise from swapping), the player never has to eat (eating heals). Making: put in, wait, take out (pot, jar, jug). Automation is only the household (partner, children), who must be fed.
 - Every land drains the plant until somebody lives there. Lands open by what one has grown, never by keys or levels.

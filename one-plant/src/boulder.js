@@ -59,7 +59,8 @@ const pose=()=>go&&rest===0?'push'+(1+Math.floor(go.u*4)%4):up>0||lean>.06&&!go?
 // ---- how they look: a lump with flat sides that never turns
 const M4=[['#4a3a3c','#6d5650','#93776a','#b89a86','#d9bfa6'],['#37303a','#514953','#6f6569','#8d8180','#b0a297'],['#4e352e','#74503f','#9c7055','#c19474','#e0ba96'],['#40393a','#605550','#857669','#ab9a87','#cfbfa8']];
 // k: which of a few shapes. The top is a rough hump, never the same on both sides; the foot is broad and flat and goes a little way into the ground: no edge below it, or it would seem to float
-const art=(v,k,l,q)=>Atlas.get('bld'+(q?'T':'')+v+'_'+k+'_'+l.n%LANDS.length,()=>{const W=24,H=q?29:22,U=q?1.42:1,p=new Sculpt(W,H,v+31+k*7),g=new Rng(v*53+k*17+9),cx=12,foot=H+1.5,f=k%2?1:-1,o=()=>g.range(-1,1);
+// e: how far it has scraped, 0 to 7 on every tile, and to: which way. The earth at the foot stays with the ground and heaps up in front
+const art=(v,k,l,q,e_=0,to=0)=>Atlas.get('bld'+(q?'T':'')+v+'_'+k+'_'+l.n%LANDS.length+(to?'m'+e_+'_'+to:''),()=>{const W=24,H=q?29:22,U=q?1.42:1,p=new Sculpt(W,H,v+31+k*7),g=new Rng(v*53+k*17+9),cx=12,foot=H+1.5,f=k%2?1:-1,o=()=>g.range(-1,1);
  const P=[[-9.8+o()*.4,foot],[-11+o()*.5,foot-5.5+o()],[-7.6+o(),foot-14.4+o()],[-1.5+o()*1.6,foot-18.4+o()*.9],[5.4+o(),foot-16+o()],[10+o()*.6,foot-8.6+o()*1.4],[10+o()*.3,foot]].map(q=>[q[0]*f,foot-(foot-q[1])*U]);if(f<0)P.reverse();
  const n=P.length,c=[1.5*f+o(),foot-9.5+o()],tone=P.map(()=>g.range(-.45,.45)),cr=(a,b,q)=>(b[0]-a[0])*(q[1]-a[1])-(b[1]-a[1])*(q[0]-a[0]);
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){const q=[x+.5-cx,y+.5];let d=99;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];d=Math.min(d,cr(a,b,q)/Math.hypot(b[0]-a[0],b[1]-a[1]))}if(d<0)continue;
@@ -68,7 +69,7 @@ const art=(v,k,l,q)=>Atlas.get('bld'+(q?'T':'')+v+'_'+k+'_'+l.n%LANDS.length,()=
   const a=P[w],b=P[(w+1)%n],e=[(a[0]+b[0])/2-c[0],(a[1]+b[1])/2-c[1]],h=Math.hypot(e[0],e[1])||1,front=w===n-1;
   p.set(x,y,(front?6:Math.min(d,5))+3,front?.05*f:e[0]/h*.6,front?.18:e[1]/h*.6,M4[v],tone[w]*.6-(front?.9:.6)-(H-q[1]<4?(4-H+q[1])*.22:0)+(vnoise(x/2.6+40+k,y/2.6+v*9)-.5)*1.1+(vnoise(x/.9+9,y/5+v+k)>.82?-.7:0))}
  // loose earth lies up against the foot, a little higher at the ends
- const D=l.L.dirt;for(let x=1;x<W-1;x++){const e=Math.abs(x+.5-cx),t=vnoise(x/2.2+k*9,v*5+3)*1.9+(e>8?1.1:0)-.35;for(let y=0;y<t;y++)if(p.has(x,H-1-y)||e>8&&e<11.6&&y<1)p.px(x,H-1-y,D,y+1>=t?3+(hash2(x,v+k*5)<.3?1:0):2,{z:60,flat:1})}
+ const D=l.L.dirt;for(let x=1;x<W-1;x++){const e=Math.abs(x+.5-cx),t=(to?vnoise((x+e_*(to===2?-2:to===1?2:0))/2.2+k*9,v*5+3+e_*(to>2?1.7:.35))*2.3+(to===1&&x>14?(x-14)*.28:to===2&&x<10?(10-x)*.28:to===3?.9:0):vnoise(x/2.2+k*9,v*5+3)*1.9)+(e>8?1.1:0)-.35;for(let y=0;y<t;y++)if(p.has(x,H-1-y)||e>8&&e<11.6&&y<1)p.px(x,H-1-y,D,y+1>=t?3+(hash2(x+(to?e_*(to===2?-2:2):0),v+k*5+(to>2?e_:0))<.3?1:0):2,{z:60,flat:1})}
  return p.bake()});
-function draw(l){if(!mine(l))return;for(const b of all(l)){const[x,y]=spot(l,b),g=go&&go.b===b?go:null;if(Math.abs(x-G.me.x)>40||Math.abs(y-G.me.y)>26)continue;const dy=g&&g.hole&&g.u>.6?-(g.u-.6)*14:0,s=art(b.v,b.r%4,l,b.q);GL.sprite(s,Math.round(x*TS),Math.round(y*TS-dy)+2,{z:y*TS-2,gy:y*TS,sink:1,solid:true})}}
-return{tall,tick,pose,draw,list,all,has,mine,find,scatter,come,room,get go(){return go}}})();
+function draw(l){if(!mine(l))return;for(const b of all(l)){const[x,y]=spot(l,b),g=go&&go.b===b?go:null;if(Math.abs(x-G.me.x)>40||Math.abs(y-G.me.y)>26)continue;const dy=g&&g.hole&&g.u>.6?-(g.u-.6)*14:0,s=g?art(b.v,b.r%4,l,b.q,Math.min(7,g.u*8|0),g.dx>0?1:g.dx<0?2:g.dy>0?3:4):art(b.v,b.r%4,l,b.q);GL.sprite(s,Math.round(x*TS),Math.round(y*TS-dy)+2,{z:y*TS-2,gy:y*TS,sink:1,solid:true})}}
+return{tall,tick,pose,draw,list,all,has,mine,art,find,scatter,come,room,get go(){return go}}})();

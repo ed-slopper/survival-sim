@@ -273,10 +273,10 @@ void main(){
  float g=A.r+wob*.42;if(g>.32)discard;
  float sh=H.a+w2*.3;if(sh>.2&&H.a<.5){ // where water stands just under the mud
   float a=vn(p/vec2(17.,7.)+3.),b=vn(p/vec2(7.,3.)+vec2(time*.12,0));if(a*.55+sh>.6){c=mix(pal(dirt,0.)*.74,vec3(.3,.36,.42),b>.62?.5:.12);o0=vec4(c,.42);o1=vec4(.5+(b-.5)*.2,.45,0,0);return;}}
- // the skin: dull green and grey flecks in patches, closing up as it thickens
+ // the skin: dull brown and grey flecks in patches, closing up as it thickens
  float s=texture(dS,tuv).r;if(s>.47)discard;float k=H.b*(.72+.5*(fbm(t*2.3+11.)-.2));if(k<.1)discard;
  vec2 q=floor((p+vec2(vn(p/4.),vn(p/4.+9.))*2.)/vec2(3.,2.));float r=h21(q+90.),cl=vn(p/6.+50.);if(r*.62+(1.-cl)*.5>k*.86+.04)discard;
- vec3 gr=mix(mix(pal(grass,.2+r*1.5),pal(dirt,1.+r),.5),vec3(.36,.34,.27),.35),li=mix(vec3(.6,.62,.5),pal(dirt,3.),.4);c=h21(q+7.)>.86?li:gr;if(hh>.8)c*=.86;
+ vec3 gr=mix(pal(dirt,.6+r*1.3),vec3(.36,.31,.27),.4),li=mix(vec3(.62,.57,.5),pal(dirt,3.),.4);c=h21(q+7.)>.86?li:gr;if(hh>.8)c*=.86;
  o0=vec4(c,1);o1=vec4(.5,mod(p.y,2.)<1.?.42:.56,0,0);
 }`;
 // small machines (e.q 0) look at one spot of the ground instead of nine
@@ -300,7 +300,9 @@ if(typeof GL!=='undefined'&&GL.hook){GL.hook.ground.push((gl,e)=>{const l=typeof
  if(typeof Wild!=='undefined'&&Wild.stock){const st=Wild.stock;Wild.stock=function(l){if(on(l)&&life(l)<2)return;return st.call(this,l)}}}
 // 0 nothing lives in the water, 1 a pool has lasted some days, 2 long enough for fish
 const life=l=>{const s=of(l);return!s?2:s.life>=K.fish?2:s.life>=5?1:0};
-return{spread,bottom,DEEP,depth,heap,zoomBy,K,on,of,scoop,pour,hands,closer,pace,pose,flicking,drink,fill,lay,dug,piled,front,life,morning,morningG,tick,draw,dewy,
+// soaked enough to squelch underfoot: wet earth, or the bottom of a hole with water in it
+const muddy=(l,i)=>{if(!on(l)||l.floor[i])return false;if(l.water[i])return depth(l,i)>0;const s=of(l);return mx(l.wet[i]||0,s?s._M[i]:0)>.3};
+return{muddy,spread,bottom,DEEP,depth,heap,zoomBy,K,on,of,scoop,pour,hands,closer,pace,pose,flicking,drink,fill,lay,dug,piled,front,life,morning,morningG,tick,draw,dewy,
  springAt:(l,x,y)=>{const s=of(l);return!!s&&isSpring(s,fl(x),fl(y))},takes:(l,i)=>Soil.ok(l,i)&&!l.water[i],rained:l=>{const s=of(l);return!s||!!s.rain},at:(l,x,y)=>{const s=of(l);return s&&l.in(x,y)?s._M[l.I(x,y)]:0},
  init(){for(const l of G.lands||[])if(on(l)){const s=of(l);wetten(l,s);s._seen=0;l.dirty=true}},
  // tar stops you; a deep hole does not, it can be climbed

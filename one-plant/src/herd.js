@@ -30,7 +30,7 @@ const trunk=(q,m,F,off)=>{const a=q[0],e=q[q.length-3],g=(x,r)=>Math.exp(-x*x/r/
 const mark=(m,m2,pat,sd,drop,H)=>{const p=P;if(pat)for(let i=0;i<p.m.length;i++){if(p.m[i]!=m)continue;const u=(i%p.w-CX)/Z/OX,v=((i/p.w|0)-BY)/Z-drop-u*OY,h=p.g[i]==2;let q=0;
  if(pat==1)q=v>-H*.27;else if(pat==2)q=!h&&vnoise(u/(H*.27)+sd*7.3+40,v/(H*.24)+sd*3.1+40)>.5;else if(pat==3)q=abs(u-H*.03+sin(v*.5)*.6)<H*.2;
  else if(pat==4){if(v<-H*.42&&vnoise(u/1.9+sd*5+50,v/1.9+60)>.6)p.t[i]+=.95;q=v>-H*.2}else if(pat==5)q=v>-H*.3||h;else q=v<-H*(.8-.12*vnoise(u/3+sd*9+20,3))&&!h||u>H*.62;if(q)p.m[i]=m2}};
-const odd=(q,top,x0,x1)=>{if(q&&q!='leaf')for(let i=0,n=round((x1-x0)/(q=='glow'?1.5:3));i<=n;i++){const x=x0+(x1-x0)*i/n,y=top(x);if(q=='glow')b(x,y+1.2,1.1,.8,'#b8ffd8',60,0,.95);else if(q=='moss'){b(x,y+1.6+i*7%3*.6,2.6,1.7,i%3?M.moss:M.leaf,50+i%2,-.2);if(i%3==1)d(x,y-.2,i%2?'#ffd4e0':'#ffe89a')}else l([x,y+2,x+1.4,y-3.2],1.2,0,HORN,48,.3)}};
+const odd=(q,top,x0,x1)=>{if(q&&q!='leaf')for(let i=0,n=round((x1-x0)/(q=='glow'?1.5:3));i<=n;i++){const x=x0+(x1-x0)*i/n,y=top(x);if(q=='glow')b(x,y+1.2,1.1,.8,'#b8ffd8',60,0,.95);else if(q=='moss'){b(x,y+1.6+i*7%3*.6,2.6,1.7,DRYL,50+i%2,i%3?-.2:.1)}else l([x,y+2,x+1.4,y-3.2],1.2,0,HORN,48,.3)}};
 const CLOTHS=['1e2c4a2a4c72386f984f96b478c4cc','4a1a24782a30a83e3acc6248e8946a','4a34186e5424a07c30cca444eccf74'].map(rp),clothOf=c=>CLOTHS[[2,2,1,0,0,1,0,1,0,1,0][c]];
 const cloth=(g,D,F,off)=>{const m=clothOf(g.c),x0=F[0]*.6,x1=F[1]*.62;for(let X=round(CX+x0*Z*OX);X<=round(CX+x1*Z*OX);X++){const x=(X+.5-CX)/Z/OX,[T,L]=line(D,x),o=off(x)+x*OY,A=round(BY+(T+o)*Z)-1,E=round(BY+(T+(L-T)*.7+o)*Z),H=E-A,e=min(X-round(CX+x0*Z*OX),round(CX+x1*Z*OX)-X);
  for(let Y=A;Y<=E;Y++){const v=(Y-A)/H,rim=e<1||Y==E,in_=e==2||Y==E-2;P.set(X,Y,22+(1-v)*3,0,v*1.2-.5,rim?PALE:m,rim?-.5:(in_&&H>7?.9:0)-(v>.75?.5:0)+(v<.12?.5:0))}if(H>9&&e>0&&(X&1))P.set(X,E+1,22,0,.6,PALE,-1.2)}};
@@ -59,7 +59,7 @@ const side=(g,q,y,only)=>{const[hs,dk,cw,gt,sh,pg,dg]=is(g),eq=hs||dk,sm=gt||sh,
  if(sh){if(g.x&&old)l([0,-2,3.4,-3.6,4.6,.4,1.4,2.4,-.8,.8],1.5,.6,HORN,24);puff(3,.7,-2.2,1.6,.8,1.9,m,20)}
  if(dg){l(A(1.8,-.7,h,-.6),1.55,1.15,g.m||g.p==1?PALE:m,17);b(...A(h+.3,.4),1.05,.95,INK,40)}else if(pg){l(A(h*.5,-.2,h+.6,-.2),2.5,2,m,17);l(A(h+1,-1.9,h+1,1.7),.85,.85,SKIN,24,.7);d(...A(h+1.2,.2),'#7a2c3c')}else d(...A(h+.8,.5));
  if(!sh&&!dk&&g.m==1)l(A(.4,w*.8,h*.9,v*.75),1.1,.9,PALE,26,.4);if(!sh&&g.m==2)b(...A(1,w*.72),1.3,1.1,PALE,26);
- const[L,ew,ea]=dk?[9.4,1.7,-1.75]:hs?[4.8,1.5,-1.75]:cw?[5,1.8,.3]:sm?[4.2,1.3,.35]:pg?[4.6,2.2,-2.6]:g.sd>.5?[4.6,1.8,1.35]:[4,1.5,-1.45],[ex,ey]=A(-.6,1.4),lf=g.q=='leaf';for(const f of[1,0]){const a=(eb?-.12:ea)-f*.25,u=a+(eb?.3:0);l([ex,ey,ex+cos(a)*L*.55,ey+sin(a)*L*.55,ex+cos(u)*L,ey+sin(a)*L],ew,.2,lf?M.leaf:m,f?9:24,f?-.9:cw?.8:.1,lf)}
+ const[L,ew,ea]=dk?[9.4,1.7,-1.75]:hs?[4.8,1.5,-1.75]:cw?[5,1.8,.3]:sm?[4.2,1.3,.35]:pg?[4.6,2.2,-2.6]:g.sd>.5?[4.6,1.8,1.35]:[4,1.5,-1.45],[ex,ey]=A(-.6,1.4),lf=g.q=='leaf';for(const f of[1,0]){const a=(eb?-.12:ea)-f*.25,u=a+(eb?.3:0);l([ex,ey,ex+cos(a)*L*.55,ey+sin(a)*L*.55,ex+cos(u)*L,ey+sin(a)*L],ew,.2,lf?DRYL:m,f?9:24,f?-.9:cw?.8:.1,lf)}
  P.rig=0;eye(...(eq?A(1.9,1.1):sm?A(1.9,.7):cw?A(2,1.3):A(1.7,pg?1.6:1)),slp,1,face);if(hs&&old)l(A(-1.4,2.6,1,2.9,3.4,1.9),1.3,.4,mane,27,.4);[CX,BY,Z,OX,OY]=keep;
  if(eq){const u=eat||slp,x0=N[0]+(u?2:4.4),y0=u?n0-9.3+(eat?0:2.9):N[1]+o-4.6,x1=nx+(u?-1.2:3.2),y1=ny-3.3*hd;for(let i=0;i<9;i++){const x=lerp(x1,x0,i/8),T=lerp(y1,y0,i/8);l(dk||!old?[x-.4,T+1.4,x+1,T-1.6]:u?[x-.6,T,x+1.4,T+2.4,x+2.4,T+5.4]:run?[x,T-.4,x+3.4,T+.6,x+6,T+1.6]:[x,T-.4,x+.6,T+3,x-.2,T+7],dk?1.2:1.7,.5,mane,20+i%2,.2+i%2*.5)}}
  mark(m,COAT[g.c2],g.p,g.sd,dr,HH);if(!lie&&!only)odd(g.q,top,F[0],F[1]+3)};
@@ -70,7 +70,7 @@ const facing=(g,q,y,dir,part)=>{const[hs,dk,cw,gt,sh,pg,dg]=is(g),eq=hs||dk,sm=g
  const legs=(j,z,t)=>{if(!lie)for(const e of[0,1]){const x=(e?1:-1)*W*(j?.52:.46),u=up[j+e],n=-LG*.52-u*.6;l([x,-LG-2,x*.98,n],lw*.92,lw*.68,m,z,t);l([x*.98,n,x*.96,-1.6-u],lw*.66,lw*.52,m,z-.3,t);if(!dg)l([x-.7,-.8-u,x+.7,-.8-u],lw*.6,lw*.6,HOOF,z+3,t+.4)}};
  const head=(z,bk)=>{P.rig=2;const ny=eat?bk?-H-1:-hl-2.4:ny0+dr-bob+run*1.4,keep=[CX,BY,Z],face=sh&&!bk?g.sd>.45?DARK:PALE:m;l([0,-H+D*.75,0,ny+1],nw*1.2,nw,m,z+3);BY+=ny*Z;Z*=1+.42*y;
   const[L,ang,ew]=dk?[9.6,-1.35,1.8]:hs?[4.6,-1.35,1.45]:cw?[6,.12,1.9]:sm?[4.4,.3,1.45]:pg?[4.4,-.5,1.9]:[4.3,g.sd>.5?.95:-1.15,1.45],lf=g.q=='leaf',a=eb?.1:ang;
-  for(const e of[-1,1]){const x=e*hw*.62,Y=-hw*.55;l([x,Y,x+e*cos(a)*L*.55,Y+sin(a)*L*.55,x+e*cos(a+.12)*L,Y+sin(a)*L],ew,.2,lf?M.leaf:m,z+(eq?9:13),e>0?-.4:.1,lf);
+  for(const e of[-1,1]){const x=e*hw*.62,Y=-hw*.55;l([x,Y,x+e*cos(a)*L*.55,Y+sin(a)*L*.55,x+e*cos(a+.12)*L,Y+sin(a)*L],ew,.2,lf?DRYL:m,z+(eq?9:13),e>0?-.4:.1,lf);
    if(cw&&(g.x||g.sd>.3))l([e*hw*.5,-hw*.8,e*(hw+2),-hw-1.6,e*(hw+(g.x?3:1.6)),-hw-(g.x?6.4:4.4)],1.3,.3,HORN,z+12);if(old&&gt)l([e,-2,e*2,-5.6,e*(g.x?4.6:3),g.x?-8.6:-6.4],1.4,.3,HORN,z+12);if(old&&sh&&g.x)l([e*2,-2,e*5,-3,e*5.6,1,e*3.6,2],1.5,.5,HORN,z+14)}
   b(0,0,hw,hw*.96,face,z+8);if(bk){if(eq)l([0,-hw*.9,0,hl*.8],1.8,1.6,mane,z+13,.3)}else{l([0,0,0,hl*.6,0,hl],hw*.92,mz,face,z+10);
    b(0,pg?hl*.9:dg?hl*.7:hl,mz*1.08,mz*(cw||pg?.85:1),cw||pg?SKIN:hs?DARK:dg?g.m||g.p==1?PALE:m:sh?face:PALE,z+(pg?16:13),hs?.4:0);if(dg)b(0,hl*.55,1.05,.8,DARK,z+22);
