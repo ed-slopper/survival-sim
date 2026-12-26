@@ -274,7 +274,7 @@ void main(){
  float sh=H.a+w2*.3;if(sh>.2&&H.a<.5){ // where water stands just under the mud
   float a=vn(p/vec2(17.,7.)+3.),b=vn(p/vec2(7.,3.)+vec2(time*.12,0));if(a*.55+sh>.6){c=mix(pal(dirt,0.)*.74,vec3(.3,.36,.42),b>.62?.5:.12);o0=vec4(c,.42);o1=vec4(.5+(b-.5)*.2,.45,0,0);return;}}
  // the skin: dull brown and grey flecks in patches, closing up as it thickens
- float s=texture(dS,tuv).r;if(s>.47)discard;float k=H.b*(.72+.5*(fbm(t*2.3+11.)-.2));if(k<.1)discard;
+ float s=texture(dS,tuv).r;if(s>.47||abs(texelFetch(dS,ivec2(clamp(floor(t),vec2(0),size-1.)),0).a-.706)<.05)discard;float k=H.b*(.72+.5*(fbm(t*2.3+11.)-.2));if(k<.1)discard;
  vec2 q=floor((p+vec2(vn(p/4.),vn(p/4.+9.))*2.)/vec2(3.,2.));float r=h21(q+90.),cl=vn(p/6.+50.);if(r*.62+(1.-cl)*.5>k*.86+.04)discard;
  vec3 gr=mix(pal(dirt,.6+r*1.3),vec3(.36,.31,.27),.4),li=mix(vec3(.62,.57,.5),pal(dirt,3.),.4);c=h21(q+7.)>.86?li:gr;if(hh>.8)c*=.86;
  o0=vec4(c,1);o1=vec4(.5,mod(p.y,2.)<1.?.42:.56,0,0);

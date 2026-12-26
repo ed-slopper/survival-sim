@@ -49,7 +49,7 @@ const Soil={life(l,v){if(!l.v3||l.deep)return v;const x=Start.stOf(l);if(x.pc===
   this.drawPockets(l,e);
   const o=Game.over;if(!o||UI.open||Game.paused||Game.demo||!this.aims()||G.tool==='grow'||l.live[o.i]||l.water[o.i]||l.plots.has(o.i)||Game.thing(o))return;/* faded where nothing can be planted */GL.sprite(Atlas.get('takes',takesArt),(o.x+.5)*TS,(o.y+.8)*TS,{sink:0,flat:1,z:o.y*TS,a:this.takes(l,o.i)?1:.3})},
  // ---- what the graphics card needs: r life, g moss in the cracks, b damp
- send(l){const N=l.N,a=l.tS||(l.tS=new Uint8Array(N*4)),m=this.moss(l);for(let i=0;i<N;i++){const k=i*4;a[k]=l.soil[i]*255;a[k+1]=0;a[k+2]=(l.rain?1:l.wet[i])*255;a[k+3]=l._pk&&l._pk[i]?100:255}GL.data('dS',l.W,l.H,a,true);this.on=l}
+ send(l){const N=l.N,a=l.tS||(l.tS=new Uint8Array(N*4)),m=this.moss(l);for(let i=0;i<N;i++){const k=i*4;a[k]=l.soil[i]*255;a[k+1]=0;a[k+2]=(l.rain?1:l.wet[i])*255;/* the last number tells the picture which squares take a seed: those always look like soil, and no others do */a[k+3]=!l.floor[i]&&l.soil[i]>=this.CRUMB?180:l._pk&&l._pk[i]?100:255}GL.data('dS',l.W,l.H,a,true);this.on=l}
 };
 const dungArt=(k,old)=>mk(9,7,p=>{const m=old?['#3a2a26','#54402f','#6d5640','#86704f','#9c8763']:['#2a1a1c','#432a24','#5c3c2c','#785238','#94694a'];if(!k)for(const[x,y]of[[2.5,4.5],[5,5.2],[4,3],[6.8,3.8]])p.ball(x,y,1.05,.95,m,{});else{p.ball(4.5,4.6,k>1?3.6:2.7,1.7,m,{});p.ball(4.7,3.2,k>1?2.2:1.7,1.3,m,{z:3})}if(old)p.stroke([[5,3],[5.6,1]],.4,.3,M.leaf,{z:8})}),
  takesArt=()=>mk(11,9,p=>{p.ball(5.5,6.4,3.6,1.5,['#1c1016','#2b1a1c','#3a2422','#4b3029','#5f4033'],{});for(const[x,y]of[[1.2,6.6],[9.6,6.2],[8.4,7.6],[2.6,7.7]])p.ball(x,y,.8,.7,['#4a2f28','#65433a','#7d5544','#977055','#b38b68'],{z:2});p.stroke([[5.5,6.6],[5.5,3.6]],.5,.5,M.leaf,{z:5});p.stroke([[5.5,3.8],[2.9,2.2]],.9,.2,M.leaf,{leaf:1,z:7});p.stroke([[5.5,3.8],[8.1,2.2]],.9,.2,M.leaf,{leaf:1,z:7})});
@@ -144,7 +144,9 @@ const POTART=(()=>{
 in vec2 uv;layout(location=0)out vec4 o0;layout(location=1)out vec4 o1;
 uniform vec2 res,cam,size;uniform float time;uniform int q;uniform sampler2D dA,dB,dC,dS;uniform vec3 dirt[5],grass[5];
 vec3 pal(vec3 p[5],float l){return p[int(clamp(l,0.,4.))];}
-float life(vec2 w,float h){vec4 k=texelFetch(dS,ivec2(clamp(floor(w/16.),vec2(0),size-1.)),0);float r=texture(dS,w/16./size).r;return(k.a<.6?max(r,k.r+.03):r)+(fbm(w/16.*1.7)-.5)*.12+(h-.5)*.1;}
+vec2 crumb(vec2 w){return w+(vec2(h21(w+3.),h21(w+29.))-.5)*7.;} // the rim runs from clod to clod, never along a square
+float takes(vec2 w){return step(abs(texelFetch(dS,ivec2(clamp(floor(w/16.),vec2(0),size-1.)),0).a-.706),.05);}
+float life(vec2 w,float h){vec4 k=texelFetch(dS,ivec2(clamp(floor(crumb(w)/16.),vec2(0),size-1.)),0);float r=texture(dS,w/16./size).r;float v=(k.a<.6?max(r,k.r+.03):r)+(fbm(w/16.*1.7)-.5)*.12+(h-.5)*.1;return abs(k.a-.706)<.05?max(v,.5):min(v,.43);}
 // lumps: xy the lump's name, z how far from its rim, w how high on it we are (-.5 top, .5 foot)
 vec4 lump(vec2 p,vec2 z,float k){vec2 c=(p+vec2(vn(p/7.+k),vn(p/7.+k+9.))*3.)/z,q=floor(c),f=c-q;float a1=9.,a2=9.;vec2 b=q;float y=0.;
  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 o=vec2(i,j),r=o+vec2(h21(q+o+61.+k),h21(q+o+17.+k))*.9+.05-f;float d=dot(r,r);if(d<a1){a2=a1;a1=d;b=q+o;y=r.y;}else if(d<a2)a2=d;}return vec4(b,sqrt(a2)-sqrt(a1),-y);}
@@ -160,8 +162,8 @@ void main(){
   float k=m*5.2*(.35+vn(p/4.))+(vn(p/11.+40.)-.5)*3.*m;if(e>k)discard;float h=h21(p);c=pal(grass,.6+vn(p/3.)*2.2+(h>.86?1.:0.)-(e>k-1.?.9:0.))*vec3(1.02,1.,.8);nrm.y=e>k-1.?.35:-.15;
   o0=vec4(c,1);o1=vec4(normalize(nrm).xy*.5+.5,0,0.);return;}
  float g=A.r+wob*.42,worn=A.b+wob*.35;if(worn>.3)g=min(g,.3-(worn-.3)*.3);
- if(g>.34||worn>.5)discard;
- vec4 big=lump(p,vec2(7.,5.4),0.);float hc=h21(big.xy+5.),s=life(big.xy*vec2(7.,5.4)+vec2(3.5,2.7),hc),cz=B.r+wob*.35,sz=B.g+wob*.35;
+ vec4 big=lump(p,vec2(7.,5.4),0.);float ok=takes(crumb(big.xy*vec2(7.,5.4)+vec2(3.5,2.7)));
+ if(g>.34||worn>.5&&ok<.5)discard;float hc=h21(big.xy+5.),s=life(big.xy*vec2(7.,5.4)+vec2(3.5,2.7),hc),cz=B.r+wob*.35,sz=B.g+wob*.35;
  if(worn>.27)s=min(s,.58);                                             // trodden edges stay brown
  float damp=smoothstep(.3,.6,S.b+(vn(p/6.)-.5)*.3);
  if(s<.17){ // dead: hairline cracks run on across the smooth places, fainter than the great ones
