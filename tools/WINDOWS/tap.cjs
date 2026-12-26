@@ -1,0 +1,6 @@
+module.exports=async({p})=>{await p.waitForFunction(()=>Game.ready&&G.me,null,{timeout:30000});console.log(await p.evaluate(()=>{calm();Game.draw=()=>{};const l=G.land,m=G.me,out=[];G.hour=11;G.sprig=0;G.inv.trims=[];let O;Game.aimMouse=()=>{Game.over=O};const at=(x,y)=>({x:x|0,y:y|0,i:l.I(x,y),wx:x,wy:y});
+const press=(o,sec)=>{O=Game.over=o;m.go=null;m.sw=0;mouse.down=true;Game.click(true);for(let i=0;i<sec*20;i++)Game.frame(.05);mouse.down=false;const ps=Stomp.pose();for(let i=0;i<12;i++)Game.frame(.05);return ps};
+const[sx,sy]=l.spring,f=[[1,0],[-1,0],[0,1],[1,1]].find(([a,b])=>Game.free(l,sx+a,sy+b));for(const[t,n]of[['','empty hand'],['hand','hand']])for(const sec of[.1,1]){m.x=sx+f[0]+.5;m.y=sy+f[1]+.7;G.tool=t;G.cup=0;press(at(sx+.5,sy+.6),sec);out.push(n+' on water, pressed '+sec+' s: water in hands '+(G.cup>0))}G.cup=0;
+G.tool='';const T=l.ex.chop.t.find(t=>t.ax);if(T){m.x=T.x-1.1;m.y=T.y+.1;const o=at(T.x,T.y-.3);out.push('axe tree sees '+(Game.thing(o)||{}).t);press(o,.8);out.push('axe tree pressed 0.8 s: axe taken '+!!G.gear.axe)}
+// nobody is stepped on
+const P=l.beasts[0]||{x:m.x+1,y:m.y,k:'x'};const t0=Game.thing;for(const t of['person','beast','herd','hnt','wild']){Game.thing=()=>({t,x:m.x+1,y:m.y});out.push(t+' can be stamped: '+!!Stomp.other(at(m.x+1,m.y),l))}Game.thing=t0;return out.join('\n|')}))}

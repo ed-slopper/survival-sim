@@ -3,14 +3,18 @@
 // Other things take it their own way (knock.js). A short press is what it always was. Letting go before the foot falls puts the leg down again and nothing has happened
 const Stomp=(()=>{
 const HOLD=2,TAP=.28,TWIST=1.15;
-let h=null,s=null,flat=[];
+let h=null,s=null,flat=[],again=0;
 const mx=Math.max,mn=Math.min;
 const empty=()=>!(G.cup>0)&&!G.sprig&&(G.tool===''||G.tool==='hand'||G.tool==='seed'&&!curSeed()&&!G.inv.trims.length);
 // which plant is under the hand: a grown one, a young one or a bed. A trunk is work for an axe
 const find=(o,l)=>{if(!o||!l||l.deep||l!==G.land)return-1;const T=Game.thing(o);let i=-1;if(T){if((T.t==='pluck'||T.t==='fruit')&&T.i!==undefined)i=T.i;else return-1}else for(const j of[o.i,o.i+l.W])if(i<0&&j<l.N&&(l.live[j]||l.plots.has(j)))i=j;
  if(i<0||l.can[i]||l.solid[i])return-1;if(l.live[i]){const q=Chop.find({x:i%l.W,y:i/l.W|0,i,wx:i%l.W+.5,wy:(i/l.W|0)+.6},l);if(q&&(q.i===i||q.T&&q.T.i===i))return-1}return i};
-// anything else a foot can come down on: stones, wood, puddles, bare ground. Where hands can dig, holding still digs
-const other=(o,l)=>{if(!o||!l||l.deep||l!==G.land)return null;const q=Knock.at(o,l);if(!q||q.T||q.wall||q.k==='plant'||q.p&&/church|face|column|window|deadtree|wfront|wside|fire|chest|ladder/.test(q.p.t))return null;if(q.k==='earth'&&!Care.still(l,o))return null;if((q.flat||q.k==='water')&&!Game.reach(q.x,q.y,1.9))return null;return q};
+// anything else a foot can come down on: everywhere, whatever is there. A tap digs, takes or opens as always; holding on stamps. Never on anybody: people and animals are left alone
+const BODY=['person','beast','herd','hnt','wild'],MADE={scrap:'metal',hearth:'stone',climb:'stone',pass:'stone',back:'stone',cave:'stone',cmouth:'stone',vault:'stone',hole:'earth',sink:'earth',cup:'earth'};
+const other=(o,l)=>{if(!o||!l||l!==L())return null;const wx=o.wx===undefined?o.x+.5:o.wx,wy=o.wy===undefined?o.y+.6:o.wy,T=Game.thing(o);if(T&&BODY.includes(T.t))return null;if(l.deep){if(!l.in(wx,wy)||!Game.reach(wx,wy,1.9))return null;return{k:l.water[o.i]?'water':'stone',x:wx,y:wy,flat:1,i:o.i,w:.6,tap:T?1:0}}
+ let q=Knock.at(o,l);if(!q){q={k:T&&MADE[T.t]||'wood',x:wx,y:wy+(T?.2:0),flat:T?0:1,i:o.i,w:.6}}if((q.flat||q.wall||q.k==='water')&&!Game.reach(wx,wy,1.9))return null;
+ // let go before the foot falls, and it was an ordinary press after all
+ if(T||q.p||q.k==='water'||q.k==='earth'&&!Care.still(l,o))q.tap=1;return q};
 // the first plant gone: the nearest one is home now. If it was the last of all, its root lives on and a sprout comes out when the ground has settled
 const home=l=>{if(l.n&&typeof Drain!=='undefined'&&Drain.hold(l))return 0;const W=l.W,h=l.homeI;let b=-1,bd=1e9;for(let i=0;i<l.N;i++)if(l.live[i]&&i!==h){const d=(i%W-h%W)**2+((i/W|0)-(h/W|0))**2;if(d<bd){bd=d;b=i}}if(b>=0){l.homeI=b;l.plantAt=[b%W,b/W|0];Start.stOf(l).home=b;l.root[b]=255;return 0}l.live[h]=G.species[0].id;l.age[h]=0;l.root[h]=255;return 1};
 const under=(l,i)=>{for(const q of flat)if(q.last===i+1&&q.l===l&&G.time-q.t<13&&G.time>=q.t)return true;return false};
@@ -18,15 +22,19 @@ const spot=(l,i)=>l.live[i]?Seeds.foot(i,l):{x:i%l.W+.5,y:(i/l.W|0)+.86};
 const busy=()=>!!s,pace=()=>s?0:1;
 const pose=()=>{if(!s)return'';const t=s.t;if(s.hit===undefined)return'stomp'+(t<.3?0:t<.75?1:t<1.2?2:(t*9|0)%2?3:2);const u=t-s.hit;return'stomp'+(s.end?u<.12?4:7:u<.3?4:u<TWIST?5+((u-.3)/.2|0)%2:7)};
 const drop=()=>{h=null;if(s&&s.hit===undefined)s=null};
-function start(l,i,q){const m=G.me,f=q||spot(l,i),r=q&&!q.flat?q.w+.1:.58,sd=m.x<f.x?-1:1;for(const d of[sd,-sd]){const x=f.x+d*r,y=f.y+.02;if(!Game.free(l,Math.floor(x),Math.floor(y-.1)))continue;s={l,i,q,t:0,x,y,f:-d,fx:f.x,fy:f.y};m.go=null;m.vx=m.vy=0;m.dir=2;m.flip=d>0;m.aim=d>0?Math.PI:0;Juice.sound('legup');return}const z=h;h=null;if(z&&z.q&&z.q.k==='water'){Game.over=z.o;z.was.call(Game,true)}}
+function start(l,i,q){const m=G.me,f=q||spot(l,i),r=q&&!q.flat?q.w+.1:.58,sd=m.x<f.x?-1:1;if(!l.deep)for(const d of[sd,-sd]){const x=f.x+d*r,y=f.y+.02;if(!Game.free(l,Math.floor(x),Math.floor(y-.1)))continue;s={l,i,q,t:0,x,y,f:-d,fx:f.x,fy:f.y};m.go=null;m.vx=m.vy=0;m.dir=2;m.flip=d>0;m.aim=d>0?Math.PI:0;Juice.sound('legup');return}
+ // no room beside it: from where one stands
+ if(!q){h=null;return}s={l,i,q,t:0,x:m.x,y:m.y,f:-sd,fx:f.x,fy:f.y};m.go=null;m.vx=m.vy=0;m.dir=2;m.flip=sd>0;m.aim=sd>0?Math.PI:0;Juice.sound('legup')}
 function land(){if(s.q){s.hit=s.t;h=null;Knock.hit(s.q,s.l,'foot');s.end=s.q.k==='earth'||s.q.k==='pebble'?0:.42;return}const{l,i,fx,fy}=s,id=l.live[i],p=l.plots.get(i),sp=SP(id||p&&p.sp);s.hit=s.t;h=null;if(!sp||!id&&!p)return;
  const big=id&&Plant.grown(i);flat.push({l,x:fx,y:fy,sp,st:big?2:id?1:0,t:G.time,f:s.f});if(p)l.plots.delete(i);l.live[i]=0;l.age[i]=0;l.root[i]=0;if(l.sd)l.sd[i]=0;if(i===l.homeI){typeof Deeds!=='undefined'&&Deeds.add('snuff');if(home(l))flat[flat.length-1].last=i+1}l.count();l.dirty=true;
  const rp=leafRamp(sp);Juice.stop(.07);Juice.shake(3.6);Juice.dust(fx,fy,18,l.L.dirt[1]);Juice.shed(fx,fy,.5,.7,big?16:7,rp);for(let k=0;k<(big?16:8);k++){const a=k/8*Math.PI+rnd()*.4;Juice.bit({x:fx,y:fy,z:.15,vx:Math.cos(a)*(1.5+rnd()*2.4),vy:Math.sin(a)*(.6+rnd()),vz:.8+rnd()*1.8,g:9,c:rp[1+R.int(4)],w:rnd()<.5?2:1,l:.8})}
  Juice.sound('stamp');Juice.sound('squish');if(!Game.manual)setTimeout(()=>Game.save(),60)}
 function tick(l,dt){const m=G.me;flat=flat.filter(q=>q.l===l&&G.time-q.t<14&&G.time>=q.t);
- if(s&&s.l!==l||l.deep||UI.open||UI.talking||Game.busy){h=s=null;return}
+ if(s&&s.l!==l||UI.open||UI.talking||Game.busy){h=s=null;again=0;return}
+ // pressed again while the last one was still ending: that one counts
+ if(again&&!s){again=0;if(mouse.down&&Game.over)Game.click(true)}
  if(h){h.t+=dt;const mvd=keys.w||keys.a||keys.s||keys.d||Input.ax||Input.ay;
-  if(!mouse.down){const q=h;drop();if((q.t<TAP||q.q&&q.q.k==='water')&&!s){Game.over=q.o;q.was.call(Game,true)}}
+  if(!mouse.down){const q=h;drop();if((q.t<TAP||q.q&&q.q.tap)&&!s){Game.over=q.o;q.was.call(Game,true)}}
   else if(mvd||!empty()||!h.q&&!(l.live[h.i]||l.plots.has(h.i)))drop();
   else if(!s&&h.t>=TAP){const f=h.q||spot(l,h.i);if(!m.go&&Math.hypot(m.x-f.x,m.y-f.y)<(h.go?2.7:1.75))start(l,h.i,h.q);else if(!h.go){h.go=1;Game.walk(h.o,f.x+(m.x<f.x?-.7:.7),f.y+.02);if(m.go)m.go.none=1}else if(!m.go)drop()}}
  if(!s)return;const t0=s.t;s.t+=dt;m.vx=m.vy=0;m.go=null;
@@ -36,5 +44,7 @@ function tick(l,dt){const m=G.me;flat=flat.filter(q=>q.l===l&&G.time-q.t<14&&G.t
  if(u>TWIST+.18)s=null}
 // what is left of it lies flat and fades into the ground
 function draw(l,e){for(const q of flat){const a=G.time-q.t,tw=a>.3&&a<TWIST?((a-.3)/.2|0)%2?1.5:-1.5:0;GL.sprite(plantSprite(q.sp,q.st,0),q.x*TS+tw,q.y*TS+1,{sx:1.25,sy:.2,mul:[.72,.62,.5],a:a<9?1:mx(0,1-(a-9)/5),flat:1,sink:0,z:q.y*TS-5})}}
-const click=Game.click;Game.click=function(first){if(s)return;if(h&&!first)return;if(first){h=null;const l=G.land,o=this.over;if(empty()&&!UI.open){const i=find(o,l);const q=i<0?other(o,l):null;if(i>=0||q){h={i,q,o,t:0,was:click};G.me.go=null;return}}}return click.call(this,first)};
-return{under,other,tick,draw,pose,pace,busy,find,empty,HOLD}})();
+// a press on water: letting go takes it into the hands, holding on stamps in it
+const take=(o,f)=>{if(s){again=1;return true}if(!empty()||UI.open)return false;const q=other(o,L());if(!q)return false;q.tap=1;h={i:-1,q,o,t:0,was:f};G.me.go=null;return true};
+const click=Game.click;Game.click=function(first){if(s){if(first)again=1;return}if(h&&!first)return;if(first){h=null;const l=L(),o=this.over;if(empty()&&!UI.open){const i=find(o,l);const q=i<0?other(o,l):null;if(i>=0||q){h={i,q,o,t:0,was:click};G.me.go=null;return}}}return click.call(this,first)};
+return{under,other,take,tick,draw,pose,pace,busy,find,empty,HOLD}})();

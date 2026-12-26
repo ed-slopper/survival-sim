@@ -77,7 +77,8 @@ const Sound={
   hit(S,k,p){return S.f('hit',p)&&(k?S.n('gui',4,p,{v:.35,at:.03}):true)},
   pet(S,k,p){if(!S.n('kal',6+k%3,p,{v:.26}))return false;S.run('kal',[7+k%3,8+k%3],p,{at:.08,gap:.08,v:.26});return true},
   seedfall(S,k,p){return S.f('seedfall',p,{at:.3})},perk(S,k,p){return S.f('perk',p)},
-  step(S,k,p){return S.f(k?'step1':'step0',p)},
+  // your own feet: a soft, dull pat, well under everything else
+  step(S,k,p){return S.f(k?'step1':'step0',{...p,lp:k?1100:750},{v:.6,rate:.84})},
   no(S,k,p){return S.n('gui',-7,p,{v:.09,d:.09})},
   // a key on glass: a tick, a little body under it, gone in a fiftieth of a second. Always the same pitch
   ui(S,k,p){const a=Juice.ac;if(!S.clk)S.clk=[0,1,2].map(v=>{const R=a.sampleRate,n=R*.03|0,b=a.createBuffer(1,n,R),d=b.getChannelData(0);let l=0;for(let i=0;i<n;i++){const t=i/R;l+=((Math.random()*2-1)-l)*.45;d[i]=Math.min(1,t/.0004)*(l*.9*Math.exp(-t/.0016)+Math.sin(TAU*(1040+v*35)*t)*.3*Math.exp(-t/.003)+Math.sin(TAU*210*t)*.42*Math.exp(-t/.0055))}return b});return S.play(S.clk[Math.random()*3|0],p,{exact:1,v:.2})},
