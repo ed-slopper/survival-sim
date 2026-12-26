@@ -6,7 +6,7 @@ const HIGH=Water.DEEP,AIR=.62,PX=4.6,LOW=1.5,STEP=1.05,PEAK=HIGH+.35,g=8*PEAK/(A
 let z=0,v=0,air=0,crouch=0,land=0,buf=0,push=0,rip=0,where=null;
 const out=l=>!!l&&l===G.land&&!G.deep&&!l.kind;
 // a boulder is ground too, only higher: you can come down on it, and in the air you pass over it
-const TOP=2,rock=(l,i)=>out(l)&&Boulder.has(l,i)&&!!l.solid[i];let hop=-1,stay=0;
+const TOP=2,rock=(l,i)=>out(l)&&Boulder.has(l,i)&&!!l.solid[i]&&!Boulder.tall(l,i);let hop=-1,stay=0;
 const floor=(l,x,y)=>{if(!out(l)||!l.in(x,y))return 0;const i=l.I(x,y);return rock(l,i)?TOP:-Water.depth(l,i)},here=l=>floor(l,G.me.x,G.me.y-.1);
 // water you can stand in: only where somebody dug
 const wet=(l,i)=>out(l)&&Water.depth(l,i)>0;

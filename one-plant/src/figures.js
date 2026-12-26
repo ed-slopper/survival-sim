@@ -65,7 +65,7 @@ const WALK=[[7,0,-.35],[4,0,0],[1,0,0],[-3,-.2,.12],[-6.5,-1.4,.55],[-5.4,-3.2,.
 const step=fr=>{const u=((fr%4)+4)%4*2,i=u|0,a=WALK[i],b=WALK[(i+1)%8];return a.map((v,k)=>lerp(v,b[k],u-i))};
 // p = the pose: hip/chest/lean shifts, tS/tH tilt, fL/fR feet, hL/hR hands from the ground point, aL/aR hands from the shoulder (13 = arm's length), dy = hips lower
 function skel(L,dir,fr,p={}){const b={...BODY,...L.body},walk=fr!=null,s={b,dir,fr,walk,p},side=dir==='side',back=dir==='back',ks=b.leg/21,seat=p.seat;
- const ph=walk?fr*Math.PI/2:0,bob=walk?-(1-Math.abs(Math.cos(ph)))*1.1+(p.dy||0):p.dy||0,hx=p.hip||0,hy=seat!=null?seat+1.6:b.leg-bob;
+ const ph=walk?fr*Math.PI/2:0,bob=walk?-(1-Math.abs(Math.cos(ph)))*1.1+(p.dy||0):p.dy||0,hx=(p.hip||0)+(walk&&!side?-.9*Math.sin(ph):0),hy=seat!=null?seat+1.6:b.leg-bob;
  const hip=V(GX+hx+(seat!=null&&side?-3.4:0),GY-hy),lean=(p.lean||0)+(side?b.stoop*1.1+(walk?.8:0):0);
  const top=V(hip[0]-hx+(p.chest||0)+lean,GY-hy-b.tor+(b.stoop*.4)+Math.abs(p.lean||0)*.3+(p.ty||0));s.hip=hip;s.top=top;s.tS=p.tS||0;s.tH=p.tH||0;
  // cloth space: u across the body (-1..1), v down it (0 shoulder, 1 hip, more = skirt)
@@ -80,14 +80,14 @@ function skel(L,dir,fr,p={}){const b={...BODY,...L.body},walk=fr!=null,s={b,dir,
  const lg=(i,sd)=>{const hs=Math.min(b.hi*.5,3.7),h=side?add(hip,i?-.4:.4,.6):add(hip,sd*hs,.6+sd*Math.tan(s.tH)*2),len=b.leg-2.6;let ft,roll=0,knee;
   const t=i?p.fR:p.fL;if(seat!=null){if(side){ft=V(hip[0]+LT+(i?1.2:-.6)+(t?t[0]:0),GY-(p.fy||0))}else{ft=V(GX+sd*(hs+.6),GY+(back?-1.4:.4)-(p.fy||0));knee=V(GX+sd*(hs+1.1),hip[1]+(back?1:2.4));if(p.cross){const c=p.cross*ks;knee=V(GX+sd*(hs+4.6*c),GY-2.8-seat*.5);ft=V(GX-sd*(back?-1.5:2.4)*c,GY+(back?-1:i?.2:-.6))}}}
   else if(side){const q=t?t:walk?step(fr+(i?2:0)):[i?-1.6:1.4,0,0];ft=V(GX+q[0]*ks,GY+(q[1]||0)*ks);roll=q[2]||0}
-  else if(t)ft=V(GX+t[0],GY+t[1]);else{const sp=Math.min(b.hi*.62+.3,hs+1.4);if(walk){const q=step(fr+(i?2:0)),d=back?(q[0]+6.5)/13.5:(7-q[0])/13.5;ft=V(GX+sd*sp*.92,GY-d*1.7*ks+q[1]*.62*ks)}else ft=V(GX+sd*sp,GY-(i?.6:0))}
+  else if(t)ft=V(GX+t[0],GY+t[1]);else{const sp=Math.min(b.hi*.62+.3,hs+1.4);if(walk){const q=step(fr+(i?2:0)),d=back?(q[0]+6.5)/13.5:(7-q[0])/13.5;ft=V(GX+sd*sp*(q[1]<-2?.74:.88),GY+(back?.4:.9)-d*3.3*ks+q[1]*1.15*ks);if(q[1]<-2)knee=V(h[0]+sd*.7,lerp(h[1],ft[1]-2.6,.56)+(back?-.6:.5))}else ft=V(GX+sd*sp,GY-(i?.6:0))}
   const an=add(ft,side?-Math.sin(roll):0,-2.6),dl=Math.hypot(an[0]-h[0],an[1]-h[1]),sl=side?Math.max(dl/2+.15,len*.5+.1):dl/2+(i?.08:.02),kn=knee||ik(h,an,sl,sl,side?-1:sd>0?-1:1);return{h,kn,an,ft,roll}};
  s.legL=lg(0,-1);s.legR=lg(1,1);
  // arms. L is the one on the left of the picture; in side view L is near, R is far
  const ka=(b.up+b.fo)/13,am=(i,sd)=>{const S=side?add(top,i?.8:-.4,2.2):s.T(sd*1.02,.13);let H=i?p.hR:p.hL;const A=i?p.aR:p.aL;if(A)H=add(S,A[0]*ka,A[1]*ka);else if(H)H=V(GX+H[0],GY+H[1]);
-  else if(side){const sw=walk?-4.5*Math.cos(ph)*(i?-1:1):0;H=add(S,sw+1,b.up+b.fo-1-Math.abs(sw)*.22)}else{const sw=walk?1.6*Math.cos(ph)*(i?-1:1)*(back?-1:1):0;H=add(S,sd*1.7,b.up+b.fo-1.2+sw)}
+  else if(side){const sw=walk?-4.5*Math.cos(ph)*(i?-1:1):0;H=add(S,sw+1,b.up+b.fo-1-Math.abs(sw)*.22)}else{const sw=walk?Math.cos(ph)*(i?-1:1)*(back?-1:1):0;H=add(S,sd*(1.7-Math.max(0,-sw)*1.5),b.up+b.fo-1.6+(sw>0?sw*.6:sw*3.1))}
   const d=Math.hypot(H[0]-S[0],H[1]-S[1]),mx=b.up+b.fo;if(d>mx)H=mid(S,H,mx/d);
-  let E=ik(S,H,b.up,b.fo,side?1:-sd);if(!side){const E2=ik(S,H,b.up,b.fo,sd),q=e=>e[1]+(e[0]-S[0])*sd*.75;if(q(E2)>q(E))E=E2}return{S,E,H}};
+  let E=ik(S,H,b.up,b.fo,side?1:-sd);if(!side){const E2=ik(S,H,b.up,b.fo,sd),q=e=>e[1]+(e[0]-S[0])*sd*.75;if(q(E2)>q(E))E=E2;if(walk&&!A&&!(i?p.hR:p.hL))E=V(lerp(S[0],H[0],.5)+sd*1.1,lerp(S[1],H[1],.54))}return{S,E,H}};
  s.armL=am(0,-1);s.armR=am(1,1);s.t=side?1:(L.turn||1);return s}
 
 // ---------- 3. LIMBS
