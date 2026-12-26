@@ -13,6 +13,8 @@ const holds=()=>G.cup>0||G.tool==='can'&&G.water>=1;
 const thirsty=(l,i)=>{if(!l||l.deep||l.rain||!holds())return false;const p=l.plots.get(i);if(p)return!p.wet&&!p.ready&&!Tend.near(l,i);if(!l.live[i])return false;
  // every plant likes water from you once a day; where that is not counted, dry ground decides
  return Tend.on(l)?!Tend.today(l,i):!(l.wet[i]>.3)};
+// a hole somebody dug: one can throw the water in there, whether it needs any or not
+const hole=(l,i)=>!!l&&!l.deep&&l===G.land&&G.cup>0&&!l.solid[i]&&Water.depth(l,i)>0;
 // the hands give to every tile the water reaches, each one as if it had been poured on by itself
 const pour=Water.pour;Water.pour=function(x,y,n=0){if(n>0||!(G.cup>0))return pour.apply(this,arguments);const T=Water.spread(x,y),r=pour.apply(this,arguments);if(r)for(const[a,b]of T.slice(1))pour.call(this,a,b,1);return r};
 const wake=()=>{idle=0;if(hid){hid=0;document.body.classList.remove('nobelt')}};
@@ -28,4 +30,4 @@ if(typeof Belt!=='undefined')for(const k of['roll','hand']){const f=Belt[k];Belt
 addEventListener('mousemove',e=>{if(e.target&&e.target.closest&&e.target.closest('#bar'))wake()});
 addEventListener('keydown',e=>{if(/^[0-9]$/.test(e.key))wake()});
 const f=Game.frame;Game.frame=function(dt){const r=f.apply(this,arguments);if(G.land&&G.me&&!this.demo)tick(Math.min(.1,dt||0));return r};
-return{fresh,thirsty,wake,BLUE,get hidden(){return!!hid},get idle(){return idle}}})();
+return{fresh,thirsty,hole,wake,BLUE,get hidden(){return!!hid},get idle(){return idle}}})();
