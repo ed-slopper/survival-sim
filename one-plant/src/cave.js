@@ -109,7 +109,7 @@ const near=(l,x,y,r=2.6)=>sunks(l).find(q=>hy(x-q.x-.5,(y-q.y-.5)*1.2)<r);
 const owns=(l,o)=>!!near(l,o.wx,o.wy);
 function digPit(l,q){const m=G.me,s=st(l,q.v),p=s.pit;if(m.sw>.05||s.open)return;m.sw=G.tools&&!tooled()?.42:.34;m.swT=G.time;if(tooled())G.tool=UI.slots&&UI.slots.some(x=>x.k==='shovel')?'shovel':G.tool;Game.face(q.x+.5,q.y+.5);const D=l.L.dirt;
  if(p.w){Juice.sound('splash');for(let k=0;k<9;k++)Juice.drop(q.x+.5+(rnd()-.5)*1.6,q.y+.5+(rnd()-.5));GL.ripple&&GL.ripple((q.x+.5)*TS,(q.y+.8)*TS,.8);return}
- p.q+=power();s.hit=G.time;Juice.sound('dig');Juice.dust(q.x+.5+(rnd()-.5)*1.5,q.y+1+(rnd()-.5)*.5,9,D[rnd()<.5?0:1]);Juice.shake(.6);G.inv.dirt=tooled()?mn(99,(G.inv.dirt||0)+(p.q%3?0:1)):G.inv.dirt;
+ p.q+=power();s.hit=G.time;Juice.sound('dig');Juice.dust(q.x+.5+(rnd()-.5)*1.5,q.y+1+(rnd()-.5)*.5,9,D[rnd()<.5?0:1]);Juice.shake(.6);if(CARRY_DIRT)G.inv.dirt=tooled()?mn(99,(G.inv.dirt||0)+(p.q%3?0:1)):G.inv.dirt;
  if(p.q<QUOTA)return;p.q=0;p.n++;p.d=G.day;
  if(p.n<DAYS){p.w=1;s.fillT=G.time;Juice.sound('fill');return}
  // through
