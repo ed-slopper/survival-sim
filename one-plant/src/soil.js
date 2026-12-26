@@ -47,7 +47,7 @@ const Soil={life(l,v){if(!l.v3||l.deep)return v;const x=Start.stOf(l);if(x.pc===
  cue(i){const l=L();if(!this.aims()||l.deep||l.live[i]||l.water[i]||l.plots.has(i))return null;return this.takes(l,i)?null:[.74,.66,.66]},
  draw(l,e){if(l.deep)return;for(const d of this.mood(l).dung){if(d.x<e.x0||d.x>e.x1||d.y<e.y0||d.y>e.y1)continue;GL.sprite(Atlas.get('dung'+d.k+(d.d>1?1:0),()=>dungArt(d.k,d.d>1)),d.x*TS,d.y*TS,{sink:0,flat:1,z:d.y*TS-6})}
   this.drawPockets(l,e);
-  const o=Game.over;if(!o||UI.open||Game.paused||Game.demo||!this.aims()||G.tool==='grow'||l.live[o.i]||l.water[o.i]||l.plots.has(o.i)||Game.thing(o))return;if(this.takes(l,o.i)){const r=Game.reach(o.x+.5,o.y+.7);GL.sprite(Atlas.get('takes',takesArt),(o.x+.5)*TS,(o.y+.8)*TS,{sink:0,flat:1,z:o.y*TS,a:r?1:.55})}},
+  const o=Game.over;if(!o||UI.open||Game.paused||Game.demo||!this.aims()||G.tool==='grow'||l.live[o.i]||l.water[o.i]||l.plots.has(o.i)||Game.thing(o))return;/* faded where nothing can be planted */GL.sprite(Atlas.get('takes',takesArt),(o.x+.5)*TS,(o.y+.8)*TS,{sink:0,flat:1,z:o.y*TS,a:this.takes(l,o.i)?1:.3})},
  // ---- what the graphics card needs: r life, g moss in the cracks, b damp
  send(l){const N=l.N,a=l.tS||(l.tS=new Uint8Array(N*4)),m=this.moss(l);for(let i=0;i<N;i++){const k=i*4;a[k]=l.soil[i]*255;a[k+1]=0;a[k+2]=(l.rain?1:l.wet[i])*255;a[k+3]=l._pk&&l._pk[i]?100:255}GL.data('dS',l.W,l.H,a,true);this.on=l}
 };

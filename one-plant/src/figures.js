@@ -344,6 +344,8 @@ function build(L0,dir='front',fr=null,act,o={}){const big=act==='portrait',L=lea
    else{p[A]=[-sd*1,7.2];const ln=s=>{const q=s['arm'+a];return[add(q.H,-sd*1.6,4.6*ka),add(q.S,sd*4.8*ka,-13*ka)]};jobs.push(['first',s=>PROP.tool(f,it,...ln(s),-sd)],[a,s=>{const q=s['arm'+a],[A1,B1]=ln(s),k=clamp((A1[1]-q.S[1])/(A1[1]-B1[1]));f.paint(f.line([A1,mid(A1,B1,k)],1.7),'#a4672e',{t:3.2,c:.5})}])}}};
  if(main)hold(main,M);if(off)hold(off,O);
  if(still&&!big){if(L.hL&&!(o.free&&L.hand))hn.L=L.hL;if(L.hR&&!off&&!(o.free&&L.off))hn.R=L.hR}
+ // one arm bent, for the thing that was chosen on the belt. Where that hand ends up is told to whoever draws the thing (held.js)
+ if(o.hold){delete p['h'+M];p['a'+M]=side?[6.8,7.8]:[sdOf(M)*3.6,7.8];hn[M]='fist'}
  // things on the back
  if(!asleep&&act!=='sit')for(const it of slung){if(it==='quiver')jobs.push([back?'top':'first',s=>PROP.quiver(f,s,side?-1.05:back?-1:1)]);else if(it==='pack'||it==='ruck')jobs.push([back?'top':'body',s=>PROP[it](f,s)]);else if(it==='bow')jobs.push([back?'top':'first',s=>PROP.bowback(f,s)]);
   else if(it==='guitar')jobs.push([back?'top':side?'top':'first',s=>{const[x,y]=s.T(side?-1.2:0,.5);PROP.guitar(f,[x+(front?1:-1),y+4],[x+(side?-3:front?-6.4:5),y-(front?11:8)])}],[front?'body':'none',s=>W_.strap(f,s,'#6a4a30')])}
@@ -392,6 +394,7 @@ function build(L0,dir='front',fr=null,act,o={}){const big=act==='portrait',L=lea
   if(act==='carry')for(const j of jobs)if(!side)j[1]=s=>(o.load||L.load||'crate')!=='none'&&PROP.load(f,s.hip[0],GY-st-5,o.load||L.load||'crate')}
  const s=skel(L,dir,ph,p);s.skin=L.skin;s.L=L;s.play=0;
  const xf=big?{k:2.7,ox:s.head[0]+.2-32/2.7,oy:s.head[1]-42/2.7}:null,f=big?new Fig(64,64,xf):new Fig(112,84);if(big)f.cx=32;else f.cx=GX;f.shoe=L.shoe;if(chair)chairBack(f,s,L.chair,(fr||0)*.5);
+ if(o.hold){const h=s['arm'+M].H;f.hand=[h[0]-GX,h[1]-GY-1]}
  for(const[l,fn]of jobs)if(lay[l])lay[l].push(fn);const run=l=>{for(const fn of lay[l])fn(s)};
  const sk=L.skin,mA=s['arm'+M],oA=s['arm'+O];
  if(asleep&&!o.bare){const[x,y]=s.head;f.paint(f.soft([[x-9.6,y-8],[x-8,y-10],[x,y-10.6],[x+8,y-10],[x+9.6,y-8],[x+9.6,y],[x+8,y+2],[x-8,y+2],[x-9.6,y]]),'#d8ccb4',{t:3.2,round:1,c:.3})}
@@ -639,11 +642,11 @@ const layPose=(L,p,n)=>{const q=layAt(L,n),c=Math.cos(q.phi),s=Math.sin(q.phi),k
  const w=clamp(q.u/.4),f=smooth(flat);p.aL=[lerp(lerp(.6,7.4,w),5,f),lerp(lerp(12.2,9,w),9.2,f)];if(flat>0){p.aR=[lerp(p.aR[0],5.8,f),lerp(p.aR[1],7.6,f)]}
  p.hx=lerp(0,1.3,Math.sin(clamp(q.u)*Math.PI));p.hy=lerp(0,1,Math.sin(clamp(q.u)*Math.PI));p.bend=1};
 const figure=(k,dir=0,f=0,pose='',o={})=>{const L=of(k);if(L.baby){if(pose==='bed')return head_(babe(L,0,{shut:1}).done(GY+1),12);const s=babe(L,0,{shut:pose==='sleep'||pose==='bed'||pose==='blink'}).done(GY+1);return cell(s,1)}
- const kid=k.age==='child'||k.age==='kid',D=DIRN[dir]||'front',m=/^([a-z]*)(\d*)$/.exec(pose||''),n=+m[2]||0;let act=m[1],fr=f?f-1:null;if(!act)act=f?'walk':'idle';else if(act==='carry'||act==='lift'){}else if(act==='metal'){act='carry';o={...o,load:'metal',free:1}}else if(act==='cup')o={...o,cup:n};else if(act==='chop'||act==='hew'){o={...o,axe:act,tool:'axe'};act='dig';fr=n}else if(act==='lay'){o={...o,lay:n,free:1};fr=null}else if(act==='rest'){act='sit';fr=null;o={...o,seat:[7,3.4,.6][n],ground:n+1}}else fr=n;
+ const kid=k.age==='child'||k.age==='kid',D=DIRN[dir]||'front',m=/^([a-z]*)(\d*)$/.exec(pose||''),n=+m[2]||0;let act=m[1],fr=f?f-1:null;if(!act)act=f?'walk':'idle';else if(act==='carry'||act==='lift'){}else if(act==='hold'||act==='holdb'){o={...o,hold:1,free:1};act=f?'walk':act==='holdb'?'blink':'idle'}else if(act==='metal'){act='carry';o={...o,load:'metal',free:1}}else if(act==='cup')o={...o,cup:n};else if(act==='chop'||act==='hew'){o={...o,axe:act,tool:'axe'};act='dig';fr=n}else if(act==='lay'){o={...o,lay:n,free:1};fr=null}else if(act==='rest'){act='sit';fr=null;o={...o,seat:[7,3.4,.6][n],ground:n+1}}else fr=n;
  if(act==='bow')act='idle';if(act==='sleep')return{...draw_(L,'front',null,'idle',{shut:1,free:1}),sh:0};
  if(act==='bed'){const s=build(L,'front',null,'sleep',{bare:1}).done(GY+1),y=GY-(L.body.leg+L.body.tor+(L.body.neck||2)),n=s.h-1-(s.foot||0)-(GY+1-y)-1;return head_(s,n)}
  if(act==='carry')o={load:'none',...o};if(o.free&&act==='walk'||o.free&&act==='idle')o={...o,free:1};
- return cell(draw_(L,D,fr,act,o),kid)};
+ if(o.hold){const b=build(L,D,fr,act,o),r=cell(b.done(GY+1),kid);r.hand=b.hand;return r}return cell(draw_(L,D,fr,act,o),kid)};
 // only a sleeping head, for a bed that brings its own blanket: 32 x 24, the crown on the first row
 function head_(s,rows){const W=32,H=24,c=new ImageData(W,H),n=new ImageData(W,H),o=(s.w-W)>>1;for(let y=0;y<Math.min(H,rows,s.h);y++)for(let x=0;x<W;x++){const q=x+o;if(q<0||q>=s.w)continue;const a=(y*s.w+q)*4,b=(y*W+x)*4;for(let i=0;i<4;i++){c.data[b+i]=s.c.data[a+i];n.data[b+i]=s.n.data[a+i]}}return{w:W,h:H,c,n,foot:0,sh:0}}
 const draw_=(L,D,fr,act,o)=>build(L,D,fr,act,o).done(GY+1);

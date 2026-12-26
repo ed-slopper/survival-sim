@@ -29,6 +29,7 @@ The owner builds only with AI, reads replies on a phone or PC: short, plain, fri
 - Right click on a seed or cutting, on the belt, in the pouch or the bag, opens the plants page at the plant it came from.
 - No Finds page in the menu for now: it gave away what is still to be found. What was found lies in the bag; the Awards page is the place for such things.
 - One square of the ground is one meter; sizes in the game are given in m. With a seed or cutting in the hand a free square is always ground, even where a plant's top reaches over it. An award never covers a message.
+- What is chosen on the belt is seen in the hand (`src/held.js`). The little ghost plant at the mouse is clear where a seed can be planted and faded where it cannot. Clicking a plant or a seedling never puts water in the hands. To sleep one stops in front of the opening, sits down and slides the legs in under the rock.
 - Water: in a new game the first spring lies 10 squares from the soft earth and nothing can be planted beside it at first, so water is carried in the hands (a handful lasts about 15 steps). Whatever stands within 4 squares of open water (spring, pond, filled hole) is watered by itself. Old saves keep their spring where it was.
 - Seeds: a watered plant ripens about three a day, one at a time, only while the player is awake. A night slept through gives none.
 - Slow start: about 4 plants on day 7, 10 on day 14, 25 on day 21, 50 on day 30; out of the ravine on day 25 to 35. (Set before seeds came three times a day; the plant numbers may now be reached sooner.)
