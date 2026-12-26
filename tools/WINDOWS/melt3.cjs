@@ -1,0 +1,3 @@
+module.exports=async({p})=>{const P=process.env.PIC,W=p.viewportSize().width;await p.evaluate(()=>{Game.manual=true;window.START_HANDS=1});await p.evaluate(()=>{for(let i=0;i<20;i++)Game.frame(.05)});await p.click('.maker .go');
+const F=s=>p.evaluate(s=>{for(let i=0;i<Math.round(s*20);i++)Game.frame(.05);return[Sky.on||'ground',Start.lying()?'lies':'up',Start.aching()||'-',document.querySelector('#g').style.filter,(document.querySelector('#stars canvas')||{style:{}}).style.opacity||'-',Game.paused].join(' ')},s);
+await F(12.3);let t=0,i=0;for(const d of[.2,.2,.2,.2,.2,1,2,2,2,3,3,3]){t+=d;const r=await F(d);console.log((t).toFixed(1)+' '+r);await p.screenshot({path:P+'/mg'+W+'_'+(i++)+'.png'})}}

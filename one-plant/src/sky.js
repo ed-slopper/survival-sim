@@ -3,7 +3,7 @@
 // The same way up and down again whenever the garden has earned a new name (title.js), and the main menu hangs there too.
 // Simple on purpose: one scene for all names. SHOW[k] is the place for what one name shall have of its own: {draw(x,W,H,t,h)} is called over the stars
 const Sky=(()=>{
-const SHOW={},DOWN=3.6,FALL=7.4,DARK=.9,DEEP=3.1,UP=2.8,TAIL=.42;
+const SHOW={},DOWN=3.6,FALL=7.4,MELT=3.2,DEEP=2.35,UP=2.8,TAIL=.42;
 let on='',t=0,h=1,k=0,then=null,root=null,cv=null,x=null,pic=null,box=null,st=[],P=3,W=0,H=0,L_=0,veil=0,born_=0,low=null,leave=0,sure=0,mine=null;
 const src=k=>'ui/mix/title'+(k<Title.STEPS.length-1?'_'+k:'')+'.png',ease=u=>u*u*u*(u*(u*6-15)+10),g=()=>document.querySelector('#g');
 const B4=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16),hex=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
@@ -21,11 +21,11 @@ function size(){const p=Math.max(2,Math.round(innerHeight/250)),w=Math.ceil(inne
  for(let i=0;i<W*H/330;i++){const X=r.int(W),y=Math.pow(r.next(),1.15)*L_*.8;st.push([X,y,r.next(),COL[r.int(5)],r.next()<.05?2:0])}
  // a pale band across, only dust-fine
  for(let i=0;i<W*H/150;i++){const u=r.next(),s=(r.next()+r.next()+r.next()-1.5)*H*.2;st.push([Math.floor(u*W),H*.72-u*H*.5+s,.12+r.next()*.2,COL[r.int(3)],0])}}
-// the way down for somebody new: under the stars a sea of clouds, pale on top, darker the deeper one sinks, until there is nothing to see
-function clouds(){const tall=Math.ceil(H*DEEP)+H,c0=document.createElement('canvas');c0.width=W;c0.height=tall;const c=c0.getContext('2d'),im=c.createImageData(W,tall),d=im.data,C=NIGHT.map(hex),r=new Rng(77),K=H/250,put_=(i,q)=>{i*=4;d[i]=q[0];d[i+1]=q[1];d[i+2]=q[2];d[i+3]=255},END=hex('#07050d'),TOP_=['#2b1b42','#4b2e57','#7d4f6c','#b98582','#efc9a8'].map(hex);
+// the way down for somebody new: under the stars a sea of clouds, pale on top, warmer the deeper one sinks, until all is dust in the colour of the ground, and that melts into the ground itself
+function clouds(){const tall=Math.ceil(H*DEEP)+H,c0=document.createElement('canvas');c0.width=W;c0.height=tall;const c=c0.getContext('2d'),im=c.createImageData(W,tall),d=im.data,C=NIGHT.map(hex),r=new Rng(77),K=H/250,put_=(i,q)=>{i*=4;d[i]=q[0];d[i+1]=q[1];d[i+2]=q[2];d[i+3]=255},END=hex('#ea8a5c'),TOP_=['#2b1b42','#4b2e57','#7d4f6c','#b98582','#efc9a8'].map(hex);
  for(let y=0;y<tall;y++)for(let X=0;X<W;X++)put_(y*W+X,C[Math.min(5,Math.floor(Math.min(1,y/(H*1.5))*4.6+B4[(y&3)*4+(X&3)]))]);
  // bank behind bank. Each is one mass: a lumpy top edge that catches the light, and shade gathering under it
- const N=22;for(let n=0;n<N;n++){const u=n/(N-1),y0=H*(1.06+u*1.56),dk=Math.min(1,Math.pow(u*1.05,1.7)),T=TOP_.map(q=>q.map((v,i)=>v*[1-dk*.3,1-dk*.36,1][i]).map((v,i)=>v+(END[i]-v)*dk)),loose=n<4,top=new Float32Array(W).fill(1e6),S=K*(1+u*.5);
+ const N=22;for(let n=0;n<N;n++){const u=n/(N-1),y0=H*(1.06+u*1.56),dk=Math.min(1,Math.pow(u*1.05,1.7)),T=TOP_.map(q=>q.map((v,i)=>v+(END[i]-v)*dk)),loose=n<4,top=new Float32Array(W).fill(1e6),S=K*(1+u*.5);
   for(let k=0,many=Math.round(W/(7*S));k<many;k++){const cx=k/many*W+(r.next()-.5)*10*S,m=vnoise(cx/(46*S)+n*7,n*3+1);if(loose&&m<.56-n*.05)continue;const R=(5+r.next()*8+m*9)*S,cy=y0-m*30*S+(r.next()-.5)*6*S+R*.5;for(let X=Math.max(0,Math.ceil(cx-R*1.15));X<=cx+R*1.15&&X<W;X++){const a=(X-cx)/(R*1.15);top[X]=Math.min(top[X],cy-Math.sqrt(Math.max(0,1-a*a))*R)}}
   for(let X=0;X<W;X++){if(top[X]>1e5)continue;const low_=loose?y0+(5+vnoise(X/7+n*3,n)*6)*K:tall,sl=(top[Math.min(W-1,X+2)]-top[Math.max(0,X-2)]);for(let y=Math.max(0,Math.floor(top[X]));y<low_&&y<tall;y++){const q=(y-top[X])/(7.5*S),b=B4[(y&3)*4+(X&3)]-.5;if(q>9&&!loose){put_(y*W+X,T[0]);continue}
    const v=4.3-q*1.25+(vnoise(X/(9*S)+n*5,y/(5*S))-.5)*2.4+(Math.abs(sl)<40?Math.max(-1,Math.min(.8,sl*.09)):0)+b*.8;put_(y*W+X,T[Math.max(0,Math.min(4,Math.floor(v)))])}}}
@@ -35,7 +35,7 @@ function paint(){size();if(born_&&!low)low=clouds();const y0=Math.round(-(1-h)*(
  for(const s of st){const y=Math.round(s[1]+y0*.9);if(y<0||y>=H)continue;if(born_&&s[1]+y0*.9>H*1.02+y0)continue;const a=s[2]<.35&&!s[4]?s[2]:.35+.65*Math.abs(Math.sin(T*(.25+s[2]*.5)+s[2]*40));x.globalAlpha=a*Math.min(1,Math.max(0,(L_*.86-s[1])/(L_*.25)));x.fillStyle=s[3];x.fillRect(s[0],y,1,1);if(s[4]){x.globalAlpha*=.45;x.fillRect(s[0]-1,y,3,1);x.fillRect(s[0],y-1,1,3)}}
  x.globalAlpha=1;if(SHOW[k]&&SHOW[k].draw)SHOW[k].draw(x,W,H,t,h);
  if(veil>0){x.globalAlpha=veil;x.fillStyle='#07050d';x.fillRect(0,0,W,H);x.globalAlpha=1}
- g().style.transform=born_?'translateY(110vh)':h>0?'translateY('+Math.max(0,(y0+L_)*P)+'px)':''}
+ g().style.transform=born_?t>=FALL-MELT&&on==='down'?'':'translateY(110vh)':h>0?'translateY('+Math.max(0,(y0+L_)*P)+'px)':''}
 function put(o){const im=box.querySelector('img');im.style.opacity=o;im.style.transform='translateY('+Math.round(-(1-h)*(born_?H*DEEP:L_+H*TAIL)*.9)*P+'px)'}
 function fit(){const im=box.querySelector('img'),z=Math.max(1,Math.floor(Math.min(innerWidth*.62/143,innerHeight*.5/112)));im.style.width=143*z+'px'}
 function make(rk){if(!root){root=el('div','');root.id='stars';cv=el('canvas','');x=cv.getContext('2d');box=el('div','name');root.append(cv,box);for(const e of['mousedown','pointerdown','mouseup','wheel','mousemove','contextmenu','touchstart'])root.addEventListener(e,q=>{q.stopPropagation();if(e==='contextmenu')q.preventDefault()});root.addEventListener('click',e=>{e.stopPropagation();if(!e.target.closest('button'))hurry()});document.body.append(root);addEventListener('keydown',key,true);addEventListener('resize',fit)}
@@ -52,15 +52,15 @@ function rise(rk,f){if(!can())return f&&f();born_=0;then=f||null;make(rk);on='up
 function menu(up){if(!can())return;born_=0;make(Title.rank());then=null;if(up){on='up';h=0;veil=0;leave=1}else{on='menu';h=1;veil=1;Game.fd=null;Game.fade=0;list()}}
 function list(){on='menu';const o=el('div','way'),b=(n,f)=>{const q=el('button','',n);q.onclick=e=>{e.stopPropagation();f(q)};o.append(q);return q};b('Continue',down);/* the helper that keeps the games may answer a little later */mine=b('My games',()=>Saves.show());/* kept games stay in their folders, so nothing to ask. Only where there is a single place for a game would the old one be lost */b('New game',q=>{if(sure||typeof Saves!=='undefined'&&Saves.on)return Game.wipe();sure=1;q.textContent='Your saved game will be erased. Click again'});box.append(o)}
 const down=()=>{on='down';t=0;const o=box.querySelector('.way');if(o){o.classList.add('out');o.style.pointerEvents='none'}};
-function hurry(){if(on==='name'&&t>.3)down();else if(on==='up'){t=UP}else if(on==='down')t=Math.max(t,born_?FALL:DOWN-.5)}
+function hurry(){if(on==='name'&&t>.3)down();else if(on==='up'){t=UP}else if(on==='down')t=Math.max(t,born_?FALL-MELT:DOWN-.5)}
 function key(e){if(on==='maker')return;if(document.querySelector('#saves'))return;if(e.ctrlKey||e.metaKey||e.altKey||/^F\d/.test(e.key))return;if(on==='menu'){if(e.key.toLowerCase()==='l')return;if(e.target&&e.target.closest&&e.target.closest('#stars button')&&(e.key==='Enter'||e.key===' '))return e.stopImmediatePropagation();if(e.key==='Tab')return e.stopImmediatePropagation();if(e.key==='Enter'&&!e.repeat)down()}else if(!e.repeat)hurry();e.preventDefault();e.stopImmediatePropagation()}
 function tick(dt){if(!on)return;if(on==='maker'){veil=Math.max(0,veil-dt/1.4);h=1;return paint()}if(!document.querySelector('#saves'))Game.paused=true;t+=dt;veil=Math.max(0,veil-dt/1.4);
  if(on==='up'){h=ease(Math.min(1,t/UP));if(t>=UP){h=1;t=0;if(leave)list();else on='name'}paint();return}
  if(on==='menu'){if(mine)mine.style.display=typeof Saves!=='undefined'&&Saves.on?'':'none';put(Math.min(1,t/1.6));paint();return}
  if(on==='name'){h=1;put(Math.min(1,Math.max(0,(t-.7)/1.6)));paint();if(t>5)down();return}
- const D=born_?FALL:DOWN,u=Math.min(1,t/D);h=1-(born_?ease(u)*.45+u*u*(3-2*u)*.55:ease(u));put(+box.querySelector('img').style.opacity||0);paint();if(t>=D+(born_?DARK:0))gone()}
+ const D=born_?FALL:DOWN,u=Math.min(1,t/D);h=1-(born_?ease(u)*.45+u*u*(3-2*u)*.55:ease(u));put(+box.querySelector('img').style.opacity||0);paint();/* below the dust you lie there already, and it draws away from over you */if(born_&&t>=D-MELT){/* once here to be seen, and once more when it is gone: only then does the sight begin to clear */if(then&&!cv.style.opacity)then();cv.style.opacity=1-ease(Math.min(1,(t-D+MELT)/(MELT+.9)))}if(t>=D+(born_?.9:0))gone()}
 const frame=Game.frame;Game.frame=function(dt){const r=frame.apply(this,arguments);if(first)begun();if(!on&&Game.demo)maker();tick(dt);dress(dt);return r};
-// and then, from one moment to the next, you: on the ground, with a headache
+// and there you are: on the ground, everything a blur, with a headache
 function waking(){Game.fd=null;Game.fade=0;if(G.land&&G.land.n===0&&!G.deep&&G.land.wake){Start.wake();bare=2;document.body.classList.remove('come');document.body.classList.add('bare')}}
 // nothing stands on the picture until you have walked about for two seconds in all, then it fades in. What you open yourself is there at once
 let bare=0;function dress(dt){if(!bare)return;if(!Game.demo&&G.me&&G.me.mv&&!Game.paused)bare=Math.max(0,bare-dt);if(Game.demo)bare=0;if(bare)return;const c=document.body.classList;c.remove('bare');c.add('come');setTimeout(()=>c.remove('come'),2600)}

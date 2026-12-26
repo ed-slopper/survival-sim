@@ -1,5 +1,5 @@
 // every free tile round rocks is clicked with empty hands as a mouse would: do the feet end on it?
-module.exports=async({p})=>{if(await p.$('.maker .go')){await p.click('.maker .go');await p.waitForTimeout(600)}console.log(await p.evaluate(()=>{Game.manual=true;if(G.sprig){const i=G.land.homeI;G.sprig=0}for(let i=0;i<120;i++)Game.frame(.05);const l=G.land,m=G.me;Game.aimMouse=()=>{};const F=n=>{for(let i=0;i<n;i++)Game.frame(.033)};
+module.exports=async({p})=>{if(await p.$('.maker .go')){await p.click('.maker .go');await p.waitForTimeout(600)}console.log(await p.evaluate(()=>{Game.manual=true;if(G.sprig){const i=G.land.homeI;G.sprig=0}for(let i=0;i<170;i++)Game.frame(.05);const l=G.land,m=G.me;Game.aimMouse=()=>{};const F=n=>{for(let i=0;i<n;i++)Game.frame(.033)};
 const hs=G.tool;G.tool='';const rocks=l.props.filter(q=>q.rock||/rock/.test(q.t)).map(q=>[Math.floor(q.x),Math.floor(q.y-.01)]).concat((l.ex.bld||[]).map(b=>[b.i%l.W,b.i/l.W|0])).filter(([x,y])=>Math.hypot(x-m.x,y-m.y)<26).sort((a,b)=>Math.hypot(a[0]-m.x,a[1]-m.y)-Math.hypot(b[0]-m.x,b[1]-m.y)).slice(0,6);
 const D=[[0,-1,'above'],[1,-1,'ne'],[-1,-1,'nw'],[1,0,'e'],[-1,0,'w'],[0,1,'below']],out={};let bad=[];const x0=m.x,y0=m.y;
 for(const[rx,ry]of rocks)for(const[a,b,n]of D)for(const far of[0,1]){const x=rx+a,y=ry+b,o=out[n]=out[n]||[0,0,0];if(!Game.free(l,x,y)){if(!far)o[2]++;continue}
