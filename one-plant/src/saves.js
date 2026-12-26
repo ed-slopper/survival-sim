@@ -23,10 +23,10 @@ const draw=Game.draw;Game.draw=function(){const r=draw.apply(this,arguments);if(
 // all of the open game is safe in its folder: true
 async function safe(point){if(Game.demo||!G.land)return true;Game.save();if(point)keep(1);const p=shots.length&&!Game.busy&&(Game.draw(),0);shots=[];await new Promise(r=>setTimeout(r,120));let c;const run=G.run,ok=put(run,'info.json',info());do{c=chain;await c}while(c!==chain);return ok}
 async function open(run,file){if(busy)return;busy=1;const q=text(),dm=Game.demo;try{
- if(G.run===run&&file==='now.json'&&!Game.demo)return close();
+ if(G.run===run&&file==='now.json'&&!Game.demo){close();if(typeof Sky!=='undefined'&&Sky.on==='menu')Sky.go();return}
  const r=await fetch(url(run,file,Date.now()),{cache:'no-store'});if(!r.ok)throw 0;const o=JSON.parse(await r.text());if(!o.lands||!o.lands.length)throw 0;o.run=run;
  if(!await safe(G.run===run))return say_('The game you are in could not be saved, so nothing was changed');
- const S=localStorage,t=JSON.stringify(o);S.removeItem('oneplant.prev');S.removeItem('oneplant.broken');Game.demo=true;S.setItem('oneplant',t);location.href=away()}
+ const S=localStorage,t=JSON.stringify(o);S.removeItem('oneplant.prev');S.removeItem('oneplant.broken');Game.demo=true;S.setItem('oneplant',t);try{sessionStorage.setItem('oneplant.go','1')}catch(e){}location.href=away()}
  catch(e){Game.demo=dm;try{if(q&&text()!==q)localStorage.setItem('oneplant',q)}catch(x){}say_('This one would not open. Nothing was changed')}finally{busy=0}}
 const away=()=>{const u=new URL(location.href);u.searchParams.delete('new');u.searchParams.set('at',Date.now());return u.href};
 const wipe=Game.wipe;Game.wipe=async function(){if(!on)return wipe.call(this);if(busy)return;busy=1;const ok=await safe();busy=0;if(!ok)return say('This game could not be saved, so no new one was started');try{sessionStorage.setItem('oneplant.fresh','1')}catch(e){}wipe.call(this)};

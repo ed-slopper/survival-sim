@@ -15,7 +15,7 @@ The owner builds only with AI, reads replies on a phone or PC: short, plain, fri
 - `src/dev.js`: the workbench, key ~ (fast forward, skip days, garden, people, places, weather). Only on this computer, not in the finished game.
 
 ## Test hooks
-`?new=1` fresh game, `?ai=off`; `Game.manual=true; Game.frame(dt)`. Saves: localStorage `oneplant*`, `oneplant.half`, `puppetgame`.
+`?new=1` fresh game, `?ai=off`; `Game.manual=true; Game.frame(dt)`. `window.NO_SKY=1` before loading: no stars and no main menu (`src/sky.js`), straight into the garden. Saves: localStorage `oneplant*`, `oneplant.half`, `puppetgame`.
 
 ## Decided, do not reopen
 - One plant only, never foreign plants or seeds. Where it grows decides how it changes; nothing predetermined; trimming is cloning; daily watering. No crafting menus. AI decides mutations but nobody ever waits for AI; the game must work without it.
