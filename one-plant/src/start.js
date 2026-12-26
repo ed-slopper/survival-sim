@@ -57,14 +57,14 @@ function rock(k,v,D,flip,cave){const o=outline(k,v),{W,H,B}=o,q=new Sculpt(W,H,v
 // tiles a rock stands on, read off its own outline, so that what is drawn is what stops you. f(dx,dy): tiles from the middle of its foot
 const tiles=(k,v,flip,off,f)=>{const o=outline(k,v);for(let a=-9;a<10;a++)for(let b=-8;b<2;b++){let x=o.W/2+a*TS+off;const y=o.H-3+b*TS+8;if(flip)x=o.W-1-x;if(x<5||x>o.W-6)continue;if(y>o.top(x)+7&&y<o.foot(x)+3)f(a,b)}};
 // where you sleep: one great block that has tipped over and leans on a smaller stone. Under it a low, dry, crooked corner
-function den(v,D,flip){const W=190,H=108,q=new Sculpt(W,H,v+3),G_=H-4,F=x=>flip?W-1-x:x,K=[mix(D[0],'#3a2c3c',.5),mix(D[1],'#5c4a52',.45),mix(D[2],'#8c7468',.4),mix(D[3],'#b89a80',.35),mix(D[4],'#e2c8a0',.3)];
+function den(v,D,flip,front){const W=190,H=108,q=new Sculpt(W,H,v+3),G_=H-4,F=x=>flip?W-1-x:x,K=[mix(D[0],'#3a2c3c',.5),mix(D[1],'#5c4a52',.45),mix(D[2],'#8c7468',.4),mix(D[3],'#b89a80',.35),mix(D[4],'#e2c8a0',.3)];
  // a block: its corners going round, and the flat faces it was broken into [middle x, y, tilt x, tilt y, height]
  const block=(P,Q,z0,s,tone,shade)=>{const n=P.length;let x0=1e9,x1=0,y0=1e9,y1=0;for(const[x,y]of P){x0=mn(x0,x);x1=mx(x1,x);y0=mn(y0,y);y1=mx(y1,y)}
   for(let y=y0-2|0;y<=y1+2;y++)for(let x=x0-2|0;x<=x1+2;x++){const X=x+rough(y,s,6)*3+rough(x+y,s+2,3)*1.2,Y=y+rough(x,s+1,7)*4+rough(x-y,s+4,3)*1.2;let e=1e9,ex=0,ey=0,in_=false;for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n],dx=b[0]-a[0],dy=b[1]-a[1],u=clamp(((X-a[0])*dx+(Y-a[1])*dy)/(dx*dx+dy*dy)),vx=X-a[0]-dx*u,vy=Y-a[1]-dy*u,d=Math.hypot(vx,vy);if((a[1]>Y)!==(b[1]>Y)&&X<dx*(Y-a[1])/dy+a[0])in_=!in_;if(d<e){e=d;ex=vx/(d+.01);ey=vy/(d+.01)}}if(!in_)continue;
    let h=1e9,nx=0,ny=0,k=0,h2=1e9;Q.forEach((f,i)=>{const t=f[4]-(X-f[0])*f[2]-(Y-f[1])*f[3];if(t<h){h2=h;h=t;nx=f[2];ny=f[3];k=i}else h2=mn(h2,t)});const rim=e*6+3;if(rim<h){nx=lerp(-ex,nx,.35)*.8;ny=lerp(-ey,ny,.35)*.8}
    const g=hash2(x*3+s,y*5),c=vnoise(X/13+s,Y/9),j=ab(vnoise(X/21+s*3,Y/8+X/40)-.5),cr=j<.012&&e>3,ar=h2-h<1.1&&rim>h;q.set(F(x),y,z0+mn(h,rim)*.5,flip?-nx:nx,ny,K,tone+(c-.5)*1.1+(vnoise(X/3,Y/2.4+s)-.5)*.7+(k&1?-.35:.25)+(ar?.9:0)-(cr?1.5:0)+(e<1.6&&ey>.4?.9:0)-(e<3&&ey<-.4?.9:0)+(g>.97?.6:g<.03?-.6:0)+(shade?shade(x,y):0))}};
  // the corner under it: stone at the back that gets a little light from the front. Its floor is left open, so the ground there is the same cracked earth as everywhere
- for(let x=60;x<140;x++){const f=G_-15-rough(x,v+6,9)*7-rough(x,v+2,3)*3;for(let y=62;y<f;y++)q.set(F(x),y,1,0,0,K,-2.5+clamp((y-62)/36)*.9+(vnoise(x/7,y/5+v)-.5)*.9-(f-y<2?.8:0))}
+ if(!front)for(let x=60;x<140;x++){const f=G_-15-rough(x,v+6,9)*7-rough(x,v+2,3)*3;for(let y=62;y<f;y++)q.set(F(x),y,1,0,0,K,-2.5+clamp((y-62)/36)*.9+(vnoise(x/7,y/5+v)-.5)*.9-(f-y<2?.8:0))}
  const w=(hash2(v,3)-.5)*6;
  block([[128,G_],[121,84],[132,62],[158,57],[180,70],[188,94],[180,G_+1]],[[146,66,-.15,-.8,24],[130,88,-.7,.1,20],[156,90,.0,.25,27],[178,88,.75,.1,20]],12,v+21,-.1);
  block([[11,G_],[3,86],[20,44],[52,13],[96,2],[152,12],[177,35],[172,50],[146,58],[112,72+w*.4],[82,93],[70,G_-1],[40,G_+1]],[[96,10,.03,-1,30],[24,66,-.75,-.1,30],[70,52,-.22,.2,39],[122,40,.3,.12,38],[162,34,.85,-.1,26],[52,92,.05,.55,30]],30,v+7,.05,(x,y)=>x>80&&y>30?-clamp((y-(70-(x-80)*.24)+16)/16)*1.3:0);
@@ -625,7 +625,7 @@ const S={first3,I_:{ease,leads,clearAt,open,tiles,rock,fallen,dust},hop:v=>{hopT
   if(G.tip==='water'&&(g.wet[g.homeI]>.3||g.rain)){G.tip='bed';UI.help()}if(G.tip==='bed'){const e=G.hour>17.5||G.hour<5;if(e!==S.eve){S.eve=e;UI.help()}}
   if((S.t=(S.t||0)-dt)>0)return;S.t=1;crop(g);named(g);if(!x.lit&&(G.people||[]).some(p=>p.land===g.n&&p.id!==G.self&&!p.dead))light(g)},
  draw(l,w){if(!v3(l))return;const D=l.L.dirt,{x0,x1,y0,y1,t}=w,see=(x,y,q=9)=>x>x0-q&&x<x1+q&&y>y0-q&&y<y1+q,x=st(l),m=G.me,q=l.n%5;
-  const[px,py]=l.pod;if(see(px,py)){GL.sprite(sprite('den'+q+(l.side<0?1:0)+l.seed%3,()=>den(l.seed%3,D,l.side<0)),px*TS,(py+1)*TS+2,{sink:0,solid:1,band:26,z:(py-.7)*TS,gy:(py+.4)*TS})}
+  const[px,py]=l.pod;if(see(px,py)){GL.sprite(sprite('den'+q+(l.side<0?1:0)+l.seed%3,()=>den(l.seed%3,D,l.side<0)),px*TS,(py+1)*TS+2,{sink:0,solid:1,band:26,z:(py-.7)*TS,gy:(py+.4)*TS});/* the stones once more, over the feet of whoever lies between them */const zf=typeof Rest!=='undefined'&&Rest.flat(l);if(zf)GL.sprite(sprite('denf'+q+(l.side<0?1:0)+l.seed%3,()=>den(l.seed%3,D,l.side<0,1)),px*TS,(py+1)*TS+2,{sink:0,solid:1,band:26,z:zf,gy:(py+.4)*TS})}
   GL.nest=[px,py+1.4,1];if(see(px,py))GL.sprite(sprite('denfoot',denFoot),(px+(l.side<0?-.3:.3))*TS,(py+1)*TS-13,{sink:0,band:20,z:(py-.7)*TS-1,gy:(py+1)*TS-14});
   if(l.n===0&&x.sc&&see(...x.sc)&&G.tools&&!G.tools.scrap&&!G.tools.shovel){shine(l,x.sc,t)}
   if(l.n===0&&see(...l.wake)){const[X,Y]=l.wake;GL.sprite(sprite('dust',()=>scrap('dust',D,1)),X*TS,Y*TS+14,{flat:1,sink:0,z:-7e8});for(const[k,a,b]of[[2,1.7,-.2],[1,-2.1,.7]])if(!junkGone(l,x,k,X+a,Y+b+.1))GL.sprite(sprite('bit'+k,()=>scrap(k,D,k+1)),(X+a)*TS,(Y+b)*TS+4,{sink:0,z:(Y+b)*TS-6,gy:(Y+b)*TS-6})}

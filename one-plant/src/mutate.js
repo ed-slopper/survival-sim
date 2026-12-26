@@ -11,21 +11,13 @@ const S=()=>{const m=G.mu||(G.mu={});m.duds=m.duds||{};m.out=m.out||[0,0,0,0,0];
 const cx=(l,i)=>{const c=l.ctx(i);if(typeof Guild!=='undefined'){const g=Guild.around(l,i);if(g)c.gd=g}if(typeof Season!=='undefined'&&Season.hard){const q=Season.hard(l,i);if(q&&q.v>.2&&q.k){c.hard=Math.max(c.hard,q.v);c.wx=q.k}}return c},WX={lightning:['lit','warmed'],fire:['warmed','by fire'],frost:['frost'],snow:['frost'],hail:['pushed','hurt'],flood:['rain','watered','by water'],drought:['dry spell']};
 const ground=c=>c.old?'old':c.hard>=.45?'harsh':c.poor?'poor':'easy';
 const duds=l=>l.ex?l.ex.duds||[]:[],dudAt=(l,i)=>duds(l).find(d=>d.i===i);
-// ---------- failed plants: what is left standing, and what it is good for
-const PLAIN={flop:{n:'Fallen over',line:'It came up and lay straight down again.',gives:'soil'},husk:{n:'Empty husk',line:'All coat and nobody in it.',gives:'shelter'},cup:{n:'Rain cup',line:'It only ever learned to hold water.',gives:'water'},wick:{n:'Pale wick',line:'No leaves. It glows a little, for a night or two.',gives:'light'},knot:{n:'Tied stem',line:'It grew round itself until it stopped.',gives:'clue'},burst:{n:'Burst pod',line:'It skipped the plant and went to seed.',gives:'seed'}};
-const DUDS=()=>OD()&&Odd.DUDS||PLAIN;
-const GIVES={soil:'It is turning into good soil.',water:'It keeps the ground damp.',light:'It gives a little light at night.',shelter:'Whatever grows beside it is safer.',clue:'You can see what it was missing.',seed:'It is turning into good soil.'};
-const dudArt=(d,v)=>{if(OD()&&has(Odd,'dud'))return Odd.dud(d.id,Odd.DUDS&&Odd.DUDS[d.id]&&Odd.DUDS[d.id].gives==='light'&&d.day?G.day-d.day>1?3:v:v,(SP(d.sp)||G.species[0]).look);return Atlas.get('mudud_'+d.id,()=>mk(24,20,p=>{const m=['#33232e','#584049','#836660','#ab8b78','#d2b498'],k=Object.keys(PLAIN).indexOf(d.id);if(k===0){p.stroke(p.curve(4,18,-.5,16,.7),1.1,.6,m,{});for(const x of[8,12,17])p.stroke(p.curve(x,15,.4,5,.4),1.6,0,m,{leaf:1,z:3})}else if(k===1){p.stroke([[12,19],[11,12]],1,.8,m,{});for(const a of[-2.5,-1.9,-1.2,-.6])p.stroke(p.curve(11,12,a,8,.6),1.7,.2,m,{leaf:1,z:4})}else if(k===2){p.stroke([[12,19],[12,12]],1,1,m,{});p.ball(12,10,7,3.6,m,{z:3});p.ball(12,9,5,2,M.ice||m,{z:8})}else if(k===3){for(const[x,h]of[[8,8],[12,12],[16,7]]){p.stroke([[x,19],[x+1,19-h]],.8,.5,m,{});p.px(x+1,18-h,'#fff3b8',0,{e:1,z:9})}}else if(k===4){p.stroke([[12,19],[7,13],[13,8],[17,12],[10,15],[8,8]],1.1,.8,m,{z:4})}else{p.stroke([[12,19],[12,11]],1,.8,m,{});for(const a of[-2.9,-2.2,-.9,-.2])p.stroke(p.curve(12,10,a,7,-.5),1.8,.3,m,{leaf:1,z:4})}}))};
-// how a seedling goes wrong: the plain ways
-const SAD=['husk','sleeper','half dead','one leaf','flat','early autumn','leaner','flop','knot'];
-function fail(l,p,quiet){const m=S(),D=DUDS(),ks=SAD.filter(k=>D[k]).length?SAD.filter(k=>D[k]):Object.keys(D),c=cx(l,p.i),want=c.wet>.3?'water':c.dark>.35?'light':c.poor?'soil':'';
- // the ground has a say in how it goes wrong, and one you have not seen yet comes sooner
- const w=ks.map(k=>(m.duds[k]?1:2.2)*(D[k].gives===want?1.8:1));let q=rnd()*w.reduce((a,b)=>a+b,0),id=ks[0];for(let k=0;k<ks.length;k++)if((q-=w[k])<=0){id=ks[k];break}
- const a=l.ex=l.ex||{},o=a.duds=duds(l).filter(d=>d.i!==p.i);o.push({i:p.i,id,day:G.day,sp:p.sp});if(o.length>40)o.shift();const fresh=!m.duds[id];m.duds[id]=(m.duds[id]||0)+1;l.plots.delete(p.i);
- const x=p.i%l.W+.5,y=(p.i/l.W|0)+.9,g=D[id].gives;Soil.feed(l,x,y-.4,g==='soil'?2:1.2,g==='soil'?.24:.1);give_(l,o[o.length-1]);return fresh?id:0}
-function give_(l,d){const D=DUDS()[d.id];if(!D)return;const X=d.i%l.W,Y=d.i/l.W|0;for(let b=-2;b<3;b++)for(let a=-2;a<3;a++){if(!l.in(X+a,Y+b)||Math.hypot(a,b)>2.4)continue;const i=l.I(X+a,Y+b);if(D.gives==='water'){l.wet[i]=Math.max(l.wet[i],.7);const q=l.plots.get(i);if(q)q.wet=1}else if(D.gives==='shelter'&&l.live[i])l.root[i]=Math.max(l.root[i],60)}}
+// ---------- failed plants. Whatever went wrong, it is the same little plant, dead: brown, dry, its head hanging. It feeds the ground and is gone in a few days
+const DEAD={n:'Dead sprout',line:'It did not make it.',gives:'soil'},DUDS=()=>({dead:DEAD});
+const wither=(q,v)=>{const w=q.w+8,h=q.h,c=new ImageData(w,h),n=new ImageData(w,h),s=v%2?-1:1,R=[[46,32,26],[78,56,40],[112,84,58],[146,116,80],[178,148,106]];for(let y=0;y<h;y++){const up=h-1-y,sy=h-1-Math.floor(up/.74);if(sy<0)continue;const dx=4+Math.round(s*4*Math.pow(up/(h*.74),1.8));for(let x=0;x<q.w;x++){const i=(sy*q.w+x)*4,j=(y*w+x+dx)*4;if(!q.c.data[i+3])continue;const l=(q.c.data[i]*.3+q.c.data[i+1]*.59+q.c.data[i+2]*.11)/255,k=R[Math.min(4,Math.max(0,Math.round(l*5.4-.3)))];for(let b=0;b<3;b++)c.data[j+b]=k[b];c.data[j+3]=q.c.data[i+3];for(let b=0;b<4;b++)n.data[j+b]=q.n.data[i+b]}}return{w,h,c,n}};
+const dudArt=(d,v)=>{const s=SP(d&&d.sp)||SP(1)||G.species[0],small=s.look.odd||Flora.tier(s.look)>1,look=s.look.odd?{...s.look,odd:undefined}:s.look,st=small?0:1;v=(v|0)%3;return Atlas.get('dead'+(s.k||s.id)+'_'+v,()=>wither(Flora.art(look,st,v)||Flora.art({...look,form:'weed'},1,v),v))};
+function fail(l,p){const a=l.ex=l.ex||{},o=a.duds=duds(l).filter(d=>d.i!==p.i);o.push({i:p.i,id:'dead',day:G.day,sp:p.sp});if(o.length>40)o.shift();const m=S();m.duds.dead=(m.duds.dead||0)+1;l.plots.delete(p.i);Soil.feed(l,p.i%l.W+.5,(p.i/l.W|0)+.5,1.6,.18);return 0}
 // a failure close by teaches the ground something
-const taught=(l,i)=>{let n=0;const x=i%l.W,y=i/l.W|0;for(const d of duds(l))if(Math.hypot(d.i%l.W-x,(d.i/l.W|0)-y)<1.6)n=Math.max(n,DUDS()[d.id]&&/clue|shelter/.test(DUDS()[d.id].gives)?2:1);return n};
+const taught=(l,i)=>{let n=0;const x=i%l.W,y=i/l.W|0;for(const d of duds(l))if(Math.hypot(d.i%l.W-x,(d.i/l.W|0)-y)<1.6)n=Math.max(n,1);return n};
 // ---------- the odds, in percent. Everything here is something the player chose
 function odds(l,i,s,p){const c=cx(l,i),o=ODDS[ground(c)].slice(),miss=l.miss(i,s);
  const k=clamp((luckNow()+geneSum(s,'luck')*.6-1)*.12,0,.4),t=(o[0]+o[2]*.6)*k;o[0]*=1-k;o[2]*=1-k*.6;o[3]+=t*.8;o[4]+=t*.2;     // luck
@@ -78,7 +70,7 @@ function small(par,c,r=R){const s=copy(par,r),q=step(s,par,c,r);within(s,par,c,r
  if(DR()&&has(Drift,'evolve')){let h=null;try{h=Drift.evolve(par,c,r)}catch(e){}if(h&&GENTLE.test(h.do)&&h.on!=='by fire'&&!dgr(h)&&sane(h)>0){s.hab=[h,...(s.hab||[]).filter(q=>q.on!==h.on||q.do!==h.do)].slice(0,2);s.fate='new';s.grew=1;delete s.unk;delete s.nq;s.rar=1;s.name=plain(r);s.rule=Habit.say(h);s.tw=q.tw;return s}}
  s.base=base(par);s.name=nameSmall(par,[q.ad||'Other']);s.fam=par.fam||par.id;s.fate='small';s.tw=q.tw;return s}
 // two that look and do the same are the same kind
-const alike=(a,b)=>{const p=a.look,q=b.look,d=(x,y)=>Math.abs((((p[x]===undefined?y:p[x])-(q[x]===undefined?y:q[x]))%360+540)%360-180),n=k=>(p[k]||0)===(q[k]||0),set=s=>(s.genes||[]).map(g=>g.g).sort().join()+'|'+(s.use?s.use.id:'')+'|'+sig(s);return p.form===q.form&&n('tall')&&n('leaf')&&n('buds')&&(p.odd?JSON.stringify(p.odd):'')===(q.odd?JSON.stringify(q.odd):'')&&d('hue',108)<4&&d('bloom',38)<8&&Math.abs((p.lit||.41)-(q.lit||.41))<.016&&Math.abs((p.pale||0)-(q.pale||0))<.1&&set(a)===set(b)};
+const alike=(a,b)=>{const p=a.look,q=b.look,d=(x,y)=>Math.abs((((p[x]===undefined?y:p[x])-(q[x]===undefined?y:q[x]))%360+540)%360-180),n=k=>(p[k]||0)===(q[k]||0),set=s=>(s.genes||[]).map(g=>g.g).sort().join()+'|'+(s.use?s.use.id:'')+'|'+sig(s);return p.form===q.form&&!a.clone===!b.clone&&n('tall')&&n('leaf')&&n('buds')&&(p.odd?JSON.stringify(p.odd):'')===(q.odd?JSON.stringify(q.odd):'')&&d('hue',108)<4&&d('bloom',38)<8&&Math.abs((p.lit||.41)-(q.lit||.41))<.016&&Math.abs((p.pale||0)-(q.pale||0))<.1&&set(a)===set(b)};
 // the player has seen one of them do something. It is written down once, in its own page
 function saw(s,line){s=s&&s.id>0?SP(s.id):null;if(!s||!line)return false;const a=s.saw||(s.saw=[]);if(a.includes(line))return false;a.push(line);if(a.length>5)a.shift();return true}
 // Some abilities nobody can explain yet. The page fills in once the player has stood near and seen it happen
@@ -124,10 +116,13 @@ function invent(par,c0,kind,r=R,ready,now=1){const H=HB();if(!H)return null;cons
  const dg=danger(s);if(dg){s.tr=s.tr||{};s.tr.spread=dg>1?-.8:-.5}harden(s,c,.6);s.name=d&&d.name&&!taken(d.name)?d.name:plain(r);s.note=d&&(d.note||d.words)||'';s.rule=has(H,'say')?H.say(s.hab[0]):'';s.fate=kind;s.rar=wild?3:Math.max(1,Math.min(2,(s.hab[0].then||s.hab.length>1?1:0)+((s.hab[0].amt||1)>1?1:0)+1));if(d&&d.ai)s.ai=1;try{if(!dgr(s.hab[0])&&has(H,'try')&&/^(nothing|never)$/.test(H.try(hs[0],hs[1]).bad||''))s.unk=1}catch(e){}drift(s,par,c,r);delete s.fam;delete s.base;return hide(s,r)}
 // a plain ability, answering the ground. Only a line that has already changed a few times finds one, and at most two on one plant
 const READY=3;
+// some plants set seed without any pollen, as dandelions do: every seed is the mother over again. Now and then a new kind turns out to be one of those, and its line stays as it is
+const CLONE=.09;
 function gene(par,c,kind,r=R){let d=null;for(let k=0;k<8&&!d;k++){const q=Muse.take(par,c);if(q&&CALM.includes(q.g))d=q}if(!d){d=rollGene(par,c);Muse.book(d)}d.when='always';const s=makeSpecies(par,d);s.k=++S().k+'k';s.look=copy(par,r).look;const q=step(s,par,c,r);if(par.body&&typeof par.body==='object'){s.body=par.body;s.look.odd=par.body}harden(s,c,.35);if(par.dr)s.dr={...par.dr};within(s,par,c,r);s.fate='new';s.g=d.g;s.tw=q.tw;return s}
 function child(...a){const[par,c,kind]=a,r=R,old=(par.look.gen||0)>=READY;let s=null;if(kind!=='small'&&old){if(typeof Use!=='undefined')s=Use.child(par,c,kind,{copy,harden,plain,within,step});if(!s&&(par.genes||[]).length<2&&r.chance(.3))s=gene(par,c,kind,r)}
  // most of the time even a big night is only a step or two
  if(!s){if(kind==='small')s=small(par,c,r);else{s=copy(par,r);const q=step(s,par,c,r,kind==='wild'?2:1);within(s,par,c,r);s.name=plain(r);s.fate='new';s.rar=par.rar||0;s.tw=q.tw}}
+ if(!par.clone&&s.id!==par.id&&(par.look.gen||0)>=1&&r.chance(CLONE))s.clone=1;
  return typeof Use!=='undefined'?Use.keep(s,par):s}
 // ---------- keeping the list short. A quiet strain goes back into its family, and its number is used again
 const swap=(a,b)=>v=>v===a?b:v;
@@ -147,7 +142,7 @@ const cousin=(l,i,par)=>{const f=par.fam||par.id,o=[SP(f),...kids(f)].filter(s=>
 // a changed child bears its first seed about a day sooner, so a line you care for moves on faster than a wild one
 const early=(l,i)=>{try{if(Seeds.of&&Seeds.bears(l,i)){const sd=Seeds.of(l);sd[i]=sd[i]&~7|2}}catch(e){}};
 // ---------- the second morning
-function turn(l,p,T,now){if(typeof Use!=='undefined')Use.spot_=[l,p];const s=SP(p.sp),c=cx(l,p.i),k=p.hk||OUT[roll(l,p,s)],first=!S().shown&&!now;if(T&&!(k==='small'&&first))p.hk||(T[k]=(T[k]||0)+1);const x=p.i%l.W+.5,y=(p.i/l.W|0)+.9;
+function turn(l,p,T,now){if(typeof Use!=='undefined')Use.spot_=[l,p];const s=SP(p.sp),c=cx(l,p.i),k=(z=>s.clone&&!now&&z!=='fail'?'same':z)(p.hk||OUT[roll(l,p,s)]),first=!S().shown&&!now;if(T&&!(k==='small'&&first))p.hk||(T[k]=(T[k]||0)+1);const x=p.i%l.W+.5,y=(p.i/l.W|0)+.9;
  if(k==='fail'){const id=fail(l,p);if(id&&T)T.new_=id;return}
  if(k==='same'||k==='small'&&!first&&!now){let q=s;if(k==='small'){const n=small(s,c);q=enlist(n)||cousin(l,p.i,s);if(q===n)q.nk=1}l.plots.delete(p.i);Plant.settle(p,q);if(k==='small'&&q!==s)early(l,p.i);if(k==='small'&&q!==s)(l.fresh_=l.fresh_||[]).push([p.i,G.day]);return}
  S().shown=1;const q=child(s,c,k,stock.get(p),now||p.held||k==='small'?1:0);
@@ -163,14 +158,14 @@ let show=null;
 // what it does stays its own secret until you go up to a grown one and touch it. How it looks is never hidden
 function unveil(l,i,q){const x=i%l.W+.5,y=(i/l.W|0)+.9;Juice.sparks(x,y-.7,q.fate==='wild'?30:14,seedRamp(q)[3]);Juice.leaves(x,y-.6,8,seedRamp(q));Juice.sound('reveal',q.fate==='wild'?2:0);UI.card({kind:'species',s:q})}
 // ---------- drawing
-function draw(l,e){if(l.deep)return;for(const d of duds(l)){const x=d.i%l.W,y=d.i/l.W|0;if(x<e.x0||x>e.x1||y<e.y0||y>e.y1)continue;const left=DUDDAYS-(G.day-d.day),sp=dudArt(d,d.i%3);if(!sp)continue;GL.sprite(sp,(x+.5)*TS,(y+.88)*TS,{sink:left<2?2:1,flip:hash2(x,y)>.5,sy:left<2?.86:1,mul:left<2?[.82,.76,.72]:null});if((DUDS()[d.id]||{}).gives==='light'){const n=e.night||0;GL.light((x+.5)*TS,(y+.4)*TS,58,[1,.86,.5],.15+.85*n,0,12)}}
+function draw(l,e){if(l.deep)return;for(const d of duds(l)){const x=d.i%l.W,y=d.i/l.W|0;if(x<e.x0||x>e.x1||y<e.y0||y>e.y1)continue;const left=DUDDAYS-(G.day-d.day),sp=dudArt(d,d.i%3);if(!sp)continue;GL.sprite(sp,(x+.5)*TS,(y+.88)*TS,{sink:left<2?2:1,flip:hash2(x,y)>.5,sy:left<2?.86:1,mul:left<2?[.82,.76,.72]:null});}
  const f=l.fresh_;if(f&&f.length){l.fresh_=f.filter(q=>q[1]===G.day&&l.live[q[0]]);for(const[i]of l.fresh_){const x=i%l.W,y=i/l.W|0;if(x<e.x0||x>e.x1||y<e.y0||y>e.y1||!SP(l.live[i]))continue;if(rnd()<.05)Juice.bit({x:x+.5+(rnd()-.5)*.9,y:y+.9,z:.3+rnd()*.8,vx:0,vy:0,vz:.4,g:0,c:seedRamp(SP(l.live[i]))[4],w:1,l:.9,e:1})}}}
 // ---------- what your hand sees. A strip of colour: how the next seed here is likely to turn out
 const COLS=['#8fae62','#cfe08a','#8b6a55','#ffc94a','#e28bff'];
 const bar=o=>'<span class=mubar>'+o.map((v,k)=>`<i style="width:${v.toFixed(1)}%;background:${COLS[k]}"></i>`).join('')+'</span><span class=mukey><span>alike</span><span>fails</span><span>new</span></span>';
 function hover(){const o=Game.over;if(!o||UI.talking||Game.paused||UI.open||G.time-Game.ht<.3||performance.now()-mouse.moved>6000)return;const l=L();if(l.deep||Game.thing(o))return;const i=o.i,p=l.plots.get(i);
  if(p||l.parts.get(i))return;
- const d=dudAt(l,i);if(d){const D=DUDS()[d.id]||{n:'It failed',line:''};UI.near(D.n,esc(D.line||'')+'<br>'+(GIVES[D.gives]||'')+' The next seed here does better.');return}
+ const d=dudAt(l,i);if(d){UI.near(DEAD.n,DEAD.line+'<br>It is turning into good soil. The next seed here does better.');return}
  const s=l.live[i]&&SP(l.live[i]);if(s){if(!s.nk&&Plant.grown(i)&&!Seeds.ripe(l,i)&&(s.hab&&s.hab.length||s.tw))UI.near(s.name,(danger(s)?'<b style="color:#ff9a78">Dangerous.</b> ':'')+esc(s.hab&&s.hab.length?habText(s)[0]||'':s.tw));return}
  if((G.tool==='seed'||G.tool==='charm')&&!$('#hint').className&&S().first&&curSeed()&&Plant.canPlot(i)&&Game.reach(o.x+.5,o.y+.7,9)){const q=SP(curSeed());UI.near(Pouch.from(q)+' seeds',bar(odds(l,i,q)))}}
 // Old woods hide what grows under them. A plant that can hurt keeps its place in the open air between the trunks, so it is always seen before it acts
@@ -204,7 +199,7 @@ function regrow(dt){const a=S().sh;if(!a)return;const l=L(),m=G.me;for(const id 
 // ---------- what the garden does by itself. Now and then a patch of seedlings nobody planted comes up a little changed.
 // Lines that have already changed are more restless, and where a change suits the ground the patch is larger
 function stray(l){const D=DR();if(!D||l.deep||G.day<4||!l.live)return 0;const n=G.day<15?G.day%2:Math.min(3,1+(l.pop||0)/1200|0),Y=[];for(let i=0;i<l.N;i++){const id=l.live[i];if(id&&l.age[i]>0&&l.age[i]<9&&i!==l.homeI&&!l.can[i]&&!(l.root[i]>120)&&!l.plots.has(i))Y.push(i)}if(!Y.length)return 0;let made=0;
- for(let k=0;k<n;k++){let b=-1,bv=-1;for(let t=0;t<14;t++){const i=Y[(rnd()*Y.length)|0],s=SP(l.live[i]);if(!s)continue;const v=(1+Math.min(8,s.look.gen||0))*(s.dr?1.5:1)*(1.2-Math.min(1,l.miss(i,s)))*rnd();if(v>bv){bv=v;b=i}}if(b<0)continue;
+ for(let k=0;k<n;k++){let b=-1,bv=-1;for(let t=0;t<14;t++){const i=Y[(rnd()*Y.length)|0],s=SP(l.live[i]);if(!s||s.clone)continue;const v=(1+Math.min(8,s.look.gen||0))*(s.dr?1.5:1)*(1.2-Math.min(1,l.miss(i,s)))*rnd();if(v>bv){bv=v;b=i}}if(b<0)continue;
   const par=SP(l.live[b]);let c;try{c=small(par,cx(l,b))}catch(e){console.warn(e);continue}const m0=l.miss(b,par),q=enlist(c,1);if(!q||q===par||!(q.id>0))continue;const m1=l.miss(b,q),size=Math.round(4+rnd()*5+(m1<m0-.01?6:m1>m0+.01?-3:0)),x=b%l.W,y=b/l.W|0;let left=size;l.live[b]=q.id;l.age[b]=Math.max(l.age[b],9);
   for(let d=1;d<5&&left>0;d++)for(let v=-d;v<=d&&left>0;v++)for(let u=-d;u<=d&&left>0;u++){if(Math.max(Math.abs(u),Math.abs(v))!==d||!l.in(x+u,y+v))continue;const j=l.I(x+u,y+v);if(l.live[j]===par.id&&j!==l.homeI&&!(l.root[j]>120)&&l.age[j]<40){l.live[j]=q.id;left--}}
   (l.fresh_=l.fresh_||[]).push([b,G.day]);made++}
@@ -213,7 +208,7 @@ function stray(l){const D=DR();if(!D||l.deep||G.day<4||!l.live)return 0;const n=
 function creep(l){if(!DR()||l.deep||!l.live)return 0;let n=0;const ch=[],{W,N}=l,par=s=>s&&s.parent>0?SP(s.parent):null;for(let i=0;i<N;i++){const a=l.live[i];if(!a||i===l.homeI||l.can[i]||l.root[i]>120||l.age[i]<6)continue;const j=i+[1,-1,W,-W][(rnd()*4)|0];if(j<0||j>=N)continue;const b=l.live[j];if(!b||b===a||l.age[j]<9)continue;const A=SP(a),B=SP(b);if(!A||!B||!B.dr)continue;let up=0,q=B;for(let k=0;k<6&&(q=par(q));k++)if(q===A){up=1;break}if(!up||danger(B)>danger(A))continue;const d=l.miss(i,A)-l.miss(i,B);if(rnd()<(d>.01?.6:d>-.01?.35:.04))ch.push(i,b)}
  for(let k=0;k<ch.length;k+=2){l.live[ch[k]]=ch[k+1];n++}if(n)l.count();return n}
 function morning(l){for(const _ of morningG(l));}
-function*morningG(l){stray(l);yield;creep(l);yield;for(const id in S().sh||{}){const H=handOf(SP(+id));if(H)S().sh[id]=H.max}thin(l);yield;const a=duds(l);if(!a.length)return;l.ex.duds=a.filter(d=>{if(l.live[d.i]||l.plots.has(d.i)||l.busy[d.i])return false;if(G.day-d.day<DUDDAYS){give_(l,d);return true}Soil.feed(l,d.i%l.W+.5,(d.i/l.W|0)+.5,1.3,.12);return false})}
-return{unveil,stray,creep,reveal,soft,ahead,saw,wants,sharp,guard,warm,cx,danger,dgr,guns,hurtYou,hurtFolk,canHurt,sore,tools,handOf,taught,init,morning,morningG,draw,odds,day,turn,tell,open:rise,child,small,invent,gene,enlist,fail,dudAt,duds,DUDS,GIVES,ground,kids,S,dudArt,
+function*morningG(l){stray(l);yield;creep(l);yield;for(const id in S().sh||{}){const H=handOf(SP(+id));if(H)S().sh[id]=H.max}thin(l);yield;const a=duds(l);if(!a.length)return;l.ex.duds=a.filter(d=>{if(l.live[d.i]||l.plots.has(d.i)||l.busy[d.i])return false;if(G.day-d.day<DUDDAYS)return true;Soil.feed(l,d.i%l.W+.5,(d.i/l.W|0)+.5,1.3,.12);return false})}
+return{unveil,stray,creep,reveal,soft,ahead,saw,wants,sharp,guard,warm,cx,danger,dgr,guns,hurtYou,hurtFolk,canHurt,sore,tools,handOf,taught,init,morning,morningG,draw,odds,day,turn,tell,open:rise,child,small,invent,gene,enlist,fail,dudAt,duds,DUDS,ground,kids,S,dudArt,
  clear(l,i){if(l.ex&&l.ex.duds)l.ex.duds=l.ex.duds.filter(d=>d.i!==i)},
  tick(l,dt){regrow(dt||0);if(!l.deep&&l.plots)warm(l,dt||0);if(show&&G.time>show.t){const q=show;show=null;if(l===q.l&&l.live[q.i]===q.s.id)try{Habit.show(q.l,q.i,q.s)}catch(e){}}}}})();

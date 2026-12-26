@@ -19,13 +19,13 @@ function looks(s){const l=s.look||{},c=flat(l),b=l.odd,o=[];if(b){o.push(['Shape
 // what it is made of: every small property, not only the strongest, and what grows on it
 const PARTN={fruit:'Berries',root:'Thick roots',pod:'Beans',nut:'Nuts',leaf:'Tender leaves',gourd:'Gourds'};
 const food=s=>{try{return Food.of(s)}catch(e){return null}};
-function inside(s){const o=typeof Drift!=='undefined'&&Drift.all?Drift.all(s):[];const f=food(s);if(f)o.push(PARTN[f.p]+' you can eat, '+(f.main==='hearty'?'filling':f.main)+(f.v>.6?', plenty of it':f.v<.3?', only a little':'')+'.');if(s.rind)o.push('Its fruit grows a hard rind'+(s.rind.n?' and holds '+s.rind.n+' cups of water when it is hollowed out':'')+'.');if(s.sap)o.push('Its sap is thick and catches fire easily.');if(s.wick)o.push('It burns slowly, like a wick.');return o}
+function inside(s){const o=typeof Drift!=='undefined'&&Drift.all?Drift.all(s):[];const f=food(s);if(f)o.push(PARTN[f.p]+' you can eat, '+(f.main==='hearty'?'filling':f.main)+(f.v>.6?', plenty of it':f.v<.3?', only a little':'')+'.');if(s.rind)o.push('Its fruit grows a hard rind'+(s.rind.n?' and holds '+s.rind.n+' cups of water when it is hollowed out':'')+'.');if(s.sap)o.push('Its sap is thick and catches fire easily.');if(s.wick)o.push('It burns slowly, like a wick.');if(s.clone)o.push('It makes seeds without pollen. Every seed grows into an exact copy of it.');return o}
 // what is different from the one it came from
 function apart(s,p){if(!p||p===s)return[];const o=[],same=!s.look.odd===!p.look.odd,A=new Map(looks(s)),B=new Map(looks(p)),a=flat(s.look),b=flat(p.look);
  for(const[k,v]of A)if(B.get(k)!==v)o.push(k+': '+v+(B.has(k)&&(same||k==='Size')?', not '+B.get(k):'')+'.');for(const[k,v]of B)if(!A.has(k)&&(same||k==='Faded'||k==='Marks'))o.push('No longer: '+k.toLowerCase()+', '+v+'.');
  if(A.get('Leaves')===B.get('Leaves')&&A.get('Skin')===B.get('Skin')){const w=[],d=(x,m,l,q)=>{if(Math.abs(x)>=m)w.push(x>0?l:q)};d(a.hue-b.hue,.8,'bluer','yellower');d(a.lit-b.lit,.006,'lighter','darker');d(a.sat-b.sat,.01,'brighter','duller');if(w.length)o.push('Leaves a touch '+w.join(' and ')+'.')}
  if(!s.look.odd&&A.get('Flowers')===B.get('Flowers')){const d=h360(a.bloom-b.bloom+180)-180;if(Math.abs(d)>=1)o.push('Flowers a touch '+(d>0?(a.bloom<60?'yellower':a.bloom<170?'greener':a.bloom<250?'bluer':'redder'):(a.bloom<60?'redder':a.bloom<170?'yellower':a.bloom<250?'greener':'bluer'))+'.')}
  if(s.look.seed!==p.look.seed&&!s.look.odd)0;
- if(typeof Drift!=='undefined'&&Drift.versus)o.push(...Drift.versus(s,p));const f=food(s),g=food(p);if(f&&!g)o.push('You can eat it.');else if(g&&!f)o.push('Nothing on it to eat.');
+ if(typeof Drift!=='undefined'&&Drift.versus)o.push(...Drift.versus(s,p));const f=food(s),g=food(p);if(f&&!g)o.push('You can eat it.');else if(g&&!f)o.push('Nothing on it to eat.');if(s.clone&&!p.clone)o.push('Its seeds are all copies of itself.');
  try{const R=rulesOf(p);for(const t of rulesOf(s))if(!R.includes(t))o.push('New: '+t)}catch(e){}return o}
 return{looks,inside,apart}})();

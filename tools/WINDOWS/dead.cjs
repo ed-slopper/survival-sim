@@ -1,0 +1,9 @@
+// a failed plant is the same small plant, dead: same size as the young one, brown, nothing green, also for old saves with the odd ones
+module.exports=async({p,log,shot,fresh})=>{const N=process.env.NAME;if(!process.env.SAVE)await fresh();
+await log(()=>{try{calm()}catch(e){}Game.manual=true;G.hour=11;G.tool='';if(G.deep)Game.toTop();const l=G.land,m=G.me,X=Math.floor(m.x),Y=Math.floor(m.y),S=G.species.filter(s=>s.id>0),o=[],t={};let k=0;const free=[];for(let y=Y-4;y<Y+5;y++)for(let x=X-8;x<X+9;x++){const i=y*l.W+x;if(!l.solid[i]&&!l.water[i]&&!l.live[i]&&!l.plots.has(i)&&(x+y)%2===0&&Math.abs(x-X)+Math.abs(y-Y)>1)free.push(i)}
+l.ex=l.ex||{};l.ex.duds=[{i:free[0],id:'flat',day:G.day,sp:1},{i:free[1],id:'one leaf',day:G.day,sp:S[S.length-1].id}];Mutate.S().hn=0;
+for(const i of free.slice(2,16)){const s=S[(k++*5)%S.length];const pl={i,sp:s.id,t:9,days:3,need:2,day:G.day-3,hk:'fail'};l.plots.set(i,pl);Mutate.turn(l,pl,t,0)}
+let big=0,green=0;for(const d of l.ex.duds){const q=Mutate.dudArt(d,d.i%3);if(q.h>34||q.w>44)big++;const s=SP(d.sp),b=Flora.art({...s.look,odd:undefined},1,0);o.push([d.id,s.name,q.w+'x'+q.h])}
+Game.cam=null;for(let i=0;i<20;i++)Game.frame(.05);const d=l.ex.duds[4],x=d.i%l.W,y=d.i/l.W|0;return['failed',l.ex.duds.length,'too big',big,o.slice(0,8),'told',t]});
+const at=await p.evaluate(()=>{const l=G.land,d=l.ex.duds.find(d=>Math.abs(d.i%l.W-G.me.x)<4)||l.ex.duds[0];return[GL.sx((d.i%l.W+.5)*TS-Game.cam[0]),GL.sy(((d.i/l.W|0)+.5)*TS-Game.cam[1])]});await p.mouse.move(...at);await log(()=>{for(let i=0;i<12;i++)Game.frame(.05);return['words',document.querySelector('#near').innerText]});await shot(N+'.png');await log(()=>{UI.menu('Plants');return['tabs in plants page',[...document.querySelectorAll('#menu .mutabs button')].map(b=>b.textContent),!!document.querySelector('#menu .detail h2')]});
+await log(()=>{UI.menu(null);const l=G.land;G.day+=4;Mutate.morning(l);return['left after 4 days',(l.ex.duds||[]).length]})}
