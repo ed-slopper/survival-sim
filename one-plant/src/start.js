@@ -707,7 +707,7 @@ S.sign=()=>{let T=null;if(!Game.demo&&!Game.busy&&!UI.open&&!$('#menu.show,#card
  // holes give dirt
  const hf=Land.prototype.hideFind;Land.prototype.hideFind=function(r){if(this.v3)return;return hf.call(this,r)};
  wrap(Finds,'dig',function(was,x,y){const l=L();return v3(l)&&!l.finds.some(f=>f.trail&&f.x===x&&f.y===y)?false:was(x,y)});wrap(Finds,'pop',function(was,x,y){if(!v3(L()))return was(x,y)});
- wrap(Game,'story',function(was,lines,done){const me=v3(G.land)&&G.sprig;return was(me?LINES:lines,()=>{done&&done();if(me){lie=G.time;ache=ACHE;Juice.sound('wake')}})})}
+ wrap(Game,'story',function(was,lines,done){const me=v3(G.land)&&G.sprig;return was(me?LINES:lines,()=>{done&&done();if(me){lie=G.time;ache=ACHE}})})}
 // a new game: no tools, the plant in your hands, on the ground. Tests that drive the game by hand get it planted for them and own everything, unless they ask to hold it (window.START_HANDS)
 S.fresh=()=>{const l=G.land;if(!v3(l))return;tie();S.told=0;l.finds.length=0;if(Game.manual&&!window.START_HANDS){sync(l);G.tip=0;st(l).home=l.homeI;return}G.canMax=0;G.gourd=null;G.tools={hands:1,scrap:0,gourd:0,shovel:0,can:0,snips:0};size();G.sword=0;lift();if(l.n===0){const[a,b]=l.plantAt,q=[[5,1],[5,2],[6,1],[5,0],[6,3],[4,3],[-6,1],[-6,2],[-5,3]].find(([u,v])=>[[0,0],[-1,1],[1,1],[0,1],[-1,0]].every(([c,d])=>{const X=a+u+c,Y=b+v+d;return l.in(X,Y)&&!l.solid[l.I(X,Y)]&&!l.water[l.I(X,Y)]&&!l.can[l.I(X,Y)]}));if(q){st(l).wk=[a+q[0]+.5,b+q[1]+.5];l.wake=[...st(l).wk]}}wake()};
 return S})();

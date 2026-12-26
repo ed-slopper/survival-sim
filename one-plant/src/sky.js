@@ -59,9 +59,11 @@ function tick(dt){if(!on)return;if(on==='maker'){veil=Math.max(0,veil-dt/1.4);h=
  if(on==='menu'){if(mine)mine.style.display=typeof Saves!=='undefined'&&Saves.on?'':'none';put(Math.min(1,t/1.6));paint();return}
  if(on==='name'){h=1;put(Math.min(1,Math.max(0,(t-.7)/1.6)));paint();if(t>5)down();return}
  const D=born_?FALL:DOWN,u=Math.min(1,t/D);h=1-(born_?ease(u)*.45+u*u*(3-2*u)*.55:ease(u));put(+box.querySelector('img').style.opacity||0);paint();if(t>=D+(born_?DARK:0))gone()}
-const frame=Game.frame;Game.frame=function(dt){const r=frame.apply(this,arguments);if(first)begun();if(!on&&Game.demo)maker();tick(dt);return r};
+const frame=Game.frame;Game.frame=function(dt){const r=frame.apply(this,arguments);if(first)begun();if(!on&&Game.demo)maker();tick(dt);dress(dt);return r};
 // and then, from one moment to the next, you: on the ground, with a headache
-function waking(){Game.fd=null;Game.fade=0;if(G.land&&G.land.n===0&&!G.deep&&G.land.wake){Start.wake();Juice.sound('wake')}}
+function waking(){Game.fd=null;Game.fade=0;if(G.land&&G.land.n===0&&!G.deep&&G.land.wake){Start.wake();bare=2;document.body.classList.remove('come');document.body.classList.add('bare')}}
+// nothing stands on the picture until you have walked about for two seconds in all, then it fades in. What you open yourself is there at once
+let bare=0;function dress(dt){if(!bare)return;if(!Game.demo&&G.me&&G.me.mv&&!Game.paused)bare=Math.max(0,bare-dt);if(Game.demo)bare=0;if(bare)return;const c=document.body.classList;c.remove('bare');c.add('come');setTimeout(()=>c.remove('come'),2600)}
 // a new person: straight to the stars, without a word
 const fresh=Game.fresh,story=Game.story;let born=false;
 Game.story=function(a,done){if(!born)return story.apply(this,arguments);done&&done()};
@@ -79,6 +81,7 @@ document.head.append(Object.assign(document.createElement('style'),{textContent:
 '#stars .way{display:flex;flex-direction:column;align-items:center;gap:.5em;min-height:9em;animation:way 1.2s 1.4s both;transition:opacity .4s}#stars .way.out{opacity:0;animation:none}@keyframes way{from{opacity:0}to{opacity:1}}'+
 'html #stars .way button{all:unset;cursor:pointer;font:700 clamp(20px,3.4vh,34px)/1.25 var(--head,serif);color:#e9d6ac;text-shadow:0 2px 0 #1a0f22;padding:.05em .7em}html #stars .way button:is(:hover,:focus-visible){color:#fff6da}'+
 '#stars.behind{z-index:-1}html #menu.maker{background:none!important}body:has(#stars.behind){background:none}body:has(#stars.behind) #g{visibility:hidden}'+
+['#ui>:not(#menu,#talk,#card)','#svopen','#devsign'].map(q=>'body.bare '+q+'{opacity:0!important;transition:none!important;pointer-events:none!important}body.come '+q+'{transition:opacity 2.2s ease!important}').join('')+
 'body.instars #ui,body.instars #deed,body.instars #dev,body.instars #devsign,body.instars #svopen{visibility:hidden}body.instars{background:#07050d}'+
 '#emb{position:absolute;left:14px;width:clamp(150px,15vw,286px);top:50%;transform:translateY(-50%);display:grid;gap:14px;justify-items:center}#emb img{width:100%;image-rendering:pixelated}html #emb button{width:100%;box-sizing:border-box;white-space:normal;text-align:center;line-height:1.15}'+
 '@media(min-width:1101px){#menu.show:has(#emb){padding-left:196px}}#menu:has(#emb)::after{display:none!important}'+
