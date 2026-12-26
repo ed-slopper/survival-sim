@@ -120,14 +120,20 @@ const me={WD,FM,dbg:{base,carve,logArt,shortArt,bitArt},fly:[],falls:[],birds:[]
  init(){this.fly=[];this.falls=[];this.birds=[];this.sw=null;this.gust=null;this.kick.clear();this.rust.clear();G.inv.wood=G.inv.wood||0;G.gear=G.gear||{};for(const l of G.lands||[])this.settle(l)},
  // cut trees and stumps take the place of the ones the land would draw
  settle(l){if(!has(l)){l._cut=null;return}const S=st(l),set=l._cut=new Set();for(const g of S.g)if(g.a&&!this.falls.some(f=>f.g===g))delete g.a;for(const T of[...S.t,...S.s]){if(T.k==='live'){set.add(T.i);continue}const i=l.I(T.x,T.y-.01);l.props=l.props.filter(p=>!(p.tree&&Math.abs(p.x-T.x)<.1&&Math.abs(p.y-T.y)<.1));l.solid[i]=1;if(T.k==='own')l.live[i]=0}},
+ brow(l){if(!l.mouth||l.n!==0)return null;const[mx,my]=l.mouth,h=l.wall[l.I(mx,my+1)]||l.wall[l.I(mx,my)];if(!h)return null;let b=null,bs=1e9;const ok=(x,y)=>{const i=l.in(x,y)?l.I(x,y):-1;return i>=0&&l.wall[i]===h&&!l.solid[i]&&!l.water[i]&&!l.live[i]&&!l.can[i]&&!l.busy[i]&&!l.plots.has(i)};
+  for(let y=my;y<my+6;y++)for(let x=mx-9;x<mx+10;x++){const d=Math.abs(x-mx);if(d<3||!ok(x,y)||!ok(x-1,y)||!(ok(x,y-1)||ok(x,y+1)))continue;const s=Math.abs(d-3.5)-(y-my)*2.5;if(s>=bs)continue;const p=Game.path(l,mx+.5,my+.9,x-.5,y+.9,1.2),e=p&&p[p.length-1];if(e&&Math.hypot(e[0]-x+.5,e[1]-y-.9)<1.2){bs=s;b=[x,y]}}return b},
+ // a game begun before the tree stood up there: it moves, as long as the axe is still in it
+ lifted(l){const S=st(l);S.up=1;const T=S.t.find(T=>T.ax),b=T&&this.brow(l);if(!b)return;l.solid[l.I(T.x,T.y-.01)]=0;T.x=b[0]+.5;T.y=b[1]+1;l.ok=0;this.settle(l);l.dirty=true},
  // the axe somebody left in a tree, half way through a cut
  left(l){const S=st(l);if(S.own||G.gear.axe||l.n!==0)return;const[x0,y0]=l.pod||l.home;let b=null;const fine=(x,y)=>{if(y<4||x<4||!l.in(x+2,y+2)||giant(l,x,y))return false;for(let q=-2;q<2;q++)for(let a=-1;a<2;a++){const i=l.I(x+a,y+q);if(l.solid[i]||l.water[i]||l.can[i]||l.busy[i]||l.keep[i]||l.plots.has(i)||l.floor[i]||i===l.homeI||l.live[i])return false}
    return!(l.props.some(p=>Math.hypot(p.x-x-.5,p.y-y-1)<2.4)||(l.vaults||[]).some(p=>Math.hypot(p.x-x,p.y-y)<4)||(G.homes||[]).some(h=>h.land===l.n&&Math.hypot(h.x-x,h.y-y)<7)||l.finds.some(f=>f.x===x&&f.y===y))},
    // somewhere one can walk to from the bed
    way=(x,y)=>{const p=Game.path(l,x0+.5,y0+1.6,x-.5,y+1.1,1.2),e=p&&p[p.length-1];return!!e&&Math.hypot(e[0]-x+.5,e[1]-y-1.1)<1.6};
+  // before the cave, up on its ledge, where it is seen from below: whoever wants the axe has to climb. To one side, so the way in stays free
+  b=this.brow(l);
   // a little way off, never the same place twice. Only where all of that is wild does it stand nearer
   for(const[lo,hi,n]of[[17,30,260],[12,38,260],[7,16,200]])for(let t=0;t<n&&!b;t++){const a=rnd()*TAU,d=lo+rnd()*(hi-lo),x=Math.round(x0+Math.cos(a)*d),y=Math.round(y0+Math.sin(a)*d);if(fine(x,y)&&way(x,y))b=[x,y]}
-  if(!b){S.own=2;return}S.own=1;const T={id:S.q++,k:'own',x:b[0]+.5,y:b[1]+1,f:'dead',v:2,n:[{s:-1,y:11,u:3.4,w:2.6,d:3.6,U:0,D:0,k:4}],hit:4,ax:1};S.t.push(T);this.settle(l);l.dirty=true},
+  if(!b){S.own=2;return}S.own=1;const T={id:S.q++,k:'own',x:b[0]+.5,y:b[1]+1,f:'dead',v:2,n:[{s:-1,y:11,u:3.4,w:2.6,d:3.6,U:0,D:0,k:4}],hit:4,ax:1};S.t.push(T);S.up=1;this.settle(l);l.dirty=true},
  // which tree, log or stump is under the hand
  find(o,l){const S=has(l)?st(l):null,wx=o.wx===undefined?o.x+.5:o.wx,wy=o.wy===undefined?o.y+.6:o.wy;let b=null,bs=9;const tr=(x,y,R,H,wide,make)=>{const up=y-wy,dx=Math.abs(wx-x);if(up<-.4||up>H)return;const s=up<2.2&&dx<R+.4?dx*.5-y*.001:dx<wide&&up>1.5?1+dx-y*.001:9;if(s<bs){bs=s;b=make}};
   if(S){for(const g of S.g)if(!g.a&&Math.abs(wy-g.y/TS+g.r/TS)<g.r/TS+.3){const u=(wx*TS-g.x)*g.d;if(u>-4&&u<g.n+3)return{log:g,u}}for(const T of S.t)tr(T.x,T.y,base(T).R0/TS,base(T).h/TS,base(T).w/TS*.4,()=>({T}));for(const T of S.s)tr(T.x,T.y,T.R/TS,1.1,0,()=>({S:T}))}
@@ -225,7 +231,7 @@ const me={WD,FM,dbg:{base,carve,logArt,shortArt,bitArt},fly:[],falls:[],birds:[]
    if(T.k==='live'){if(l.live[T.i]!==T.sp){if(l.solid[T.i]||l.busy[T.i]||l.plots.has(T.i)){S.s.splice(S.s.indexOf(T),1);continue}l.live[T.i]=T.sp}l.age[T.i]=Math.min(l.age[T.i],9);l.root[T.i]=255;if(a>=4){l.age[T.i]=12;S.s.splice(S.s.indexOf(T),1)}}
    else if(a>=5){S.s.splice(S.s.indexOf(T),1);l.props.push({t:'deadtree',x:T.x,y:T.y,v:T.pv===undefined?T.v:T.pv,tree:1})}}this.settle(l);l.dirty=true},
  block(l,x,y){if(this.free||!has(l)||l.deep)return false;const S=l.ex.chop,X=x*TS,Y=y*TS;for(const T of S.s)if(T.k==='live'&&Math.abs(X-T.x*TS)<T.R+1&&Y>T.y*TS-7&&Y<T.y*TS+1)return true;for(const T of S.t)if(T.k==='live'&&Math.abs(X-T.x*TS)<6&&Y>T.y*TS-8&&Y<T.y*TS+1)return true;for(const g of S.g){if(g.a)continue;const u=(X-g.x)*g.d;if(u>-3&&u<g.n&&Y>g.y-6&&Y<g.y+1)return true}return false},
- tick(l,dt){const m=G.me;if(l!==G.land||l.deep){this.sw=null;return}if(l.n===0&&!G.gear.axe&&G.day>1&&!(has(l)&&l.ex.chop.own))this.left(l);{const w=this.want;if(w&&m.go!==w.go){this.want=null;if(!m.go&&G.tool==='axe'&&!this.sw&&!(m.sw>0)&&l.live[w.i])this.snip(l,w.i)}}const s=this.sw;
+ tick(l,dt){const m=G.me;if(l!==G.land||l.deep){this.sw=null;return}if(l.n===0&&!G.gear.axe){if(!(has(l)&&l.ex.chop.own))this.left(l);else if(!l.ex.chop.up)this.lifted(l)}{const w=this.want;if(w&&m.go!==w.go){this.want=null;if(!m.go&&G.tool==='axe'&&!this.sw&&!(m.sw>0)&&l.live[w.i])this.snip(l,w.i)}}const s=this.sw;
   if(s){const t0=s.t;s.t+=dt;if(s.go&&s.t<.2){const dx=s.go[0]-m.x,dy=s.go[1]-m.y,d=Math.hypot(dx,dy);if(d>.04&&d<2.4){const v=Math.min(d,dt*13);this.free=1;Game.move(l,m,dx/d*v,dy/d*v);this.free=0}m.vx=m.vy=0}if(t0<.21&&s.t>=.21){if(s.clip!==undefined)this.clipped(l,s);else this.hit(l,s)}if(s.t>.46)this.sw=null}
   if(!has(l))return;const S=l.ex.chop;for(const f of this.falls)if(f.l===l)this.tickFall(f,dt);else{f.done=1;delete f.g.a}this.falls=this.falls.filter(f=>!f.done);
   const X=m.x*TS,Y=m.y*TS,who=[];if(m.mv)who.push([X,Y,m.vx||0,m.vy||0]);for(const b of l.beasts)if(b.mv&&b.kind!=='bee'&&Math.abs(b.x-m.x)<14&&Math.abs(b.y-m.y)<9)who.push([b.x*TS,b.y*TS,b.tx-b.x,b.ty-b.y]);

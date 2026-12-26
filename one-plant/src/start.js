@@ -571,7 +571,7 @@ function gourds(l){const x=st(l),o=x.g||(x.g=[]),first={},c=[];for(let i=0;i<l.N
 const lies=(l,g)=>g.a>=4;
 const flood=l=>{const W=l.W,o=new Uint8Array(l.N),q=[l.I(l.pod[0],l.pod[1]+1.2)];o[q[0]]=1;for(let h=0;h<q.length;h++)for(const d of[1,-1,W,-W]){const j=q[h]+d;if(j<0||j>=l.N||o[j]||l.solid[j]||l.water[j]||l.can[j])continue;o[j]=1;q.push(j)}return o};
 function site(l,x0,y0,w,h,min,max,others,gap,seed){const see=flood(l),r=new Rng(seed),hx=l.homeI%l.W,hy=l.homeI/l.W|0;let best=null;for(let t=0;t<1400;t++){const a=r.next()*TAU,d=min+r.next()*(max-min),x=rd(hx+Math.cos(a)*d*1.15),y=rd(hy+Math.sin(a)*d);if(!l.in(x+x0-1,y+y0-2)||!l.in(x+x0+w,y+y0+h+1)||x<6||x>l.W-7)continue;let bad=0;for(let b=0;b<h&&!bad;b++)for(let c=0;c<w;c++){const j=l.I(x+x0+c,y+y0+b);if(l.solid[j]||l.can[j]||l.water[j]||l.busy[j]||l.keep[j]||l.plots.has(j)||l.parts.has(j)||j===l.homeI)bad=1}if(bad||!see[l.I(x,y+1)])continue;const D=mn(99,...others.map(q=>Math.hypot(q[0]-x,q[1]-y)));if(D<gap)continue;const q=r.next()*4-d*.06-ab(l.low[l.I(x,y)]-.6)*3;if(!best||q>best[0])best=[q,x,y]}return best&&[best[1],best[2]]}
-const taken=l=>{const x=st(l),o=[[...l.pod],[...l.spring],...(l.sink?[[...l.sink]]:[]),[l.wake[0],l.wake[1]],[l.pass[0],l.pass[1]]];for(const k in x.at)o.push(x.at[k]);for(const h of G.homes||[])if(h.land===l.n)o.push([h.x,h.y-2]);return o};
+const taken=l=>{const x=st(l),o=[[...l.pod],[...l.spring],...(l.sink?[[...l.sink]]:[]),[l.wake[0],l.wake[1]],[l.pass[0],l.pass[1]]];for(const k in x.at)o.push(x.at[k]);if(x.sc)o.push([...x.sc]);for(const h of G.homes||[])if(h.land===l.n)o.push([h.x,h.y-2]);return o};
 // put everything that is out where it belongs. Safe to run again, and run once after loading
 // the first cave of the third land leads to the room with the radio, as the first one at home leads to the picture house. A cave somebody has already been down keeps its place
 function first3(l){if(l.n!==2||l.mouthV!==undefined||!v3(l)||!l.mouth||!l.vaults||!l.vaults.length)return;const x=st(l),m=l.vaults.find(v=>v.th==='museum');if(m&&(x.rv||!(x.sk||[]).length&&!l.vaults.some(v=>v.dig||v.seen||v.done))){x.rv=1;l.mouthV=m.id}}
@@ -585,7 +585,16 @@ const begun=()=>!!(G.lore&&G.lore.seen&&Object.keys(G.lore.seen).length)||(G.lan
 const named=l=>{if(l.n===0)l.name=begun()?l.L.name:'Nowhere you know'};
 const light=l=>{const x=st(l);if(x.lit)return;x.lit=1;l.fire=[...l.hearth];Juice.sound('fire');Juice.sparks(l.fire[0],l.fire[1]-.4,16,'#ffb35a');l.dirty=true};
 const fuel=l=>(G.inv.wood>0||G.gear&&G.gear.axe||Object.values(G.pantry||{}).some(n=>n>0))&&!st(l).lit;
-const scrapUp=l=>l.n===0&&G.tools&&!G.tools.scrap&&!G.tools.shovel&&G.day>=6&&!G.sprig;
+const scrapUp=l=>l.n===0&&G.tools&&!G.tools.scrap&&!G.tools.shovel&&!G.sprig&&!!st(l).sc;
+// about forty paces from the bed: a few stones around a patch somebody has dug up, and in the middle of it the flat piece of metal.
+// Found once for each garden and kept (x.sc); a garden where the metal is already in the bag has none
+const CROP=[[-3,-3,3,2],[0,-4,4,5],[-5,-1,2,1]],SMALL=[[3,-2,1],[4,0,3],[-4,1,0],[3,2,2]],TURNED=[[-1,-1],[0,-1],[1,-1],[-1,0],[0,0],[1,0],[0,1],[1,1]],THROWN=[[-2,0],[-2,1],[2,1]];
+function cropSpot(l){const[px,py]=l.pod,m=G.me,to=l.mouth?Math.atan2(l.mouth[1]-py,l.mouth[0]-px):0,c=[];for(const d of[40,37,43,34,47])for(let k=0;k<36;k++){const a=to+(k%2?1:-1)*(k+1>>1)*TAU/36;c.push([rd(px+Math.cos(a)*d),rd(py+Math.sin(a)*d)])}
+ const free=(x,y)=>{for(let b=-5;b<6;b++)for(let a=-6;a<7;a++){if(!l.in(x+a,y+b))return false;const i=l.I(x+a,y+b);if(l.solid[i]||l.wall[i]||l.water[i]||l.live[i]||l.plots.has(i)||l.can[i]||l.busy[i]||l.keep[i]||l.floor[i]||l.bed&&l.bed[i])return false}return!l.finds.some(f=>Math.hypot(f.x-x,f.y-y)<6)&&!(l.vaults||[]).some(v=>Math.hypot(v.x-x,v.y-y)<8)&&!(G.homes||[]).some(h=>h.land===l.n&&Math.hypot(h.x-x,h.y-y)<9)&&Math.hypot(m.x-x,m.y-y)>7};
+ for(const[x,y]of c){if(!free(x,y))continue;const p=Game.path(l,px,py+1.6,x+.5,y+2.6,1.2),e=p&&p[p.length-1];if(e&&Math.hypot(e[0]-x-.5,e[1]-y-2.6)<1.6)return[x,y]}return null}
+const cropped=new WeakSet;function crop(l){if(cropped.has(l)||l.n!==0||!v3(l)||l.deep||l!==G.land||!l.ex||!l.ex.bld||!G.tools)return;const x=st(l),w=W_();cropped.add(l);if(!x.sc){if(G.tools.scrap||G.tools.shovel)return;const c=cropSpot(l);x.sc=c||[fl(l.wake[0]+2.9),fl(l.wake[1]+1.7)];x.sb=c?1:0;if(c){const[X,Y]=c,s=w&&w.of&&w.of(l);
+   for(const[a,b,v]of SMALL)l.ex.bld.push({i:l.I(X+a,Y+b),v,r:v+a&3});for(const[a,b]of TURNED)if(s)s._dug.set(l.I(X+a,Y+b),{d:1,f:0});if(s){for(const[a,b]of THROWN)s._up.set(l.I(X+a,Y+b),1);s._seen=0}l._bs=null;for(const[a,b]of SMALL)l.solid[l.I(X+a,Y+b)]=1}}
+ if(x.sb){const[X,Y]=x.sc;l.fell=l.fell||[];for(const[a,b,s,v]of CROP){l.fell.push({x:X+a,y:Y+b,s,v});for(let q=0;q<(s>3?2:1);q++)for(let k=0;k<s;k++)l.solid[l.I(X+a+k,Y+b+q)]=1}}l.ok=0;l.dirty=true}
 // ---------- the parts the game asks
 const S={first3,I_:{ease,leads,clearAt,open,tiles,rock,fallen,dust},hop:v=>{hopT=v===undefined?-1:v},posNow,resume,pieces,old:()=>!!(G.lands&&G.lands[0]&&!G.lands[0].v3),runOf,runDay,trailG,oldOnes,kinds:KINDS,building:()=>wanting>0,mayShow,keepSoon,heapArt,what2:()=>wat,what,mark,soon,flush,working,stepG,cutAt,oneNew,ways,heaps,heapAt,against,layLeaves,tended,taller,inShade,stOf:st,mouth:l=>mouthOf(l),missFast,packed,unpacked,soilOut,soilIn,gen,relief,walls,shade,climbable,bears,beyond,isWall,climbing,GRIP,climb,wayHere,down,SIZE,HALF,begun,hid,sunk,holding,lift,plant,takes,near,wake,lying:()=>lying()||!!cl,flood,sync,gotTool,own,dig,digAt,A,LINES,EARTH,
  hold:()=>holding(),calm(){lie=null;ache=.001;pain(1)},
@@ -594,7 +603,7 @@ const S={first3,I_:{ease,leads,clearAt,open,tiles,rock,fallen,dust},hop:v=>{hopT
  belt(o){const T=G.tools,q=[];for(const x of o){if(!T)q.push(x);else if(x.k==='shovel'){if(T.shovel)q.push(x);else if(T.scrap)q.push({...x,ic:sprite('blade',A.blade),t:'A flat piece of metal'})}else if(x.k==='can'){if(T.can)q.push(x);else if(T.gourd)q.push({...x,ic:sprite('gourd'+(G.gourd?G.gourd.n:3)+2,()=>A.gourd(G.gourd?G.gourd.n:3,2)),t:'A gourd'})}else if(x.k==='snips'){if(T.snips)q.push(x)}else if(x.k==='seed'){if(curSeed())q.push(x)}else q.push(x)}if(G.inv.dirt>0&&!G.deep&&v3(G.land))q.push({k:'dirt',ic:sprite('dirt'+G.land.n%5,()=>A.dirt(G.land.L.dirt)),t:'Dirt',n:G.inv.dirt});return q},
  init(){tie();dg={i:-1,n:0};if(G.time>5)ache=0;for(const l of G.lands||[])if(v3(l)){st(l);named(l);sync(l);if(G.sprig&&l===G.land&&l.live[l.homeI]){l.live[l.homeI]=0;l.count()}if(!l.live[l.homeI]&&!G.sprig&&!Game.demo&&l===G.land&&!(typeof Drain!=='undefined'&&Drain.hold(l))){l.live[l.homeI]=G.species[0].id;l.age[l.homeI]=mx(12,l.age[l.homeI]);l.root[l.homeI]=255;l.count()}}},
  thing(o,l){if(!v3(l))return null;const x=st(l),n=(a,b,w,h)=>ab(o.wx-a)<w&&o.wy>b-h&&o.wy<b+.5;
-  if(scrapUp(l)&&n(l.wake[0]+2.9,l.wake[1]+1.7,.9,.9))return{t:'scrap',own:S,x:l.wake[0]+2.9,y:l.wake[1]+1.9,name:'A flat piece of metal'};
+  {const c=scrapUp(l)&&st(l).sc;if(c&&n(c[0]+.5,c[1]+.6,.9,.9))return{t:'scrap',own:S,x:c[0]+.5,y:c[1]+.8,name:'A flat piece of metal'}}
   if(G.tools)for(const g of x.g||[])if(lies(l,g)&&n(g.x+.5,g.y+.8,.7,1))return{t:'gourd',own:S,g,x:g.x+.5,y:g.y+1,name:''};
   if(l.back&&n(l.back[0]+.5,l.back[1]+.5,3,3))return{t:'back',own:S,x:l.back[0]+.5,y:l.back[1]+1,name:''};
   if(isWall(l,o.x,o.y)&&!cl){const C=wayHere(l,o.wx,o.wy);if(C&&Math.hypot(C.px+.5-o.wx,C.py+.5-o.wy)<C.rise+2)return{t:'climb',own:S,C,x:C.px+.5,y:C.py+1,name:''}}
@@ -614,11 +623,12 @@ const S={first3,I_:{ease,leads,clearAt,open,tiles,rock,fallen,dust},hop:v=>{hopT
   if(G.sprig){G.tipT=(G.tipT||0)+dt;if(G.tipT>16&&!S.told){S.told=1;UI.help()}return}
   if(!g.live[g.homeI]&&!(typeof Drain!=='undefined'&&Drain.hold(g))){g.live[g.homeI]=G.species[0].id;g.root[g.homeI]=255;g.age[g.homeI]=mx(12,g.age[g.homeI]);g.count()}
   if(G.tip==='water'&&(g.wet[g.homeI]>.3||g.rain)){G.tip='bed';UI.help()}if(G.tip==='bed'){const e=G.hour>17.5||G.hour<5;if(e!==S.eve){S.eve=e;UI.help()}}
-  if((S.t=(S.t||0)-dt)>0)return;S.t=1;named(g);if(!x.lit&&(G.people||[]).some(p=>p.land===g.n&&p.id!==G.self&&!p.dead))light(g)},
+  if((S.t=(S.t||0)-dt)>0)return;S.t=1;crop(g);named(g);if(!x.lit&&(G.people||[]).some(p=>p.land===g.n&&p.id!==G.self&&!p.dead))light(g)},
  draw(l,w){if(!v3(l))return;const D=l.L.dirt,{x0,x1,y0,y1,t}=w,see=(x,y,q=9)=>x>x0-q&&x<x1+q&&y>y0-q&&y<y1+q,x=st(l),m=G.me,q=l.n%5;
   const[px,py]=l.pod;if(see(px,py)){GL.sprite(sprite('den'+q+(l.side<0?1:0)+l.seed%3,()=>den(l.seed%3,D,l.side<0)),px*TS,(py+1)*TS+2,{sink:0,solid:1,band:26,z:(py-.7)*TS,gy:(py+.4)*TS})}
   GL.nest=[px,py+1.4,1];if(see(px,py))GL.sprite(sprite('denfoot',denFoot),(px+(l.side<0?-.3:.3))*TS,(py+1)*TS-13,{sink:0,band:20,z:(py-.7)*TS-1,gy:(py+1)*TS-14});
-  if(l.n===0&&see(...l.wake)){const[X,Y]=l.wake;GL.sprite(sprite('dust',()=>scrap('dust',D,1)),X*TS,Y*TS+14,{flat:1,sink:0,z:-7e8});for(const[k,a,b]of[[2,1.7,-.2],[1,-2.1,.7],[0,2.9,1.5]])if(k?!junkGone(l,x,k,X+a,Y+b+.1):!G.tools||!(G.tools.scrap||G.tools.shovel))GL.sprite(sprite('bit'+k,()=>scrap(k,D,k+1)),(X+a)*TS,(Y+b)*TS+4,{sink:0,z:(Y+b)*TS-6,gy:(Y+b)*TS-6})}
+  if(l.n===0&&x.sc&&see(...x.sc)&&G.tools&&!G.tools.scrap&&!G.tools.shovel){const[a,b]=x.sc;GL.sprite(sprite('bit0',()=>scrap(0,D,1)),(a+.5)*TS,(b+.8)*TS,{sink:0,z:(b+.8)*TS-6,gy:(b+.8)*TS-6})}
+  if(l.n===0&&see(...l.wake)){const[X,Y]=l.wake;GL.sprite(sprite('dust',()=>scrap('dust',D,1)),X*TS,Y*TS+14,{flat:1,sink:0,z:-7e8});for(const[k,a,b]of[[2,1.7,-.2],[1,-2.1,.7]])if(!junkGone(l,x,k,X+a,Y+b+.1))GL.sprite(sprite('bit'+k,()=>scrap(k,D,k+1)),(X+a)*TS,(Y+b)*TS+4,{sink:0,z:(Y+b)*TS-6,gy:(Y+b)*TS-6})}
   if(typeof Cave==='undefined'&&l.sink&&sunk(l)&&see(...l.sink))GL.sprite(sprite('sink'+q,()=>A.sink(l.seed%3,D)),(l.sink[0]+.5)*TS,(l.sink[1]+.5)*TS+52,{flat:1,sink:0,z:-8e8});
   for(const g of x.g||[])if(see(g.x,g.y)){const k=mx(2,mn(g.n,1+g.a)),d=g.a<2?0:g.a<5?1:2;GL.sprite(sprite('gourd'+k+d,()=>A.gourd(k,d)),(g.x+.5)*TS,(g.y+.9)*TS,{sink:0})}
   if(fuel(l)&&see(...l.hearth))GL.sprite(sprite('hearth',()=>A.hearth(D)),l.hearth[0]*TS,l.hearth[1]*TS,{sink:0});
