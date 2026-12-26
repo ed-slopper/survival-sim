@@ -1,0 +1,2 @@
+// no page that shows what is still to be found; every other page opens
+module.exports=async({p,log,shot})=>{await log(()=>{try{calm()}catch(e){}Game.manual=true;UI.menu('Bag');const T=[...document.querySelectorAll('#menu .tabs button')].map(b=>b.textContent),o=[];for(const t of T)if(t!=='×'){UI.menu(t);o.push(t+' '+document.querySelector('#menu .page').childNodes.length)}UI.menu('Awards');return[T.includes('Finds'),o]});await shot(process.env.NAME+'.png')}
