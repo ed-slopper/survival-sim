@@ -30,6 +30,9 @@ const did=(s,k,n=1)=>{const q=TELL[k];if(!q)return;const d=s.did||(s.did={});d[q
 const lvl=v=>{v=Math.abs(v);return v<.25?'slightly ':v<.45?'a little ':v<.8?'':'very '};
 const noun=(k,v)=>v<0?P[k][2]:P[k][1];
 const notes=s=>Object.entries(of(s)).filter(q=>P[q[0]]&&Math.abs(q[1])>=.08).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,3).map(([k,v])=>P[k][0]+' '+lvl(v)+noun(k,v)+'.');
+// every one of them, and what became of them on the way from the parent
+const all=s=>Object.entries(of(s)).filter(q=>P[q[0]]&&Math.abs(q[1])>=.02&&noun(q[0],q[1])).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).map(([k,v])=>P[k][0]+' '+(Math.abs(v)<.12?'very slightly ':lvl(v))+noun(k,v)+'.');
+const versus=(s,p)=>{const a=of(s),b=of(p),o=[];for(const k of KEYS){const x=a[k]||0,y=b[k]||0;if(Math.abs(x-y)<.02)continue;const nx=noun(k,x)||noun(k,1),up=Math.abs(x)>Math.abs(y)||x*y<0;if(up&&noun(k,x))o.push(P[k][0]+(y&&x*y>0?' more '+nx+' than before.':' '+(Math.abs(x)<.12?'very slightly ':lvl(x))+nx+' now.'));else if(noun(k,y))o.push(P[k][0]+(x?' less ':' no longer ')+noun(k,y)+'.')}return o};
 // ---------- how it shows. Colours through the look, the rest when it is drawn
 const TINT={shiny:[0,.05,.03],waxy:[4,-.02,.03],oily:[-8,.05,-.03],foul:[-14,-.05,-.03],sour:[-12,.05,.02],salty:[8,-.07,.04],warm:[-12,.04,.01],hairy:[4,-.07,.03],clear:[8,-.08,.06],magnetic:[14,-.07,-.05],bitter:[-6,.02,-.05],thirsty:[-10,-.03,0],night:[10,-.03,.05],heavy:[3,.02,-.03],hollow:[-5,-.03,.02],sticky:[-6,.05,0],brittle:[-9,-.05,.02],slick:[6,.04,0],twist:[3,0,-.02],deep:[4,.02,-.02],springy:[-3,.04,.02],stiff:[3,-.02,-.02],loud:[-4,0,.01],knotty:[7,.05,-.04]};
 const FLAG={hairy:'woolly',sticky:'sticky',twist:'curl',clear:'crystal',night:'glow'},FULL=.75;
@@ -150,4 +153,4 @@ const draw=(l,e)=>{view=e;if(l!==land||!A.length)return;const w=typeof Season!==
   if(p.shine&&w.sun>.25&&e.night<.4){const u=(T*.35+hash2(a.i,3)*9)%1;if(u<.07)GL.sprite(dot(),(a.x+(hash2(a.i,5)-.5)*.5)*TS,(a.y-.55)*TS,{sink:0,flat:1,sway:0,z:a.y*TS+4,glow:1})}
   if(st&&st.beam){const b=st.beam,u=(T-b[0])/b[4];if(u<1){const k=Math.min(1,u*5,(1-u)*4);GL.sprite(pool(),b[1]*TS,(b[2]-.05)*TS+3,{sink:0,flat:1,sway:0,z:b[2]*TS-2,a:(b[5]?.6:.4)*k,s:b[5]?.45:.9,glow:1});GL.light(b[1]*TS,(b[2]-.35)*TS,b[5]?20:32,b[5]?[1,.8,.45]:[1,.93,.65],.9*k*b[3],0,8);if(b[5]&&rnd()<.04)Juice.bit({x:b[1],y:b[2],z:.3,vx:.1,vy:0,vz:.5,g:-.1,c:'#e8e0d8',w:1,l:1.2})}else st.beam=0}}};
 const init=()=>{reset(null);day=0};
-return{child,of,sums,look,notes,seen,evolve,happen,init,morning,tick,draw,KEYS,PROPS:P,SUM,TELL,watch:a=>log=a,near:()=>A}})();
+return{all,versus,child,of,sums,look,notes,seen,evolve,happen,init,morning,tick,draw,KEYS,PROPS:P,SUM,TELL,watch:a=>log=a,near:()=>A}})();

@@ -49,7 +49,7 @@ const Soil={life(l,v){if(!l.v3||l.deep)return v;const x=Start.stOf(l);if(x.pc===
   this.drawPockets(l,e);
   const o=Game.over;if(!o||UI.open||Game.paused||Game.demo||!this.aims()||G.tool==='grow'||l.live[o.i]||l.water[o.i]||l.plots.has(o.i)||Game.thing(o))return;if(this.takes(l,o.i)){const r=Game.reach(o.x+.5,o.y+.7);GL.sprite(Atlas.get('takes',takesArt),(o.x+.5)*TS,(o.y+.8)*TS,{sink:0,flat:1,z:o.y*TS,a:r?1:.55})}},
  // ---- what the graphics card needs: r life, g moss in the cracks, b damp
- send(l){const N=l.N,a=l.tS||(l.tS=new Uint8Array(N*4)),m=this.moss(l);for(let i=0;i<N;i++){const k=i*4;a[k]=l.soil[i]*255;a[k+1]=m[i];a[k+2]=(l.rain?1:l.wet[i])*255;a[k+3]=l._pk&&l._pk[i]?100:255}GL.data('dS',l.W,l.H,a,true);this.on=l}
+ send(l){const N=l.N,a=l.tS||(l.tS=new Uint8Array(N*4)),m=this.moss(l);for(let i=0;i<N;i++){const k=i*4;a[k]=l.soil[i]*255;a[k+1]=0;a[k+2]=(l.rain?1:l.wet[i])*255;a[k+3]=l._pk&&l._pk[i]?100:255}GL.data('dS',l.W,l.H,a,true);this.on=l}
 };
 const dungArt=(k,old)=>mk(9,7,p=>{const m=old?['#3a2a26','#54402f','#6d5640','#86704f','#9c8763']:['#2a1a1c','#432a24','#5c3c2c','#785238','#94694a'];if(!k)for(const[x,y]of[[2.5,4.5],[5,5.2],[4,3],[6.8,3.8]])p.ball(x,y,1.05,.95,m,{});else{p.ball(4.5,4.6,k>1?3.6:2.7,1.7,m,{});p.ball(4.7,3.2,k>1?2.2:1.7,1.3,m,{z:3})}if(old)p.stroke([[5,3],[5.6,1]],.4,.3,M.leaf,{z:8})}),
  takesArt=()=>mk(11,9,p=>{p.ball(5.5,6.4,3.6,1.5,['#1c1016','#2b1a1c','#3a2422','#4b3029','#5f4033'],{});for(const[x,y]of[[1.2,6.6],[9.6,6.2],[8.4,7.6],[2.6,7.7]])p.ball(x,y,.8,.7,['#4a2f28','#65433a','#7d5544','#977055','#b38b68'],{z:2});p.stroke([[5.5,6.6],[5.5,3.6]],.5,.5,M.leaf,{z:5});p.stroke([[5.5,3.8],[2.9,2.2]],.9,.2,M.leaf,{leaf:1,z:7});p.stroke([[5.5,3.8],[8.1,2.2]],.9,.2,M.leaf,{leaf:1,z:7})});

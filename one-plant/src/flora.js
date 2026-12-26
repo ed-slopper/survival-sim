@@ -137,7 +137,7 @@ form('hand','Hand plant',['hand','palmwood','wave'],2,[48,58],{any:.3,dark:.6,ru
 // forms drawn in art.js, so the ladder and the spacing cover them too
 const OLD={fern:[1,{any:.8,dark:.8,wet:.6}],bell:[1,{any:.9,dark:.3}],tulip:[1,{any:.9}],reed:[1,{any:.5,wet:1.6}],rosette:[1,{any:.6,dry:.8}],cap:[1,{any:.3,dark:2}],star:[1,{any:.9}],orb:[1,{any:.8,salt:.5}],bush:[2,{any:1}]};
 for(const k in OLD)F[k]={id:k,n:k,w:null,tier:OLD[k][0],at:OLD[k][1],d:.22,rad:k==='bush'?1:0,solid:false,tall:k==='bush'?1.7:2,wide:1.1,g:[],old:1};
-const oddOf=l=>typeof Odd!=='undefined'&&Odd.is(l)||null,of=l=>{const b=oddOf(l);return b?Odd.meta(b):F[(l&&l.look?l.look:l).form]||F.bush},meta=f=>oddOf(f)?Odd.meta(oddOf(f)):F[f&&f.form?f.form:f&&f.look?f.look.form:f]||F.bush;
+const oddOf=l=>typeof Odd!=='undefined'&&Odd.is(l)||null,of=l=>{const b=oddOf(l);return b?Odd.meta(b):F[(l&&l.look?l.look:l).form]||F.bush},meta=f=>oddOf(f)?Odd.meta(oddOf(f)):F[f&&f.form?f.form:f&&f.look?f.look.form:f]||F.bush,up_=f=>f&&f.as&&F[f.as]||meta(f);
 // ---------- what the genes add, placed on the finished outline so it fits every shape
 function genes(c){const{p,look:k,r,S}=c,tree=c.W>60||c.H>66,g=['woolly','thorn','crystal','glow','ember','water','sticky','curl','pod','fluff','flowers','jaw','rainbow','clock'].filter(x=>k[x]).length,q=Math.max(.5,1.25-g*.13)*(tree?1.5:1)*(c.grown?1:.45),N=n=>Math.max(1,Math.round(n*q)),z=64;
  if(!c.grown&&g>4)return;
@@ -165,7 +165,7 @@ const me={
  v:(st,v)=>st<1?0:st<2?v%2:v,
  food:l=>of(l).fruit||null,kind:id=>FRUIT[id]?FRUIT[id].kind:null,name:id=>FRUIT[id]?FRUIT[id].n:'',
  fruitIcon:(id,bloom)=>Atlas.get('fr_'+id+(bloom===undefined?'':(bloom/24|0)),()=>{const p=new Sculpt(20,20,5);fruitAt(p,id,10,10.6,id==='pumpkin'?2.1:id==='grape'?1.9:id==='bramble'?2:id==='grain'?1.9:id==='pear'?2.2:2.45,fruitRamp(id,bloom===undefined?HUE[id]||0:bloom),0);return p.bake()}),
- words:f=>meta(f).w,label:f=>meta(f).n,dens:f=>meta(f).d,tier:f=>meta(f).tier,solid:f=>meta(f).solid,height:(f,giant)=>meta(f).tall*(giant||f&&f.giant?1.25:1),wide:(f,giant)=>meta(f).wide*(giant||f&&f.giant?1.25:1),floats:s=>!!meta(s).float};
+ words:f=>meta(f).w,label:f=>meta(f).n,dens:f=>meta(f).d,tier:f=>up_(f).tier,solid:f=>meta(f).solid,height:(f,giant)=>up_(f).tall*(giant||f&&f.giant?1.25:1),wide:(f,giant)=>meta(f).wide*(giant||f&&f.giant?1.25:1),floats:s=>!!meta(s).float};
 // ---------- rules: which shape comes next, where grown ones stand, and when fruit is ripe
 // the old forest (forest.js) answers first where the ground is deep
 const OLDW=()=>typeof Forest!=='undefined';me._={Pen,BK,rich,near,unit};me.as=(l,i,s)=>OLDW()?Forest.as(l,i,s):s;me.seedAt=(l,i,s,u,v)=>OLDW()?Forest.seedAt(l,i,s,u,v):null;me.draw=(l,e)=>{if(OLDW())Forest.draw(l,e)};

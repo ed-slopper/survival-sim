@@ -4,9 +4,11 @@
 const Title=(()=>{
 const KEY='oneplant.title';
 const plants=()=>G.lands.reduce((a,l)=>a+(l.pop||0),0),me=()=>(G.people||[]).find(p=>p.id===G.self),folk=()=>(G.people||[]).filter(p=>!p.dead&&!p.vis).length;
-// name, and from when on. How many plants make a garden, and how many a forest
-const GARDEN=200,FOREST=2000,RULE=2;
-const STEPS=[['Last Plant',()=>true],['Last Garden',()=>plants()>=GARDEN],['Last Forest',()=>plants()>=FOREST],
+// a garden is this many plants. A forest is as much green ground, in all lands together and wherever it lies, as this share of the flat ground one wakes on, up to the cliffs around it
+const GARDEN=200,SHARE=.8,RULE=2,floors=new WeakMap();
+const floor=l=>{let n=floors.get(l);if(n)return n;if(!l.wall||!l.pod)return l.ok||l.N;const W=l.W,s=l.I(l.pod[0],l.pod[1]+1),o=new Uint8Array(l.N),q=[s];o[s]=1;for(let h=0;h<q.length;h++)for(const d of[1,-1,W,-W]){const j=q[h]+d;if(j>=0&&j<l.N&&!o[j]&&l.wall[j]===l.wall[s]){o[j]=1;q.push(j)}}floors.set(l,n=q.length);return n};
+const grown=()=>{let n=0;for(const l of G.lands)if(l.pop&&l.green)for(let i=0;i<l.N;i++)if(l.green[i]>.34)n++;return n},forest=()=>grown()>=floor(G.lands[0])*SHARE;
+const STEPS=[['Last Plant',()=>true],['Last Garden',()=>plants()>=GARDEN],['Last Forest',()=>forest()],
  ['Last Couple',()=>{const m=me();return!!(m&&m.mate)}],['Last Child',()=>{const m=me();return(G.stat.kids||0)>0||!!(m&&m.kids&&m.kids.length)}],
  ['Last Town',()=>folk()>=12],['Last Nation',()=>folk()>=100],
  // the whole of it: every land awake
@@ -25,4 +27,4 @@ const save=Game.save;Game.save=function(){note();return save.apply(this,argument
 const begin=Game.begin;Game.begin=function(sv){const r=begin.apply(this,arguments);if(!this.demo&&sv){/* gardens from before the names have what they earned */if(G.nameV!==RULE&&[1,2].includes(+G.name_))G.name_=undefined;if(G.name_===undefined)G.name_=rank();note()}if(!this.demo)G.nameV=RULE;return r};
 // the drawn name on the page of a new person (ui/make/logo.cjs makes the pictures). Only the last one has the crack
 const start=Maker.start;Maker.start=function(){const b=best(),m=document.querySelector('#menu');if(b<STEPS.length-1){m.style.setProperty('--i-title','url("'+new URL('ui/mix/title_'+b+'.png',document.baseURI).href+'")');m.style.setProperty('--th','112')}else for(const k of['--i-title','--th'])m.style.removeProperty(k);tab(b);return start.apply(this,arguments)};
-return{rank:has,note,check,best,STEPS}})();
+return{floor,grown,rank:has,note,check,best,STEPS}})();

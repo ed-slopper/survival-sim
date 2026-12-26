@@ -12,16 +12,16 @@ The owner builds only with AI, reads replies on a phone or PC: short, plain, fri
 - Left out here: old backups, voice models, raw videos.
 
 - `my-saves/` (never in git): one folder per playthrough, written by `play.ps1`, shown by `src/saves.js` (key L). Only while the game is being built, not in the finished one. The version number shown there is the count of commits that touch `one-plant/`, with a + when there are uncommitted changes.
-- `src/dev.js`: the workbench, key ~ (fast forward, skip days, garden, people, places, weather). Only on this computer, not in the finished game.
+- `src/dev.js`: the workbench, key ~ (fast forward, skip days, garden, people, places, weather, zooming out as far as wanted). Only on this computer, not in the finished game.
 
 ## Test hooks
 `?new=1` fresh game, `?ai=off`; `Game.manual=true; Game.frame(dt)`. `window.NO_SKY=1` before loading: no stars and no main menu (`src/sky.js`), straight into the garden. Saves: localStorage `oneplant*`, `oneplant.half`, `puppetgame`.
 
 ## Decided, do not reopen
 - One plant only, never foreign plants or seeds. Where it grows decides how it changes; nothing predetermined; trimming is cloning; daily watering. No crafting menus. AI decides mutations but nobody ever waits for AI; the game must work without it.
-- Nothing alive grows anywhere but that one plant and what comes of it: every other tree, weed or moss is dead and dry. No dry tufts on the ground either, and no long shoot from the first plant to the cliff (cut on 2026-12-25). No wild berries, roots or mushrooms.
-- The name grows with the save and never falls back: Last Plant, Last Garden, Last Forest, Last Couple, Last Child, Last Town, Last Nation, and One Plant when the game is completed (`src/title.js`).
-- A seed only tells its parent. What a plant is and does stays secret (`s.nk`) in the bag, the seed menu and while it is young, until the player clicks a grown one and reads it. How it looks is never hidden: a seed grows straight into its real plant, no buds to open, and a click never changes a plant's looks. A cutting is as known as its parent.
+- Nothing alive grows anywhere but that one plant and what comes of it: every other tree, weed or moss is dead and dry. No dry tufts on the ground either, and no long shoot from the first plant to the cliff (cut on 2026-12-25). The land adds nothing green by itself: no forest undergrowth, no bushes or flowers around houses. No wild berries, roots or mushrooms.
+- The name grows with the save and never falls back: Last Plant, Last Garden, Last Forest, Last Couple, Last Child, Last Town, Last Nation, and One Plant when the game is completed (`src/title.js`). Last Garden: 200 plants. Last Forest: green ground as big as 80% of the flat start floor inside the cliffs.
+- A seed only tells its parent. What a plant is and does stays secret (`s.nk`) in the bag, the seed menu and while it is young, until the player comes within 5 squares of a grown one, or clicks it. How it looks is never hidden: a seed grows straight into its real plant, no buds to open, and a click never changes a plant's looks. It keeps its own looks in thick garden too and only grows bigger. Two kinds that look different never have the same page (`src/traits.js`). Right click opens a plant's place in the family tree; with the axe or snips it takes a cutting. A cutting is as known as its parent.
 - Easy to get, deep to play: one sentence per system. No pipes, no Factorio scale, no given money (it may arise from swapping), the player never has to eat (eating heals). Making: put in, wait, take out (pot, jar, jug). Automation is only the household (partner, children), who must be fed.
 - Every land drains the plant until somebody lives there. Lands open by what one has grown, never by keys or levels.
 - Slow start: about 4 plants on day 7, 10 on day 14, 25 on day 21, 50 on day 30; out of the ravine on day 25 to 35.
