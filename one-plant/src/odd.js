@@ -328,7 +328,7 @@ const DUDS={
  burst:{n:'Burst',line:'It drank until it split. There is a puddle.',gives:'water'},
  'glass thin':{n:'Glass thin',line:'You can see straight through it. Light falls out of it onto the ground.',gives:'light'},
  'one night lantern':{n:'One night lantern',line:'It will shine for one night and then be finished.',gives:'light'},
- husk:{n:'Husk',line:'It dried out standing up. Something small is sheltering inside.',gives:'seed'},
+ husk:{n:'Husk',line:'It dried out standing up.',gives:'seed'},
  sleeper:{n:'Sleeper',line:'It is alive, and it is not getting up.',gives:'seed'},
  'half dead':{n:'Half dead',line:'The left half is doing well.',gives:'seed'},
  square:{n:'Square',line:'It grew perfectly square and stopped.',gives:'shelter'},

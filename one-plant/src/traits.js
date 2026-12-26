@@ -14,7 +14,7 @@ const tone=c=>(c.lit<.375?'very dark ':c.lit<.395?'dark ':c.lit>.45?'very light 
 const steps=s=>{try{const p=plantSprite(s,2,1);return p&&p.w>3?[p.h/TS,p.w/TS]:null}catch(e){return null}};
 // the looks, as [what, how] pairs
 function looks(s){const l=s.look||{},c=flat(l),b=l.odd,o=[];if(b){o.push(['Shape',b.plan]);o.push(['Stem',b.stem]);o.push(['Leaves',b.leaf]);o.push(['Skin',(b.skin==='green'?'':b.skin+', over ')+tone(c)]);o.push(['On top',b.top==='no flowers'?b.top:b.top+', '+pickBy(c.bloom,FLOWER)]);if(b.extra&&b.extra!=='nothing')o.push(['Also has',b.extra])}
- else{o.push(['Shape',FORM[l.form]||an(Flora.label(l))]);o.push(['Leaves',tone(c)]);o.push(['Flowers',pickBy(c.bloom,FLOWER)+', '+PETAL[(l.petal||0)%3]])}
+ else{const n=l.leaf||0,b=l.buds||0;o.push(['Shape',FORM[l.form]||an(Flora.label(l))]);o.push(['Leaves',tone(c)+(l.form==='weed'?', '+(4+n)+' of them':n?', '+n+' more than usual':'')]);o.push(['Flowers',pickBy(c.bloom,FLOWER)+', '+PETAL[(l.petal||0)%3]+(b?', '+(b+1)+' on one plant':'')])}
  const z=steps(s);if(z)o.push(['Size',one(z[0])+' steps high, '+one(z[1])+' wide']);const h=Object.keys(HAS).filter(k=>l[k]);if(h.length)o.push(['Marks',h.map(k=>HAS[k]).join(', ')]);if(c.pale>=.05)o.push(['Faded',Math.round(c.pale*100)+'% toward white'+(c.pale>.3?', shimmers at night':'')]);return o}
 // what it is made of: every small property, not only the strongest, and what grows on it
 const PARTN={fruit:'Berries',root:'Thick roots',pod:'Beans',nut:'Nuts',leaf:'Tender leaves',gourd:'Gourds'};
@@ -25,7 +25,7 @@ function apart(s,p){if(!p||p===s)return[];const o=[],same=!s.look.odd===!p.look.
  for(const[k,v]of A)if(B.get(k)!==v)o.push(k+': '+v+(B.has(k)&&(same||k==='Size')?', not '+B.get(k):'')+'.');for(const[k,v]of B)if(!A.has(k)&&(same||k==='Faded'||k==='Marks'))o.push('No longer: '+k.toLowerCase()+', '+v+'.');
  if(A.get('Leaves')===B.get('Leaves')&&A.get('Skin')===B.get('Skin')){const w=[],d=(x,m,l,q)=>{if(Math.abs(x)>=m)w.push(x>0?l:q)};d(a.hue-b.hue,.8,'bluer','yellower');d(a.lit-b.lit,.006,'lighter','darker');d(a.sat-b.sat,.01,'brighter','duller');if(w.length)o.push('Leaves a touch '+w.join(' and ')+'.')}
  if(!s.look.odd&&A.get('Flowers')===B.get('Flowers')){const d=h360(a.bloom-b.bloom+180)-180;if(Math.abs(d)>=1)o.push('Flowers a touch '+(d>0?(a.bloom<60?'yellower':a.bloom<170?'greener':a.bloom<250?'bluer':'redder'):(a.bloom<60?'redder':a.bloom<170?'yellower':a.bloom<250?'greener':'bluer'))+'.')}
- if(s.look.seed!==p.look.seed&&!s.look.odd)o.push('The leaves sit differently on the stem.');
+ if(s.look.seed!==p.look.seed&&!s.look.odd)0;
  if(typeof Drift!=='undefined'&&Drift.versus)o.push(...Drift.versus(s,p));const f=food(s),g=food(p);if(f&&!g)o.push('You can eat it.');else if(g&&!f)o.push('Nothing on it to eat.');
  try{const R=rulesOf(p);for(const t of rulesOf(s))if(!R.includes(t))o.push('New: '+t)}catch(e){}return o}
 return{looks,inside,apart}})();
