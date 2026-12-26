@@ -1,6 +1,6 @@
 'use strict';
 // ---------- the seed pouch. All seeds share one pocket on the belt; open it and every kind lies there as what it is, a seed.
-// A seed only tells which plant it came from. What it does comes out when the plant has grown (s.nk: a kind nobody has seen grown yet; 1 planted by you, 2 came up by itself).
+// A seed only tells which plant it came from. What it does comes out when you touch a grown one (s.nk: a kind you have not read yet; 1 planted by you, 2 came up by itself).
 // A cutting is its parent over again, so of a cutting you know what you know of the parent
 const Pouch=(()=>{
 let on=false,cur=0,root=null,shown=0,told=0;
@@ -13,11 +13,10 @@ const WAIT='What it does will show when it has grown.';
 const from=s=>{for(let k=0;s&&s.nk&&k<50;k++)s=SP(s.parent)||SP(1);return s?s.name:''};
 // what stands where: a cutting (0), or grown from a seed of that kind
 const roots=new WeakMap(),born=(l,i,id)=>{let m=roots.get(l);if(!m)roots.set(l,m=new Map());m.set(i,id)};
-// a young plant from a seed keeps quiet; this is all it is called. Nothing when there is nothing to hide
-const hid=(l,i)=>{const s=SP(l.live[i]);if(!s)return'';const m=roots.get(l),id=m&&m.get(i);if(Plant.grown(i)){if(s.nk)show(l,i,s);return''}if(id===0)return s.nk?from(s)+' cutting':'';return from(id&&SP(id)||s)+' seedling'};
-const show=(l,i,s)=>{const n=s.nk;if(!n)return;delete s.nk;UI.sig='';UI.bar();if(n===1&&typeof Mutate!=='undefined')Mutate.unveil(l,i,s)};
-// one of them stands grown in front of you
-let lt=0;const look=()=>{if(Math.abs(G.time-lt)<.5)return;lt=G.time;const l=G.land,m=G.me;if(!l||!m||G.deep||Game.busy||Game.demo||!G.species.some(s=>s.nk))return;for(let y=(m.y|0)-6;y<=m.y+6;y++)for(let x=(m.x|0)-9;x<=m.x+9;x++){if(!l.in(x,y))continue;const i=l.I(x,y),s=l.live[i]&&SP(l.live[i]);if(s&&s.nk&&Plant.grown(i)&&(s.nk===1||!Flora.shown||Flora.shown(l,i,s)>1)){show(l,i,s);return}}};
+// a kind you have not read yet keeps quiet; this is all it is called. Nothing when there is nothing to hide
+const NEW='Something new';
+const hid=(l,i)=>{const s=SP(l.live[i]);if(!s)return'';const m=roots.get(l),id=m&&m.get(i);if(Plant.grown(i))return s.nk?NEW:'';if(id===0)return s.nk?from(s)+' cutting':'';return from(id&&SP(id)||s)+' seedling'};
+const show=(l,i,s)=>{if(!s||!s.nk)return;delete s.nk;UI.sig='';UI.bar();if(typeof Mutate!=='undefined')Mutate.unveil(l,i,s)};
 const PL=['dry ground','salt','cold','dark places','rubble and cliffs'];
 const sums=s=>{const v=[0,0,0,0,0],o={spread:0,seeds:0,love:0,bridge:0,luck:0};for(const g of s.genes||[]){const q=GENES[g.g];if(!q)continue;for(const k in q.need)v[k]+=q.need[k]*(g.n>1?1.2:1);for(const k in o)o[k]+=q[k]||0}if(s.tr&&s.tr.need)s.tr.need.forEach((x,k)=>v[k]+=x||0);return{v,o}};
 const list_=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
@@ -56,5 +55,6 @@ const M=UI.menu;UI.menu=function(t){untip();close();return M.call(this,t)};
 addEventListener('mousedown',e=>{if(e.button===1&&!UI.open&&Game.ready&&!Game.demo&&!Game.paused){e.preventDefault();e.stopImmediatePropagation();Game.aimMouse();same();return}if(on&&!(e.target&&e.target.closest&&e.target.closest('#pouch,#bar'))){close();if(e.button===0)e.stopImmediatePropagation()}},true);
 addEventListener('wheel',e=>{if(on){e.stopImmediatePropagation();step(e.deltaY>0?1:-1)}},{capture:true,passive:true});
 // a plant you point at: its name, what it does, how it is doing
-const hover=()=>{const o=Game.over;if(!o||on||UI.talking||Game.paused||UI.open||performance.now()<told||G.time-Game.ht<.3||performance.now()-mouse.moved>6000)return;const l=L();if(l.deep||Game.thing(o))return;const i=o.i,p=l.plots.get(i);if(p&&(p.mut||p.ready))return;const s=SP(p?p.sp:l.live[i]);if(!s)return;if(!p&&UI.showing&&UI.showing.s===s){UI.near(null);return}let st='';if(p)st=p.wet||l.rain?'Watered today':p.dry?'Dying of thirst':'Needs water';else if(!Plant.grown(i))st='Still growing';else if(Seeds.ripe(l,i))st='Ripe seeds';const h=p?p.kind==='seed'?from(s)+' seedling':s.nk?from(s)+' cutting':'':hid(l,i);if(h){UI.near(h,st);return}UI.near(s.name,(risky(s)?'<b style="color:#ff9a78">Dangerous.</b> ':'')+'<i class=pst>'+esc(use(s))+'</i>'+what(s,2).map(t=>'<br>'+esc(t)).join('')+(st?'<br><b>'+st+'</b>':''))};
-return{WAIT,from,hid,born,open,close,toggle(){on?close():open()},same,step,strain,what,use,kinds,get on(){return on},init(){if(!Game.poH){Game.poH=1;const h=Game.hover;Game.hover=function(){const r=h.call(this);hover();return r};const pl=Game.play;Game.play=function(){const r=pl.apply(this,arguments);look();return r}}}}})();
+const hover=()=>{const o=Game.over;if(!o||on||UI.talking||Game.paused||UI.open||performance.now()<told||G.time-Game.ht<.3||performance.now()-mouse.moved>6000)return;const l=L();if(l.deep||Game.thing(o))return;const i=o.i,p=l.plots.get(i);if(p&&p.ready)return;const s=SP(p?p.sp:l.live[i]);if(!s)return;if(!p&&UI.showing&&UI.showing.s===s){UI.near(null);return}let st='';if(p)st=p.wet||l.rain?'Watered today':p.dry?'Dying of thirst':'Needs water';else if(!Plant.grown(i))st='Still growing';else if(Seeds.ripe(l,i))st='Ripe seeds';const h=p?p.kind==='seed'?from(s)+' seedling':s.nk?from(s)+' cutting':'':hid(l,i);if(h){UI.near(h,st);return}UI.near(s.name,(risky(s)?'<b style="color:#ff9a78">Dangerous.</b> ':'')+'<i class=pst>'+esc(use(s))+'</i>'+what(s,2).map(t=>'<br>'+esc(t)).join('')+(st?'<br><b>'+st+'</b>':''))};
+return{WAIT,NEW,from,hid,born,open,close,toggle(){on?close():open()},same,step,strain,what,use,kinds,get on(){return on},init(){if(!Game.poH){Game.poH=1;const h=Game.hover;Game.hover=function(){const r=h.call(this);hover();return r};const sh=Plant.shake;Plant.shake=function(i){const l=L(),s=!l.deep&&SP(l.live[i]);// the first touch only reads it: nothing is picked or cut
+ if(s&&s.nk&&this.grown(i)){G.me.go=null;G.me.vx=G.me.vy=0;Juice.rustle(i,1);show(l,i,s);return true}return sh.apply(this,arguments)}}}}})();

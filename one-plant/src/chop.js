@@ -153,7 +153,7 @@ const me={WD,FM,dbg:{base,carve,logArt,shortArt,bitArt},fly:[],falls:[],birds:[]
   if(q.g){const g=q.g,sd=sgn(G.me.x-g.x);return A(q,g.x+sd*(g.w+.5),g.y+.15,(SP(g.sp)||{}).name||'A great tree',g.cut?'Cut '+Math.round(g.cut*100)+' parts in a hundred':'Many days of work')}
   if(q.log)return A(q,(q.log.x+q.log.d*q.u)/TS,q.log.y/TS-.5,'A log',q.log.n<24?'':'Cut it into lengths');
   if(q.S)return A(q,q.S.x+sgn(G.me.x-q.S.x)*.9,q.S.y+.1,'A stump',q.S.yr+' rings'+(q.S.liv?'. It will grow back':''));
-  const T=q.T,nm=q.s?q.s.name:T&&T.k==='live'?(SP(T.sp)||{}).name:null,f=T?T.f:q.p?'dead':0,x=q.i!==undefined?q.x+.5:s.x,y=q.i!==undefined?q.y+.88:s.y;q.my=y-wy;
+  const T=q.T,sn=q.s||T&&T.k==='live'&&SP(T.sp),nm=sn?sn.nk?Pouch.NEW:sn.name:null,f=T?T.f:q.p?'dead':0,x=q.i!==undefined?q.x+.5:s.x,y=q.i!==undefined?q.y+.88:s.y;q.my=y-wy;
   return A(q,x+sgn(G.me.x-x)*.95,y+.12,nm||{oak:'An oak',birch:'A birch',tree:'A tree',dead:'A dead tree'}[f],T&&T.n.length?'Half cut':this.clip(o,l)>=0?'Cut a trimming':'Cut it down')},
  do(T){const l=G.land,q=T.q;if(q.fire)return this.feed(l);if(q.ax){const t=q.ax;t.ax=0;G.gear.axe=1;G.tool='axe';UI.sig='';this.jolt(t.id,-1);Game.liftT=G.time;this.chips(l,t.x*TS-4,t.y*TS,11,9,-1,4,0);Juice.sound('chop',0);Juice.sound('find');UI.card({kind:'gift',i:'axe',s:'Left in the tree',t:'A dull axe',d:'Rusty, and blunt from years of rain. It takes a tree down slowly. What was alive grows back from the stump.'});return}this.swing(l,q)},
  // which grown plant under the hand would give a trimming now. All others are left to the older ways
