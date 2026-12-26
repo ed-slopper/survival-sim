@@ -1,0 +1,2 @@
+// a garden that found things before these awards existed gets them without a word and without a day. A new G.stat is what loading a save looks like to the awards
+module.exports=async({p,log})=>{await log(()=>{try{calm()}catch(e){}Game.manual=true;for(const k in G.deeds)if(/^dug/.test(k))delete G.deeds[k];for(let i=0;i<7;i++)G.find.have[i]=5;G.stat={...G.stat};for(let i=0;i<30;i++)Game.frame(.05);return['had',Object.keys(G.find.have).length,'awards',Object.entries(G.deeds).filter(q=>/^dug/.test(q[0])).join(' '),'said aloud',Deeds.queue.length]})}

@@ -11,11 +11,12 @@ const HAS={woolly:'a woolly coat',thorn:'thorns',crystal:'crystals',glow:'a glow
 const an=n=>/^(a|an|the) /i.test(n)?n:(/^[aeiou]/i.test(n)?'an ':'a ')+n.toLowerCase(),one=v=>(Math.round(v*10)/10).toString();
 const flat=l=>({hue:l.hue===undefined?108:l.hue,sat:l.sat||.42,lit:l.lit||.41,bloom:h360(l.bloom===undefined?38:l.bloom),pale:l.pale||0});
 const tone=c=>(c.lit<.375?'very dark ':c.lit<.395?'dark ':c.lit>.45?'very light ':c.lit>.425?'light ':'')+(c.sat<.3?'grey-':c.sat<.37?'dull ':c.sat>.46?'bright ':'')+pickBy(c.hue,LEAF);
+// one square of the ground is one meter
 const steps=s=>{try{const p=plantSprite(s,2,1);return p&&p.w>3?[p.h/TS,p.w/TS]:null}catch(e){return null}};
 // the looks, as [what, how] pairs
 function looks(s){const l=s.look||{},c=flat(l),b=l.odd,o=[];if(b){o.push(['Shape',b.plan]);o.push(['Stem',b.stem]);o.push(['Leaves',b.leaf]);o.push(['Skin',(b.skin==='green'?'':b.skin+', over ')+tone(c)]);o.push(['On top',b.top==='no flowers'?b.top:b.top+', '+pickBy(c.bloom,FLOWER)]);if(b.extra&&b.extra!=='nothing')o.push(['Also has',b.extra])}
  else{const n=l.leaf||0,b=l.buds||0;o.push(['Shape',FORM[l.form]||an(Flora.label(l))]);o.push(['Leaves',tone(c)+(l.form==='weed'?', '+(4+n)+' of them':n?', '+n+' more than usual':'')]);o.push(['Flowers',pickBy(c.bloom,FLOWER)+', '+PETAL[(l.petal||0)%3]+(b?', '+(b+1)+' on one plant':'')])}
- const z=steps(s);if(z)o.push(['Size',one(z[0])+' steps high, '+one(z[1])+' wide']);const h=Object.keys(HAS).filter(k=>l[k]);if(h.length)o.push(['Marks',h.map(k=>HAS[k]).join(', ')]);if(c.pale>=.05)o.push(['Faded',Math.round(c.pale*100)+'% toward white'+(c.pale>.3?', shimmers at night':'')]);return o}
+ const z=steps(s);if(z)o.push(['Size',one(z[0])+' m high, '+one(z[1])+' m wide']);const h=Object.keys(HAS).filter(k=>l[k]);if(h.length)o.push(['Marks',h.map(k=>HAS[k]).join(', ')]);if(c.pale>=.05)o.push(['Faded',Math.round(c.pale*100)+'% toward white'+(c.pale>.3?', shimmers at night':'')]);return o}
 // what it is made of: every small property, not only the strongest, and what grows on it
 const PARTN={fruit:'Berries',root:'Thick roots',pod:'Beans',nut:'Nuts',leaf:'Tender leaves',gourd:'Gourds'};
 const food=s=>{try{return Food.of(s)}catch(e){return null}};
