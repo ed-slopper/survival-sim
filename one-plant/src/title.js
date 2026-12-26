@@ -4,12 +4,15 @@
 const Title=(()=>{
 const KEY='oneplant.title';
 const plants=()=>G.lands.reduce((a,l)=>a+(l.pop||0),0),me=()=>(G.people||[]).find(p=>p.id===G.self),folk=()=>(G.people||[]).filter(p=>!p.dead&&!p.vis).length;
-// name, and from when on
-const STEPS=[['Last Plant',()=>true],['Last Garden',()=>plants()>=10],['Last Forest',()=>plants()>=100],
+// name, and from when on. How many plants make a garden, and how many a forest
+const GARDEN=200,FOREST=2000,RULE=2;
+const STEPS=[['Last Plant',()=>true],['Last Garden',()=>plants()>=GARDEN],['Last Forest',()=>plants()>=FOREST],
  ['Last Couple',()=>{const m=me();return!!(m&&m.mate)}],['Last Child',()=>{const m=me();return(G.stat.kids||0)>0||!!(m&&m.kids&&m.kids.length)}],
  ['Last Town',()=>folk()>=12],['Last Nation',()=>folk()>=100],
  // the whole of it: every land awake
  ['One Plant',()=>LANDS.every((_,n)=>G.lands.some(l=>l.n===n&&l.awake))]];
+// the numbers were far smaller once (10 and 100): a garden or forest named by those is measured again, one time
+try{if(+localStorage.getItem(KEY+'.v')!==RULE){if([1,2].includes(+localStorage.getItem(KEY)))localStorage.removeItem(KEY);localStorage.setItem(KEY+'.v',RULE)}}catch(e){}
 const best=()=>{try{return clamp(+localStorage.getItem(KEY)||0,0,STEPS.length-1)|0}catch(e){return 0}};
 function rank(){if(!G.lands||!G.lands.length||!G.stat)return 0;let r=clamp(+G.name_||0,0,STEPS.length-1)|0;for(let k=STEPS.length-1;k>r;k--){let ok=false;try{ok=STEPS[k][1]()}catch(e){}if(ok){r=k;break}}return r}
 const tab=r=>{document.title=STEPS[r][0]};
@@ -19,7 +22,7 @@ function note(){if(Game.demo||!G.land)return;const r=has();if(r>best())try{local
 function check(now){if(Game.demo||!G.land)return;const r=rank();if(r<=has())return;if(!now&&(Game.paused||Game.busy||UI.open||UI.talking||G.deep||Game.fade>.02||G.ride||G.me.hz||Jump.air||Start.lying()||Space.to||Space.stack.length))return;G.name_=r;note();if(!now&&typeof Sky!=='undefined')Sky.rise(r)}
 let wait=3;const play=Game.play;Game.play=function(dt){const r=play.apply(this,arguments);if((wait-=dt)<0){wait=1;check()}return r};
 const save=Game.save;Game.save=function(){note();return save.apply(this,arguments)};
-const begin=Game.begin;Game.begin=function(sv){const r=begin.apply(this,arguments);if(!this.demo&&sv){/* gardens from before the names have what they earned */if(G.name_===undefined)G.name_=rank();note()}return r};
+const begin=Game.begin;Game.begin=function(sv){const r=begin.apply(this,arguments);if(!this.demo&&sv){/* gardens from before the names have what they earned */if(G.nameV!==RULE&&[1,2].includes(+G.name_))G.name_=undefined;if(G.name_===undefined)G.name_=rank();note()}if(!this.demo)G.nameV=RULE;return r};
 // the drawn name on the page of a new person (ui/make/logo.cjs makes the pictures). Only the last one has the crack
 const start=Maker.start;Maker.start=function(){const b=best(),m=document.querySelector('#menu');if(b<STEPS.length-1){m.style.setProperty('--i-title','url("'+new URL('ui/mix/title_'+b+'.png',document.baseURI).href+'")');m.style.setProperty('--th','112')}else for(const k of['--i-title','--th'])m.style.removeProperty(k);tab(b);return start.apply(this,arguments)};
 return{rank:has,note,check,best,STEPS}})();

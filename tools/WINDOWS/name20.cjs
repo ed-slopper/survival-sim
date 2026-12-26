@@ -1,0 +1,3 @@
+// Last Garden at 200 plants, Last Forest at 2000; a name given by the old small numbers is measured again once
+module.exports=async({log,fresh})=>{if(!process.env.SAVE)await fresh();await log(()=>{const l=G.land,N=()=>Title.STEPS[Title.rank()][0],o=['loaded',G.day,'plants',G.lands.map(q=>q.pop),N(),G.nameV];if(G.people)for(const p of G.people)p.mate=0;const t=[];
+for(const n of[10,100,199,200,1999,2000]){G.name_=0;l.pop=n;for(const q of G.lands)if(q!==l)q.pop=0;Title.check(1);t.push([n,N()])}G.name_=1;l.pop=5;Title.check(1);t.push(['stays',N()]);Game.save();const z=JSON.parse(localStorage.getItem('oneplant')||'{}');return[...o,t,'kept',z.name_,z.nameV]})}
