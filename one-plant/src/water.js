@@ -100,6 +100,8 @@ function*earthG(l,b=1){const lk=liking(l,of(l));const s=of(l),{W,N}=l,nz=s._nz||
 function blow(l,s,i){if(Tend.on(l))return;const W=l.W,x=i%W,y=i/W|0,S=G.species;let bd=.5,id=0;for(let t=0;t<16;t++){const r=RING[t%6],X=x+fl((rnd()*2-1)*r),Y=y+fl((rnd()*2-1)*r);if(!l.in(X,Y))continue;const j=l.I(X,Y),q=l.live[j];if(!q||q===id||l.age[j]<5||!S[q-1])continue;if(!l.canGrow(i,S[q-1]))continue;const m=l.miss(i,S[q-1])+rnd()*.12+(typeof Guild!=='undefined'&&Guild.pick?Guild.pick(l,i,q):0);if(m<bd){bd=m;id=q}}if(id&&!l.plots.has(i)&&i!==l.homeI){l.live[i]=id;l.age[i]=0;l.root[i]=0}}
 // the lip in front of a spring stays bare, so that it can be seen. The other mud it brings up is good from the first hour. Whatever happens, some of it stays open to plant in
 // how deep a spade can go, and how deep it went here
+// nothing more comes out here: the hole is as deep as holes go, or the ground lets nobody in
+const bottom=(l,x,y)=>{const i=l.I(x,y);return!!of(l)&&(depth(l,i)>=DEEP||!!l.keep[i]||byMouth(l,x,y,2.6))};
 const DEEP=4,depth=(l,i)=>{const s=of(l),q=s&&s._dug.get(i);return q?q.d:0};
 const LIP=[[0,1],[-1,1],[1,1],[0,2]];
 function silt(l,s){const P=s._silt=new Set();const free=i=>!l.solid[i]&&!l.water[i]&&!l.can[i]&&!l.keep[i]&&!(s._dug.has(i)&&s._dug.get(i).d>1)&&!s._up.has(i);for(const q of s.sp){let n=0;const o=[];for(let b=-4;b<5;b++)for(let a=-4;a<5;a++){const x=q.x+a,y=q.y+b;if(!l.in(x,y))continue;const i=l.I(x,y),d=Math.hypot(a,b);if(!d||d>4.3||!free(i)||LIP.some(q=>q[0]===a&&q[1]===b))continue;o.push([d+hash2(i,31)*.8+(s._hs[i]-s._hs[l.I(q.x,q.y)])*s._k*.1,i])}o.sort((a,b)=>a[0]-b[0]);for(const[,i]of o){if(n++>5)break;P.add(i);l.floor[i]=0;if(l.soil[i]<.5)l.soil[i]=.5;s._C[i]=mx(s._C[i],.3)}}}
@@ -171,6 +173,12 @@ function scoop(p,n=1,on1){p=p||G.me;const l=L();if(!cups(l))return false;const w
 const hands=()=>G.cup>0?1:0;
 // what two hands hold runs out between the fingers: slowly when you stand, a little with every step. About eleven steps, then the hands are shaken dry
 const FULL=70,FLICK=.95;let lx=null,ly=0,fk=-9;
+// the more is left in the hands, the wider it falls: full hands wet a square of four, about half of it two side by side, the last of it only where you point.
+// It leans to where the thirsty ones stand, else to the side of the tile you point at
+const spread=(x,y)=>{const l=L(),n=left(),o=Game.over,X=fl(x),Y=fl(y),here=o&&o.x===X&&o.y===Y&&o.wx!==undefined,u=here&&o.wx-X<.5?-1:1,v=here&&o.wy-Y<.5?-1:1;if(n<2)return[[X,Y]];
+ const need=(a,b)=>l.in(X+a,Y+b)&&(typeof Tend==='undefined'||!Tend.on(l)?l.plots&&l.plots.has(l.I(X+a,Y+b))&&!l.plots.get(l.I(X+a,Y+b)).wet:Tend.thirsty(l,l.I(X+a,Y+b)))?1:0;
+ const sets=n>2?[[u,v],[-u,v],[u,-v],[-u,-v]].map(([a,b])=>[[a,0],[0,b],[a,b]]):[[u,0],[-u,0],[0,v],[0,-v]].map(q=>[q]);let b=sets[0],bn=-1;for(const s of sets){const c=s.reduce((q,[a,b])=>q+need(a,b),0);if(c>bn){bn=c;b=s}}
+ return[[X,Y],...b.map(([a,b])=>[X+a,Y+b]).filter(([a,b])=>l.in(a,b)&&!l.solid[l.I(a,b)]&&!l.water[l.I(a,b)])]};
 const flicking=()=>{const u=G.time-fk;return u>=0&&u<FLICK},pace=()=>flicking()?0:G.cup>0?.5:1,left=()=>G.cup>FULL*.62?3:G.cup>FULL*.28?2:1;
 const pose=()=>flicking()?'flick'+(fl((G.time-fk)*9)%2):G.cup>0&&!(G.me.sw>0)?'cup'+left():'';
 const where=()=>{const m=G.me,s=rnd()<.5?-1:1;return m.dir===2?[m.x+(m.flip?-.55:.55),m.y+.06,.62]:[m.x+s*(.28+rnd()*.14),m.y+(m.dir===1?-.1:.25),1.05]};
@@ -292,7 +300,7 @@ if(typeof GL!=='undefined'&&GL.hook){GL.hook.ground.push((gl,e)=>{const l=typeof
  if(typeof Wild!=='undefined'&&Wild.stock){const st=Wild.stock;Wild.stock=function(l){if(on(l)&&life(l)<2)return;return st.call(this,l)}}}
 // 0 nothing lives in the water, 1 a pool has lasted some days, 2 long enough for fish
 const life=l=>{const s=of(l);return!s?2:s.life>=K.fish?2:s.life>=5?1:0};
-return{DEEP,depth,heap,zoomBy,K,on,of,scoop,pour,hands,closer,pace,pose,flicking,drink,fill,lay,dug,piled,front,life,morning,morningG,tick,draw,dewy,
+return{spread,bottom,DEEP,depth,heap,zoomBy,K,on,of,scoop,pour,hands,closer,pace,pose,flicking,drink,fill,lay,dug,piled,front,life,morning,morningG,tick,draw,dewy,
  springAt:(l,x,y)=>{const s=of(l);return!!s&&isSpring(s,fl(x),fl(y))},takes:(l,i)=>Soil.ok(l,i)&&!l.water[i],rained:l=>{const s=of(l);return!s||!!s.rain},at:(l,x,y)=>{const s=of(l);return s&&l.in(x,y)?s._M[l.I(x,y)]:0},
  init(){for(const l of G.lands||[])if(on(l)){const s=of(l);wetten(l,s);s._seen=0;l.dirty=true}},
  // tar stops you; a deep hole does not, it can be climbed

@@ -13,6 +13,8 @@ const holds=()=>G.cup>0||G.tool==='can'&&G.water>=1;
 const thirsty=(l,i)=>{if(!l||l.deep||l.rain||!holds())return false;const p=l.plots.get(i);if(p)return!p.wet&&!p.ready&&!Tend.near(l,i);if(!l.live[i])return false;
  // every plant likes water from you once a day; where that is not counted, dry ground decides
  return Tend.on(l)?!Tend.today(l,i):!(l.wet[i]>.3)};
+// the hands give to every tile the water reaches, each one as if it had been poured on by itself
+const pour=Water.pour;Water.pour=function(x,y,n=0){if(n>0||!(G.cup>0))return pour.apply(this,arguments);const T=Water.spread(x,y),r=pour.apply(this,arguments);if(r)for(const[a,b]of T.slice(1))pour.call(this,a,b,1);return r};
 const wake=()=>{idle=0;if(hid){hid=0;document.body.classList.remove('nobelt')}};
 function tick(dt){const s=G.tool+'|'+UI.slots.map(x=>x.k).join()+'|'+(typeof Belt!=='undefined'&&Belt.bag())+'|'+(G.water|0);
  if(s!==sig){sig=s;wake()}

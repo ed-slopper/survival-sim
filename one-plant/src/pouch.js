@@ -31,7 +31,7 @@ const draw=()=>{const K=kinds();root.innerHTML='';if(!K.length){close();return}c
  const row=el('div','prow big');const g=el('div','pgr'),box=el('div','');g.append(box);row.append(g);for(const q of K){const h=q.l.find(x=>x.id===q.f)||q.l[0],c=el('div','pk'+(q===k?' on':''));c.append(artOf(SeedPic.pic(h),46),el('u','',big(q.n)));if(q.l.length>1)c.append(el('s','',''+q.l.length));c.title=from(h);c.onmousedown=e=>{e.stopPropagation();if(q===k&&q.l.length<2)pick(cur,1);else pick((q===k?s:q.l.find(x=>x.id===G.seedSel)||q.l[0]).id,q.l.length<2)};c.onmouseenter=()=>{if(Input.pad||q===k)return;cur=(q.l.find(x=>x.id===G.seedSel)||q.l[0]).id;draw()};box.append(c)}
  root.append(top,row);if(k.l.length>1){const r=el('div','prow small');r.append(el('span','','Strains'));for(const q of k.l){const c=el('div','pk'+(q===s?' on':''));c.append(artOf(SeedPic.pic(q),34),el('u','',big(N(q.id))));c.title=from(q);c.onmousedown=e=>{e.stopPropagation();pick(q.id,1)};c.onmouseenter=()=>{if(Input.pad||q.id===cur)return;cur=q.id;draw()};r.append(c)}root.append(r)}
  const a=row.querySelector('.on');if(a&&a.scrollIntoView)a.scrollIntoView({block:'nearest',inline:'nearest'})};
-const open=()=>{if(!root)make();if(!kinds().length)return;on=true;cur=curSeed();UI.tray(false);root.className='show';draw();Juice.sound('ui')};
+const open=()=>{if(!root)make();if(!kinds().length)return;tip=0;on=true;cur=curSeed();UI.tray(false);root.className='show';draw();Juice.sound('ui')};
 const close=()=>{on=false;if(root)root.className='';UI.ns=''};
 const step=d=>{const K=kinds(),i=K.findIndex(q=>q.l.some(s=>s.id===cur));if(!K.length)return;const q=K[(i+d+K.length)%K.length];pick(q.l[0].id)};
 const strain=d=>{const k=kinds().find(q=>q.l.some(s=>s.id===cur));if(!k||k.l.length<2)return;const i=k.l.findIndex(s=>s.id===cur);pick(k.l[(i+d+k.l.length)%k.l.length].id)};
@@ -45,7 +45,14 @@ const T=UI.tools;UI.tools=function(){const o=T.call(this),q=o.find(x=>x.k==='see
 // other seeds in the same pocket: one or two of them peep out, small, in the corner of the slot. Nothing there means this is all you have
 const others=()=>{const c=curSeed();return Object.keys(G.inv.seeds).filter(k=>N(k)>0&&+k!==c&&SP(+k)).map(Number)};
 const B_=UI.bar;UI.bar=function(){const r=B_.apply(this,arguments),d=document.querySelector('#bar .slot[data-k=seed]');if(d){const o=others().slice(0,2),key=o.join();let m=d.querySelector('.more');if(!m&&o.length)d.append(m=el('span','more',''));if(m&&m.dataset.k!==key){m.dataset.k=key;m.innerHTML='';for(const id of o)m.append(artOf(SeedPic.pic(SP(id)),18))}}return r};
-const M=UI.menu;UI.menu=function(t){close();return M.call(this,t)};
+// the mouse over the cuttings on the belt: the same card, with as much as is known of the parent
+let tip=0;const card=()=>{const a=G.inv.trims,s=a.length&&SP(a[a.length-1]);if(!s||on||UI.open)return untip();const key=a.join()+(s.nk||0);if(tip===key)return;tip=key;if(!root)make();const n=a.filter(x=>x===s.id).length,m=a.length-n,top=el('div','pinfo'),tx=el('div','');
+ tx.append(el('b','',esc(from(s))+' <i>'+big(n)+(n===1?' cutting':' cuttings')+(m?', and '+big(m)+' of other plants':'')+'</i>'));if(s.nk)tx.append(el('p','',WAIT));else{if(risky(s))tx.append(el('p','','<b>Dangerous.</b>'));tx.append(el('p','',esc(use(s))));for(const t of what(s,2))tx.append(el('p','',esc(t)))}
+ top.append(artOf(icon('trim',leafRamp(s)),84),tx);root.innerHTML='';root.append(top);root.className='show'};
+const untip=()=>{if(!tip)return;tip=0;if(!on&&root)root.className=''};
+addEventListener('mouseover',e=>{const t=e.target;if(Game.ready&&!Game.demo&&t&&t.closest&&t.closest('#bar .slot[data-k=trim]'))card();else untip()});
+const B2=UI.bar;UI.bar=function(){const r=B2.apply(this,arguments),d=document.querySelector('#bar .slot[data-k=trim]');if(d&&d.title)d.removeAttribute('title');if(tip)d&&!on?card():untip();return r};
+const M=UI.menu;UI.menu=function(t){untip();close();return M.call(this,t)};
 addEventListener('mousedown',e=>{if(e.button===1&&!UI.open&&Game.ready&&!Game.demo&&!Game.paused){e.preventDefault();e.stopImmediatePropagation();Game.aimMouse();same();return}if(on&&!(e.target&&e.target.closest&&e.target.closest('#pouch,#bar'))){close();if(e.button===0)e.stopImmediatePropagation()}},true);
 addEventListener('wheel',e=>{if(on){e.stopImmediatePropagation();step(e.deltaY>0?1:-1)}},{capture:true,passive:true});
 // a plant you point at: its name, what it does, how it is doing

@@ -1,0 +1,10 @@
+module.exports=async({p})=>{const P=process.env.PIC,N=process.env.NAME;await p.waitForFunction(()=>Game.ready&&G.me,null,{timeout:30000});
+console.log(await p.evaluate(()=>{calm();UI.menu(null);G.hour=11;const l=G.land;l.rain=0;G.gear.axe=1;G.pocket=99;G.inv.trims=[];const st=Start.stOf(l);const o=[];window.aim=(x,y)=>{Game.aimMouse=()=>{Game.over={x:Math.floor(x),y:Math.floor(y),i:l.I(x,y),wx:x,wy:y}};Game.aimMouse()};const mark=()=>{let m='none';const g=GL.sprite;GL.sprite=(s,X,Y,q)=>{if(s&&/^marker/.test(s.name))m=q.mul===Clicks.GREEN?'green':q.mul===Clicks.RIPE?'ripe':q.mul?'other':'white';return g(s,X,Y,q)};Game.frame(.05);GL.sprite=g;return m};
+const D=Game.draw,quick=(n,f)=>{Game.draw=()=>{};let k=0;for(;k<n;k++){Game.frame(.05);if(f&&f())break}Game.draw=D;return k*.05};const got=()=>G.inv.trims.length+Drops.list.filter(d=>d.k==='trim').length;
+let i=l.homeI;st.ct=[];l.age[i]=60;const x=i%l.W+.5,y=(i/l.W|0)+.5;Start.resume({x:x+1.4,y:y+.6});Game.cam=null;G.tool='axe';aim(x,y);quick(8);o.push('old enough plant: '+mark());
+aim(x+5.5,y+3);o.push('empty ground: '+mark());aim(x,y);
+Drops.list.length=0;let n=got();mouse.down=true;Game.click(true);const t1=quick(30);o.push('held 1.5 s: cuttings '+(got()-n));quick(30);mouse.down=false;o.push('held 3 s: cuttings '+(got()-n)+', colour after: '+mark());
+mouse.down=true;Game.click(true);quick(60);mouse.down=false;o.push('held again same day: '+(got()-n));
+st.ct=[];l.age[i]=60;G.inv.trims=[];Drops.list.length=0;quick(30);n=got();G.me.sw=0;Game.right(Game.over);quick(30);o.push('right click: cuttings '+(got()-n));
+st.ct=[];l.age[i]=60;G.inv.trims=[];Drops.list.length=0;quick(30);n=got();mouse.down=true;Game.click(true);quick(4);mouse.down=false;quick(50);o.push('short tap: cuttings '+(got()-n));
+l.age[i]=2;o.push('young plant: '+mark());l.age[i]=60;G.tool='hand';o.push('hand on it: '+mark());G.tool='axe';st.ct=[];Game.frame(.05);return o.join('\n|')}));await p.screenshot({path:P+'/cut.png',clip:{x:660,y:290,width:600,height:440}})}
