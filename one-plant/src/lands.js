@@ -107,7 +107,7 @@ A.buoy=(v,n)=>S(54,74,(p,r)=>{const T=(x,y)=>{const a=v%2?-.42:.34;return[27+x*M
 A.anchor=n=>S(58,54,p=>{const m=C.rust;p.stroke([[40,6],[24,42]],2.4,2.2,m,{z:12});p.stroke([[30,8],[49,16]],1.8,1.8,M.wood,{z:16});p.stroke([[7,28],[11,40],[24,45],[37,46],[47,39]],2.6,1.8,m,{z:14,t:.2});for(const[x,y,a]of[[7,27,-1.7],[48,37,-.5]])p.stroke(p.curve(x,y,a,8,.2),3,0,m,{leaf:1,z:20});p.ball(42,4,3.8,3.8,m,{z:18});p.ball(42,4,1.6,1.6,M.dark,{z:28,t:-1});for(let i=0;i<7;i++)p.ball(46+(i%2)*3,8+i*5,2.2,1.8,m,{z:22+i,t:(i%2)*.7-.4});drift(p,-2,58,53,17,2,mud(n),{open:1})},3);
 A.net=v=>S(44,34,(p,r)=>{const m=[C.copper,C.ochre,C.hullR][v%3];for(let y=4;y<32;y++){const w=8+(y-4)*.45;for(let a=-w;a<w;a++){const u=a/w;p.set(22+a,y,6*Math.sqrt(1-u*u),u*.7,-.2,m,((fl(a+y)%5===0)||(fl(a-y+80)%5===0)?.4:-1.3))}}for(let i=0;i<5;i++)p.ball(8+i*7,30-(i%2)*4,2.8,2.6,C.hullR,{z:18,t:.1})},v+2);
 // flat things on the ground: drawn under everybody's feet
-A.barley=(v,n)=>S(64,22,(p,r)=>{const D=mud(n);for(let x=0;x<64;x++){const y=15+Math.sin(x/64*TAU)*1.2;for(let k=0;k<5;k++)p.set(x,rd(y+k),1,0,k<2?-.5:.6,D,k<1?.9:k>3?-1.5:-.4);const h=hash2(x,v*3);if(h>.3&&vnoise(x/9+v*5,2)>.3){const l=3+h*8,b=hash2(x>>3,v)>.6?.7:.2;for(let k=0;k<l;k++)p.set(x+rd(k*b),rd(y-k),3,0,0,C.straw,-1.2+k*.24+(x%3===0?-.8:0));if(h>.85)p.set(x+rd(l*b),rd(y-l),4,0,0,C.straw,1.2)}}},v+7,{line:0});
+A.barley=(v,n)=>S(64,22,(p,r)=>{const D=mud(n);for(let x=0;x<64;x++){const y=15+Math.sin(x/64*TAU)*1.2;for(let k=0;k<5;k++)p.set(x,rd(y+k),1,0,k<2?-.5:.6,D,k<1?.9:k>3?-1.5:-.4);}},v+7,{line:0});
 A.ripple=(v,n)=>S(64,28,p=>{for(let i=0;i<4;i++)for(let x=2;x<62;x++){const u=ab(x-32)/30,y=4+i*6+Math.sin(x/7+i*1.7+v)*1.6;if(hash2(x>>2,i+v*5)<u*.8)continue;p.set(x,rd(y),1,0,0,mud(n),1.2);p.set(x,rd(y)+1,1,0,0,mud(n),-.9)}},v+1,{line:0});
 A.stain=(v,n)=>S(220,150,p=>{for(let q=0;q<4;q++)for(let i=0;i<700;i++){const a=i/700*TAU,R=.68+q*.1,x=110+Math.cos(a)*106*R*(1+(vnoise(Math.cos(a)*3+v*7,Math.sin(a)*3+9)-.5)*.12),y=75+Math.sin(a)*70*R*(1+(vnoise(Math.cos(a)*3+v*7+5,Math.sin(a)*3)-.5)*.12);if(hash2(i>>3,q+v)>.2)p.set(x,y,1,0,0,C.white,-.8-q*.35)}},v+1,{line:0});
 // long lines the mud left as it came through, all pointing the same way
@@ -324,7 +324,7 @@ X=>{const{l,r,n,W,H,m,near,flat,spot,pave,ledge,hold,ok,relics,put,hx,hy,face}=X
  relics();
  for(let i=0,t=0;i<13&&t<200;t++){const x=5+r.int(W-10),y=51+r.int(H-56);if(m('boat',[r.int(12),n],x,y,[3,1],{gap:1}))i++}for(const[x,y]of[[34,55],[64,76],[14,76],[52,95],[98,53]])m('buoy',[r.int(2),n],x,y,[1,1]);near('anchor',[n],80,69,[2,1]);
  // barley, in rows, on the floor of the sea
- for(let y=72;y<102;y+=2)for(let x=88+(y%4);x<W-5;x+=4)if(vnoise(x/9+s,y/7)<.7&&ok(x-1,y-1,3,1,3)&&ab(x-l.gate[0])+ab(y-l.gate[1])>7)m('barley',[r.int(4),n],x,y+.5,null,{gr:1});ledge(1,1,84,132,x=>87+(x%8>3?1:0),[92,104,120],{ends:1});spot('The barley',100,82.6,'Somebody ploughed the sea bed. The rows are straight.');
+ for(let y=72;y<102;y+=2)for(let x=88+(y%4);x<W-5;x+=4)if(vnoise(x/9+s,y/7)<.7&&ok(x-1,y-1,3,1,3)&&ab(x-l.gate[0])+ab(y-l.gate[1])>7)m('barley',[r.int(4),n],x,y+.5,null,{gr:1});ledge(1,1,84,132,x=>87+(x%8>3?1:0),[92,104,120],{ends:1});spot('The rows',100,82.6,'Somebody ploughed the sea bed. The rows are straight.');
  for(let i=0;i<60;i++){const x=4+r.int(W-8),y=50+r.int(H-54);if(ok(x-2,y-1,4,2,0))flat('ripple',[r.int(4),n],x,y)}for(const[x,y]of[[l.pond[0],l.pond[1]+1.6],[hx+34,hy-2.4],[hx+22,hy+21.6]])flat('stain',[r.int(3),n],x,y+3.4,{keep:1});
  l.gulls=[[27,37],[77,60],[9,39],[48,24],[81,12],[112,60],[20,60]]},
 // 3. The Dark Orchard
@@ -381,7 +381,7 @@ function draw(l,w){const M_=l.marks;if(!M_||l.deep||l.kind)return;const{x0,x1,y0
  if(l.n%5===2)moon(l,w);
  for(const m of M_){if(m.y<y0-1)continue;if(m.y>y1+(m.up?14:6))break;if(m.x<x0-6||m.x>x1+6)continue;const X=m.x*TS,Y=m.y*TS,i=l.I(clamp(m.x,0,W-1),clamp(m.y-.4,0,l.H-1));
   if(m.f){if(!m.q&&!m.keep&&(l.busy[i]||l.solid[i])||m.gr&&(l.live[i]||l.till[i]||l.green[i]>.45))continue;GL.sprite(art(l,m),X,Y,{flat:1,sink:-1,z:m.q?-9.9e5:-1e6+m.y,em:m.t==='stump'?.2:0});continue}
-  if(m.gr){if(l.live[i]||l.busy[i]||l.solid[i]||l.green[i]>.45)continue;GL.sprite(art(l,m),X,Y,{sink:1,sway:m.t==='barley'?.35:0,em:l.n%5===2?.2:0});if(m.t==='fungus')GL.light(X,Y-9,46,[[.4,.72,1],[.8,.46,1],[1,.68,.32]][m.a[0]%3],.75+.12*Math.sin(t*.8+m.x),0,8);continue}
+  if(m.gr){if(m.t==='fungus')continue;if(l.live[i]||l.busy[i]||l.solid[i]||l.green[i]>.45)continue;GL.sprite(art(l,m),X,Y,{sink:1,sway:m.t==='barley'?.35:0,em:l.n%5===2?.2:0});if(m.t==='fungus')GL.light(X,Y-9,46,[[.4,.72,1],[.8,.46,1],[1,.68,.32]][m.a[0]%3],.75+.12*Math.sin(t*.8+m.x),0,8);continue}
   if(m.t==='wire'){const f=fl((Math.sin(t*.9+m.x)+1)*1.49);GL.sprite(g1('wire'+m.a[0]+f,()=>A.wire(m.a[0],0,f)),X,Y,{sink:0,z:Y,lift:m.up-14});continue}
   if(m.t==='wireend'){const f=[0,1,2,1][fl(t*2.2+m.x)%4];GL.sprite(g1('wend'+f,()=>A.wireend(f-1)),X,Y+m.up,{sink:0,z:(m.z||m.y)*TS});if(night>.3&&rnd()<.004)for(let k=0;k<5;k++)Juice.bit({x:m.x+1.4,y:m.y,z:.5,vx:(rnd()-.5)*2,vy:0,vz:rnd()*2,g:5,c:'#cfe8ff',w:1,l:.4,e:1});continue}
   if(m.t==='wheel'){const f=fl(t)%4;GL.sprite(g1('wheel'+f,()=>A.wheel(f,l.n%5)),X,Y,{solid:1,band:8,sink:1,see:1});continue}

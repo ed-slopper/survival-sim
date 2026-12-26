@@ -34,7 +34,6 @@ void main(){
    nrm.xy+=e*k*.55*dry+(vec2(h21(best+7.),h21(best+13.))-.5)*.34*dry;}}
   // the open ground rolls a little, so a low sun finds its slopes
   if(q9>0){float a0=vn(p/9.)+vn(p/23.)*1.6;nrm.xy+=vec2(a0-vn((p+vec2(2,0))/9.)-vn((p+vec2(2,0))/23.)*1.6,a0-vn((p+vec2(0,2))/9.)-vn((p+vec2(0,2))/23.)*1.6)*(.8-.5*dry);}}
- vec2 tc=floor(p/13.);float th=h21(tc+71.);vec2 tq=p-tc*13.-vec2(5.+floor(h21(tc+4.)*4.),8.);float tuft=0.;if(th>.92){if(tq.y<-1.)tq.x-=floor(G*1.5+h21(tc+2.)*.4+pd.x*pr*2.);if(pr>.5)tq.y-=1.;float k=floor(th*1000.);float h1=3.+mod(k,3.),h2=1.+mod(k,4.),h3=2.+mod(k*.5,3.);if((tq.x==0.&&tq.y>-h1&&tq.y<=0.)||(tq.x==-1.-step(tq.y,-h2+1.)&&tq.y>-h2-1.&&tq.y<=0.)||(tq.x==2.&&tq.y>-h3&&tq.y<=0.)||(tq.x==3.+step(tq.y,-1.)&&th>.96&&tq.y>-3.&&tq.y<=0.))tuft=1.;if(tq.y==1.&&abs(tq.x-.5)<3.)tuft=-1.;}
  vec2 pc=floor(p/9.);float ph=h21(pc+31.);vec2 pq=p-pc*9.-vec2(2.+floor(h21(pc+5.)*4.),2.+floor(h21(pc+9.)*4.));
  float peb=(ph>.93&&abs(pq.x)<=1.&&pq.y>=0.&&pq.y<=1.)?1.:0.;
  vec3 c=pal(dirt,l);
@@ -44,7 +43,6 @@ void main(){
  if(sz>.42){c=pal(salt,1.6+n*2.4+(d-.5)*.5);if(crack<.05*(1.-camp*(1.-smoothstep(.6,.72,cn9))))c=pal(salt,1.);}
  if(dz>.42)c=pal(dark,.7+n*2.8+(d-.5)*.5);
  if(cz>.42){float s=2.3+n*2.+(d-.5)*.4;c=pal(cold,s);if(h21(p)>.9975){c=vec3(1);em=.35;}if(cz<.5)c=pal(cold,1.6+d*.8);}
- if(tuft>0.&&cz<.4)c=mix(pal(dirt,4.),vec3(.78,.66,.36),.6)*(tq.y<-2.?1.1:.85);else if(tuft<0.&&cz<.4)c*=.8;
  if(peb>0.){c=pq.y<1.?c*1.16:c*.74;}
  // stone floor
  if(C.r>.5){vec2 q=t*vec2(1.,1.25);float row=floor(q.y);vec2 b=vec2(q.x*.8+mod(row,2.)*.5,q.y);vec2 f=fract(b);vec2 id=floor(b);float hh=h21(id+77.);
@@ -57,8 +55,6 @@ void main(){
   float cl0=vn(p/19.+hk*7.);vec2 rc=floor(p/7.);float rh=h21(rc+(hk*13.));if(cl0>.66&&rh<.42*hw+.1){vec2 rq=p-rc*7.-vec2(1.+floor(h21(rc+2.)*3.),1.+floor(h21(rc+8.)*3.));float big=step(rh,.12);vec2 ext=hk>1.5&&hk<2.5?vec2(2.+big,1.+big):vec2(1.+big,1.);if(rq.x>=0.&&rq.x<=ext.x&&rq.y>=0.&&rq.y<=ext.y){vec3 sc=hk<1.5?mix(pal(dirt,4.),vec3(.62,.56,.52),.35):hk<2.5?vec3(.68,.61,.55):vec3(.55,.42,.36);c=sc*(rq.y<.5?1.12:.8)*(.85+.3*h21(rc+44.));nrm.y=rq.y<.5?-.4:.3;}else if(rq.y>ext.y&&rq.y<=ext.y+1.&&rq.x>=0.&&rq.x<=ext.x+1.)c*=.8;}
   // round flat stones where people walk up to a house
   if(hk<1.5&&A.b>.42&&C.r<.5){vec2 sg=vec2(13.,9.);float rw=floor(p.y/sg.y);vec2 q=vec2(p.x+mod(rw,2.)*6.,p.y),id=floor(q/sg);float sh1=h21(id+5.);if(sh1>.22){vec2 e=q-id*sg-sg*.5-vec2(h21(id+1.)-.5,h21(id+2.)-.5)*vec2(3.,2.);vec2 rr=vec2(3.6+sh1*2.,2.4+h21(id+3.)*1.3);float r=length(e/rr),r2=length((e-vec2(0,1.))/rr);vec3 sc=mix(pal(dirt,3.),vec3(.66,.61,.58),.6)*(.88+.22*h21(id+7.));if(r<1.){c=sc*(e.y<-rr.y*.35?1.13:e.y>rr.y*.45?.86:1.);nrm.y=e.y<0.?-.2:.2;}else if(r2<1.05)c*=.72;}}
-  // tall weeds in the shelter of the wall, long dead: dry straw
-  float cl=vn(p/vec2(13.,9.)+80.)+(h21(vec2(p.x,floor(p.y/4.)))-.5)*.14;if(cl>1.05-hw*.46&&hw>.42&&A.b<.3&&sz<.5){float bl=h21(vec2(p.x,floor(p.y/5.)+3.));c=mix(pal(dirt,1.+bl*3.),vec3(.7,.55,.3),.4)*(.78+bl*.3);nrm.y-=.1;}
  }
  // damp soil around living things, then grass with blades at the edge
  float g=A.r+wob*.42;float worn=A.b+wob*.35;if(worn>.3)g=min(g,.3-(worn-.3)*.3);
@@ -78,8 +74,6 @@ void main(){
   float edge=step(g,.4);                                          // ragged rim
   float blade=step(h21(vec2(p.x,floor(p.y/4.))),.55);
   if(g>.4||blade>0.){c=gc;if(edge>0.)c=pal(grass,gl-.9);nrm.xy=vec2(tone*.2+G*.1,-.05);gloss=G*.12*step(.7,tone);
-   // tiny flowers
-   vec2 fc=floor(p/7.);float fh=h21(fc+90.);if(fh>.965&&g>.62){vec2 fq=p-fc*7.-3.;fq.x-=floor(G*1.2+pd.x*pr*2.+.3);float r=abs(fq.x)+abs(fq.y);vec3 fcol=fh>.988?vec3(1.,.93,.75):fh>.976?vec3(1.,.66,.72):vec3(.78,.7,1.);if(r<1.5){c=r<.5?vec3(1.,.8,.35):fcol;}}
   }}
  // tilled beds
  if(C.b>.2){vec2 f=fract(t)*16.;float e=min(min(f.x,15.-f.x),min(f.y,15.-f.y));float r=h21(floor(t)*9.+floor(f/3.));if(e>=1.||r>.45){float fur=mod(f.y+floor(sin(f.x*.8)*.6),5.);vec3 s=C.b>.7?vec3(.27,.16,.17):vec3(.47,.29,.21);c=s*(fur<1.?1.32:fur>3.?.76:1.);nrm.y+=fur<1.?-.4:.25;if(e<1.5)c*=.8;}}

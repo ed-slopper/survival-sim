@@ -37,7 +37,7 @@ const ring=(W,r,a,R,sd,bark,t=0)=>{const N=Math.max(2,R*.5),q=Math.max(0,1-1.15/
  else{const f=(r*N+.13*Math.sin(a*3+sd)+9)%1;l=f<.4?2:f>.86?4:3;if(r*R<.8)l=0;if(R>3){const c1=((a-sd%6)%TAU+TAU)%TAU;if(Math.min(c1,TAU-c1)*r*R<.55&&r<.78)l=W.crack?0:1}}
  return H[clamp(l+t,0,4)]};
 // ---------- the tree before anybody touched it, turned the way it stands, and where its trunk runs
-const lookOf=T=>T.k==='live'?(SP(T.sp)||{}).look:T.look;
+const lookOf=T=>T.k==='live'?(SP(T.sp)||{}).look:null; // a dead tree never comes back to life
 const base=T=>{const c=C(T);if(c.base)return c.base;const lk=lookOf(T);let b=T.f==='dead'||!lk?PROPS.deadtree(T.v):Flora.art(lk,T.st||2,T.v)||plantArt(lk,2,T.v);b=T.flip?mirror(b):b;
  const F=lk&&lk.odd&&typeof Odd!=='undefined'&&Odd.chop(lk)||FM[T.f]||FM.tree,wd=T.f==='bamboo'?1:1.35,S=T.f==='dead'?1:(lk&&lk.giant?1.24:1)*(Flora.tier(T.f)>2?[1,.92,.97][T.v]:1),R0=F[1]*S,d=b.c.data,on=(x,h)=>x>=0&&x<b.w&&d[((b.h-1-h)*b.w+x)*4+3]>0;
  let m=b.w/2;if(T.f==='birch')m+=T.flip?-3:3;const ex=[];for(let h=3;h<34;h++){let x=Math.round(m),g=0;while(!on(x,h)&&g<9){g++;x=Math.round(m)+(g&1?1:-1)*(g+1>>1)}let a=x,e=x;const lim=R0*wd+(h<8?1.5:.5);while(on(a-1,h)&&m-a<lim)a--;while(on(e+1,h)&&e-m<lim)e++;if(g<9&&T.f!=='bamboo'){const q=(a+e+1)/2;m=clamp(q,m-1,m+1)}ex[h]=[m,clamp((e-a+1)/2,R0*.8,R0*wd)]}
@@ -141,7 +141,7 @@ const me={WD,FM,dbg:{base,carve,logArt,shortArt,bitArt},fly:[],falls:[],birds:[]
   for(let q=8;q>=-1;q--)for(let a=-3;a<4;a++){const x=o.x+a,y=o.y+q;if(!l.in(x,y))continue;const i=y*l.W+x,id=l.live[i];if(!id||i===l.homeI||l.can[i])continue;const s=SP(id),F=s&&(s.look.odd&&typeof Odd!=='undefined'?Odd.chop(s.look):FM[s.look.form]);if(!F||!Flora.F[s.look.form]||Flora.shown(l,i,s)<2)continue;const h=hash2(x,y);tr(x+.5+(h-.5)*.4,y+.88+(hash2(y,x)-.5)*.2,F[1]/TS,Flora.height(s.look),Flora.wide(s.look)*.8,()=>({i,s,x,y}))}
   if(bs>=1){const g=giant(l,wx,wy)||giant(l,wx,wy+1)||giant(l,wx,wy+2);if(g)return{g}}return b?b():null},
  // give a tree its own entry the first time it is hit
- own(l,q){if(q.T)return q.T;const S=st(l);let T;if(q.p){const p=q.p,g=l.green[l.I(p.x,p.y-.5)];T={id:S.q++,k:'prop',x:p.x,y:p.y,f:'dead',v:p.v,pv:p.v,n:[],hit:0};if(g>.42){const n=p.v%3,f=['oak','birch','tree'][n];Object.assign(T,{f,v:n,look:{form:f,hue:[104,92,118][n]+(l.n===2?50:0),bloom:[340,40,20][n],seed:n+50}})}}
+ own(l,q){if(q.T)return q.T;const S=st(l);let T;if(q.p){const p=q.p;T={id:S.q++,k:'prop',x:p.x,y:p.y,f:'dead',v:p.v,pv:p.v,n:[],hit:0};}
   else{const{x,y,s,i}=q,h=hash2(x,y);T={id:S.q++,k:'live',i,sp:s.id,f:s.look.form,x:x+.5+(h-.5)*.4,y:y+.88+(hash2(y,x)-.5)*.2,v:h*3|0,flip:h>.5?1:0,st:Flora.shown(l,i,s),n:[],hit:0}}S.t.push(T);this.settle(l);return T},
  has:k=>k==='axe'||k==='wood',
  tools(){const o=[];if(G.gear&&G.gear.axe)o.push({k:'axe',ic:icon('axe'),t:'Dull axe'});if(G.inv.wood>0)o.push({k:'wood',ic:icon('wood'),t:'Wood, for the fire',n:G.inv.wood});return o},
@@ -153,7 +153,7 @@ const me={WD,FM,dbg:{base,carve,logArt,shortArt,bitArt},fly:[],falls:[],birds:[]
   if(q.g){const g=q.g,sd=sgn(G.me.x-g.x);return A(q,g.x+sd*(g.w+.5),g.y+.15,(SP(g.sp)||{}).name||'A great tree',g.cut?'Cut '+Math.round(g.cut*100)+' parts in a hundred':'Many days of work')}
   if(q.log)return A(q,(q.log.x+q.log.d*q.u)/TS,q.log.y/TS-.5,'A log',q.log.n<24?'':'Cut it into lengths');
   if(q.S)return A(q,q.S.x+sgn(G.me.x-q.S.x)*.9,q.S.y+.1,'A stump',q.S.yr+' rings'+(q.S.liv?'. It will grow back':''));
-  const T=q.T,nm=q.s?q.s.name:T&&T.k==='live'?(SP(T.sp)||{}).name:null,f=T?T.f:q.p?l.green[l.I(q.p.x,q.p.y-.5)]>.42?['oak','birch','tree'][q.p.v%3]:'dead':0,x=q.i!==undefined?q.x+.5:s.x,y=q.i!==undefined?q.y+.88:s.y;q.my=y-wy;
+  const T=q.T,nm=q.s?q.s.name:T&&T.k==='live'?(SP(T.sp)||{}).name:null,f=T?T.f:q.p?'dead':0,x=q.i!==undefined?q.x+.5:s.x,y=q.i!==undefined?q.y+.88:s.y;q.my=y-wy;
   return A(q,x+sgn(G.me.x-x)*.95,y+.12,nm||{oak:'An oak',birch:'A birch',tree:'A tree',dead:'A dead tree'}[f],T&&T.n.length?'Half cut':this.clip(o,l)>=0?'Cut a trimming':'Cut it down')},
  do(T){const l=G.land,q=T.q;if(q.fire)return this.feed(l);if(q.ax){const t=q.ax;t.ax=0;G.gear.axe=1;G.tool='axe';UI.sig='';this.jolt(t.id,-1);Game.liftT=G.time;this.chips(l,t.x*TS-4,t.y*TS,11,9,-1,4,0);Juice.sound('chop',0);Juice.sound('find');UI.card({kind:'gift',i:'axe',s:'Left in the tree',t:'A dull axe',d:'Rusty, and blunt from years of rain. It takes a tree down slowly. What was alive grows back from the stump.'});return}this.swing(l,q)},
  // which grown plant under the hand would give a trimming now. All others are left to the older ways
@@ -227,9 +227,8 @@ const me={WD,FM,dbg:{base,carve,logArt,shortArt,bitArt},fly:[],falls:[],birds:[]
  short(l,g,s){const q={id:g.id,x:g.x+g.d*g.n/2,y:g.y+1,r:g.r,n:g.n,d:g.d,w:g.w,b:g.b,day:G.day};st(l).b.push(q);Object.assign(C(q),{z:3,vz:62+rnd()*20,vx:g.d*s*(14+rnd()*12),vy:16+rnd()*12,spin:s})},
  feed(l){if(!(G.inv.wood>0))return;G.inv.wood--;UI.sig='';UI.bump('wood');const S=st(l),[x,y]=l.fire;S.hot=G.day;Juice.sound('fire');Juice.sound('place',0);Juice.flash(x,y-.5,'#ffb35a',7);Juice.sparks(x,y-.4,34,'#ffb35a');Juice.shake(.8);for(let i=0;i<22;i++)Juice.bit({x:x+(rnd()-.5)*.7,y:y-.1,z:.4+rnd()*.5,vx:(rnd()-.5)*1.4,vy:0,vz:2+rnd()*2.6,g:.4,c:R.pick(['#ffb35a','#ff8a3a','#ffe9a8']),w:1,l:.8+rnd()*1.1,e:1});if(!G.buff||G.buff.day!==G.day){G.buff={k:'warm',day:G.day};say('It burns high. The cold will bother you less today')}},
  // ---------- hooks
- morning(l){if(!has(l))return;const S=st(l);S.c=S.c.filter(c=>G.day-c[5]<7);for(const T of S.s.slice()){const a=G.day-T.d;C(T).old=1;if(!T.liv){if(T.k!=='live'&&l.green[l.I(T.x,T.y-.5)]>.42){T.liv=1;T.d=G.day;const n=(T.pv===undefined?T.v:T.pv)%3;T.look={form:['oak','birch','tree'][n],hue:[104,92,118][n],bloom:20,seed:n+50}}continue}
-   if(T.k==='live'){if(l.live[T.i]!==T.sp){if(l.solid[T.i]||l.busy[T.i]||l.plots.has(T.i)){S.s.splice(S.s.indexOf(T),1);continue}l.live[T.i]=T.sp}l.age[T.i]=Math.min(l.age[T.i],9);l.root[T.i]=255;if(a>=4){l.age[T.i]=12;S.s.splice(S.s.indexOf(T),1)}}
-   else if(a>=5){S.s.splice(S.s.indexOf(T),1);l.props.push({t:'deadtree',x:T.x,y:T.y,v:T.pv===undefined?T.v:T.pv,tree:1})}}this.settle(l);l.dirty=true},
+ morning(l){if(!has(l))return;const S=st(l);S.c=S.c.filter(c=>G.day-c[5]<7);for(const T of S.s.slice()){const a=G.day-T.d;C(T).old=1;if(T.k!=='live')T.liv=0;if(!T.liv)continue;
+   if(T.k==='live'){if(l.live[T.i]!==T.sp){if(l.solid[T.i]||l.busy[T.i]||l.plots.has(T.i)){S.s.splice(S.s.indexOf(T),1);continue}l.live[T.i]=T.sp}l.age[T.i]=Math.min(l.age[T.i],9);l.root[T.i]=255;if(a>=4){l.age[T.i]=12;S.s.splice(S.s.indexOf(T),1)}}}this.settle(l);l.dirty=true},
  block(l,x,y){if(this.free||!has(l)||l.deep)return false;const S=l.ex.chop,X=x*TS,Y=y*TS;for(const T of S.s)if(T.k==='live'&&Math.abs(X-T.x*TS)<T.R+1&&Y>T.y*TS-7&&Y<T.y*TS+1)return true;for(const T of S.t)if(T.k==='live'&&Math.abs(X-T.x*TS)<6&&Y>T.y*TS-8&&Y<T.y*TS+1)return true;for(const g of S.g){if(g.a)continue;const u=(X-g.x)*g.d;if(u>-3&&u<g.n&&Y>g.y-6&&Y<g.y+1)return true}return false},
  tick(l,dt){const m=G.me;if(l!==G.land||l.deep){this.sw=null;return}if(l.n===0&&!G.gear.axe){if(!(has(l)&&l.ex.chop.own))this.left(l);else if(!l.ex.chop.up)this.lifted(l)}{const w=this.want;if(w&&m.go!==w.go){this.want=null;if(!m.go&&G.tool==='axe'&&!this.sw&&!(m.sw>0)&&l.live[w.i])this.snip(l,w.i)}}const s=this.sw;
   if(s){const t0=s.t;s.t+=dt;if(s.go&&s.t<.2){const dx=s.go[0]-m.x,dy=s.go[1]-m.y,d=Math.hypot(dx,dy);if(d>.04&&d<2.4){const v=Math.min(d,dt*13);this.free=1;Game.move(l,m,dx/d*v,dy/d*v);this.free=0}m.vx=m.vy=0}if(t0<.21&&s.t>=.21){if(s.clip!==undefined)this.clipped(l,s);else this.hit(l,s)}if(s.t>.46)this.sw=null}
