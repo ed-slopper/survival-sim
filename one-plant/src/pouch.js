@@ -22,10 +22,12 @@ const NEAR=5;let look=0;const near=dt=>{if((look-=dt)>0)return;look=.25;const l=
  for(let y=Math.max(0,Math.floor(m.y-NEAR-1));y<=m.y+NEAR&&y<l.H;y++)for(let x=Math.max(0,Math.floor(m.x-NEAR-1));x<=m.x+NEAR&&x<l.W;x++){const i=y*l.W+x,s=l.live[i]&&SP(l.live[i]);if(!s||!s.nk||!Plant.grown(i)||Flora.shown(l,i,s)<2)continue;const d=Math.hypot(x+.5-m.x,y+.7-m.y);if(d<bd){bd=d;b=i}}
  if(b>=0){look=1.2;show(l,b,SP(l.live[b]))}};
 // the plants page, right at this kind (or, as long as it keeps its secret, at the last one on the way up that is known)
-const inTree=s=>{for(let k=0;s&&s.nk&&k<50;k++)s=SP(s.parent)||SP(1);if(!s)return;UI.treeAt=s.id;UI.menu('Plants')};
+const inTree=(s,from)=>{for(let k=0;s&&s.nk&&k<50;k++)s=SP(s.parent)||SP(1);if(!s)return;UI.treeAt=s.id;UI.menu('Plants');UI.from=from||null};
+// where one was, to come back to: the open seeds with the one picked out, or the bag as far down as it was read
+const here=()=>{if(on){const c=cur,g=root.querySelector('.pgr'),y=g?g.scrollTop:0;return{go(){open();if(!on)return;if(N(c)>0){cur=c;draw()}const q=root.querySelector('.pgr');if(q)q.scrollTop=y}}}if(UI.open&&UI.open!=='Plants')return{tab:UI.open,at:[...$('#menu').querySelectorAll('*')].map((e,i)=>[i,e.scrollTop]).filter(q=>q[1]>0)};return UI.open?UI.from:null};
 // the right button on a seed or a cutting, wherever it lies, on the belt, in the pouch or in the bag: the plants page at the plant it came from
 const lies=t=>{if(!t||!t.closest||!Game.ready||Game.demo||Game.busy)return null;const e=t.closest('[data-sp]');if(e)return SP(+e.dataset.sp);const b=t.closest('#bar .slot');if(!b)return null;const a=G.inv.trims||[];return b.dataset.k==='seed'?N(curSeed())>0?SP(curSeed()):null:b.dataset.k==='trim'&&a.length?SP(a[a.length-1]):null};
-addEventListener('mousedown',e=>{if(e.button!==2)return;const s=lies(e.target);if(!s)return;e.preventDefault();e.stopPropagation();untip();if(on)close();UI.tray(false);inTree(s)},true);
+addEventListener('mousedown',e=>{if(e.button!==2)return;const s=lies(e.target);if(!s)return;e.preventDefault();e.stopPropagation();const h=here();untip();if(on)close();UI.tray(false);inTree(s,h)},true);
 addEventListener('contextmenu',e=>{if(e.target&&e.target.closest&&e.target.closest('[data-sp],#bar .slot,#menu'))e.preventDefault()},true);
 const PL=['dry ground','salt','cold','dark places','rubble and cliffs'];
 const sums=s=>{const v=[0,0,0,0,0],o={spread:0,seeds:0,love:0,bridge:0,luck:0};for(const g of s.genes||[]){const q=GENES[g.g];if(!q)continue;for(const k in q.need)v[k]+=q.need[k]*(g.n>1?1.2:1);for(const k in o)o[k]+=q[k]||0}if(s.tr&&s.tr.need)s.tr.need.forEach((x,k)=>v[k]+=x||0);return{v,o}};
