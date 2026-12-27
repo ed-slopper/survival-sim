@@ -10,7 +10,7 @@ const S=()=>{const m=G.mu||(G.mu={});m.duds=m.duds||{};m.out=m.out||[0,0,0,0,0];
 // what the weather did here lately counts as hard ground, and colours what wakes
 const cx=(l,i)=>{const c=l.ctx(i);if(typeof Guild!=='undefined'){const g=Guild.around(l,i);if(g)c.gd=g}if(typeof Season!=='undefined'&&Season.hard){const q=Season.hard(l,i);if(q&&q.v>.2&&q.k){c.hard=Math.max(c.hard,q.v);c.wx=q.k}}return c},WX={lightning:['lit','warmed'],fire:['warmed','by fire'],frost:['frost'],snow:['frost'],hail:['pushed','hurt'],flood:['rain','watered','by water'],drought:['dry spell']};
 const ground=c=>c.old?'old':c.hard>=.45?'harsh':c.poor?'poor':'easy';
-const duds=l=>l.ex?l.ex.duds||[]:[],dudAt=(l,i)=>duds(l).find(d=>d.i===i);
+const duds=l=>l.ex?l.ex.duds||[]:[],dudAt=(l,i)=>duds(l).find(d=>d.i===i&&!d.gone);
 // ---------- failed plants. Whatever went wrong, it is the same little plant, dead: brown, dry, its head hanging. It feeds the ground and is gone in a few days
 const DEAD={n:'Dead sprout',line:'It did not make it.',gives:'soil'},DUDS=()=>({dead:DEAD});
 const wither=(q,v)=>{const w=q.w+8,h=q.h,c=new ImageData(w,h),n=new ImageData(w,h),s=v%2?-1:1,R=[[46,32,26],[78,56,40],[112,84,58],[146,116,80],[178,148,106]];for(let y=0;y<h;y++){const up=h-1-y,sy=h-1-Math.floor(up/.74);if(sy<0)continue;const dx=4+Math.round(s*4*Math.pow(up/(h*.74),1.8));for(let x=0;x<q.w;x++){const i=(sy*q.w+x)*4,j=(y*w+x+dx)*4;if(!q.c.data[i+3])continue;const l=(q.c.data[i]*.3+q.c.data[i+1]*.59+q.c.data[i+2]*.11)/255,k=R[Math.min(4,Math.max(0,Math.round(l*5.4-.3)))];for(let b=0;b<3;b++)c.data[j+b]=k[b];c.data[j+3]=q.c.data[i+3];for(let b=0;b<4;b++)n.data[j+b]=q.n.data[i+b]}}return{w,h,c,n}};
@@ -158,7 +158,7 @@ let show=null;
 // what it does stays its own secret until you go up to a grown one and touch it. How it looks is never hidden
 function unveil(l,i,q){const x=i%l.W+.5,y=(i/l.W|0)+.9;Juice.sparks(x,y-.7,q.fate==='wild'?30:14,seedRamp(q)[3]);Juice.leaves(x,y-.6,8,seedRamp(q));Juice.sound('reveal',q.fate==='wild'?2:0);UI.card({kind:'species',s:q})}
 // ---------- drawing
-function draw(l,e){if(l.deep)return;for(const d of duds(l)){const x=d.i%l.W,y=d.i/l.W|0;if(x<e.x0||x>e.x1||y<e.y0||y>e.y1)continue;const left=DUDDAYS-(G.day-d.day),sp=dudArt(d,d.i%3);if(!sp)continue;GL.sprite(sp,(x+.5)*TS,(y+.88)*TS,{sink:left<2?2:1,flip:hash2(x,y)>.5,sy:left<2?.86:1,mul:left<2?[.82,.76,.72]:null});}
+function draw(l,e){if(l.deep)return;for(const d of duds(l)){if(d.gone)continue;const x=d.i%l.W,y=d.i/l.W|0;if(x<e.x0||x>e.x1||y<e.y0||y>e.y1)continue;const left=DUDDAYS-(G.day-d.day),sp=dudArt(d,d.i%3);if(!sp)continue;GL.sprite(sp,(x+.5)*TS,(y+.88)*TS,{sink:left<2?2:1,flip:hash2(x,y)>.5,sy:left<2?.86:1,mul:left<2?[.82,.76,.72]:null});}
  const f=l.fresh_;if(f&&f.length){l.fresh_=f.filter(q=>q[1]===G.day&&l.live[q[0]]);for(const[i]of l.fresh_){const x=i%l.W,y=i/l.W|0;if(x<e.x0||x>e.x1||y<e.y0||y>e.y1||!SP(l.live[i]))continue;if(rnd()<.05)Juice.bit({x:x+.5+(rnd()-.5)*.9,y:y+.9,z:.3+rnd()*.8,vx:0,vy:0,vz:.4,g:0,c:seedRamp(SP(l.live[i]))[4],w:1,l:.9,e:1})}}}
 // ---------- what your hand sees. A strip of colour: how the next seed here is likely to turn out
 const COLS=['#8fae62','#cfe08a','#8b6a55','#ffc94a','#e28bff'];
