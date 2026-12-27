@@ -166,7 +166,7 @@ const bar=o=>'<span class=mubar>'+o.map((v,k)=>`<i style="width:${v.toFixed(1)}%
 function hover(){const o=Game.over;if(!o||UI.talking||Game.paused||UI.open||G.time-Game.ht<.3||performance.now()-mouse.moved>6000)return;const l=L();if(l.deep||Game.thing(o))return;const i=o.i,p=l.plots.get(i);
  if(p||l.parts.get(i))return;
  const d=dudAt(l,i);if(d){UI.near(DEAD.n,DEAD.line+'<br>It is turning into good soil. The next seed here does better.');return}
- const s=l.live[i]&&SP(l.live[i]);if(s){if(!s.nk&&Plant.grown(i)&&!Seeds.ripe(l,i)&&(s.hab&&s.hab.length||s.tw))UI.near(s.name,(danger(s)?'<b style="color:#ff9a78">Dangerous.</b> ':'')+esc(s.hab&&s.hab.length?habText(s)[0]||'':s.tw));return}
+ const s=l.live[i]&&SP(l.live[i]);if(s){if(!s.nk&&Plant.grown(i)&&!Seeds.ripe(l,i)&&(s.hab&&s.hab.length||s.tw))UI.near(s.name,(danger(s)?'<b style="color:#ff9a78">Dangerous.</b> ':'')+esc(Traits.short(s.hab&&s.hab.length?habText(s)[0]||'':s.tw)));return}
  if((G.tool==='seed'||G.tool==='charm')&&!$('#hint').className&&S().first&&curSeed()&&Plant.canPlot(i)&&Game.reach(o.x+.5,o.y+.7,9)){const q=SP(curSeed());UI.near(Pouch.from(q)+' seeds',bar(odds(l,i,q)))}}
 // Old woods hide what grows under them. A plant that can hurt keeps its place in the open air between the trunks, so it is always seen before it acts
 const bold=new WeakMap(),isBold=s=>{const h=s&&s.hab;if(!h||!h.length)return false;let v=bold.get(h);if(v===undefined)bold.set(h,v=danger(s)>0);return v};

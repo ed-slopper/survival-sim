@@ -49,5 +49,5 @@ html #dev#dev button{font:19px/1.15 Pix,monospace!important;letter-spacing:0;col
 .slot .more{position:absolute;left:3px;bottom:3px;display:flex;pointer-events:none;opacity:.85}.slot .more canvas{width:18px;height:18px;filter:drop-shadow(0 0 1px #000)}.slot .more canvas+canvas{margin-left:-9px}
 
 /* the page of one kind, with all its traits */
-.detail .tr_h{display:block;margin:10px 0 0;color:#a8432f;text-align:left}.detail .tr_h+ul{margin-top:2px;text-align:left}.trback:empty{display:none}.trback{text-align:center}.trback button,.detail button{font-size:18px;padding:3px 10px}
+.detail .facts{display:grid;grid-template-columns:max-content 1fr;gap:3px 10px;text-align:left;margin-top:8px;font-size:calc(var(--f,20px)*.95);line-height:1.2}.detail .facts>span{color:var(--dim,#8a6a5c)}.detail .facts b,.detail .fnew b{color:var(--good,#3f7a2a);font-weight:inherit}.detail .facts i{color:var(--dim,#8a6a5c);font-style:normal;font-size:.88em}html .detail p.fnew{font-size:calc(var(--f,20px)*.82);text-align:center;margin:.3em 0}.trback:empty{display:none}.trback{text-align:center}.trback button,.detail button{font-size:18px;padding:3px 10px}
 #pouch.aside,#pouch.aside *{pointer-events:none!important}#pouch.over{bottom:200px!important}

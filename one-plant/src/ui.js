@@ -27,7 +27,7 @@ const UI={open:null,slots:[],cards:[],
  // one card at a time, small, bottom centre. It leaves by itself
  card(c){this.cards.push(c);if(!this.showing)this.nextCard()},
  nextCard(){const c=this.cards.shift(),d=$('#card');if(!c){this.showing=null;d.className='';return}this.showing=c;d.innerHTML='';d.style.setProperty('--r','#f0b437');let a,t,b,s='';
-  if(c.kind==='species'){const q=c.s;d.style.setProperty('--r',RCOL[q.rar]);a=artOf(plantSprite(q,2,1),130);t=q.name;const pa=SP(q.parent),nt=noteOf(q),hb=habText(q).slice(0,q.fate==='wild'?2:1).join(' ');s=q.fate==='small'?'A strain of '+(pa?pa.name:''):q.fate==='wild'?'Nothing like its parent':q.hab&&q.hab.length?'It can do something new':RAR[q.rar];const dg=typeof Mutate!=='undefined'&&Mutate.danger(q);if(dg){s='Dangerous'+(q.fate==='small'?', a strain of '+(pa?pa.name:''):'');d.style.setProperty('--r','#d2553f')}b=(nt?esc(nt)+'<br>':'')+'<em>'+esc(q.fate==='small'?q.tw||'':q.g||!hb?q.rule:hb)+'</em>'}
+  if(c.kind==='species'){const q=c.s;d.style.setProperty('--r',RCOL[q.rar]);a=artOf(plantSprite(q,2,1),130);t=q.name;const pa=SP(q.parent),nt=noteOf(q),hb=habText(q).slice(0,q.fate==='wild'?2:1).join(' ');s=q.fate==='small'?'A strain of '+(pa?pa.name:''):q.fate==='wild'?'Nothing like its parent':q.hab&&q.hab.length?'It can do something new':RAR[q.rar];const dg=typeof Mutate!=='undefined'&&Mutate.danger(q);if(dg){s='Dangerous'+(q.fate==='small'?', a strain of '+(pa?pa.name:''):'');d.style.setProperty('--r','#d2553f')}const say=q.fate==='small'?q.tw||'':q.g||!hb?q.rule:hb;b='<em>'+esc(Traits.short(say||nt))+'</em>'}
   if(c.kind==='find'){const f=FIND[c.i];a=artOf(findIcon(f),72);t=f[2];s=SETS[f[4]][0]+' '+c.n+' of 4';b=esc(f[3])}
   if(c.kind==='set'){a=artOf(icon('star'),72);t=SETS[c.set][0];s='Set complete';b=SETS[c.set][1]+', from now on.'}
   if(c.kind==='part'){a=artOf(c.part==='rootling'?rootling(1,0):prop(c.part,0),80);t=PART[c.part][0];s='You can grow this now';b=PART[c.part][1]+'. '+PART[c.part][2]+' seeds'+(PART[c.part][3]?' and '+PART[c.part][3]+' clay':'')+'.'}
@@ -50,12 +50,16 @@ const UI={open:null,slots:[],cards:[],
   const mark=c=>{if(on)on.classList.remove('sel');on=c;if(c)c.classList.add('sel')};
   // root: the kind whose branch fills the glass, 0 the whole family
   let root=0;const n_=s=>Lens.branch(s.id).size-1,go=id=>{root=id;tree(id||0);Juice.sound('ui',3)};
-  const show=(s,again)=>{if(again&&s.id!==root&&n_(s)){go(s.id);return}d.innerHTML='';d.scrollTop=0;d.append(artOf(plantSprite(s,2,1),150));const f=fam(s)&&SP(s.fam),pa=SP(Lens.from(s)),nt=noteOf(s);if(MU&&Mutate.danger(s)){const q=el('small','','Dangerous');q.style.color='#c0392b';d.append(q)}d.append(el('small','',f?'Strain of '+esc(f.name):s.fate==='wild'?'A wild one':RAR[s.rar]),el('h2','',esc(s.name)));
+  const show=(s,again)=>{if(again&&s.id!==root&&n_(s)){go(s.id);return}d.innerHTML='';d.scrollTop=0;d.append(artOf(plantSprite(s,2,1),120));const f=fam(s)&&SP(s.fam),pa=SP(Lens.from(s));if(MU&&Mutate.danger(s)){const q=el('small','','Dangerous');q.style.color='#c0392b';d.append(q)}d.append(el('small','',f?'Strain of '+esc(f.name):s.fate==='wild'?'A wild one':RAR[s.rar]),el('h2','',esc(s.name)));
    const n=n_(s);if(n&&s.id!==root){const b=el('button','','Its branch <small>'+n+'</small>');b.onmousedown=e=>{e.stopPropagation();go(s.id)};d.append(b)}
-   d.append(el('p','',esc(Pouch.use(s))));if(nt)d.append(el('p','dim',esc(nt)));
-   const part=(t,L)=>{if(!L.length)return;d.append(el('small','tr_h',esc(t)));const u=el('ul');for(const q of L)u.append(el('li','',Array.isArray(q)?'<b>'+esc(q[0])+':</b> '+esc(q[1]):esc(q)));d.append(u)};
-   const R_=rulesOf(s);if(!R_.length)R_.push(s.rule);if(s.tw&&!R_.includes(s.tw)&&!s.dr)R_.unshift(s.tw);part('What it does',R_);if(pa)part('Different from '+pa.name,Traits.apart(s,pa));part('Its looks',Traits.looks(s));part('What it is made of',Traits.inside(s));
-   if(s.saw&&s.saw.length)d.append(el('p','',s.saw.map(esc).join(' ')));d.append(el('p','dim',(pa?(s.grew?'Grew out of ':'Child of ')+esc(pa.name)+'. ':'')+big(s.count)+' alive here.'))};
+   if(s.id===1&&s.note)d.append(el('p','dim',esc(s.note)));
+   // one row for each thing. Green is what is new since the parent
+   const t=el('div','facts'),row=(k,v)=>t.append(el('span','',esc(k)),el('div','',v)),mk=(x,n)=>n?'<b>'+esc(x)+'</b>':esc(x),F=Traits.sheet(s,pa),was=pa?[...rulesOf(pa),pa.rule]:null,U=Pouch.use(s).replace(/\.$/,'').split('. '),R_=rulesOf(s);
+   const news=F.some(q=>q[2]||q[1].some(x=>x[1]));if(!R_.length&&s.rule!==s.tw)R_.push(s.rule);if(s.tw&&!R_.includes(s.tw)&&!s.dr&&!news)R_.unshift(s.tw);
+   row('Likes',esc(U[0].slice(6)));const does=[...R_.map(q=>mk(Traits.short(q),!!was&&!was.includes(q)&&!/^(Nobody knows|Its seed pods open)/.test(q))),...U.slice(1).map(esc)];if(does.length)row('Does',does.join('<br>'));
+   for(const[k,v,w]of F)row(k,v.map(q=>mk(...q)).join(', ')+(w?' <i>('+esc(w)+')</i>':''));
+   if(s.saw&&s.saw.length)row('Seen',s.saw.map(q=>esc(Traits.short(q))).join('<br>'));if(pa&&!(f&&f.id===pa.id&&!s.grew))row(s.grew?'Grew from':'Parent',esc(pa.name));row('Alive',big(s.count));
+   if(pa&&t.querySelector('b,i'))d.append(el('p','dim fnew','<b>Green</b>: new since '+esc(pa.name)));d.append(t)};
   // the family through a microscope, the newest one picked out; or one branch of it, with the way back out
   const back=el('div','trback');const tree=at0=>{body.innerHTML='';on=null;const only=root?Lens.branch(root):null,In=only?S_.filter(s=>only.has(s.id)):S_,want=typeof at0==='number'?at0:this.treeAt,at=want&&In.find(s=>s.id===want),l=at||In.reduce((a,b)=>(b.day||0)>=(a.day||0)?b:a,In[0]);this.treeAt=0;w.classList.add('lensed');
    back.innerHTML='';if(root){const up=Lens.from(SP(root)),b=(t,f)=>{const x=el('button','',t);x.onmousedown=e=>{e.stopPropagation();f()};back.append(x)};b('Whole tree',()=>{const r=root;root=0;tree(r);Juice.sound('ui',1)});if(up&&up!==1)b('Up to '+esc(SP(up).name),()=>go(up))}body.append(back);
