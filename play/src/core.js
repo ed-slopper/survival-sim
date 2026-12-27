@@ -1,4 +1,5 @@
 'use strict';
+const CARRY_DIRT=false; // digging puts no dirt in the bag, and none is shown or put down. true brings it all back
 // ---------- shared helpers. Plain scripts, no build step: every file adds to the same global scope.
 const TS=16,clamp=(v,a=0,b=1)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,TAU=Math.PI*2;
 const smooth=t=>t*t*(3-2*t);

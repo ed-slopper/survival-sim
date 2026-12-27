@@ -94,7 +94,7 @@ const spots=(s,R,n)=>{const o=[],c=(s.quiet||[]).filter(q=>s.by[q[2]]===R).map(q
 const inRoom=(R,x,y)=>[clamp(x,R.x+.7,R.x+R.w-.7),clamp(y,R.y+1.1,R.y+R.h-.3)];
 // ---------- blows, in both directions
 const touch=(e,x,y)=>{const m=G.me;if(e.mild||hid()||!may(W.s)||T()-(m.hurt||-9)<1.7||T()-W.t0<2)return false;Foes.ouch(1,x,y);air(x,y,{f:300,to:900,d:.5,v:.12,up:.2});e.fed=T();return true};
-const power=()=>G.sword&&G.tool==='blade'?3:G.tools&&!G.tools.shovel&&!G.tools.scrap&&!G.sword?1.5:2;
+const power=()=>G.sword&&G.tool==='blade'?3:G.tool==='axe'&&G.gear&&G.gear.axe?2.5:G.tools&&!G.tools.shovel&&!G.tools.scrap&&!G.sword?1.5:2;
 const B=(e,x,y,o={})=>{const q={x,y,hp:6,e,on:0,...o};e.src.push(q);beads.push(q);return q};
 function strike(q,own){const e=q.e;if(q.dead)return;q.hit=T();Juice.shake(.8);if(q.shell>0&&!own){tone(q.x,q.y,1486,{d:.5,v:.05,t:'triangle',r:1});tone(q.x,q.y,2210,{d:.3,v:.02});LK.mark(q.x,q.y,.5,.7);return}
  if(q.shell>0){q.shell--;q.crack=(q.crack||0)+1;fx('hit',q.x,q.y,.9,.8);air(q.x,q.y,{f:1400,to:300,d:.6,v:.15,up:.1});Juice.dust(q.x,q.y-.4,16,'#3a4050');Juice.stop(.05);return}

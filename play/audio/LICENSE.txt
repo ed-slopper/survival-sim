@@ -36,6 +36,10 @@ Where the sounds and music in this folder come from
      by Jeffrey Learman (CC BY 4.0, https://creativecommons.org/licenses/by/4.0). Its maker allows music made with it
      freely, and asks for this credit where the samples themselves are passed on. Keep this line in the credits.
 
+Water, digging, stamping, leaves, insects, birds and wind in audio/fx (scoop, pourh, drip, flick, gulp, wade, brook, open, stamp, grind, legup,
+leaf, perk, seedfall, bag, break, chirp, cricket, buzz, nibble, gust):
+   Made for this game from scratch with plain maths, by tools/WINDOWS/make_sounds.mjs. No recordings, no AI model, no conditions.
+
 This is a plain reading of the licences, not legal advice.
 
 Powered by Stability AI

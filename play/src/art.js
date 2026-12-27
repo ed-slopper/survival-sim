@@ -45,7 +45,7 @@ const Leaves={now:0,key:m=>Array.isArray(m)?m.join():m,stiff:null,
   b.flex=k===2?.7:1}};
 // ---------- atlas: sprites are packed as they are first needed
 const Atlas={W:2048,H:1024,MAX:4096,grow(){const h=this.H*2;for(const[k,x]of[['c','cx'],['n','nx']]){const o=this[k],q=document.createElement('canvas');q.width=this.W;q.height=h;const g=q.getContext('2d',{willReadFrequently:true});g.drawImage(o,0,0);o.width=o.height=1;this[k]=q;this[x]=g}this.H=h;GL.grow&&GL.grow(h)},x:0,y:0,row:0,dirty:false,all:{},init(){this.c=document.createElement('canvas');this.n=document.createElement('canvas');for(const k of[this.c,this.n]){k.width=this.W;k.height=this.H}this.cx=this.c.getContext('2d',{willReadFrequently:true});this.nx=this.n.getContext('2d',{willReadFrequently:true})},
- add(name,b){const{w,h}=b,lk=b.flex===0?0:b.flex||Leaves.kind(name);if(lk){try{Leaves.cut(b,lk)}catch(e){console.warn(e)}if(!b.flex)b.flex=lk===2?.7:1}if(this.x+w+1>this.W){this.x=0;this.y+=this.row+1;this.row=0}while(this.y+h>this.H&&this.H<this.MAX)this.grow();if(this.y+h>this.H){this.full=true;return this.blank||(this.blank={x:0,y:0,w:1,h:1,name:'blank'})}this.cx.putImageData(b.c,this.x,this.y);this.nx.putImageData(b.n,this.x,this.y);const s={x:this.x,y:this.y,w,h,name,foot:b.foot||0,sh:b.sh,flex:b.flex||0};this.x+=w+1;this.row=Math.max(this.row,h);GL.sub(s.x,s.y,b.c,b.n);return this.all[name]=s},
+ add(name,b){const{w,h}=b,lk=b.flex===0?0:b.flex||Leaves.kind(name);if(lk){try{Leaves.cut(b,lk)}catch(e){console.warn(e)}if(!b.flex)b.flex=lk===2?.7:1}if(this.x+w+1>this.W){this.x=0;this.y+=this.row+1;this.row=0}while(this.y+h>this.H&&this.H<this.MAX)this.grow();if(this.y+h>this.H){this.full=true;return this.blank||(this.blank={x:0,y:0,w:1,h:1,name:'blank'})}this.cx.putImageData(b.c,this.x,this.y);this.nx.putImageData(b.n,this.x,this.y);const s={x:this.x,y:this.y,w,h,name,foot:b.foot||0,sh:b.sh,flex:b.flex||0,hand:b.hand};this.x+=w+1;this.row=Math.max(this.row,h);GL.sub(s.x,s.y,b.c,b.n);return this.all[name]=s},
  get(name,make){if(this.all[name])return this.all[name];const o=Leaves.now;Leaves.now=Leaves.kind(name);let b;try{b=make()}finally{Leaves.now=o}return this.add(name,b)},flush(){},
  // when the sheet is full it is wiped between two frames and only what is on screen gets drawn again
  fresh(){if(!this.full)return;this.full=false;this.x=this.y=this.row=0;this.all={};this.cx.clearRect(0,0,this.W,this.H);this.nx.clearRect(0,0,this.W,this.H);this.gen=(this.gen||0)+1;if(typeof UI!=='undefined')UI.sig=''},
@@ -211,8 +211,8 @@ const PROPS={
  heart:v=>mk(11,11,p=>{p.ball(3.6,4,3,3,M.red,{t:.6});p.ball(7.4,4,3,3,M.red,{t:.4});p.stroke([[5.5,4],[5.5,10]],4,0,M.red,{z:.5,t:.3});p.px(3,3,'#fff0e0',0)},1),
  bed:v=>mk(30,40,p=>{p.rect(4,4,22,32,M.wood,{z:1});p.ball(15,11,8,4,M.wool,{z:6});p.rect(5,15,20,20,M.red,{z:5,t:.2});p.rect(5,15,20,3,M.wool,{z:8})})
 };
-// the same drawing with every vine and tuft gone dry, for a land where almost nothing lives yet
-const DRYL=ramp(38,.36,.46),liveAt=(l,x,y,r=2)=>{let g=0,n=0;for(let b=-r;b<=r;b++)for(let a=-r;a<=r;a++)if(l.in(x+a,y+b)){const i=l.I(x+a,y+b);if(l.solid[i]||l.floor[i])continue;g+=l.green[i];n++}return n>0&&g/n>.4},dryArt=(l,key,fn,x,y,r)=>l.deep||(x===undefined?!(l.pop<8):liveAt(l,x,y,r))?Atlas.get(key,fn):Atlas.get(key+'_dry',()=>{const a=M.leaf,b=M.moss;M.leaf=DRYL;if(b)M.moss=DRYL;try{return fn()}finally{M.leaf=a;if(b)M.moss=b}});
+// the same drawing with every vine and tuft gone dry. Nothing in this world is alive but the one plant and what came of it, so whatever else ever grew is only seen dead
+const DRYL=ramp(38,.36,.46),asDead=fn=>{const a=M.leaf,b=M.moss;M.leaf=M.moss=DRYL;try{return fn()}finally{M.leaf=a;M.moss=b}},dryArt=(l,key,fn)=>Atlas.get(key+'_dry',()=>asDead(fn));
 const prop=(n,v=0)=>Atlas.get(n+v,()=>PROPS[n](v));
 // ---------- animals: two poses each, all built from the same few round shapes
 const BEASTS={

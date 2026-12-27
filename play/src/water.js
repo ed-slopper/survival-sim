@@ -14,7 +14,7 @@ const hc=()=>(G.hour+24)%24;
 const STEP=[0,.18,.5,.9],runs=a=>{let o='',p=-1,n=0;const put=()=>{if(n)o+='ABCD'[p]+(n>1?n.toString(36):'')};for(let i=0;i<a.length;i++){const v=a[i]<.08?0:a[i]<.32?1:a[i]<.7?2:3;if(v===p)n++;else{put();p=v;n=1}}put();return o},unruns=(t,N)=>{const o=new Float32Array(N);let i=0;if(typeof t==='string')for(const m of t.matchAll(/([A-D])([0-9a-z]*)/g)){const n=m[2]?parseInt(m[2],36):1,v=STEP['ABCD'.indexOf(m[1])];if(!(n>0)||i+n>N)break;if(v)o.fill(v,i,i+n);i+=n}return o};
 class State{toJSON(){const o={};for(const k in this)if(k[0]!=='_')o[k]=this[k];if(this._C)o.c=runs(this._C);o.dg=[...this._dug].map(([i,q])=>[i,q.d,+q.f.toFixed(2)]);o.hp=[...this._up];return o}}
 function of(l){if(!on(l))return null;const x=l.ex=l.ex||{};let s=x.water;if(s instanceof State&&s._l===l)return s;const N=l.N,old=s&&s.v;
- if(old){const q=Object.assign(new State,s);q._M=new Float32Array(N);q._C=unruns(q.c,N);q._dug=new Map((q.dg||[]).map(([i,d,f])=>[i,{d,f}]));q._up=new Map(q.hp||[]);for(const k of['m','c','dg','hp'])delete q[k];s=q}
+ if(old){const q=Object.assign(new State,s);q._M=new Float32Array(N);q._C=unruns(q.c,N);q._dug=new Map((q.dg||[]).map(([i,d,f])=>[i,{d,f}]));q._up=new Map(q.hp||[]);for(const k of['m','c','dg','hp'])delete q[k];s=q;/* a garden that was begun with the spring somewhere else keeps it there */const a=s.sp&&s.sp[0];if(a)l.spring=l.pond=[a.x,a.y]}
  else{s=new State;Object.assign(s,{v:1,sp:[],oil:[],vein:null,bas:{},rain:0,life:0,hits:0});s._M=new Float32Array(N);s._C=new Float32Array(N);s._dug=new Map;s._up=new Map}
  x.water=s;s._l=l;s._seen=0;ground(l,s);if(!old){const a=spring(l);s.sp.push({x:a[0],y:a[1],p:0,d:0});l.water[l.I(...a)]=1;clear1(l,a[0],a[1]);silt(l,s);l.ok=0}
  if(!s.vein)s.vein=veins(l,s);basins(l,s);
@@ -46,7 +46,8 @@ function basins(l,s){const{W,H,N}=l,h=s._hs,[x0,y0]=l.spring,c=[];for(let y=4;y<
 const RING=[4,8,16,32,64,128],NEAR=[4,8,16];
 function grid(l,s){const{W,H,N}=l,gw=W+1,A=s._A||(s._A=new Float64Array(gw*(H+1))),cw=s._cw=Math.ceil(W/4),ch=s._ch4=Math.ceil(H/4),big=s._big||(s._big=new Float32Array(cw*ch)),on=s._on||(s._on=new Uint8Array(cw*ch)),lc=s._lc||(s._lc=new Uint8Array(cw*ch)),S=G.species;lc.fill(0);
  if(s._rs!==S.length){s._rs=S.length;s._rot=S.map(q=>hasGene(q,'rot')?1.5:1)}const rot=s._rot;let x0=W,x1=-1,y0=H,y1=-1;
- for(let y=0,i=0;y<H;y++){let c=0;const o=(y+1)*gw,u=o-gw;for(let x=0;x<W;x++,i++){const id=l.live[i]||(l.gk&&l.gk[i]?-1:0);if(id){const g=id<0?.75:mn(1,.15+l.age[i]*.03)*(rot[id-1]||1);c+=g;lc[(y>>2)*cw+(x>>2)]=1;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}A[o+x+1]=A[u+x+1]+c}}
+ for(let y=0,i=0;y<H;y++){let c=0;const o=(y+1)*gw,u=o-gw;for(let x=0;x<W;x++,i++){const id=l.live[i];// grass does not count: only plants, and what animals leave, make new ground
+   if(id){const g=mn(1,.15+l.age[i]*.03)*(rot[id-1]||1);c+=g;lc[(y>>2)*cw+(x>>2)]=1;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}A[o+x+1]=A[u+x+1]+c}}
  s._box=[x0,y0,x1,y1];
  // squares that must be looked at: living ones and their neighbours, wet ones, and all that lie in reach
  const was=s._was||(s._was=new Uint8Array(cw*ch));was.set(on);on.fill(0);const mark=(i,r)=>{const X=(i%W)>>2,Y=(i/W|0)>>2;for(let b=mx(0,Y-r);b<=mn(ch-1,Y+r);b++)for(let a=mx(0,X-r);a<=mn(cw-1,X+r);a++)on[b*cw+a]=1};
@@ -96,10 +97,16 @@ function*earthG(l,b=1){const lk=liking(l,of(l));const s=of(l),{W,N}=l,nz=s._nz||
   so[i]=s0[i]=v;if(v>=Soil.CRUMB){n++;if(!l.live[i]&&w>.3&&wd>.1&&rnd()<1-Math.pow(1-K.seed*mn(1,wd),b))sow.push(i)}});
  for(const i of sow)blow(l,s,i);silt(l,s);s.ok=n;l.dirty=true;s._seen=0}
 // a seed on the wind: from any plant within one of the rings, the kind that minds this ground least
-function blow(l,s,i){const W=l.W,x=i%W,y=i/W|0,S=G.species;let bd=.5,id=0;for(let t=0;t<16;t++){const r=RING[t%6],X=x+fl((rnd()*2-1)*r),Y=y+fl((rnd()*2-1)*r);if(!l.in(X,Y))continue;const j=l.I(X,Y),q=l.live[j];if(!q||q===id||l.age[j]<5||!S[q-1])continue;if(!l.canGrow(i,S[q-1]))continue;const m=l.miss(i,S[q-1])+rnd()*.12+(typeof Guild!=='undefined'&&Guild.pick?Guild.pick(l,i,q):0);if(m<bd){bd=m;id=q}}if(id&&!l.plots.has(i)&&i!==l.homeI){l.live[i]=id;l.age[i]=0;l.root[i]=0}}
+function blow(l,s,i){if(Tend.on(l))return;const W=l.W,x=i%W,y=i/W|0,S=G.species;let bd=.5,id=0;for(let t=0;t<16;t++){const r=RING[t%6],X=x+fl((rnd()*2-1)*r),Y=y+fl((rnd()*2-1)*r);if(!l.in(X,Y))continue;const j=l.I(X,Y),q=l.live[j];if(!q||q===id||l.age[j]<5||!S[q-1])continue;if(!l.canGrow(i,S[q-1]))continue;const m=l.miss(i,S[q-1])+rnd()*.12+(typeof Guild!=='undefined'&&Guild.pick?Guild.pick(l,i,q):0);if(m<bd){bd=m;id=q}}if(id&&!l.plots.has(i)&&i!==l.homeI){l.live[i]=id;l.age[i]=0;l.root[i]=0}}
 // the lip in front of a spring stays bare, so that it can be seen. The other mud it brings up is good from the first hour. Whatever happens, some of it stays open to plant in
+// how deep a spade can go, and how deep it went here
+// nothing more comes out here: the hole is as deep as holes go, or the ground lets nobody in
+const bottom=(l,x,y)=>{const i=l.I(x,y);return!!of(l)&&(depth(l,i)>=DEEP||!!l.keep[i]||byMouth(l,x,y,2.6))};
+const DEEP=4,depth=(l,i)=>{const s=of(l),q=s&&s._dug.get(i);return q?q.d:0};
 const LIP=[[0,1],[-1,1],[1,1],[0,2]];
-function silt(l,s){const P=s._silt=new Set();const free=i=>!l.solid[i]&&!l.water[i]&&!l.can[i]&&!l.keep[i]&&!(s._dug.has(i)&&s._dug.get(i).d>1)&&!s._up.has(i);for(const q of s.sp){let n=0;const o=[];for(let b=-4;b<5;b++)for(let a=-4;a<5;a++){const x=q.x+a,y=q.y+b;if(!l.in(x,y))continue;const i=l.I(x,y),d=Math.hypot(a,b);if(!d||d>4.3||!free(i)||LIP.some(q=>q[0]===a&&q[1]===b))continue;o.push([d+hash2(i,31)*.8+(s._hs[i]-s._hs[l.I(q.x,q.y)])*s._k*.1,i])}o.sort((a,b)=>a[0]-b[0]);for(const[,i]of o){if(n++>5)break;P.add(i);l.floor[i]=0;if(l.soil[i]<.5)l.soil[i]=.5;s._C[i]=mx(s._C[i],.3)}}}
+function silt(l,s){const P=s._silt=new Set();const free=i=>!l.solid[i]&&!l.water[i]&&!l.can[i]&&!l.keep[i]&&!(s._dug.has(i)&&s._dug.get(i).d>1)&&!s._up.has(i);for(const q of s.sp){/* at the far spring at home nothing can be planted to begin with: the water has to be carried */if(q===s.sp[0]&&l.n===0&&l.home&&ab(q.x-l.home[0])===16)continue;let n=0;const o=[];for(let b=-4;b<5;b++)for(let a=-4;a<5;a++){const x=q.x+a,y=q.y+b;if(!l.in(x,y))continue;const i=l.I(x,y),d=Math.hypot(a,b);if(!d||d>4.3||!free(i)||LIP.some(q=>q[0]===a&&q[1]===b))continue;o.push([d+hash2(i,31)*.8+(s._hs[i]-s._hs[l.I(q.x,q.y)])*s._k*.1,i])}o.sort((a,b)=>a[0]-b[0]);for(const[,i]of o){if(n++>5)break;P.add(i);l.floor[i]=0;if(l.soil[i]<.5)l.soil[i]=.5;s._C[i]=mx(s._C[i],.3)}}}
+// one tile gets richer from what was left there
+const heap=(l,i,v)=>{const s=of(l);l.floor[i]=0;l.soil[i]=mx(l.soil[i],v);if(s)s._s0[i]=mx(s._s0[i],l.soil[i]);l.dirty=true};
 const lay=(l,i)=>{const s=of(l);if(!s)return false;l.floor[i]=0;const put=(j,v)=>{if(l.solid[j]||l.water[j]||l.can[j])return;l.soil[j]=mx(l.soil[j],v);s._s0[j]=mx(s._s0[j],l.soil[j])};put(i,.72);for(const[a,b]of N4)if(hash2(i+a,b+5)<.75)put(i+a+b*l.W,.3);l.dirty=true;return true};
 // ---------- hollows and channels. A spring can only keep so many tiles open; the rest of what was dug stays mud until it runs stronger
 const room=q=>K.open+rd(q.p*5);
@@ -117,7 +124,7 @@ function dug(l,x,y){const s=of(l);if(!s||!l.in(x,y)||byMouth(l,x,y,2.6))return f
  Juice.dust(X,Y,9,l.L.dirt[g.d>1?0:1]);if(oilAt(s,i))return true;
  // the last open earth by a spring is not dug away
  if(!live&&g.d===1&&s._silt.has(i)){let n=0;for(let b=-6;b<7;b++)for(let a=-6;a<7;a++){const j=l.in(x+a,y+b)?l.I(x+a,y+b):-1;if(j>=0&&j!==i&&Soil.ok(l,j)&&!l.water[j]&&!l.solid[j]&&!l.floor[j])n++}if(n<5)return true}
- g.d=mn(4,g.d+1);s._dug.set(i,g);s._seen=0;s.hits++;l.dirty=true;if(g.d===1)l.soil[i]=mx(l.soil[i],.06),s._s0[i]=mx(s._s0[i],l.soil[i]);else{l.soil[i]=0;s._s0[i]=0;s._C[i]=0}
+ g.d=mn(DEEP,g.d+1);s._dug.set(i,g);s._seen=0;s.hits++;l.dirty=true;if(g.d===1)l.soil[i]=mx(l.soil[i],.06),s._s0[i]=mx(s._s0[i],l.soil[i]);else{l.soil[i]=0;s._s0[i]=0;s._C[i]=0}
  if(l.wet[i]>.45&&g.d>1&&rnd()<.16)Drops.add('clay',X,Y);
  if(g.d>2)for(const v of s.vein)if(!v.hit&&Math.hypot(v.x-x,v.y-y)<(g.d>3?2.3:1.1)){strike(l,s,v,x,y);break}
  return true}
@@ -143,12 +150,12 @@ function*morningG(l){const s=of(l);if(!s)return;const W=l.W,grown=(()=>{let n=0;
  s.life=big>=9?s.life+1:mx(0,s.life-2);
  if(!s.rain&&s.due&&(typeof Season!=='undefined'?Season.now():G.day*24)>s.due+1){s.rain=fl(s.due/24)+1}
  // rain comes to a land that breathes out enough
- if(!s.rain&&!s.due&&G.day>=K.rainDay&&grown>=K.rainPop&&s.n>=K.rainPop*.8){const T=typeof Season!=='undefined'?Season.now():G.day*24;s.due=(fl(T/24)+1)*24+13.2+hash2(l.seed,5)*3;s._plan=1}
+ if(!s.rain&&!s.due&&G.day>=K.rainDay&&grown>=(l.v3?26:K.rainPop)&&s.n>=(l.v3?26:K.rainPop)*.8&&Start.oneNew(l)){const T=typeof Season!=='undefined'?Season.now():G.day*24;s.due=(fl(T/24)+1)*24+13.2+hash2(l.seed,5)*3;s._plan=1}
  bring(l,s);flowTo(l,s,.35);s._seen=0;yield;yield*dampG(l,s,1);wetten(l,s);l.dirty=true}
 // the bed of the old stream (START's l.run: tiles down its middle, from high to low). Damp gathers along it long before; water runs in it again only when
 // much of the valley above it lives. It starts at the spring and comes on a little every day. Every dozen steps a ford stays, so nobody is cut off
 function stream(l,s){const R=l.run;if(!R||!R.length)return 0;const W=l.W;if(!s._r0){const[a,b]=l.spring;let k=0,d=1e9;R.forEach((i,q)=>{const e=Math.hypot(i%W-a,(i/W|0)-b);if(e<d){d=e;k=q}});s._r0=k+1}
- const g=s.rain&&G.day-s.rain>9?clamp((s.n-6000)/16000):0,L=R.length-s._r0;s.run=clamp((s.run||0)+(g>0?.012+g*.05:-.03),0,g);const m=fl(s.run*L);let c=0,q=0;
+ const g=s.rain&&G.day-s.rain>9?clamp((s.n-(l.v3?900:6000))/(l.v3?2500:16000)):0,L=R.length-s._r0;s.run=clamp((s.run||0)+(g>0?.012+g*.05:-.03),0,g);const m=fl(s.run*L);let c=0,q=0;
  for(let k=0;k<L;k++){const i=R[s._r0+k];if(k%13>10)continue;if(k<m&&s._M[i]>.3){if(l.water[i])c++;else if(q<30&&open(l,s,i)){q++;c++}}else if(l.water[i]&&!s._dug.has(i)&&!isSpring(s,i%W,i/W|0))shut(l,s,i)}return c}
 // the first rain has a day of its own
 function bring(l,s){if(!s.due||s.sent||typeof Season==='undefined')return;const q=Season.state(l);if(!q)return;q.f=q.f.filter(f=>f.t+f.d<s.due-5||f.t>s.due+16);q.f.push({k:'warm',t:s.due,p:11,d:5.5,o:7,s:.6,q:2,a:.2,n:4242,w1:1});q.nx=mx(q.nx,s.due+26);s.sent=1}
@@ -161,28 +168,60 @@ const dewy=()=>{const h=hc();return h>5&&h<8.8?Math.sin((h-5)/3.8*Math.PI):0};
 const wetNear=(l,x,y,r)=>{let b=null;for(let v=-2;v<3;v++)for(let u=-2;u<3;u++){const X=(x|0)+u,Y=(y|0)+v;if(!l.in(X,Y))continue;const i=l.I(X,Y),d=Math.hypot(X+.5-x,Y+.5-y);if(d<=r&&(l.water[i]||(s=>s&&s._dug.has(i)&&s._dug.get(i).f>.3)(of(l)))&&(!b||d<b[2]))b=[X,Y,d]}return b};
 // n: how much the vessel holds, in handfuls. Bare hands are 1 and leak; what a gourd holds is counted by whoever carries it
 function scoop(p,n=1,on1){p=p||G.me;const l=L();if(!cups(l))return false;const w=on1?wetNear(l,p.wx,p.wy,.85):wetNear(l,p.x,p.y,2.1);if(w){for(let k=0;k<6;k++)Juice.drop(w[0]+.5+(rnd()-.5)*.6,w[1]+.6);GL.ripple&&GL.ripple((w[0]+.5)*TS,(w[1]+.55)*TS,.8)}
- else{if(!on(l)||dewy()<.25)return false;let i=-1;for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const X=(p.x|0)+u,Y=(p.y|0)+v;if(l.in(X,Y)&&l.live[l.I(X,Y)]&&l.age[l.I(X,Y)]>9)i=l.I(X,Y)}const s=of(l);if(i<0||s._dw===G.day+'.'+i)return false;s._dw=G.day+'.'+i;Juice.rustle(i,1);for(let k=0;k<5;k++)Juice.drop(i%l.W+rnd(),(i/l.W|0)+.7)}
- if(n<=1)G.cup=70;Juice.noise({f:900,to:1500,d:.16,v:.05,q:.6});for(let k=0;k<3;k++)Juice.tone(420+k*130,{v:.022,d:.07,at:k*.05,from:.7});return true}
+ else{/* a tap beside a plant never takes the dew off it: it filled the hands when nobody asked for water */if(on1||!on(l)||dewy()<.25)return false;let i=-1;for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){const X=(p.x|0)+u,Y=(p.y|0)+v;if(l.in(X,Y)&&l.live[l.I(X,Y)]&&l.age[l.I(X,Y)]>9)i=l.I(X,Y)}const s=of(l);if(i<0||s._dw===G.day+'.'+i)return false;s._dw=G.day+'.'+i;Juice.rustle(i,1);for(let k=0;k<5;k++)Juice.drop(i%l.W+rnd(),(i/l.W|0)+.7)}
+ if(n<=1){G.cup=FULL;lx=null;G.stat.cups=(G.stat.cups||0)+1}if(n<=1)Juice.sound('scoop');return true}
 const hands=()=>G.cup>0?1:0;
+// what two hands hold runs out between the fingers: slowly when you stand, a little with every step. About eleven steps, then the hands are shaken dry
+const FULL=70,FLICK=.95;let lx=null,ly=0,fk=-9;
+// the more is left in the hands, the wider it falls: full hands wet a square of four, about half of it two side by side, the last of it only where you point.
+// It leans to where the thirsty ones stand, else to the side of the tile you point at
+const spread=(x,y)=>{const l=L(),n=left(),o=Game.over,X=fl(x),Y=fl(y),here=o&&o.x===X&&o.y===Y&&o.wx!==undefined,u=here&&o.wx-X<.5?-1:1,v=here&&o.wy-Y<.5?-1:1;if(n<2)return[[X,Y]];
+ const need=(a,b)=>l.in(X+a,Y+b)&&(typeof Tend==='undefined'||!Tend.on(l)?l.plots&&l.plots.has(l.I(X+a,Y+b))&&!l.plots.get(l.I(X+a,Y+b)).wet:Tend.thirsty(l,l.I(X+a,Y+b)))?1:0;
+ const sets=n>2?[[u,v],[-u,v],[u,-v],[-u,-v]].map(([a,b])=>[[a,0],[0,b],[a,b]]):[[u,0],[-u,0],[0,v],[0,-v]].map(q=>[q]);let b=sets[0],bn=-1;for(const s of sets){const c=s.reduce((q,[a,b])=>q+need(a,b),0);if(c>bn){bn=c;b=s}}
+ return[[X,Y],...b.map(([a,b])=>[X+a,Y+b]).filter(([a,b])=>l.in(a,b)&&!l.solid[l.I(a,b)]&&!l.water[l.I(a,b)])]};
+const flicking=()=>{const u=G.time-fk;return u>=0&&u<FLICK},pace=()=>flicking()?0:G.cup>0?.5:1,left=()=>G.cup>FULL*.62?3:G.cup>FULL*.28?2:1;
+const pose=()=>flicking()?'flick'+(fl((G.time-fk)*9)%2):G.cup>0&&!(G.me.sw>0)?'cup'+left():'';
+const where=()=>{const m=G.me,s=rnd()<.5?-1:1;return m.dir===2?[m.x+(m.flip?-.55:.55),m.y+.06,.62]:[m.x+s*(.28+rnd()*.14),m.y+(m.dir===1?-.1:.25),1.05]};
+// the picture comes a little closer when you aim: water in the hands, a press on something, or standing still with the mouse on something near.
+// It stays there until you have walked on for a while without aiming. Water lost through the fingers lets go at once
+let wheel=1,wheelT=-9;try{wheel=mx(1,mn(2.6,+localStorage.getItem('oneplant.zoom')||1))}catch(e){}
+function zoomBy(d){wheel=mx(1,mn(2.6,wheel*Math.exp(-mx(-240,mn(240,d))*.0013)));if(wheel<1.02)wheel=1;wheelT=G.time;try{localStorage.setItem('oneplant.zoom',wheel.toFixed(3))}catch(e){}return wheel}
+let near1=0,nAt=-9,nWalk=0,nX=0,nY=0,nMx=0,nMy=0,nStill=0,nCup=0;
+const aimsAt=(l,m)=>{const o=Game.over;if(!o||l!==G.land&&!l.deep||Math.hypot(o.wx-m.x,o.wy-m.y)>5)return false;return!!(!l.deep&&(l.live[o.i]||l.plots.has(o.i)||o.i+l.W<l.N&&l.live[o.i+l.W])||Game.thing(o))};
+function closer(z,dt){dt=mn(.1,mx(0,dt||0));const m=G.me,l=L(),st=Math.hypot(m.x-nX,m.y-nY);nX=m.x;nY=m.y;if(G.time<nAt||st>3){near1=0;nAt=-9;nWalk=0}else nWalk+=st;
+ const mv=Math.hypot(mouse.x-nMx,mouse.y-nMy)>2;nMx=mouse.x;nMy=mouse.y;nStill=st>.002?0:nStill+dt;const cup=G.cup>0||!!G.sprig&&!G.deep||G.tip==='water'&&l===G.land;
+ if(cup||(mouse.down||mv&&nStill>.45)&&!UI.open&&aimsAt(l,m)){near1=1;nAt=G.time;nWalk=0}
+ else if(nCup&&flicking())near1=0;else if(near1&&G.time-nAt>5&&nWalk>7)near1=0;
+ nCup=cup||nCup&&flicking();const own=mx(1,mn(wheel,GL.w/(9*TS),GL.h/(8*TS))),want=Game.demo||Game.busy?1:mx(own,near1?mn(1.22,GL.w/(14*TS),GL.h/(11*TS)):1);z=lerp(z,want,1-Math.exp(-dt*(G.time-wheelT<1.2&&G.time>=wheelT?11:want>z?3:1.8)));return Math.abs(z-want)<.002?want:z}
+function gone(){G.cup=0;fk=G.time;const m=G.me;m.go=null;m.vx=m.vy=0;Juice.sound('flick')}
 function soak(l,x,y,v=.72,n=1){const i=l.I(x,y),s=of(l);if(l.wet)l.wet[i]=mx(l.wet[i]||0,v);if(s)s._M[i]=mx(s._M[i],mn(1,s._M[i]+.22*n));const p=l.plots&&l.plots.get(i);if(p)p.wet=1;l.dirty=true}
-function pour(x,y,n=0){const l=L();if(!(n>0||hands())||!cups(l)||!l.in(x,y))return false;x=fl(x);y=fl(y);if(!(n>0))G.cup=0;soak(l,x,y,.72,n||1);if(n>2)for(const[a,b]of N4)if(l.in(x+a,y+b))soak(l,x+a,y+b,.45,.5);for(let k=0;k<9;k++)Juice.drop(x+.5+(rnd()-.5)*.7,y+.6+(rnd()-.5)*.4);Juice.noise({f:2100,d:.2,v:.035,q:.6});for(let k=0;k<3;k++)Juice.tone(700+rnd()*500,{v:.02,d:.06,at:k*.05,from:.7});return true}
-function drink(){if(!hands())return false;G.cup=0;Juice.noise({f:700,d:.09,v:.05,ty:'lowpass'});Juice.tone(240,{v:.03,d:.09,to:.7,at:.12});return true}
+function pour(x,y,n=0){const l=L();if(!(n>0||hands())||!cups(l)||!l.in(x,y))return false;x=fl(x);y=fl(y);if(!(n>0))G.cup=0;soak(l,x,y,.72,n||1);if(n>2)for(const[a,b]of N4)if(l.in(x+a,y+b))soak(l,x+a,y+b,.45,.5);for(let k=0;k<9;k++)Juice.drop(x+.5+(rnd()-.5)*.7,y+.6+(rnd()-.5)*.4);Juice.sound('pourh',0,x+.5,y+.6);return true}
+function drink(){if(!hands())return false;G.cup=0;Juice.sound('gulp');return true}
 const fill=o=>{const l=L();if(!cups(l)||!o)return false;const s=of(l),g=s&&s._dug.get(o.i);if(!l.water[o.i]&&!(g&&g.f>.3))return false;for(let k=0;k<9;k++)Juice.drop(o.x+rnd(),o.y+rnd());return true};
 // ---------- every frame
 let sT=0,fT=0,dT=0;
-function tick(l0,dt){if(G.cup>0){G.cup=G.cup-dt;if((dT-=dt)<0){dT=.5+rnd()*1.2;if(G.me)Juice.bit({x:G.me.x+(rnd()-.5)*.3,y:G.me.y+.05,z:.6,vx:0,vy:0,vz:0,g:13,c:'#8fd0dc',w:1,l:.5,d:1})}if(G.cup<=0)G.cup=0}
+function tick(l0,dt){if(G.cup>0&&G.me){const m=G.me,d=lx===null?0:Math.hypot(m.x-lx,m.y-ly);lx=m.x;ly=m.y;G.cup-=dt+(d<2?d*4.2:0);if((dT-=dt*(m.mv?3:1))<0){dT=.3+rnd()*.7;const[x,y,z]=where();Juice.bit({x:x+(rnd()-.5)*.16,y,z,vx:0,vy:0,vz:0,g:13,c:rnd()<.3?'#dff6f8':'#8fd0dc',w:1,l:.5,d:1});if(rnd()<.7)Juice.sound('drip')}if(G.cup<=0)gone()}else lx=null;
+ if(flicking()&&rnd()<dt*34){const m=G.me,s=rnd()<.5?-1:1;Juice.bit({x:m.x+s*.42,y:m.y+.05,z:.75,vx:s*(.8+rnd()*1.6),vy:(rnd()-.5)*.8,vz:.6+rnd()*1.4,g:12,c:rnd()<.4?'#dff6f8':'#8fd0dc',w:1,l:.5,d:1})}
  const l=G.land,s=of(l);if(!s||l0!==l)return;if((fT-=dt)<0){fT=.5;if(flowTo(l,s,.035)||s._ch){s._ch=0;wetten(l,s)}if(!s.rain&&l.rain&&s.sent){s.rain=G.day;l.dirty=true}}
  for(const i of s.oil)if(rnd()<dt*.35)s._bub={i,t:G.time,u:rnd()};
  if(!G.me||Game.busy)return;let d=99;for(const q of s.sp)d=mn(d,Math.hypot(q.x+.5-G.me.x,q.y+.5-G.me.y)-q.p);
  // the murmur: small round drops over a breath of noise, gone nine steps away
- if(d<9&&(sT-=dt)<0){sT=.12+rnd()*.2;const k=clamp(1-d/9);if(k>.03){Juice.tone(430+rnd()*rnd()*1100,{v:.013*k*k+.002*k,d:.05+rnd()*.05,from:.72,sl:.03});if(rnd()<.5)Juice.noise({f:1200+rnd()*900,d:.5,v:.012*k,q:.5})}}}
+ if(d<11&&typeof Sound!=='undefined'&&Sound.buf&&Sound.buf.brook_0){if((sT-=dt)<0){sT=1.25+rnd()*.5;const q=s.sp.reduce((a,b)=>Math.hypot(a.x-G.me.x,a.y-G.me.y)<Math.hypot(b.x-G.me.x,b.y-G.me.y)?a:b);Juice.sound('brook',0,G.me.x+(q.x+.5-G.me.x)*2.2,G.me.y+(q.y+.5-G.me.y)*2.2)}}else if(d<9&&(sT-=dt)<0){sT=.12+rnd()*.2;const k=clamp(1-d/9);if(k>.03){Juice.tone(430+rnd()*rnd()*1100,{v:.013*k*k+.002*k,d:.05+rnd()*.05,from:.72,sl:.03});if(rnd()<.5)Juice.noise({f:1200+rnd()*900,d:.5,v:.012*k,q:.5})}}}
 // ---------- drawing
 const C=['#2f6f8c','#57a3b8','#93d3dd','#dff6f8','#ffffff'],dot=(c,w,h=w,e=.12)=>Atlas.get('wa_'+c+w+'.'+h,()=>{const p=new Sculpt(w,h);p.rect(0,0,w,h,c,{flat:1,e});return p.bake({line:0})});
 const A={
  // what the water has washed clean round the mouth: a few flat stones and a lip of pale mud
  rim:(v,D,f)=>{const p=new Sculpt(44,30,v+5),r=p.r,m=['#3a2f38','#5b4d50','#80706a','#a5958a','#c9bba9'],w=[mix(D[0],'#2a1c22',.35),mix(D[0],'#3a2a2c',.2),D[1],D[2],D[3]];const n=f?4:8;for(let k=0;k<n;k++){const a=f?.35+k/(n-1)*2.4+(hash2(k,v)-.5)*.3:Math.PI+.1+k/(n-1)*(Math.PI-.2),rx=11.5+hash2(k,v+2)*4,ry=6+hash2(k,v+4)*2;if(f&&k===1+v%2)continue;const s=1.5+hash2(k,v+6)*(f?1.6:2.6);p.ball(22+Math.cos(a)*rx,16+Math.sin(a)*ry,s+1.1,s*.78,hash2(k,v+8)<.45?w:m,{z:10+Math.sin(a)*5,t:-.2+hash2(k,v+9)*.5})}return p.bake()},
  heap:(v,D,h)=>{const p=new Sculpt(24,20,v+3);p.ball(12,14,9+h,4+h*1.5,D,{t:-.2});p.ball(9+v%3,12-h,5+h,3+h*1.2,D,{z:3,t:.1});for(let k=0;k<14;k++)p.px(3+hash2(k,v)*18,7+hash2(k,v+1)*10,D,hash2(k,v+2)*3-1,{z:30});return p.bake()},
- cup:()=>{const p=new Sculpt(7,4);p.rect(1,0,5,1,C[2],{flat:1,e:.1});p.rect(0,1,7,1,C[1],{flat:1});p.rect(1,2,5,1,C[0],{flat:1});p.px(2,0,C[4],0,{e:.3});return p.bake({line:0})}};
+ // two open hands with water in them, over the spring while yours are empty
+ sign:()=>{const o='#2a1420',p=new Sculpt(23,21),R=['......w.w......','...wWWWWWWWw...','.nnBBBBBBBBBnn.','nHHnbbbbbbbnHHn','nHhHnnnnnnnHhHn','nhHHHHhnhHHHHhn','.nhhHHHnHHHhhn.','...nnhhnhhnn...'],K={n:'#6a3428',H:'#f0b48a',h:'#d08a62',b:'#4a9fc0',B:'#6cc4e0',w:'#4a9fc0',W:'#a4e2f2'};for(let y=0;y<16;y++)for(let x=0;x<23;x++){const q=Math.hypot(mx(0,ab(x-11)-7.6),mx(0,ab(y-7.5)-4.1));if(q<3.5)p.px(x,y,q>2.4?o:'#fff6dc',.35)}for(let y=0;y<4;y++)for(let x=-4+y;x<=4-y;x++)p.px(11+x,15+y,ab(x)>2-y?o:'#fff6dc',.35);R.forEach((r,y)=>[...r].forEach((c,x)=>{if(K[c])p.px(4+x,4+y,K[c],.35)}));return p.bake({line:0})},
+ drop:()=>{const R=['...o...','..oWo..','..oBo..','.oWBBo.','oWBBBBo','oWBBBbo','obBBbbo','.obbbo.','..ooo..'],K={o:'#20364a',W:'#dff6f8',B:'#7cc6d6',b:'#57a3b8'},p=new Sculpt(7,9);R.forEach((r,y)=>[...r].forEach((c,x)=>{if(K[c])p.px(x,y,K[c],0,{e:.3})}));return p.bake({line:0})}};
+// empty hands near a spring: the picture of what they could do. Once the first plant has had its water it never comes back (Care.knows)
+function sign(l,s,t){const m=G.me,o=Game.over;if(!m||G.deep||G.sprig||Game.demo||Game.busy||UI.open||UI.talking||flicking())return;
+ if(G.cup>0){if(o&&!l.water[o.i]&&!l.solid[o.i]&&!l.live[o.i]&&!l.plots.has(o.i)&&!Game.thing(o))GL.sprite(Atlas.get('wa_drop',A.drop),(o.x+.5)*TS,(o.y+.5)*TS+rd(Math.sin(t*4)),{sink:0,flat:1,z:1e6,glow:.6,a:Game.reach(o.x+.5,o.y+.7)?1:.6});return}
+ if(vesselOn()||typeof Care!=='undefined'&&Care.knows())return;for(const q of s.sp){const X=q.x+.5,Y=q.y+.6,d=Math.hypot(m.x-X,m.y-Y),on=o&&Math.abs(o.wx-X)<1.1&&o.wy<Y+.8&&o.wy>Y-3.2;if(d>9||!on&&!(d<5&&(G.stat.cups||0)<6))continue;
+  const k=on?1.18:1;GL.sprite(Atlas.get('wa_sign',A.sign),X*TS,(Y-1.95)*TS-q.p*8+rd(Math.sin(t*3)*1.4),{sink:0,flat:1,z:1e6,glow:on?.9:.7,sx:k,sy:k})}}
+const vesselOn=()=>G.tool==='can'||!/^(seed|hand|trim|axe|wood|)$/.test(G.tool||'');
 // the spring itself: a stem of water that comes in uneven pushes, breaks at the top and falls in drops
 function jet(l,q,t,night,s){const X=(q.x+.5)*TS,Y=(q.y+.6)*TS,v=(q.x*7+q.y*13)%97,D=l.L.dirt,bu=s._burst&&s._burst.x===q.x&&s._burst.y===q.y?clamp(1-(t-s._burst.t)/7):0;
  const push=u=>{const a=vnoise(u*1.15,v)*.55+vnoise(u*4.3,v+3)*.45,c=(u+v)%8.3;return (.5+.62*a)*(c<.55?.35+c*.5:c<1.2?1.32-(c-.55)*.35:1)},top=17+q.p*8+bu*34,H=top*push(t);
@@ -200,7 +239,7 @@ function draw(l,e){const s=of(l);if(!s||l!==G.land){mist=0;return}const{x0,x1,y0
  const h=hc();for(const q of s.sp)if(see(q.x,q.y))jet(l,q,t,night,s);
  for(const[i,n]of s._up){const x=i%l.W,y=i/l.W|0;if(see(x,y))GL.sprite(Atlas.get('wa_hp'+(i%5)+n+l.n,()=>A.heap(i%5,l.L.dirt,n)),(x+.5)*TS,(y+1)*TS+1,{sink:1})}
  for(const i of s.oil){const x=i%l.W,y=i/l.W|0,b=s._bub;if(b&&b.i===i&&t-b.t<.9){const u=(t-b.t)/.9;GL.sprite(dot(u<.8?'#4a4458':'#8a7fa8',u<.4?2:3,2,0),(x+.3+b.u*.4)*TS,(y+.55+b.u*.15)*TS,{sink:0,flat:1,z:y*TS})}}
- if(G.cup>0&&G.me&&!G.deep){const m=G.me;GL.sprite(Atlas.get('wa_cup',A.cup),m.x*TS+(m.dir===2?(m.flip?-6:6):0),(m.y-.66)*TS+(m.mv&&fl(m.step)%2?-1:0),{sink:0,flat:1,z:m.y*TS+(m.dir===1?-2:4)})}
+ sign(l,s,t);
  // dew: small lights that sit on the leaves until the sun has them
  const w=dewy();if(w>.05&&!l.rain){let n=0;for(let y=y0;y<y1&&n<90;y++)for(let x=x0;x<x1&&n<90;x++){const i=y*l.W+x;if(!l.live[i]||l.age[i]<4)continue;const sp=SP(l.live[i]);if(!sp)continue;const f=Seeds.foot(i,l),H=mn(3,Flora.height?Flora.height(sp.look):1.2)*(.35+.65*clamp(l.age[i]/12)),k=i===l.homeI?4:2;for(let c=0;c<k;c++){if(hash2(i,c+G.day)>.35+w*.6)continue;const b=(t*.35+hash2(i,c+9)*7)%1;n++;GL.sprite(dot(b<.12?'#ffffff':'#bfe6ee',1,1,b<.12?.9:.25),(f.x+(hash2(i,c+3)-.5)*.5)*TS,(f.y-H*(.25+.6*hash2(i,c+5)))*TS,{sink:0,flat:1,z:f.y*TS+6,a:.55+.45*w})}}}
  // over deep water a thread of mist stands at dawn, on some days
@@ -234,10 +273,10 @@ void main(){
  float g=A.r+wob*.42;if(g>.32)discard;
  float sh=H.a+w2*.3;if(sh>.2&&H.a<.5){ // where water stands just under the mud
   float a=vn(p/vec2(17.,7.)+3.),b=vn(p/vec2(7.,3.)+vec2(time*.12,0));if(a*.55+sh>.6){c=mix(pal(dirt,0.)*.74,vec3(.3,.36,.42),b>.62?.5:.12);o0=vec4(c,.42);o1=vec4(.5+(b-.5)*.2,.45,0,0);return;}}
- // the skin: dull green and grey flecks in patches, closing up as it thickens
- float s=texture(dS,tuv).r;if(s>.47)discard;float k=H.b*(.72+.5*(fbm(t*2.3+11.)-.2));if(k<.1)discard;
+ // the skin: dull brown and grey flecks in patches, closing up as it thickens
+ float s=texture(dS,tuv).r;if(s>.47||abs(texelFetch(dS,ivec2(clamp(floor(t),vec2(0),size-1.)),0).a-.706)<.05)discard;float k=H.b*(.72+.5*(fbm(t*2.3+11.)-.2));if(k<.1)discard;
  vec2 q=floor((p+vec2(vn(p/4.),vn(p/4.+9.))*2.)/vec2(3.,2.));float r=h21(q+90.),cl=vn(p/6.+50.);if(r*.62+(1.-cl)*.5>k*.86+.04)discard;
- vec3 gr=mix(mix(pal(grass,.2+r*1.5),pal(dirt,1.+r),.5),vec3(.36,.34,.27),.35),li=mix(vec3(.6,.62,.5),pal(dirt,3.),.4);c=h21(q+7.)>.86?li:gr;if(hh>.8)c*=.86;
+ vec3 gr=mix(pal(dirt,.6+r*1.3),vec3(.36,.31,.27),.4),li=mix(vec3(.62,.57,.5),pal(dirt,3.),.4);c=h21(q+7.)>.86?li:gr;if(hh>.8)c*=.86;
  o0=vec4(c,1);o1=vec4(.5,mod(p.y,2.)<1.?.42:.56,0,0);
 }`;
 // small machines (e.q 0) look at one spot of the ground instead of nine
@@ -261,7 +300,9 @@ if(typeof GL!=='undefined'&&GL.hook){GL.hook.ground.push((gl,e)=>{const l=typeof
  if(typeof Wild!=='undefined'&&Wild.stock){const st=Wild.stock;Wild.stock=function(l){if(on(l)&&life(l)<2)return;return st.call(this,l)}}}
 // 0 nothing lives in the water, 1 a pool has lasted some days, 2 long enough for fish
 const life=l=>{const s=of(l);return!s?2:s.life>=K.fish?2:s.life>=5?1:0};
-return{K,on,of,scoop,pour,hands,drink,fill,lay,dug,piled,front,life,morning,morningG,tick,draw,dewy,
+// soaked enough to squelch underfoot: wet earth, or the bottom of a hole with water in it
+const muddy=(l,i)=>{if(!on(l)||l.floor[i])return false;if(l.water[i])return depth(l,i)>0;const s=of(l);return mx(l.wet[i]||0,s?s._M[i]:0)>.3};
+return{muddy,spread,bottom,DEEP,depth,heap,zoomBy,K,on,of,scoop,pour,hands,closer,pace,pose,flicking,drink,fill,lay,dug,piled,front,life,morning,morningG,tick,draw,dewy,
  springAt:(l,x,y)=>{const s=of(l);return!!s&&isSpring(s,fl(x),fl(y))},takes:(l,i)=>Soil.ok(l,i)&&!l.water[i],rained:l=>{const s=of(l);return!s||!!s.rain},at:(l,x,y)=>{const s=of(l);return s&&l.in(x,y)?s._M[l.I(x,y)]:0},
  init(){for(const l of G.lands||[])if(on(l)){const s=of(l);wetten(l,s);s._seen=0;l.dirty=true}},
  // tar stops you; a deep hole does not, it can be climbed
