@@ -14,6 +14,9 @@ The owner builds only with AI, reads replies on a phone or PC: short, plain, fri
 - `my-saves/` (never in git): one folder per playthrough, written by `play.ps1`, shown by `src/saves.js` (key L). Only while the game is being built, not in the finished one. The version number shown there is the count of commits that touch `one-plant/`, with a + when there are uncommitted changes.
 - `src/dev.js`: the workbench, key ~ (fast forward, skip days, garden, people, places, weather, zooming out as far as wanted). Only on this computer, not in the finished game.
 
+## Version number: with EVERY commit that changes `one-plant/`
+Run `py tools/WINDOWS/version.py` once right before it: dev 1.44 becomes dev 1.45 (`one-plant/data/version.js`). It stands thin and white, 70% opacity, bottom left on all menus. The owner says when it becomes dev 2, alpha, beta or full release: `version.py "dev 2.0"`.
+
 ## Test hooks
 `?new=1` fresh game, `?ai=off`; `Game.manual=true; Game.frame(dt)`. `window.NO_SKY=1` before loading: no stars and no main menu (`src/sky.js`), straight into the garden. Saves: localStorage `oneplant*`, `oneplant.half`, `puppetgame`.
 
@@ -31,6 +34,7 @@ The owner builds only with AI, reads replies on a phone or PC: short, plain, fri
 - One square of the ground is one meter; sizes in the game are given in m. With a seed or cutting in the hand a free square is always ground, even where a plant's top reaches over it. An award never covers a message.
 - What is chosen on the belt is seen in the hand (`src/held.js`). The little ghost plant at the mouse is clear where a seed can be planted and faded where it cannot. Clicking a plant or a seedling never puts water in the hands. To sleep one stops in front of the opening, sits down and slides the legs in under the rock.
 - Ground that takes a seed always looks like soil, also where it is walked on a lot, unless a plant or grass covers it; ground that does not take one never looks like soil.
+- Ctrl and left click puts a click in a queue (`src/queue.js`): done one after the other, each with what was in the hand when it was made; pale corner marks on the waiting squares. An ordinary click or a walking key forgets the queue.
 - Water: in a new game the first spring lies 10 squares from the soft earth and nothing can be planted beside it at first, so water is carried in the hands (a handful lasts about 15 steps). Whatever stands within 4 squares of open water (spring, pond, filled hole) is watered by itself. Old saves keep their spring where it was.
 - Seeds: a watered plant ripens about three a day, one at a time, only while the player is awake. A night slept through gives none.
 - Slow start: about 4 plants on day 7, 10 on day 14, 25 on day 21, 50 on day 30; out of the ravine on day 25 to 35. (Set before seeds came three times a day; the plant numbers may now be reached sooner.)

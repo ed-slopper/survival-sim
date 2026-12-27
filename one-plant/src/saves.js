@@ -33,11 +33,11 @@ const wipe=Game.wipe;Game.wipe=async function(){if(!on)return wipe.call(this);if
 // ---- the page
 const say_=t=>{const p=root&&root.querySelector('.svsay');if(p)p.textContent=t;else say(t)};
 const when=t=>{const d=new Date(t),n=new Date(),a=new Date(n);a.setDate(n.getDate()-1);const h=two(d.getHours())+':'+two(d.getMinutes());return(d.toDateString()===n.toDateString()?'Today':d.toDateString()===a.toDateString()?'Yesterday':d.toLocaleDateString('en-GB',{day:'numeric',month:'long'}))+', '+h};
-const vname=v=>v?'Version '+v:'Older version';
+const vname=v=>v?(/^\d/.test(v)?'dev 1.':'')+v:'Older version';
 function card(pic,title,lines,v,go,here){const c=el('div','svcard'+(here?' here':'')),b=el('button','svpic');if(pic){const i=el('img');i.loading='lazy';i.alt='';i.src=pic;i.onerror=()=>i.remove();b.append(i)}b.setAttribute('aria-label','Load '+title);b.onclick=go;c.append(b,el('b','',esc(title)));for(const l of lines)c.append(el('span','',esc(l)));c.append(el('span','svver'+(v===ver?'':' old'),esc(vname(v))));if(here)c.append(el('i','svhere','Playing now'));return c}
 const has=(r,f)=>r.files.find(q=>q.n===f);
 function page(L,run){root.innerHTML='';const h=el('div','svhead'),x=el('button','svx','×');x.setAttribute('aria-label','Close');x.onclick=close;const g=el('div','svgrid');
- const now=el('div','svnow',ver?'This game is version '+esc(ver)+(L.date?', '+new Date(L.date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):''):'This version has no number');
+ const now=el('div','svnow',ver?'This game is '+esc(vname(ver))+(L.date?', '+new Date(L.date+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):''):'This version has no number');
  if(run){const R=L.runs.find(r=>r.id===run),I=R.info||{},b=el('button','svback','Back');b.onclick=()=>page(L);h.append(b,el('h2','',esc(I.name||'No name')+': go back in time'));
   for(const f of R.files.filter(f=>/ day \d+.*\.json$/.test(f.n)).sort((a,b)=>a.n<b.n?1:-1)){const m=f.n.match(/ day (\d+)(?: v([^ ]+))?\.json$/),p=f.n.replace(/json$/,'jpg'),j=has(R,p);g.append(card(j&&url(run,p,j.t),'Day '+(m?m[1]:'?'),[when(f.t)],m&&m[2]||'',()=>open(run,f.n)))}
   if(!g.children.length)g.append(el('p','','Nothing here yet. A moment is kept each morning and every ten minutes.'))}

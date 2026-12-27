@@ -1,4 +1,6 @@
 'use strict';
+// the version, small in the corner of every menu
+if(typeof VERSION!=='undefined'){const v=document.createElement('div');v.id='vers';v.textContent=VERSION;document.body.append(v);document.head.append(Object.assign(document.createElement('style'),{textContent:'#vers{position:fixed;left:14px;bottom:10px;z-index:90;color:#fff;opacity:.7;font:300 14px "Segoe UI Light","Segoe UI",system-ui,sans-serif;letter-spacing:.04em;pointer-events:none;user-select:none;display:none}body:has(#menu.show,#menu.maker,#saves,#stars .way) #vers{display:block}'}))}
 // ---------- the name of the game grows with it. It starts as Last Plant; what has once been reached stays (G.name_, kept in the save).
 // Seen in the stars (sky.js), and on the page where a new person is made: there it is the furthest any garden ever came
 const Title=(()=>{

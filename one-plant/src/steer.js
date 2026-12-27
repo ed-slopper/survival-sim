@@ -8,7 +8,7 @@ addEventListener('mousemove',e=>{px=e.clientX;py=e.clientY;out=0;ui=e.target&&e.
 addEventListener('mousedown',e=>{if(e.isTrusted)stand()},true);
 document.addEventListener('mouseleave',()=>out=1);addEventListener('blur',()=>out=1);
 const inKeys=()=>['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].some(k=>keys[k]);
-function way(){const m=typeof G!=='undefined'&&G.me;if(!on||out||ui||held||Input.pad||!m||!Game.ready||!Game.cam||Game.demo||Game.paused||Game.busy||UI.open||UI.talking||mouse.down||m.go||inKeys()||typeof Pouch!=='undefined'&&Pouch.on||document.querySelector('.maker,.story:not(.out)')){going=0;return[0,0]}
+function way(){const m=typeof G!=='undefined'&&G.me;if(!on||out||ui||held||typeof Queue!=='undefined'&&Queue.on||Input.pad||!m||!Game.ready||!Game.cam||Game.demo||Game.paused||Game.busy||UI.open||UI.talking||mouse.down||m.go||inKeys()||typeof Pouch!=='undefined'&&Pouch.on||document.querySelector('.maker,.story:not(.out)')){going=0;return[0,0]}
  // from the middle of the body, in tiles
  const x=(GL.ux(px)+Game.cam[0])/TS-m.x,y=(GL.uy(py)+Game.cam[1])/TS-m.y+.7,d=Math.hypot(x,y);going=d>(going?TO:FROM)?1:0;if(!going)return[0,0];const v=clamp(.45+.55*(d-TO)/(FULL-TO),.45,1);return[x/d*v,y/d*v]}
 const poll=Input.poll;Input.poll=function(){const r=poll.apply(this,arguments);if(on&&!Input.ax&&!Input.ay)[Input.ax,Input.ay]=way();return r};
