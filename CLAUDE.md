@@ -12,6 +12,7 @@ The owner builds only with AI, reads replies on a phone or PC: short, plain, fri
 - Left out here: old backups, voice models, raw videos.
 
 - `my-saves/` (never in git): one folder per playthrough, written by `play.ps1`, shown by `src/saves.js` (key L). Only while the game is being built, not in the finished one. The version number shown there is the count of commits that touch `one-plant/`, with a + when there are uncommitted changes.
+- Where `play.ps1` is not running (online, or index.html opened by itself) a game moves by file: "Load a save file" and "Save to a file" (`src/saves.js`); any `my-saves/*/now.json` fits.
 - `src/dev.js`: the workbench, key ~ (fast forward, skip days, garden, people, places, weather, zooming out as far as wanted). Only on this computer, not in the finished game.
 
 ## Version number: with EVERY commit that changes `one-plant/`
